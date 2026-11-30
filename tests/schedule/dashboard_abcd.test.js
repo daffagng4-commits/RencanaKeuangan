@@ -61,10 +61,11 @@ const { boot } = require('./ui.js');
     // === A1: grafik bar compare masuk/keluar ada ===
     assert(w.document.getElementById('svg-bar-compare'), 'grafik bar perbandingan ada');
 
-    // === A2: jatah jajan ===
+    // === A2: jatah jajan (acuan 31 Des; defisit -> Tidak ada) ===
     const dailyVal = w.document.getElementById('metric-daily-val');
-    assert(dailyVal && /\/ hr/.test(dailyVal.textContent), 'metric jatah jajan terisi');
-    assert(/15 Des 2026/.test(w.document.getElementById('metric-daily-lbl').textContent), 'jatah jajan dibatasi hingga tanggal mulai defisit');
+    assert.strictEqual(w.document.getElementById('metric-end-lbl').textContent.trim(), 'Sisa saldo akhir Des 2026 (inc jadwal tagihan)');
+    assert(dailyVal && dailyVal.textContent.trim() === 'Tidak ada', 'saat akhir tahun defisit, jatah jajan Tidak ada');
+    assert(/s\/d 31 Des 2026/.test(w.document.getElementById('metric-daily-lbl').textContent), 'jatah jajan mengacu ke 31 Des 2026');
 
     // === Ke mana uangnya pergi: tab Minggu / Bulan / Tahun ===
     const whereLabels = [...w.document.querySelectorAll('#card-where-money [data-where-period]')].map((b) => b.textContent.trim());

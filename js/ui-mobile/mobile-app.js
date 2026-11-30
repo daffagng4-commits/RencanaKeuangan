@@ -1025,8 +1025,8 @@ function mobShellTemplate() {
     '<div class="chart-stage" id="m-cf-wrap"><svg id="m-svg-cashflow" viewBox="0 0 340 210" style="width:100%;height:auto;display:block;touch-action:none"></svg><div class="hud-tooltip" id="m-cf-tooltip"></div></div></div>' +
     '<div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;padding:0 2px"><span style="font-size:0.74rem;font-weight:800;color:var(--text-secondary)">Ringkasan Cepat</span><span style="font-size:0.68rem;font-weight:700;color:var(--accent-ink)">Geser &harr;</span></div>' +
     '<div class="card-slider" id="m-kpi-slider">' +
-    '<div class="m-tile"><div class="m-tile-k">Akhir Des</div><div class="rk-skel-wrap"><div class="m-tile-v pv" id="m-metric-end">Rp 0</div></div><div class="m-tile-s" id="m-metric-end-sub">-</div></div>' +
-    '<div class="m-tile"><div class="m-tile-k">Jatah / Bulan</div><div class="rk-skel-wrap"><div class="m-tile-v pv" id="m-metric-jatah">-</div></div><div class="m-tile-s" id="m-metric-jatah-sub">-</div></div>' +
+    '<div class="m-tile"><div class="m-tile-k" id="m-metric-end-lbl">Sisa saldo akhir Des (inc jadwal tagihan)</div><div class="rk-skel-wrap"><div class="m-tile-v pv" id="m-metric-end">Rp 0</div></div><div class="m-tile-s" id="m-metric-end-sub">-</div></div>' +
+    '<div class="m-tile"><div class="m-tile-k" id="m-metric-jatah-lbl">Jatah jajan harian (s/d 31 Des)</div><div class="rk-skel-wrap"><div class="m-tile-v pv" id="m-metric-jatah">-</div></div><div class="m-tile-s" id="m-metric-jatah-sub">-</div></div>' +
     '<div class="m-tile"><div class="m-tile-k">Beban / Bulan</div><div class="rk-skel-wrap"><div class="m-tile-v pv" id="m-metric-avg">Rp 0</div></div><div class="m-tile-s" id="m-metric-tot">Total Rp 0</div></div>' +
     '<div class="m-tile"><div class="m-tile-k">Pelunasan</div><div class="rk-skel-wrap"><div class="m-tile-v pv" id="m-metric-paid">0 / 0</div></div><div class="m-tile-s" id="m-metric-paid-sub">Rp 0</div></div>' +
     '</div><div class="slider-dots" id="m-rincian-kpi-dots"><span class="slider-dot active"></span><span class="slider-dot"></span><span class="slider-dot"></span></div></div>' +
@@ -1767,17 +1767,33 @@ function renderMobRincian() {
   // Ringkasan KPI Slider
   var endEl = $('m-metric-end'),
     nMon = R.length || 1,
-    jatah = c.end > 0 ? c.end / nMon : null;
+    endBal = typeof brProjectedYearEndBal === 'function' ? brProjectedYearEndBal(c) : c.end,
+    negDate = P && typeof kasFirstNegative === 'function' ? kasFirstNegative(P) : null,
+    da = typeof brCalcYearEndDailyAllowance === 'function'
+      ? brCalcYearEndDailyAllowance(endBal, y)
+      : {
+          available: endBal > 0,
+          daily: endBal > 0 ? Math.round(endBal / 31) : 0,
+          monthly: endBal > 0 ? Math.round(endBal / 31) * 30 : 0,
+          label: 'Jatah jajan harian (s/d 31 Des ' + y + ')',
+          hint: endBal < 0 ? 'Saldo akhir tahun minus' : 'Saldo akhir tahun Rp 0',
+        };
+  if ($('m-metric-end-lbl')) $('m-metric-end-lbl').textContent = 'Sisa saldo akhir Des ' + y + ' (inc jadwal tagihan)';
   if (endEl) {
-    endEl.textContent = rp(c.end);
-    endEl.style.color = c.end < 0 ? 'var(--crimson)' : 'var(--emerald)';
+    endEl.textContent = rp(endBal);
+    endEl.style.color = endBal < 0 ? 'var(--crimson)' : 'var(--emerald)';
   }
-  if ($('m-metric-end-sub')) $('m-metric-end-sub').textContent = rw && rw.date ? 'Titik rendah ' + fmtD(rw.date) : 'Akhir Des ' + y;
+  if ($('m-metric-end-sub')) {
+    $('m-metric-end-sub').textContent = negDate ? 'Defisit mulai ' + fmtD(negDate.date) : (endBal < 0 ? 'Proyeksi saldo minus' : 'Akhir Des ' + y);
+  }
+  if ($('m-metric-jatah-lbl')) $('m-metric-jatah-lbl').textContent = da.label;
   if ($('m-metric-jatah')) {
-    $('m-metric-jatah').textContent = jatah != null ? mobFmtShort(jatah) + '/bln' : 'Habis';
-    $('m-metric-jatah').style.color = jatah != null ? 'var(--emerald)' : 'var(--crimson)';
+    $('m-metric-jatah').textContent = da.available ? (mobFmtShort(da.daily) + '/hr') : 'Tidak ada';
+    $('m-metric-jatah').style.color = da.available ? 'var(--emerald)' : 'var(--crimson)';
   }
-  if ($('m-metric-jatah-sub')) $('m-metric-jatah-sub').textContent = jatah != null ? 'Untuk ' + nMon + ' bulan' : 'Saldo minus';
+  if ($('m-metric-jatah-sub')) {
+    $('m-metric-jatah-sub').textContent = da.available ? ('Atau ' + mobFmtShort(da.monthly) + '/bln') : da.hint;
+  }
   if ($('m-metric-avg')) $('m-metric-avg').textContent = mobFmtShort(C.out / nMon);
   if ($('m-metric-tot')) $('m-metric-tot').textContent = 'Total ' + mobFmtShort(C.out);
 

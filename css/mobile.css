@@ -962,7 +962,7 @@ body[data-shell="mobile-app"] #mobile-app-shell .m-tile {
   min-width: 0;
 }
 
-body[data-shell="mobile-app"] #mobile-app-shell .m-tile-k { font-size: 0.67rem; font-weight: 700; color: var(--text-muted); }
+body[data-shell="mobile-app"] #mobile-app-shell .m-tile-k { font-size: 0.67rem; font-weight: 700; color: var(--text-muted); line-height: 1.25; }
 body[data-shell="mobile-app"] #mobile-app-shell .m-tile-v { font-family: var(--font-mono); font-size: 0.94rem; font-weight: 800; margin: 3px 0 1px; letter-spacing: -0.02em; }
 body[data-shell="mobile-app"] #mobile-app-shell .m-tile-s { font-size: 0.65rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 

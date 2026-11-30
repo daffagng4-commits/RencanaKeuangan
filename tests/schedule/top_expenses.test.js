@@ -4,7 +4,7 @@ const { boot } = require('./ui.js');
   const t = boot(); await t.ready();
   const { w, $, click } = t;
   try {
-    w.switchYear(2026); w.S.startMonth = 10; w.S.items = []; w.S.adj = []; w.S.paid = {}; w.S.skip = {};
+    w.switchYear(2026); w.S.startMonth = 10; w.S.smManual = true; w.S.items = []; w.S.adj = []; w.S.paid = {}; w.S.skip = {};
     w.kasLinked().tx = [
       { id:'a', d:'2026-11-01', t:'-', amt:2900000, cat:'Investasi', note:'ETF' },
       { id:'b', d:'2026-12-01', t:'-', amt:2000000, cat:'Investasi', note:'ETF' },

@@ -11,7 +11,7 @@ const { boot } = require('./ui.js');
       ['UNTUK DESEMBER, beli 2lot bbri 2660 x 2', 'Saham Lokal 40%'],
       ['Buku (edisi kedua)', 'Buku (edisi kedua)'], ['  Internet   rumah lunas ', 'Internet rumah']
     ]) assert.strictEqual(w.normalisasiNamaItem(raw), name, raw);
-    w.switchYear(2026); w.S.items=[]; w.S.startMonth=10;
+    w.switchYear(2026); w.S.items=[]; w.S.startMonth=10; w.S.smManual=true;
     w.kasLinked().tx = [
       {id:'a', d:'2026-11-01',t:'-',amt:4900000,cat:'Investasi',note:'ETF 60% (Dari total 2.75jt)'},
       {id:'b', d:'2026-12-01',t:'-',amt:1600000,cat:'Investasi',note:'ETF 60% (Dari total 2.75jt) (lunas)'},

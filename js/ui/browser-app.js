@@ -1415,6 +1415,45 @@ function brBuildCashflowPoints(range) {
   return pts;
 }
 
+function brProjectedYearEndBal(c) {
+  var P = typeof kasLinked === 'function' ? kasLinked() : null;
+  if (P) {
+    var pts = brBuildCashflowPoints('y');
+    if (pts && pts.length) return pts[pts.length - 1].val;
+  }
+  return c && typeof c.end === 'number' ? c.end : (typeof calc === 'function' ? calc().end : 0);
+}
+
+function brCalcYearEndDailyAllowance(endBal, year) {
+  var y = +year || +todayISO().slice(0, 4);
+  var yrEnd = y + '-12-31';
+  var today = todayISO();
+  var sm = typeof smEff === 'function' ? smEff() : 0;
+  var startRef = today < y + '-01-01' ? y + '-' + pad2(sm + 1) + '-01' : today;
+  if (startRef > yrEnd) startRef = yrEnd;
+  var dLeft = Math.max(1, daysBetweenISO(yrEnd, startRef) + 1);
+  var label = 'Jatah jajan harian (s/d 31 Des ' + y + ')';
+  if (!(endBal > 0)) {
+    return {
+      available: false,
+      daily: 0,
+      monthly: 0,
+      days: dLeft,
+      label: label,
+      hint: endBal < 0 ? 'Saldo akhir tahun minus' : 'Saldo akhir tahun Rp 0',
+    };
+  }
+  var daily = Math.round(endBal / dLeft);
+  return {
+    available: true,
+    daily: daily,
+    monthly: daily * 30,
+    days: dLeft,
+    label: label,
+    hint: 'Atau ' + rp(daily * 30) + ' / bln',
+  };
+}
+
 function brRenderCashflowInto(svg, wrap, tip, range, opts) {
   if (!svg || !wrap) return;
   opts = opts || {};
@@ -2217,32 +2256,28 @@ function renderRincian() {
   rkSnapshotCuPrev($('rincian-bills-ratio'));
   rkSnapshotCuPrev($('rincian-paid-sum'));
   var c = calc(), P = kasLinked(), KB = P ? kasBal(P) : { bal: +S.saldo || 0 },
-    rw = P ? kasRunway(P, KB.bal) : null, today = todayISO(), balNow = P ? KB.bal : (+S.saldo || 0),
-    negDate = P && typeof kasFirstNegative === 'function' ? kasFirstNegative(P) : null;
+    today = todayISO(), balNow = P ? KB.bal : (+S.saldo || 0),
+    negDate = P && typeof kasFirstNegative === 'function' ? kasFirstNegative(P) : null,
+    endBal = brProjectedYearEndBal(c),
+    da = brCalcYearEndDailyAllowance(endBal, S.year);
   document.querySelectorAll('#browser-shell .lbl-year').forEach(function (el) { el.textContent = S.year; });
   if ($('rincian-saldo-now')) $('rincian-saldo-now').textContent = rp(balNow);
 
-  if ($('metric-end-lbl')) $('metric-end-lbl').textContent = 'Sisa saldo akhir Des ' + S.year;
+  if ($('metric-end-lbl')) $('metric-end-lbl').textContent = 'Sisa saldo akhir Des ' + S.year + ' (inc jadwal tagihan)';
   if ($('metric-end-bal')) {
-    $('metric-end-bal').textContent = rp(c.end);
-    $('metric-end-bal').style.color = c.end < 0 ? 'var(--crimson)' : 'var(--emerald)';
+    $('metric-end-bal').textContent = rp(endBal);
+    $('metric-end-bal').style.color = endBal < 0 ? 'var(--crimson)' : 'var(--emerald)';
   }
   if ($('metric-end-hint')) {
-    $('metric-end-hint').textContent = negDate ? 'Defisit mulai ' + fmtD(negDate.date) : (c.end < 0 ? 'Proyeksi saldo minus' : 'Aman hingga akhir tahun');
+    $('metric-end-hint').textContent = negDate ? 'Defisit mulai ' + fmtD(negDate.date) : (endBal < 0 ? 'Proyeksi saldo minus' : 'Aman hingga akhir tahun');
   }
 
-  var safeDaily = 0, dailySub = 'Jatah jajan';
-  if (rw && rw.status === 'warning' && rw.days > 0) {
-    safeDaily = Math.max(0, Math.round(balNow / rw.days));
-    dailySub = 's/d ' + fmtD(rw.date);
-  } else {
-    var yrEnd = S.year + '-12-31', dLeft = Math.max(1, daysBetweenISO(yrEnd, today) + 1);
-    safeDaily = Math.max(0, Math.round(Math.max(0, c.end) / dLeft));
-    dailySub = 's/d 31 Des ' + S.year;
+  if ($('metric-daily-lbl')) $('metric-daily-lbl').textContent = da.label;
+  if ($('metric-daily-val')) {
+    $('metric-daily-val').textContent = da.available ? (rp(da.daily) + ' / hr') : 'Tidak ada';
+    $('metric-daily-val').style.color = da.available ? 'var(--emerald)' : 'var(--crimson)';
   }
-  if ($('metric-daily-lbl')) $('metric-daily-lbl').textContent = 'Jatah jajan harian (' + dailySub + ')';
-  if ($('metric-daily-val')) $('metric-daily-val').textContent = rp(safeDaily) + ' / hr';
-  if ($('metric-daily-hint')) $('metric-daily-hint').textContent = 'Atau ' + rp(safeDaily * 30) + ' / bln';
+  if ($('metric-daily-hint')) $('metric-daily-hint').textContent = da.hint;
 
   var actM = Math.max(1, 12 - smEff());
   if ($('metric-avg-bill')) $('metric-avg-bill').textContent = rp(Math.round(c.total / actM)) + ' / bln';
