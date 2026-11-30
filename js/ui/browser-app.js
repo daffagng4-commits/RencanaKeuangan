@@ -1340,7 +1340,7 @@ function brBuildCashflowPoints(range) {
   var allYears = (typeof ALL !== 'undefined' && ALL.data) ? Object.keys(ALL.data) : [String(y)];
   allYears.forEach(function (yk) {
     var Y = ALL.data[yk], yy = +yk;
-    if (!Y || !Y.items) return;
+    if (!Y || !Y.items || yy < y) return;
     Y.items.filter(Boolean).forEach(function (it) {
       occ(it, yy).forEach(function (t) {
         var d = isoD(t), k = it.id + '|' + d;

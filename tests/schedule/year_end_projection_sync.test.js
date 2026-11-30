@@ -86,6 +86,61 @@ const { boot } = require('./ui.js');
   assert.strictEqual($('m-metric-jatah').textContent.trim(), '100rb/hr', 'APK jatah harian = 100rb/hr');
   assert(/emerald/.test($('m-metric-jatah').style.color), 'APK #m-metric-jatah hijau saat positif');
 
+  // === Kasus 3: Tahun depan (2027) saat today masih 2026-12-01, 2026 & 2028 punya tagihan belum lunas ===
+  // Tagihan belum lunas tahun 2026 (Rp 4.235.000) maupun tahun 2028 (Rp 1.500.000) TIDAK boleh membebani proyeksi atau memicu defisit di 2027.
+  w.__today = '2026-12-01';
+  w.switchYear(2026);
+  w.S.startMonth = 11;
+  w.S.saldo = 7355725;
+  w.S.items = [
+    { id: 'y26', name: 'Tagihan Des 2026', price: 4235000, n: 1, unit: 'sekali', start: '2026-12-15', cat: 'Tagihan rutin', ch: [] },
+  ];
+  w.S.paid = {};
+  w.S.skip = {};
+
+  w.switchYear(2028);
+  w.S.startMonth = 0;
+  w.S.saldo = 10000000;
+  w.S.items = [
+    { id: 'y28', name: 'Tagihan Jan 2028', price: 1500000, n: 1, unit: 'sekali', start: '2028-01-10', cat: 'Tagihan rutin', ch: [] },
+  ];
+  w.S.paid = {};
+  w.S.skip = {};
+
+  w.switchYear(2027);
+  w.S.startMonth = 0;
+  w.S.saldo = 25000000;
+  w.S.adj = [];
+  w.S.items = [
+    { id: 'y27a', name: 'Tagihan Rutin 2027', price: 4500000, n: 1, unit: 'bulan', start: '2027-01-10', cat: 'Tagihan rutin', ch: [] },
+    { id: 'y27b', name: 'Tagihan Tambahan 2027', price: 187000, n: 1, unit: 'sekali', start: '2027-09-12', cat: 'Tagihan rutin', ch: [] },
+  ]; // total = 4.5jt * 12 + 187rb = 54.187.000
+  w.S.paid = {};
+  w.S.skip = {};
+  const P3 = w.kasLinked();
+  P3.tx = Array.from({ length: 12 }, (_, idx) => ({
+    id: 'g27_' + idx,
+    d: '2027-' + String(idx + 1).padStart(2, '0') + '-01',
+    t: '+',
+    amt: 2500000,
+    cat: 'Gaji',
+    note: 'Gaji 2027',
+  })); // 12 * 2.5jt = 30.000.000 -> 25jt + 30jt - 54.187.000 = +813.000
+  w.renderAll();
+
+  const pts27 = w.brBuildCashflowPoints('y');
+  assert.strictEqual(pts27[pts27.length - 1].val, 813000, 'Proyeksi 31 Des 2027 harus +813.000 (bebas tagihan 2026 & 2028)');
+  assert.strictEqual(w.kasFirstNegative(P3), null, '2027 tidak boleh dianggap defisit karena tagihan 2026 atau 2028');
+
+  w.setShellMode('browser');
+  assert.strictEqual($('metric-end-bal').textContent.trim(), 'Rp 813.000', 'Desktop #metric-end-bal 2027 harus Rp 813.000');
+  assert.strictEqual($('metric-end-hint').textContent.trim(), 'Aman hingga akhir tahun', 'Desktop #metric-end-hint 2027 harus Aman hingga akhir tahun');
+
+  w.setShellMode('mobile-app');
+  w.switchMobileTab('rincian');
+  assert.strictEqual($('m-metric-end').textContent.trim(), 'Rp 813.000', 'APK #m-metric-end 2027 harus Rp 813.000');
+  assert.strictEqual($('m-metric-end-sub').textContent.trim(), 'Akhir Des 2027', 'APK #m-metric-end-sub 2027 harus Akhir Des 2027');
+
   assert.strictEqual(errs.length, 0, 'Tidak boleh ada runtime error: ' + errs.join('; '));
   w.close();
   console.log('OK year_end_projection_sync: grafik 31 Des, kotak kecil, label (inc jadwal tagihan), dan jatah jajan harian sinkron di Desktop & APK.');

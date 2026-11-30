@@ -69,9 +69,10 @@ function kasFlow(P) {
   });
   var allYears = (typeof ALL !== 'undefined' && ALL.data) ? Object.keys(ALL.data) : [];
   if (!allYears.length && typeof S !== 'undefined' && S.year) allYears = [String(S.year)];
+  var curY = typeof S !== 'undefined' && S.year ? +S.year : 0;
   allYears.forEach(function (yk) {
     var Y = ALL.data[yk], y = +yk;
-    if (!Y || !Y.items) return;
+    if (!Y || !Y.items || (curY && y !== curY)) return;
     Y.items.forEach(function (it) {
       occ(it, y).forEach(function (t) {
         var d = isoD(t),
