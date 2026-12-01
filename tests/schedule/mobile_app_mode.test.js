@@ -155,12 +155,13 @@ const { boot } = require('./ui.js');
   assert(txAdded, 'transaksi Belanja Harian masuk ke w.kasLinked().tx');
   assert.strictEqual(txAdded.amt, 250000, 'nominal transaksi tersimpan sebagai angka murni 250000');
   assert.strictEqual(w.kasBal(w.kasLinked()).bal, balBefore - 250000, 'saldo kas berkurang sesuai transaksi');
-  // Uji Utang & Piutang Mode APK: tombol Lunas & Cicil auto-direct ke + Masuk & update sisa nominal
+  // Uji Utang & Piutang Mode APK: tombol Lunas & Cicil auto-direct ke sub-tab Utang & update sisa nominal
   w.kasLinked().tx.push({ id: 'm_p1', d: '2026-11-12', t: '-', amt: 300000, cat: 'Lainnya', note: 'Budi', debt: true, debtKind: 'piutang', debtName: 'Budi' });
   w.renderMobKas();
   assert.strictEqual($('m-debt-list').querySelector('[data-mdebt-pay="Budi"]').textContent.trim(), 'Lunas', 'tombol Lunas di Mode APK berlabel Lunas');
   click($('m-debt-list').querySelector('[data-mdebt-cicil="Budi"]'));
-  assert.strictEqual(w.MOB_STATE.kasType, '+', 'Cicil piutang Mode APK mengarahkan form ke + Masuk');
+  assert.strictEqual(w.MOB_STATE.kasType, 'debt', 'Cicil piutang Mode APK mengarahkan form ke sub-tab Utang');
+  assert.strictEqual($('m-kas-debt'), null, 'checkbox Utang/Piutang di Mode APK sudah dipindahkan ke sub-tab');
   assert.strictEqual($('m-kas-debt-kind').value, 'bayar-piutang', 'dropdown jenis utang Mode APK otomatis bayar-piutang');
   $('m-kas-amt').value = '100000';
   fire($('m-kas-amt'), 'input');
@@ -371,6 +372,7 @@ const { boot } = require('./ui.js');
 
   // 9. Fase 2: Kategori check icon + Checkbox .rk-check + Drag-to-dismiss sheet backdrop click
   w.switchMobileTab('kas');
+  click(mobShell.querySelector('[data-mktype="-"]'));
   const mCatPick = $('m-kas-cat-pills').querySelector('[data-mkcatpick="Investasi"]');
   assert(mCatPick && mCatPick.querySelector('.cat-check-ico'), 'pil kategori APK memiliki .cat-check-ico');
   click(mCatPick);

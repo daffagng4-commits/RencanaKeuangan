@@ -23,6 +23,7 @@ var MOB_STATE = {
   kasSub: 'all',
   kasType: '-',
   kasCat: 'Makanan',
+  kasDebtKind: 'utang',
   kasFilterCat: 'all',
   kasFilterDir: 'all',
   kasSearch: '',
@@ -1063,17 +1064,19 @@ function mobShellTemplate() {
     '<div class="pill-slider" id="m-kas-subnav"><button type="button" class="p-chip active" data-ksub="all">Semua</button><button type="button" class="p-chip" data-ksub="form">+ Catat</button><button type="button" class="p-chip" data-ksub="hist">Riwayat</button><button type="button" class="p-chip" data-ksub="debt">Utang</button></div>' +
     '<div class="card" id="m-kas-card-form"><div class="card-hd"><h2 class="card-title">Catat Transaksi</h2></div>' +
     '<form id="m-kas-form" class="stack" style="gap:10px" novalidate>' +
-    '<div class="seg" style="width:100%"><button type="button" class="seg-btn active" data-mktype="-" style="flex:1">&minus; Keluar</button><button type="button" class="seg-btn" data-mktype="+" style="flex:1">+ Masuk</button></div>' +
+    '<div class="seg" style="width:100%"><button type="button" class="seg-btn active" data-mktype="-" style="flex:1">&minus; Keluar</button><button type="button" class="seg-btn" data-mktype="+" style="flex:1">+ Masuk</button><button type="button" class="seg-btn" data-mktype="debt" style="flex:1">Utang</button></div>' +
+    '<div class="stack" id="m-kas-debt-top" style="gap:10px;display:none">' +
+    '<div class="field"><label class="field-label" for="m-kas-debt-kind">Jenis</label><select class="input" id="m-kas-debt-kind"></select></div>' +
+    '<div class="field" id="m-kas-debt-active-wrap" style="display:none"><span class="field-label">Pilih Utang &amp; Piutang Aktif</span><div class="stack" style="gap:6px" id="m-kas-debt-active-list"></div></div>' +
+    '<div class="field" id="m-kas-debt-name-wrap" style="display:none"><label class="field-label" for="m-kas-debt-name">Nama Orang / Utang</label><input class="input" id="m-kas-debt-name" maxlength="40" placeholder="mis. Budi atau Hutang Mamah" /></div>' +
+    '</div>' +
     '<div class="bento-2"><div class="field"><label class="field-label" for="m-kas-amt">Nominal (Rp)</label><input class="input mono" id="m-kas-amt" type="text" inputmode="numeric" data-num-fmt="rp" data-slider-sync="m-kas-slider" placeholder="50.000" required /></div>' +
     '<div class="field"><span class="field-label">Tanggal</span>' + mobDateFieldHtml('m-kas-date', '', true) + '</div></div>' +
     '<div class="slider-wrap"><div class="slider-hd"><span style="font-weight:700">Atur Cepat Nominal</span><span class="slider-val-pill pv" id="m-kas-amt-readout">Rp 0</span></div>' +
     '<input type="range" class="modern-slider" id="m-kas-slider" min="0" max="5000000" step="25000" value="0" data-num-target="m-kas-amt" data-haptic="slider" /></div>' +
     '<div class="pill-slider"><button type="button" class="p-chip m-qamt" data-amt="25000">+25rb</button><button type="button" class="p-chip m-qamt" data-amt="50000">+50rb</button><button type="button" class="p-chip m-qamt" data-amt="100000">+100rb</button><button type="button" class="p-chip m-qamt" data-amt="500000">+500rb</button><button type="button" class="p-chip m-qamt" data-amt="1000000">+1jt</button></div>' +
-    '<div class="field"><span class="field-label">Kategori</span><div class="bento-2" id="m-kas-cat-pills"></div></div>' +
-    '<div class="field"><label class="field-label" for="m-kas-note">Catatan</label><input class="input" id="m-kas-note" maxlength="80" placeholder="Contoh: Makan siang" required /></div>' +
-    '<label style="display:flex;align-items:center;gap:8px;font-size:0.78rem;color:var(--text-secondary)"><input type="checkbox" id="m-kas-debt" /> Utang / Piutang</label>' +
-    '<div class="bento-2" id="m-kas-debt-box" style="display:none"><div class="field"><label class="field-label" for="m-kas-debt-name">Nama Orang / Utang</label><input class="input" id="m-kas-debt-name" maxlength="40" placeholder="mis. Budi" /></div>' +
-    '<div class="field"><label class="field-label" for="m-kas-debt-kind">Jenis</label><select class="input" id="m-kas-debt-kind"><option value="piutang">Piutang</option><option value="utang">Utang</option></select></div></div>' +
+    '<div class="field" id="m-kas-cat-field"><span class="field-label">Kategori</span><div class="bento-2" id="m-kas-cat-pills"></div></div>' +
+    '<div class="field" id="m-kas-note-wrap"><label class="field-label" for="m-kas-note">Catatan</label><input class="input" id="m-kas-note" maxlength="80" placeholder="Contoh: Makan siang" required /></div>' +
     '<button type="submit" class="btn btn-primary" style="width:100%">Simpan Transaksi</button></form></div>' +
     '<div class="card" id="m-kas-card-debt"><div class="card-hd"><h2 class="card-title">Utang &amp; Piutang</h2><button type="button" class="btn btn-primary btn-sm" id="m-btn-debt-new">+ Tambah</button></div><div class="stack" style="gap:8px" id="m-debt-list"></div></div>' +
     '<div class="card" id="m-kas-card-hist"><div class="card-hd"><h2 class="card-title">Riwayat Transaksi</h2><button type="button" class="btn btn-secondary btn-sm" id="m-kas-flt-reset">Reset</button></div>' +
@@ -2314,7 +2317,13 @@ function renderMobKas() {
   if ($('m-kas-date') && !$('m-kas-date').value) mobSetDateVal('m-kas-date', todayISO());
 
   var cats = allCategories();
-  var pillCats = mobKasPillCats(MOB_STATE.kasType);
+  var isDebtModeM = MOB_STATE.kasType === 'debt';
+  if ($('m-kas-cat-field')) $('m-kas-cat-field').style.display = isDebtModeM ? 'none' : '';
+  if ($('m-kas-note-wrap')) $('m-kas-note-wrap').style.display = isDebtModeM ? 'none' : '';
+  if ($('m-kas-debt-top')) $('m-kas-debt-top').style.display = isDebtModeM ? 'flex' : 'none';
+  if ($('m-kas-debt-name-wrap')) $('m-kas-debt-name-wrap').style.display = isDebtModeM ? '' : 'none';
+
+  var pillCats = mobKasPillCats(isDebtModeM ? '-' : MOB_STATE.kasType);
   if (pillCats.length && pillCats.indexOf(MOB_STATE.kasCat) < 0) MOB_STATE.kasCat = pillCats[0];
   if ($('m-kas-cat-pills')) {
     var justK = MOB_STATE._justCatId === 'm-kas-cat-pills' ? MOB_STATE._justCatVal : null;
@@ -2336,18 +2345,44 @@ function renderMobKas() {
     mobSyncCatSelect();
   }
 
-  var mDebtSel = $('m-kas-debt-kind');
-  if (mDebtSel && typeof debtKinds === 'function') {
-    var prevDK = mDebtSel.value;
-    var kOpts = debtKinds(MOB_STATE.kasType);
-    mDebtSel.innerHTML = kOpts.map(function (kv) { return '<option value="' + esc(kv[0]) + '">' + esc(kv[1]) + '</option>'; }).join('');
-    if (kOpts.some(function (kv) { return kv[0] === prevDK; })) mDebtSel.value = prevDK;
+  var dMap = typeof debtStatusMap === 'function' ? debtStatusMap(P) : {},
+    D = Object.keys(dMap).map(function (k) { return dMap[k]; }).filter(function (x) { return x.sisaU > 0 || x.sisaP > 0; }),
+    mDebtSel = $('m-kas-debt-kind'),
+    curMobDK = MOB_STATE.kasDebtKind || 'utang',
+    kOptsM = typeof BR_DEBT_KIND_OPTS !== 'undefined' ? BR_DEBT_KIND_OPTS : [
+      ['utang', 'Saya berhutang ke orang lain'],
+      ['piutang', 'Orang lain berhutang ke saya'],
+      ['bayar-utang', 'Saya membayar hutang ke orang lain'],
+      ['bayar-piutang', 'Orang lain membayar hutang ke saya'],
+    ],
+    mDebtMeta = typeof brDebtKindMeta === 'function' ? brDebtKindMeta(curMobDK) : { isPay: curMobDK === 'bayar-utang' || curMobDK === 'bayar-piutang', listType: curMobDK.indexOf('piutang') >= 0 ? 'piutang' : 'utang' };
+  if (mDebtSel) {
+    var mOptsH = kOptsM.map(function (kv) { return '<option value="' + esc(kv[0]) + '">' + esc(kv[1]) + '</option>'; }).join('');
+    if (mDebtSel.innerHTML !== mOptsH) mDebtSel.innerHTML = mOptsH;
+    mDebtSel.value = curMobDK;
+  }
+  if ($('m-kas-debt-active-wrap')) {
+    var showActM = isDebtModeM && mDebtMeta.isPay;
+    $('m-kas-debt-active-wrap').style.display = showActM ? '' : 'none';
+    var actListM = $('m-kas-debt-active-list');
+    if (showActM && actListM) {
+      var pickRowsM = D.filter(function (x) { return mDebtMeta.listType === 'utang' ? x.sisaU > 0 : x.sisaP > 0; });
+      var curPickM = ($('m-kas-debt-name') && $('m-kas-debt-name').value || '').trim().toLowerCase();
+      var logoKM = mDebtMeta.listType === 'utang' ? 'Utang' : 'Piutang';
+      actListM.innerHTML = pickRowsM.length
+        ? pickRowsM.map(function (x) {
+            var sisa = mDebtMeta.listType === 'utang' ? x.sisaU : x.sisaP;
+            var isSel = curPickM && curPickM === x.name.trim().toLowerCase();
+            return '<button type="button" class="list-row' + (isSel ? ' active' : '') + '" style="padding:7px 9px;width:100%" data-mdebt-pick="' + esc(x.name) + '" data-mdebt-amt="' + sisa + '">' +
+              '<span style="display:flex;align-items:center;gap:8px;min-width:0">' + mobCatLogo(logoKM, 22) + '<span style="font-size:0.78rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(x.name) + '</span></span>' +
+              '<strong class="mono pv" style="font-size:0.76rem;flex-shrink:0">Sisa ' + mobFmtShort(sisa) + '</strong></button>';
+          }).join('')
+        : '<div style="font-size:0.75rem;color:var(--text-muted);padding:7px 9px;border:1px dashed var(--border-subtle);border-radius:10px">Belum ada daftar ' + esc(mDebtMeta.listType) + ' aktif. Isi nama orang di bawah.</div>';
+    }
   }
 
   var debtEl = $('m-debt-list');
-  var dMap = typeof debtStatusMap === 'function' ? debtStatusMap(P) : {};
   if (debtEl) {
-    var D = Object.keys(dMap).map(function (k) { return dMap[k]; }).filter(function (x) { return x.sisaU > 0 || x.sisaP > 0; });
     debtEl.innerHTML = D.length
       ? D.map(function (x) {
           var out = '';
@@ -5890,8 +5925,10 @@ function bindMobileShellEvents(root) {
     var mkt = e.target.closest('[data-mktype]');
     if (mkt) {
       MOB_STATE.kasType = mkt.getAttribute('data-mktype');
-      var nextPillCats = mobKasPillCats(MOB_STATE.kasType);
-      if (nextPillCats.length && nextPillCats.indexOf(MOB_STATE.kasCat) < 0) MOB_STATE.kasCat = nextPillCats[0];
+      if (MOB_STATE.kasType !== 'debt') {
+        var nextPillCats = mobKasPillCats(MOB_STATE.kasType);
+        if (nextPillCats.length && nextPillCats.indexOf(MOB_STATE.kasCat) < 0) MOB_STATE.kasCat = nextPillCats[0];
+      }
       root.querySelectorAll('[data-mktype]').forEach(function (x) { x.classList.toggle('active', x === mkt); });
       if (typeof rkSyncSegPills === 'function' && mkt.closest('.seg')) rkSyncSegPills(mkt.closest('.seg'), true);
       renderMobKas();
@@ -5915,6 +5952,17 @@ function bindMobileShellEvents(root) {
     }
     var mdtx = e.target.closest('[data-mdeltx]');
     if (mdtx) { kasDelTx(mdtx.getAttribute('data-mdeltx')); return; }
+    var mDebtPick = e.target.closest('[data-mdebt-pick]');
+    if (mDebtPick) {
+      var pickNmM = mDebtPick.getAttribute('data-mdebt-pick') || '', pickAmtM = +mDebtPick.getAttribute('data-mdebt-amt') || 0;
+      if ($('m-kas-debt-name')) $('m-kas-debt-name').value = pickNmM;
+      renderMobKas();
+      if ($('m-kas-amt')) {
+        $('m-kas-amt').placeholder = pickAmtM > 0 ? ('Sisa ' + rp(pickAmtM)) : '50.000';
+        $('m-kas-amt').focus();
+      }
+      return;
+    }
     var mDebtNew = e.target.closest('#m-btn-debt-new'),
       mda = e.target.closest('[data-mdebt-add]'),
       mdc = e.target.closest('[data-mdebt-cicil]');
@@ -5922,22 +5970,15 @@ function bindMobileShellEvents(root) {
       var kindM = mDebtNew ? 'utang' : (mda ? mda.getAttribute('data-mkind') : mdc.getAttribute('data-mkind'));
       var nmM = mDebtNew ? '' : (mda ? mda.getAttribute('data-mdebt-add') : mdc.getAttribute('data-mdebt-cicil'));
       var amtM = mdc ? (+mdc.getAttribute('data-mamt') || 0) : 0;
-      var kTypeM = mDebtNew ? '+' : (mda ? (kindM === 'utang' ? '+' : '-') : (kindM === 'utang' ? '-' : '+'));
       var dkValM = (mDebtNew || mda) ? kindM : (kindM === 'utang' ? 'bayar-utang' : 'bayar-piutang');
-      MOB_STATE.kasType = kTypeM;
-      MOB_STATE.kasCat = 'Lainnya';
-      root.querySelectorAll('[data-mktype]').forEach(function (x) { x.classList.toggle('active', x.getAttribute('data-mktype') === MOB_STATE.kasType); });
+      MOB_STATE.kasType = 'debt';
+      MOB_STATE.kasDebtKind = dkValM;
+      root.querySelectorAll('[data-mktype]').forEach(function (x) { x.classList.toggle('active', x.getAttribute('data-mktype') === 'debt'); });
       var mktAct = root.querySelector('[data-mktype].active');
       if (typeof rkSyncSegPills === 'function' && mktAct && mktAct.closest('.seg')) rkSyncSegPills(mktAct.closest('.seg'), true);
       if ($('m-kas-card-form')) $('m-kas-card-form').classList.remove('sec-hidden');
-      if ($('m-kas-debt')) $('m-kas-debt').checked = true;
-      if ($('m-kas-debt-box')) $('m-kas-debt-box').style.display = 'grid';
-      renderMobKas();
-      if ($('m-kas-debt-kind')) $('m-kas-debt-kind').value = dkValM;
       if ($('m-kas-debt-name')) $('m-kas-debt-name').value = nmM;
-      if ($('m-kas-note')) {
-        $('m-kas-note').value = mDebtNew ? '' : ((mda ? (kindM === 'utang' ? 'Tambah utang ' : 'Tambah piutang ') : (kindM === 'utang' ? 'Cicil utang ' : 'Cicil piutang ')) + nmM);
-      }
+      renderMobKas();
       var mFocusTarget = mDebtNew && $('m-kas-debt-name') ? $('m-kas-debt-name') : $('m-kas-amt');
       if ($('m-kas-amt')) {
         $('m-kas-amt').value = '';
@@ -6703,8 +6744,9 @@ function bindMobileShellEvents(root) {
   root.addEventListener('change', function (e) {
     var t = e.target;
     if (!t) return;
-    if (t.id === 'm-kas-debt' && $('m-kas-debt-box')) {
-      $('m-kas-debt-box').style.display = t.checked ? 'grid' : 'none';
+    if (t.id === 'm-kas-debt-kind') {
+      MOB_STATE.kasDebtKind = t.value || 'utang';
+      renderMobKas();
     } else if (t.id === 'm-kas-flt-cat') {
       renderMobKas();
     } else if (t.id === 'm-kp-multi-cur' && typeof tripHandleFxsToggleChange === 'function') {
@@ -6815,24 +6857,34 @@ function bindMobileShellEvents(root) {
       var P = kasLinked(),
         amt = getRpVal('m-kas-amt'),
         d = $('m-kas-date') && $('m-kas-date').value || todayISO(),
-        note = $('m-kas-note') && $('m-kas-note').value.trim().slice(0, 80) || '';
+        note = $('m-kas-note') && $('m-kas-note').value.trim().slice(0, 80) || '',
+        isDebtM = MOB_STATE.kasType === 'debt';
       if (!(amt > 0)) {
         if (typeof rkShakeInvalid === 'function') rkShakeInvalid($('m-kas-amt'));
         showMobToast('Isi nominal yang valid');
         return;
       }
-      var o = { id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), d: d, t: MOB_STATE.kasType, amt: amt, cat: MOB_STATE.kasCat, note: note };
-      if ($('m-kas-debt') && $('m-kas-debt').checked && $('m-kas-debt-name') && $('m-kas-debt-name').value.trim()) {
-        o.debt = true;
-        o.debtName = $('m-kas-debt-name').value.trim().slice(0, 40);
-        o.debtKind = $('m-kas-debt-kind') ? $('m-kas-debt-kind').value : (MOB_STATE.kasType === '-' ? 'piutang' : 'utang');
+      var o;
+      if (isDebtM) {
+        var dkindM = $('m-kas-debt-kind') ? $('m-kas-debt-kind').value : (MOB_STATE.kasDebtKind || 'utang');
+        var dNameM = ($('m-kas-debt-name') && $('m-kas-debt-name').value || '').trim().slice(0, 40);
+        if (!dNameM) {
+          if (typeof rkShakeInvalid === 'function') rkShakeInvalid($('m-kas-debt-name'));
+          showMobToast('Isi nama orang / utang');
+          return;
+        }
+        var dMetaM = typeof brDebtKindMeta === 'function' ? brDebtKindMeta(dkindM) : { dir: (dkindM === 'utang' || dkindM === 'bayar-piutang') ? '+' : '-', cat: 'Utang', verb: dkindM };
+        o = { id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), d: d, t: dMetaM.dir, amt: amt, cat: dMetaM.cat, note: dNameM + ' · ' + dMetaM.verb, debt: true, debtName: dNameM, debtKind: dkindM };
+      } else {
+        o = { id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), d: d, t: MOB_STATE.kasType, amt: amt, cat: MOB_STATE.kasCat, note: note };
       }
       P.tx.push(o);
-      if (o.t === '-' && typeof autoMatchTx === 'function') autoMatchTx(o);
+      if (o.t === '-' && !o.debt && typeof autoMatchTx === 'function') autoMatchTx(o);
       f.reset();
+      if ($('m-kas-debt-name')) $('m-kas-debt-name').value = '';
       mobSetDateVal('m-kas-date', todayISO());
+      if ($('m-kas-amt')) $('m-kas-amt').placeholder = '50.000';
       if ($('m-kas-amt-readout')) $('m-kas-amt-readout').textContent = 'Rp 0';
-      if ($('m-kas-debt-box')) $('m-kas-debt-box').style.display = 'none';
       save();
       syncUI();
       showMobToast('Transaksi disimpan');

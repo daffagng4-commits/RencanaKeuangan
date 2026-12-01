@@ -26,8 +26,8 @@ function fire(el, type) {
   w.S.skip = {};
   const P = w.kasLinked();
   P.tx = [
-    { id: 'd_u1', d: '2026-12-01', t: '+', amt: 500000, cat: 'Lainnya', note: 'Pinjam Budi', debt: 1, debtKind: 'utang', debtName: 'Budi' },
-    { id: 'd_p1', d: '2026-12-01', t: '-', amt: 600000, cat: 'Lainnya', note: 'Hutang Mamah', debt: 1, debtKind: 'piutang', debtName: 'Mamah' },
+    { id: 'd_u1', d: '2026-12-01', t: '+', amt: 500000, cat: 'Utang', note: 'Saya berhutang ke Budi', debt: 1, debtKind: 'utang', debtName: 'Budi' },
+    { id: 'd_p1', d: '2026-12-01', t: '-', amt: 600000, cat: 'Piutang', note: 'Mamah berhutang ke saya', debt: 1, debtKind: 'piutang', debtName: 'Mamah' },
   ];
   w.sbUser = null;
   w.renderAll();
@@ -42,73 +42,120 @@ function fire(el, type) {
     assert.notStrictEqual(bm.svg, w.BR_CAT_META['Tagihan rutin'].svg, `Logo "${key}" tidak boleh memakai logo Tagihan rutin`);
   }
 
-  // 2. Desktop: semua card yg menampilkan utang/piutang (#debt-list, #kas-history-list, #recent-tx-groups) pakai logo Utang/Piutang
+  // 2. Desktop: logo seragam di semua card & tidak ada checkbox #kas-is-debt di Pengeluaran/Pemasukan
   w.setShellMode('browser');
+  assert.strictEqual($('kas-is-debt'), null, 'Checkbox #kas-is-debt harus dihapus dari Pengeluaran/Pemasukan Desktop');
+
+  const debtTabDesk = doc.querySelector('#browser-shell [data-kas-type="debt"]');
+  assert(debtTabDesk, 'Sub-tab ke-3 Utang / Piutang harus ada di Desktop');
+
   const debtTitlesDesk = Array.from(doc.querySelectorAll('#debt-list .cat-logo')).map((el) => el.getAttribute('title'));
-  assert(debtTitlesDesk.includes('Utang') && debtTitlesDesk.includes('Piutang'), '#debt-list harus memakai logo Utang dan Piutang: ' + debtTitlesDesk.join(', '));
+  assert(debtTitlesDesk.includes('Utang') && debtTitlesDesk.includes('Piutang'), '#debt-list harus memakai logo Utang dan Piutang');
   assert(!debtTitlesDesk.includes('Gaji'), '#debt-list tidak boleh lagi memakai logo Gaji');
 
   const histTitlesDesk = Array.from(doc.querySelectorAll('#kas-history-list .cat-logo')).map((el) => el.getAttribute('title'));
-  assert(histTitlesDesk.includes('Utang') && histTitlesDesk.includes('Piutang'), '#kas-history-list harus memakai logo Utang/Piutang untuk transaksi utang: ' + histTitlesDesk.join(', '));
+  assert(histTitlesDesk.includes('Utang') && histTitlesDesk.includes('Piutang'), '#kas-history-list harus memakai logo Utang/Piutang');
 
   const recentTitlesDesk = Array.from(doc.querySelectorAll('#recent-tx-groups .cat-logo')).map((el) => el.getAttribute('title'));
-  assert(recentTitlesDesk.includes('Utang') && recentTitlesDesk.includes('Piutang'), '#recent-tx-groups harus memakai logo Utang/Piutang untuk transaksi utang: ' + recentTitlesDesk.join(', '));
+  assert(recentTitlesDesk.includes('Utang') && recentTitlesDesk.includes('Piutang'), '#recent-tx-groups harus memakai logo Utang/Piutang');
 
-  // 3. Desktop: tombol Tambah di header (#btn-debt-new) & per baris ([data-debt-add]) berfungsi
-  const btnDebtNewDesk = $('btn-debt-new');
-  assert(btnDebtNewDesk && /Tambah/.test(btnDebtNewDesk.textContent), 'Header kartu Utang & Piutang Aktif Desktop harus punya tombol Tambah');
-  click(btnDebtNewDesk);
-  assert.strictEqual($('kas-is-debt').checked, true, 'Klik + Tambah header Desktop mencentang Utang/Piutang');
-  assert.strictEqual($('kas-debt-kind').value, 'utang', 'Klik + Tambah header Desktop memilih jenis utang');
-  assert.strictEqual(w.BR_STATE.kasType, '+', 'Klik + Tambah header Desktop mengarahkan tipe kas ke + Pemasukan');
+  // 3. Desktop: masuk sub-tab Utang / Piutang -> 4 label mudah dipahami, kategori & keterangan tersembunyi, nama orang tetap ada
+  click(debtTabDesk);
+  assert.strictEqual(w.BR_STATE.kasType, 'debt', 'BR_STATE.kasType harus "debt"');
+  assert.strictEqual($('kas-cat-field').hidden, true, 'Logo kategori disembunyikan di mode Utang / Piutang Desktop');
+  assert.strictEqual($('kas-note-wrap').hidden, true, 'Kolom Keterangan disembunyikan di mode Utang / Piutang Desktop');
+  assert.strictEqual($('kas-debt-top').hidden, false, 'Panel Jenis Utang/Piutang tampil di Desktop');
+  assert.strictEqual($('kas-debt-person-wrap').hidden, false, 'Kolom Nama Orang tetap tersedia di mode Utang / Piutang Desktop');
+
+  const deskKindLabels = Array.from($('kas-debt-kind').options).map((o) => o.textContent.trim());
+  assert.deepStrictEqual(deskKindLabels, [
+    'Saya berhutang ke orang lain',
+    'Orang lain berhutang ke saya',
+    'Saya membayar hutang ke orang lain',
+    'Orang lain membayar hutang ke saya',
+  ], '4 opsi Jenis di Desktop harus memakai kalimat jelas');
+
+  // Pada mode bayar-utang ("Saya membayar hutang ke orang lain"), list Utang Aktif (Budi) tampil & bisa diklik
+  assert.strictEqual($('kas-debt-active-wrap').hidden, true, 'List aktif tersembunyi pada mode utang baru');
+  $('kas-debt-kind').value = 'bayar-utang';
+  fire($('kas-debt-kind'), 'change');
+  assert.strictEqual($('kas-debt-active-wrap').hidden, false, 'List Utang & Piutang Aktif tampil saat memilih Saya membayar hutang ke orang lain');
+  const pickBudiDesk = doc.querySelector('#kas-debt-active-list [data-kdebt-pick="Budi"]');
+  assert(pickBudiDesk, 'Pill Budi tampil di list Utang & Piutang Aktif');
+  click(pickBudiDesk);
+  assert.strictEqual($('kas-debt-person').value, 'Budi', 'Klik pill di list mengisi Nama Orang');
+
+  // Mode bayar-piutang ("Orang lain membayar hutang ke saya") menampilkan Mamah
+  $('kas-debt-kind').value = 'bayar-piutang';
+  fire($('kas-debt-kind'), 'change');
+  assert(doc.querySelector('#kas-debt-active-list [data-kdebt-pick="Mamah"]'), 'Pill Mamah tampil saat memilih Orang lain membayar hutang ke saya');
+
+  // Klik tombol + Tambah header & tombol Tambah per baris
+  click($('btn-debt-new'));
+  assert.strictEqual(w.BR_STATE.kasType, 'debt', 'Klik + Tambah header membuka sub-tab Utang / Piutang');
+  assert.strictEqual($('kas-debt-kind').value, 'utang', 'Klik + Tambah memilih "Saya berhutang ke orang lain"');
 
   const addMamahDesk = doc.querySelector('#debt-list [data-debt-add="Mamah"][data-dk="piutang"]');
-  assert(addMamahDesk && addMamahDesk.textContent.trim() === 'Tambah', 'Baris Mamah Desktop harus punya tombol Tambah');
   click(addMamahDesk);
-  assert.strictEqual(w.BR_STATE.kasType, '-', 'Tambah piutang Mamah Desktop mengarahkan form ke - Pengeluaran');
-  assert.strictEqual($('kas-is-debt').checked, true, 'Tambah piutang Mamah mencentang Utang/Piutang');
-  assert.strictEqual($('kas-debt-kind').value, 'piutang', 'Jenis otomatis piutang');
+  assert.strictEqual(w.BR_STATE.kasType, 'debt', 'Tambah piutang Mamah membuka sub-tab Utang / Piutang');
+  assert.strictEqual($('kas-debt-kind').value, 'piutang', 'Jenis otomatis "Orang lain berhutang ke saya"');
   assert.strictEqual($('kas-debt-person').value, 'Mamah', 'Nama otomatis Mamah');
   $('kas-amount').value = '200000';
   fire($('kas-amount'), 'input');
   $('kas-form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
-  assert($('debt-list').textContent.includes('800.000'), 'Sisa piutang Mamah di Desktop bertambah dari 600.000 menjadi 800.000');
+  assert($('debt-list').textContent.includes('800.000'), 'Sisa piutang Mamah Desktop bertambah dari 600.000 menjadi 800.000');
+  const addedDeskTx = P.tx[P.tx.length - 1];
+  assert.strictEqual(addedDeskTx.t, '-', 'Orang lain berhutang ke saya menghasilkan arus kas keluar (-)');
+  assert.strictEqual(addedDeskTx.cat, 'Piutang', 'Kategori tersimpan sebagai Piutang');
 
-  // 4. APK: logo Utang/Piutang di #m-debt-list, #m-kas-hist-list, #m-recent-tx + tombol Tambah header & per baris
+  // 4. APK: tidak ada checkbox #m-kas-debt, ada sub-tab ke-3 "Utang", list aktif, & tambah nominal
   w.setShellMode('mobile-app');
   w.switchMobileTab('rincian');
   const recentTitlesMob = Array.from(doc.querySelectorAll('#m-recent-tx .cat-logo')).map((el) => el.getAttribute('title'));
-  assert(recentTitlesMob.includes('Utang') && recentTitlesMob.includes('Piutang'), '#m-recent-tx APK harus memakai logo Utang/Piutang: ' + recentTitlesMob.join(', '));
+  assert(recentTitlesMob.includes('Utang') && recentTitlesMob.includes('Piutang'), '#m-recent-tx APK harus memakai logo Utang/Piutang');
 
   w.switchMobileTab('kas');
-  const debtTitlesMob = Array.from(doc.querySelectorAll('#m-debt-list .cat-logo')).map((el) => el.getAttribute('title'));
-  assert(debtTitlesMob.includes('Utang') && debtTitlesMob.includes('Piutang'), '#m-debt-list APK harus menampilkan logo Utang dan Piutang: ' + debtTitlesMob.join(', '));
+  assert.strictEqual($('m-kas-debt'), null, 'Checkbox #m-kas-debt harus dihapus di APK');
+  const debtTabMob = doc.querySelector('#mobile-app-shell [data-mktype="debt"]');
+  assert(debtTabMob, 'Sub-tab ke-3 Utang harus ada di APK');
+  click(debtTabMob);
+  assert.strictEqual(w.MOB_STATE.kasType, 'debt', 'MOB_STATE.kasType harus "debt"');
+  assert.strictEqual($('m-kas-cat-field').style.display, 'none', 'Kategori disembunyikan di sub-tab Utang APK');
+  assert.strictEqual($('m-kas-note-wrap').style.display, 'none', 'Catatan/Keterangan disembunyikan di sub-tab Utang APK');
+  assert.notStrictEqual($('m-kas-debt-top').style.display, 'none', 'Panel Jenis tampil di sub-tab Utang APK');
+  assert.notStrictEqual($('m-kas-debt-name-wrap').style.display, 'none', 'Kolom Nama Orang tetap ada di sub-tab Utang APK');
 
-  const histTitlesMob = Array.from(doc.querySelectorAll('#m-kas-hist-list .cat-logo')).map((el) => el.getAttribute('title'));
-  assert(histTitlesMob.includes('Utang') && histTitlesMob.includes('Piutang'), '#m-kas-hist-list APK harus memakai logo Utang/Piutang: ' + histTitlesMob.join(', '));
+  const mobKindLabels = Array.from($('m-kas-debt-kind').options).map((o) => o.textContent.trim());
+  assert.deepStrictEqual(mobKindLabels, deskKindLabels, 'Opsi Jenis APK harus sama dengan Desktop');
 
-  const btnDebtNewMob = $('m-btn-debt-new');
-  assert(btnDebtNewMob && /Tambah/.test(btnDebtNewMob.textContent), 'Header kartu Utang & Piutang APK harus punya tombol Tambah');
-  click(btnDebtNewMob);
-  assert.strictEqual($('m-kas-debt').checked, true, 'Klik + Tambah header APK mencentang Utang/Piutang');
-  assert.strictEqual($('m-kas-debt-kind').value, 'utang', 'Klik + Tambah header APK memilih jenis utang');
-  assert.strictEqual(w.MOB_STATE.kasType, '+', 'Klik + Tambah header APK mengarahkan form ke + Masuk');
+  $('m-kas-debt-kind').value = 'bayar-utang';
+  fire($('m-kas-debt-kind'), 'change');
+  assert.notStrictEqual($('m-kas-debt-active-wrap').style.display, 'none', 'List Utang & Piutang Aktif tampil saat bayar-utang di APK');
+  const pickBudiMob = doc.querySelector('#m-kas-debt-active-list [data-mdebt-pick="Budi"]');
+  assert(pickBudiMob, 'Pilihan Budi tampil di list aktif APK');
+  click(pickBudiMob);
+  assert.strictEqual($('m-kas-debt-name').value, 'Budi', 'Klik pilihan list aktif APK mengisi Nama Orang');
+
+  click($('m-btn-debt-new'));
+  assert.strictEqual(w.MOB_STATE.kasType, 'debt', 'Klik + Tambah header APK membuka sub-tab Utang');
+  assert.strictEqual($('m-kas-debt-kind').value, 'utang', 'Klik + Tambah header APK memilih Saya berhutang ke orang lain');
 
   const addBudiMob = doc.querySelector('#m-debt-list [data-mdebt-add="Budi"][data-mkind="utang"]');
-  assert(addBudiMob && addBudiMob.textContent.trim() === 'Tambah', 'Baris Budi APK harus punya tombol Tambah');
   click(addBudiMob);
-  assert.strictEqual(w.MOB_STATE.kasType, '+', 'Tambah utang Budi APK mengarahkan form ke + Masuk');
-  assert.strictEqual($('m-kas-debt').checked, true, 'Tambah utang Budi APK mencentang Utang/Piutang');
+  assert.strictEqual(w.MOB_STATE.kasType, 'debt', 'Tambah utang Budi APK membuka sub-tab Utang');
   assert.strictEqual($('m-kas-debt-kind').value, 'utang', 'Jenis otomatis utang');
   assert.strictEqual($('m-kas-debt-name').value, 'Budi', 'Nama otomatis Budi');
   $('m-kas-amt').value = '150000';
   fire($('m-kas-amt'), 'input');
   fire($('m-kas-form'), 'submit');
-  assert($('m-debt-list').textContent.includes('650rb') || $('m-debt-list').textContent.includes('650.000'), 'Sisa utang Budi di APK bertambah dari 500rb menjadi 650rb');
+  assert($('m-debt-list').textContent.includes('650rb') || $('m-debt-list').textContent.includes('650.000'), 'Sisa utang Budi APK bertambah dari 500rb menjadi 650rb');
+  const addedMobTx = P.tx[P.tx.length - 1];
+  assert.strictEqual(addedMobTx.t, '+', 'Saya berhutang ke orang lain menghasilkan arus kas masuk (+)');
+  assert.strictEqual(addedMobTx.cat, 'Utang', 'Kategori tersimpan sebagai Utang');
 
   assert.strictEqual(errs.length, 0, 'Tidak boleh ada runtime error: ' + errs.join('; '));
   w.close();
-  console.log('OK debt_logo_and_add: logo Utang/Piutang seragam di semua card & tombol Tambah Desktop + APK lulus.');
+  console.log('OK debt_logo_and_add: sub-tab Utang/Piutang, list aktif, logo seragam, & tombol Tambah Desktop + APK lulus.');
 })().catch((e) => {
   console.error(e);
   process.exit(1);

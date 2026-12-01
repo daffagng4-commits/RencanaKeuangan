@@ -407,6 +407,22 @@
                 <div class="seg" style="width: 100%;" role="group" aria-label="Jenis Transaksi">
                   <button type="button" class="seg-btn active" data-kas-type="out" style="flex: 1; justify-content: center;" aria-pressed="true">− Pengeluaran</button>
                   <button type="button" class="seg-btn" data-kas-type="in" style="flex: 1; justify-content: center;" aria-pressed="false">+ Pemasukan</button>
+                  <button type="button" class="seg-btn" data-kas-type="debt" style="flex: 1; justify-content: center;" aria-pressed="false">Utang / Piutang</button>
+                </div>
+
+                <div class="stack" id="kas-debt-top" style="gap: 12px;" hidden>
+                  <div class="field">
+                    <label class="field-label" for="kas-debt-kind">Jenis</label>
+                    <select class="input" id="kas-debt-kind"></select>
+                  </div>
+                  <div class="field" id="kas-debt-active-wrap" hidden>
+                    <span class="field-label">Pilih dari Utang &amp; Piutang Aktif</span>
+                    <div class="cat-pill-grid" id="kas-debt-active-list"></div>
+                  </div>
+                  <div class="field" id="kas-debt-person-wrap">
+                    <label class="field-label" for="kas-debt-person">Nama Orang / Utang</label>
+                    <input class="input" id="kas-debt-person" maxlength="40" placeholder="mis. Andi atau Hutang Mamah" />
+                  </div>
                 </div>
 
                 <div class="grid-2">
@@ -432,30 +448,14 @@
                   </div>
                 </div>
 
-                <div class="field">
+                <div class="field" id="kas-cat-field">
                   <span class="field-label">Pilih Kategori (Logo Berwarna)</span>
                   <div class="cat-pill-grid" id="kas-cat-pills"></div>
                 </div>
 
-                <div class="field">
+                <div class="field" id="kas-note-wrap">
                   <label class="field-label" for="kas-note">Keterangan</label>
                   <input class="input" id="kas-note" type="text" placeholder="Contoh: Kopi &amp; makan siang" required />
-                </div>
-
-                <label style="display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--text-secondary); cursor: pointer;">
-                  <input type="checkbox" id="kas-is-debt" />
-                  Tandai sebagai <strong>Utang / Piutang</strong> (dilacak sampai lunas)
-                </label>
-
-                <div class="grid-2" id="kas-debt-opts" hidden>
-                  <div class="field">
-                    <label class="field-label" for="kas-debt-kind">Jenis</label>
-                    <select class="input" id="kas-debt-kind"></select>
-                  </div>
-                  <div class="field">
-                    <label class="field-label" for="kas-debt-person">Nama Orang</label>
-                    <input class="input" id="kas-debt-person" maxlength="40" placeholder="mis. Andi" />
-                  </div>
                 </div>
 
                 <div style="display: flex; justify-content: flex-end;">

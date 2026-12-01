@@ -148,6 +148,7 @@ var BR_STATE = {
   txFilter: 'all',
   kasType: '-',
   kasCat: 'Makanan',
+  kasDebtKind: 'utang',
   kasDate: '',
   kasCalYear: 0,
   kasCalMonth: null,
@@ -189,6 +190,20 @@ function brGetCatMeta(cat) {
     grad: [hex, '#1E293B'],
     svg: '<circle cx="12" cy="12" r="5" fill="#FFFFFF" fill-opacity="0.92"/>',
   };
+}
+
+var BR_DEBT_KIND_OPTS = [
+  ['utang', 'Saya berhutang ke orang lain'],
+  ['piutang', 'Orang lain berhutang ke saya'],
+  ['bayar-utang', 'Saya membayar hutang ke orang lain'],
+  ['bayar-piutang', 'Orang lain membayar hutang ke saya'],
+];
+
+function brDebtKindMeta(kind) {
+  if (kind === 'piutang') return { dir: '-', cat: 'Piutang', isPay: false, listType: 'piutang', verb: 'berhutang ke saya' };
+  if (kind === 'bayar-utang') return { dir: '-', cat: 'Bayar Utang', isPay: true, listType: 'utang', verb: 'Bayar utang' };
+  if (kind === 'bayar-piutang') return { dir: '+', cat: 'Terima Piutang', isPay: true, listType: 'piutang', verb: 'Terima bayar piutang' };
+  return { dir: '+', cat: 'Utang', isPay: false, listType: 'utang', verb: 'Saya berhutang ke' };
 }
 
 function brDebtLogoKey(tx) {
@@ -2456,19 +2471,49 @@ function renderKas() {
   if ($('kas-out-val')) $('kas-out-val').textContent = '-' + rp(KB.A.o);
   if ($('kas-date-display')) $('kas-date-display').textContent = fmtD(BR_STATE.kasDate);
 
+  var isDebtMode = BR_STATE.kasType === 'debt';
+  if ($('kas-cat-field')) $('kas-cat-field').hidden = isDebtMode;
+  if ($('kas-note-wrap')) $('kas-note-wrap').hidden = isDebtMode;
+  if ($('kas-debt-top')) $('kas-debt-top').hidden = !isDebtMode;
+
   var cats = BR_STATE.kasType === '+' ? KAS_IN : KAS_OUT;
   if (cats.indexOf(BR_STATE.kasCat) < 0) BR_STATE.kasCat = cats[0];
   brRenderCatPills('kas-cat-pills', cats, BR_STATE.kasCat, 'data-kcat-opt');
 
-  var debtSel = $('kas-debt-kind');
-  if (debtSel) {
-    debtSel.innerHTML = debtKinds(BR_STATE.kasType).map(function (kv) { return '<option value="' + kv[0] + '">' + kv[1] + '</option>'; }).join('');
-    syncModernSelect(debtSel);
-  }
-
   var dMap = typeof debtStatusMap === 'function' ? debtStatusMap(P) : {},
     debts = Object.keys(dMap).map(function (k) { return dMap[k]; }).filter(function (x) { return x.sisaU > 0 || x.sisaP > 0; }),
-    debtListEl = $('debt-list');
+    debtSel = $('kas-debt-kind'),
+    curDebtKind = BR_STATE.kasDebtKind || 'utang',
+    debtMeta = brDebtKindMeta(curDebtKind);
+  if (debtSel) {
+    var optsDebtH = BR_DEBT_KIND_OPTS.map(function (kv) { return '<option value="' + esc(kv[0]) + '">' + esc(kv[1]) + '</option>'; }).join('');
+    if (debtSel.innerHTML !== optsDebtH) debtSel.innerHTML = optsDebtH;
+    debtSel.value = curDebtKind;
+    syncModernSelect(debtSel);
+  }
+  if ($('kas-debt-active-wrap')) {
+    var showActivePick = isDebtMode && debtMeta.isPay;
+    $('kas-debt-active-wrap').hidden = !showActivePick;
+    var activeListEl = $('kas-debt-active-list');
+    if (showActivePick && activeListEl) {
+      var pickRows = debts.filter(function (x) { return debtMeta.listType === 'utang' ? x.sisaU > 0 : x.sisaP > 0; });
+      var curPickName = ($('kas-debt-person') && $('kas-debt-person').value || '').trim().toLowerCase();
+      var logoK = debtMeta.listType === 'utang' ? 'Utang' : 'Piutang';
+      activeListEl.innerHTML = pickRows.length
+        ? pickRows.map(function (x) {
+            var sisa = debtMeta.listType === 'utang' ? x.sisaU : x.sisaP;
+            var isSel = curPickName && curPickName === x.name.trim().toLowerCase();
+            return '<button type="button" class="cat-pill-opt' + (isSel ? ' selected' : '') + '" data-kdebt-pick="' + esc(x.name) + '" data-kdebt-amt="' + sisa + '">' +
+              brCatLogo(logoK, 22) +
+              '<span style="min-width:0;display:flex;flex-direction:column;line-height:1.2;"><span>' + esc(x.name) + '</span><span class="mono pv" style="font-size:0.68rem;color:var(--text-muted);">Sisa ' + rp(sisa) + '</span></span>' +
+              '<svg class="cat-check-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' +
+              '</button>';
+          }).join('')
+        : '<div style="grid-column:1/-1;font-size:0.78rem;color:var(--text-muted);padding:8px 10px;border:1px dashed var(--border-subtle);border-radius:var(--radius-sm);">Belum ada daftar ' + esc(debtMeta.listType) + ' aktif. Isi nama orang di bawah.</div>';
+    }
+  }
+
+  var debtListEl = $('debt-list');
   if (debtListEl) {
     debtListEl.innerHTML = debts.length ? debts.map(function (x) {
       var rows = '';
@@ -3968,7 +4013,8 @@ function brBindEvents() {
     // 4. Kas interactions
     var kt = t.closest('[data-kas-type]');
     if (kt) {
-      BR_STATE.kasType = kt.dataset.kasType === 'in' ? '+' : '-';
+      var ktVal = kt.dataset.kasType;
+      BR_STATE.kasType = ktVal === 'in' ? '+' : (ktVal === 'debt' ? 'debt' : '-');
       sh.querySelectorAll('[data-kas-type]').forEach(function (x) { x.classList.toggle('active', x === kt); x.setAttribute('aria-pressed', String(x === kt)); });
       rkSyncSegPills(kt.closest('.seg'), true);
       renderKas(); return;
@@ -4060,6 +4106,17 @@ function brBindEvents() {
       sh.querySelectorAll('.kas-range-preset').forEach(function (x) { x.classList.toggle('badge-accent', x.dataset.preset === 'all'); x.classList.toggle('badge-neutral', x.dataset.preset !== 'all'); });
       renderKas(); return;
     }
+    var dPickBtn = t.closest('[data-kdebt-pick]');
+    if (dPickBtn) {
+      var pickNm = dPickBtn.dataset.kdebtPick || '', pickAmt = +dPickBtn.dataset.kdebtAmt || 0;
+      if ($('kas-debt-person')) $('kas-debt-person').value = pickNm;
+      renderKas();
+      if ($('kas-amount')) {
+        $('kas-amount').placeholder = pickAmt > 0 ? ('Sisa ' + rp(pickAmt)) : '50.000';
+        $('kas-amount').focus();
+      }
+      return;
+    }
     var dNewBtn = t.closest('#btn-debt-new'),
       daBtn = t.closest('[data-debt-add]'),
       dcBtn = t.closest('[data-debt-cicil]');
@@ -4067,26 +4124,19 @@ function brBindEvents() {
       var dkind = dNewBtn ? 'utang' : (daBtn ? daBtn.dataset.dk : dcBtn.dataset.dk);
       var nmD = dNewBtn ? '' : (daBtn ? daBtn.dataset.debtAdd : dcBtn.dataset.debtCicil);
       var damtD = dcBtn ? (+dcBtn.dataset.damt || 0) : 0;
-      var kType = (dkind === 'utang' || dkind === 'bayar-piutang') ? '+' : '-';
       BR_STATE.kasEditId = null;
-      BR_STATE.kasType = kType;
-      BR_STATE.kasCat = 'Lainnya';
+      BR_STATE.kasType = 'debt';
+      BR_STATE.kasDebtKind = dkind;
       BR_STATE.kasDate = todayISO();
       sh.querySelectorAll('[data-kas-type]').forEach(function (x) {
-        var on = (x.dataset.kasType === 'in') === (kType === '+');
+        var on = x.dataset.kasType === 'debt';
         x.classList.toggle('active', on);
         x.setAttribute('aria-pressed', String(on));
       });
       var kTypeSeg = sh.querySelector('[data-kas-type]') && sh.querySelector('[data-kas-type]').closest('.seg');
       if (kTypeSeg) rkSyncSegPills(kTypeSeg, true);
-      if ($('kas-is-debt')) $('kas-is-debt').checked = true;
-      if ($('kas-debt-opts')) $('kas-debt-opts').hidden = false;
-      renderKas();
-      if ($('kas-debt-kind')) { $('kas-debt-kind').value = dkind; syncModernSelect('kas-debt-kind'); }
       if ($('kas-debt-person')) $('kas-debt-person').value = nmD;
-      if ($('kas-note')) {
-        $('kas-note').value = dNewBtn ? '' : ((daBtn ? (dkind === 'utang' ? 'Tambah utang ' : 'Tambah piutang ') : (dkind === 'bayar-utang' ? 'Cicil utang ' : 'Cicil piutang ')) + nmD);
-      }
+      renderKas();
       setRpVal('kas-amount', '');
       var focusTarget = dNewBtn && $('kas-debt-person') ? $('kas-debt-person') : $('kas-amount');
       if ($('kas-amount')) {
@@ -4102,8 +4152,8 @@ function brBindEvents() {
     if (dpBtn) {
       var P0 = kasLinked(), nm = dpBtn.dataset.debtPay, dkind = dpBtn.dataset.dk, damt = +dpBtn.dataset.damt || 0;
       if (P0 && damt > 0) {
-        var dirD = dkind === 'bayar-utang' ? '-' : '+';
-        P0.tx.push({ id: kid('k'), d: todayISO(), t: dirD, amt: damt, cat: 'Lainnya', note: 'Pelunasan ' + nm, pay: '', debt: 1, debtKind: dkind, debtName: nm });
+        var dmPay = brDebtKindMeta(dkind);
+        P0.tx.push({ id: kid('k'), d: todayISO(), t: dmPay.dir, amt: damt, cat: dmPay.cat, note: 'Pelunasan ' + nm, pay: '', debt: 1, debtKind: dkind, debtName: nm });
         save(); renderAll(); toast('Utang/piutang ' + nm + ' dilunasi');
       }
       return;
@@ -4112,8 +4162,22 @@ function brBindEvents() {
     if (kEdit) {
       var P1 = kasLinked(), tx0 = P1 && P1.tx.filter(function (x) { return x.id === kEdit.dataset.kedit; })[0];
       if (tx0) {
-        BR_STATE.kasEditId = tx0.id; BR_STATE.kasType = tx0.t; BR_STATE.kasCat = tx0.cat || 'Lainnya'; BR_STATE.kasDate = tx0.d;
-        setRpVal('kas-amount', tx0.amt); if ($('kas-note')) $('kas-note').value = tx0.note || '';
+        BR_STATE.kasEditId = tx0.id;
+        BR_STATE.kasType = tx0.debt ? 'debt' : tx0.t;
+        BR_STATE.kasCat = tx0.cat || 'Lainnya';
+        BR_STATE.kasDebtKind = tx0.debtKind || 'utang';
+        BR_STATE.kasDate = tx0.d;
+        sh.querySelectorAll('[data-kas-type]').forEach(function (x) {
+          var expectedT = BR_STATE.kasType === '+' ? 'in' : (BR_STATE.kasType === 'debt' ? 'debt' : 'out');
+          var on = x.dataset.kasType === expectedT;
+          x.classList.toggle('active', on);
+          x.setAttribute('aria-pressed', String(on));
+        });
+        var kSegEd = sh.querySelector('[data-kas-type]') && sh.querySelector('[data-kas-type]').closest('.seg');
+        if (kSegEd) rkSyncSegPills(kSegEd, true);
+        setRpVal('kas-amount', tx0.amt);
+        if ($('kas-note')) $('kas-note').value = tx0.note || '';
+        if ($('kas-debt-person')) $('kas-debt-person').value = tx0.debtName || '';
         if ($('kas-form-title')) $('kas-form-title').textContent = 'Ubah Transaksi';
         if ($('kas-save-btn')) $('kas-save-btn').textContent = 'Simpan Perubahan';
         if ($('kas-cancel-edit')) $('kas-cancel-edit').hidden = false;
@@ -4617,7 +4681,7 @@ function brBindEvents() {
   sh.addEventListener('change', function (e) {
     var t = e.target;
     if (t.id === 'where-month-select') { BR_STATE.whereMonth = +t.value; BR_STATE.whereLock = null; renderWhereMoney(); rkAnimateChartOnly($('jar-main-stage')); }
-    else if (t.id === 'kas-is-debt' && $('kas-debt-opts')) $('kas-debt-opts').hidden = !t.checked;
+    else if (t.id === 'kas-debt-kind') { BR_STATE.kasDebtKind = t.value || 'utang'; renderKas(); }
     else if (t.id === 'kas-filter-cat') renderKas();
     else if (t.id === 'item-date' && ISO_RE.test(t.value)) { brSyncItemDateUI(t.value); }
     else if (t.dataset && t.dataset.brSmtog != null) {
@@ -4684,21 +4748,36 @@ function brBindEvents() {
     if (f.id === 'kas-form') {
       e.preventDefault();
       var P = kasLinked(), amt = getRpVal('kas-amount'), note = ($('kas-note') && $('kas-note').value || '').trim(),
-        isDebt = $('kas-is-debt') && $('kas-is-debt').checked, dDate = BR_STATE.kasDate || todayISO();
+        isDebt = BR_STATE.kasType === 'debt', dDate = BR_STATE.kasDate || todayISO();
       if (!P || !(amt > 0)) { rkShakeInvalid($('kas-amount')); toast('Isi nominal yang valid.'); return; }
-      var entry = {
-        id: BR_STATE.kasEditId || kid('k'),
-        d: dDate,
-        t: BR_STATE.kasType,
-        amt: amt,
-        cat: BR_STATE.kasCat,
-        note: note || BR_STATE.kasCat,
-        pay: '',
-      };
+      var entry;
       if (isDebt) {
-        entry.debt = 1;
-        entry.debtKind = $('kas-debt-kind') ? $('kas-debt-kind').value : 'utang';
-        entry.debtName = ($('kas-debt-person') && $('kas-debt-person').value.trim()) || entry.note;
+        var dkind = $('kas-debt-kind') ? $('kas-debt-kind').value : (BR_STATE.kasDebtKind || 'utang');
+        var person = ($('kas-debt-person') && $('kas-debt-person').value || '').trim().slice(0, 40);
+        if (!person) { rkShakeInvalid($('kas-debt-person')); toast('Isi nama orang / utang.'); return; }
+        var dMeta = brDebtKindMeta(dkind);
+        entry = {
+          id: BR_STATE.kasEditId || kid('k'),
+          d: dDate,
+          t: dMeta.dir,
+          amt: amt,
+          cat: dMeta.cat,
+          note: person + ' · ' + dMeta.verb,
+          pay: '',
+          debt: 1,
+          debtKind: dkind,
+          debtName: person,
+        };
+      } else {
+        entry = {
+          id: BR_STATE.kasEditId || kid('k'),
+          d: dDate,
+          t: BR_STATE.kasType,
+          amt: amt,
+          cat: BR_STATE.kasCat,
+          note: note || BR_STATE.kasCat,
+          pay: '',
+        };
       }
       var linkedMatch = null;
       if (BR_STATE.kasEditId) {
@@ -4710,8 +4789,9 @@ function brBindEvents() {
         linkedMatch = entry.t === '-' && !entry.debt && typeof autoMatchTx === 'function' ? autoMatchTx(entry) : null;
       }
       f.reset();
-      if ($('kas-debt-opts')) $('kas-debt-opts').hidden = true;
+      if ($('kas-debt-person')) $('kas-debt-person').value = '';
       setRpVal('kas-amount', '');
+      if ($('kas-amount')) $('kas-amount').placeholder = '125.000';
       BR_STATE.kasDate = todayISO();
       save(); renderAll();
       if (linkedMatch && typeof toastLinked === 'function') toastLinked(linkedMatch);

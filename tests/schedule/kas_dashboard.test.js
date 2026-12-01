@@ -85,7 +85,7 @@ const { boot } = require("./ui.js");
   $("yr-done").click();
 
   // ============================
-  // 5. Uji Utang & Piutang: tombol Lunas & Cicil auto-direct ke + Pemasukan & update sisa nominal
+  // 5. Uji Utang & Piutang: tombol Lunas & Cicil auto-direct ke sub-tab Utang / Piutang & update sisa nominal
   // ============================
   w.tab("kas");
   P.tx.push({ id: "p_daffa", d: "2028-02-01", t: "-", amt: 300000, cat: "Makanan", note: "daffa", debt: 1, debtKind: "piutang", debtName: "daffa" });
@@ -96,10 +96,12 @@ const { boot } = require("./ui.js");
   const cicilBtn = debtBox.querySelector("[data-debt-cicil='daffa']");
   assert(cicilBtn && cicilBtn.textContent.trim() === "Cicil", "tombol Cicil tersedia di Utang & Piutang Aktif");
   cicilBtn.click();
-  assert.strictEqual(w.BR_STATE.kasType, "+", "klik Cicil piutang otomatis mengarahkan form ke + Pemasukan");
-  assert.strictEqual($("kas-is-debt").checked, true, "checkbox Utang/Piutang otomatis tercentang");
+  assert.strictEqual(w.BR_STATE.kasType, "debt", "klik Cicil piutang otomatis mengarahkan form ke sub-tab Utang / Piutang");
+  assert.strictEqual($("kas-is-debt"), null, "checkbox Utang/Piutang di Pengeluaran/Pemasukan sudah dihapus");
   assert.strictEqual($("kas-debt-kind").value, "bayar-piutang", "jenis otomatis bayar-piutang");
   assert.strictEqual($("kas-debt-person").value, "daffa", "nama orang otomatis daffa");
+  assert.strictEqual($("kas-cat-field").hidden, true, "kategori disembunyikan di sub-tab Utang / Piutang");
+  assert.strictEqual($("kas-note-wrap").hidden, true, "keterangan disembunyikan di sub-tab Utang / Piutang");
   $("kas-amount").value = "100000";
   fire($("kas-amount"), "input");
   $("kas-form").dispatchEvent(new w.Event("submit", { bubbles: true, cancelable: true }));
