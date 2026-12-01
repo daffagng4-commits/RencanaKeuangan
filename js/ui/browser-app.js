@@ -4160,7 +4160,7 @@ function brBindEvents() {
       var P0 = kasLinked(), nm = dpBtn.dataset.debtPay, dkind = dpBtn.dataset.dk, damt = +dpBtn.dataset.damt || 0;
       if (P0 && damt > 0) {
         var dmPay = brDebtKindMeta(dkind);
-        P0.tx.push({ id: kid('k'), d: todayISO(), t: dmPay.dir, amt: damt, cat: dmPay.cat, note: 'Pelunasan ' + nm, pay: '', debt: 1, debtKind: dkind, debtName: nm });
+        P0.tx.push({ id: kid('k'), d: todayISO(), t: dmPay.dir, amt: damt, cat: dmPay.cat, note: 'Pelunasan ' + nm, pay: '', debt: true, debtKind: dkind, debtName: nm });
         save(); renderAll(); toast('Utang/piutang ' + nm + ' dilunasi');
       }
       return;
@@ -4771,7 +4771,7 @@ function brBindEvents() {
           cat: dMeta.cat,
           note: person + ' · ' + dMeta.verb,
           pay: '',
-          debt: 1,
+          debt: true,
           debtKind: dkind,
           debtName: person,
         };

@@ -168,11 +168,20 @@ test('norm: format lama, data rusak, dan idempoten', () => {
   assert.equal(migrated[0].cat, 'Penyesuaian saldo');
   assert.equal(migrated[0].amt, 200);
   assert.equal(migrated[0].d, '2030-12-01');
-  const kept = c.norm({ year: 2031, data: { 2031: {} }, kas: { pr: { utama: { link: true, tx: [{ id: 'd1', d: '2031-01-02', t: '-', amt: 9000, debt: true, debtName: 'Budi', debtKind: 'piutang', debtDone: true }] } } } }).kas.pr.utama.tx[0];
-  assert.equal(kept.debt, true, 'penanda utang bertahan setelah reload/norm');
-  assert.equal(kept.debtName, 'Budi');
-  assert.equal(kept.debtKind, 'piutang');
-  assert.equal(kept.debtDone, true, 'utang yang di-X tetap tersembunyi setelah reload');
+  const kept = c.norm({ year: 2031, data: { 2031: {} }, kas: { pr: { utama: { link: true, tx: [
+    { id: 'd1', d: '2031-01-02', t: '-', amt: 9000, debt: true, debtName: 'Budi', debtKind: 'piutang', debtDone: true },
+    { id: 'd2', d: '2031-01-03', t: '+', amt: 50000, debt: 1, debtName: 'Andi', debtKind: 'utang', debtDone: 1 },
+    { id: 'd3', d: '2026-12-01', t: '-', amt: 100000, debt: false, debtName: 'skincare shopee', debtKind: 'piutang', debtDone: false },
+    { id: 'n1', d: '2026-12-01', t: '-', amt: 25000, cat: 'Makan', debt: false, debtName: '', debtKind: '' },
+  ] } } } }).kas.pr.utama.tx;
+  assert.equal(kept[0].debt, true, 'penanda utang bertahan setelah reload/norm');
+  assert.equal(kept[0].debtName, 'Budi');
+  assert.equal(kept[0].debtKind, 'piutang');
+  assert.equal(kept[0].debtDone, true, 'utang yang di-X tetap tersembunyi setelah reload');
+  assert.equal(kept[1].debt, true, 'nilai truthy debt: 1 dinormalisasi menjadi boolean true');
+  assert.equal(kept[1].debtDone, true, 'nilai truthy debtDone: 1 dinormalisasi menjadi boolean true');
+  assert.equal(kept[2].debt, true, 'catatan dengan debtKind & debtName valid otomatis dipulihkan menjadi debt: true');
+  assert.equal(kept[3].debt, false, 'transaksi biasa tetap debt: false');
   const once = JSON.stringify(c.norm(JSON.parse(JSON.stringify(legacy))));
   assert.equal(JSON.stringify(c.norm(JSON.parse(once))), once);
   assert.ok(c.norm(null).data[2027].items.length === 12, 'null -> data contoh');

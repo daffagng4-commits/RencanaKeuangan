@@ -153,6 +153,109 @@ function fire(el, type) {
   assert.strictEqual(addedMobTx.t, '+', 'Saya berhutang ke orang lain menghasilkan arus kas masuk (+)');
   assert.strictEqual(addedMobTx.cat, 'Utang', 'Kategori tersimpan sebagai Utang');
 
+  // 5. Persistensi reload untuk SEMUA 4 jenis (utang, piutang, bayar-utang, bayar-piutang) + Lunas di Desktop & APK
+  function reloadState(useSyncUI) {
+    const raw = w.localStorage.getItem('rencana-keuangan-v1');
+    assert(raw, 'localStorage harus terisi setelah save()');
+    w.ALL = w.norm(JSON.parse(raw));
+    w.S = w.ALL.data[w.ALL.year];
+    if (useSyncUI) w.syncUI();
+    else w.renderAll();
+    return w.kasLinked();
+  }
+
+  function submitDeskDebt(kind, person, amount) {
+    click(doc.querySelector('#browser-shell [data-kas-type="debt"]'));
+    $('kas-debt-kind').value = kind;
+    fire($('kas-debt-kind'), 'change');
+    $('kas-debt-person').value = person;
+    $('kas-amount').value = String(amount);
+    fire($('kas-amount'), 'input');
+    fire($('kas-form'), 'submit');
+  }
+
+  function submitMobDebt(kind, person, amount) {
+    click(doc.querySelector('#mobile-app-shell [data-mktype="debt"]'));
+    $('m-kas-debt-kind').value = kind;
+    fire($('m-kas-debt-kind'), 'change');
+    $('m-kas-debt-name').value = person;
+    $('m-kas-amt').value = String(amount);
+    fire($('m-kas-amt'), 'input');
+    fire($('m-kas-form'), 'submit');
+  }
+
+  // 5a. Desktop: buat & cicil semua 4 jenis dari kondisi bersih lalu reload
+  w.setShellMode('browser');
+  w.kasLinked().tx = [];
+  w.save();
+  w.renderAll();
+
+  submitDeskDebt('utang', 'Andi', 500000);
+  submitDeskDebt('piutang', 'skincare shopee', 100000);
+  submitDeskDebt('bayar-utang', 'Andi', 200000);
+  submitDeskDebt('bayar-piutang', 'skincare shopee', 40000);
+
+  for (const tx of w.kasLinked().tx) {
+    assert.strictEqual(tx.debt, true, `Desktop tx ${tx.debtKind} harus menyimpan debt === true`);
+  }
+
+  const PDeskReload = reloadState(false);
+  assert.strictEqual(PDeskReload.tx.length, 4, 'Desktop: semua 4 transaksi bertahan setelah reload');
+  for (const tx of PDeskReload.tx) {
+    assert.strictEqual(tx.debt, true, `Desktop setelah reload: ${tx.debtKind} tetap debt === true`);
+  }
+  assert($('debt-list').textContent.includes('Andi'), 'Desktop setelah reload: utang Andi tetap tampil di Utang & Piutang Aktif');
+  assert($('debt-list').textContent.includes('300.000'), 'Desktop setelah reload: sisa utang Andi tetap Rp 300.000');
+  assert($('debt-list').textContent.includes('skincare shopee'), 'Desktop setelah reload: piutang skincare shopee tetap tampil di Utang & Piutang Aktif');
+  assert($('debt-list').textContent.includes('60.000'), 'Desktop setelah reload: sisa piutang skincare shopee tetap Rp 60.000');
+  assert($('kas-history-list').textContent.includes('Sisa Rp 60.000'), 'Desktop setelah reload: Riwayat Transaksi tetap menampilkan lencana Sisa');
+
+  // Lunasi skincare shopee via tombol Lunas Desktop lalu reload
+  const payDeskBtn = doc.querySelector('#debt-list [data-debt-pay="skincare shopee"]');
+  assert(payDeskBtn, 'Tombol Lunas skincare shopee harus ada di Desktop');
+  click(payDeskBtn);
+  const lunasDeskTx = w.kasLinked().tx[w.kasLinked().tx.length - 1];
+  assert.strictEqual(lunasDeskTx.debt, true, 'Transaksi Lunas Desktop harus menyimpan debt === true');
+  assert.strictEqual(lunasDeskTx.debtKind, 'bayar-piutang', 'Lunas piutang memakai debtKind bayar-piutang');
+  reloadState(false);
+  assert(!$('debt-list').textContent.includes('skincare shopee'), 'Desktop setelah reload pasca-Lunas: skincare shopee sudah lunas & tidak aktif');
+  assert($('debt-list').textContent.includes('Andi'), 'Desktop setelah reload pasca-Lunas: Andi yang belum lunas masih aktif');
+
+  // 5b. APK: buat & cicil semua 4 jenis dari kondisi bersih lalu reload
+  w.setShellMode('mobile-app');
+  w.switchMobileTab('kas');
+  w.kasLinked().tx = [];
+  w.save();
+  w.syncUI();
+
+  submitMobDebt('utang', 'Rina', 400000);
+  submitMobDebt('piutang', 'Toko Bunga', 120000);
+  submitMobDebt('bayar-utang', 'Rina', 150000);
+  submitMobDebt('bayar-piutang', 'Toko Bunga', 20000);
+
+  for (const tx of w.kasLinked().tx) {
+    assert.strictEqual(tx.debt, true, `APK tx ${tx.debtKind} harus menyimpan debt === true`);
+  }
+
+  const PMobReload = reloadState(true);
+  assert.strictEqual(PMobReload.tx.length, 4, 'APK: semua 4 transaksi bertahan setelah reload');
+  for (const tx of PMobReload.tx) {
+    assert.strictEqual(tx.debt, true, `APK setelah reload: ${tx.debtKind} tetap debt === true`);
+  }
+  assert($('m-debt-list').textContent.includes('Rina'), 'APK setelah reload: utang Rina tetap tampil di Utang & Piutang Aktif');
+  assert($('m-debt-list').textContent.includes('250rb') || $('m-debt-list').textContent.includes('250.000'), 'APK setelah reload: sisa utang Rina tetap 250rb');
+  assert($('m-debt-list').textContent.includes('Toko Bunga'), 'APK setelah reload: piutang Toko Bunga tetap tampil di Utang & Piutang Aktif');
+  assert($('m-debt-list').textContent.includes('100rb') || $('m-debt-list').textContent.includes('100.000'), 'APK setelah reload: sisa piutang Toko Bunga tetap 100rb');
+
+  const payMobBtn = doc.querySelector('#m-debt-list [data-mdebt-pay="Toko Bunga"]');
+  assert(payMobBtn, 'Tombol Lunas Toko Bunga harus ada di APK');
+  click(payMobBtn);
+  const lunasMobTx = w.kasLinked().tx[w.kasLinked().tx.length - 1];
+  assert.strictEqual(lunasMobTx.debt, true, 'Transaksi Lunas APK harus menyimpan debt === true');
+  reloadState(true);
+  assert(!$('m-debt-list').textContent.includes('Toko Bunga'), 'APK setelah reload pasca-Lunas: Toko Bunga sudah lunas & tidak aktif');
+  assert($('m-debt-list').textContent.includes('Rina'), 'APK setelah reload pasca-Lunas: Rina masih aktif');
+
   assert.strictEqual(errs.length, 0, 'Tidak boleh ada runtime error: ' + errs.join('; '));
   w.close();
   console.log('OK debt_logo_and_add: sub-tab Utang/Piutang, list aktif, logo seragam, & tombol Tambah Desktop + APK lulus.');
