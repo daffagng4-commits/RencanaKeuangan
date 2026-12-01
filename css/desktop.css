@@ -900,7 +900,8 @@
         transform var(--dur-press) var(--ease-out),
         background-color var(--transition-fast),
         color var(--transition-fast),
-        border-color var(--transition-fast);
+        border-color var(--transition-fast),
+        box-shadow var(--transition-fast);
       border: 1px solid transparent;
       white-space: nowrap;
     }
@@ -941,6 +942,15 @@
       color: var(--emerald);
       border-color: var(--emerald-border);
     }
+    @media (hover: hover) and (pointer: fine) {
+  #browser-shell .btn-emerald:hover,
+  #browser-shell .trip-btn-done.btn-emerald:hover {
+      background: color-mix(in srgb, var(--emerald) 18%, var(--emerald-soft));
+      border-color: var(--emerald);
+      box-shadow: 0 4px 12px color-mix(in srgb, var(--emerald) 26%, transparent), 0 0 0 1px color-mix(in srgb, var(--emerald) 16%, transparent);
+      transform: translateY(-1px);
+    }
+}
 
     #browser-shell .btn-crimson {
       background: var(--crimson-soft);

@@ -1,4 +1,6 @@
 const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
 const { boot } = require('./ui.js');
 
 function click(el) {
@@ -255,6 +257,15 @@ function fire(el, type) {
   reloadState(true);
   assert(!$('m-debt-list').textContent.includes('Toko Bunga'), 'APK setelah reload pasca-Lunas: Toko Bunga sudah lunas & tidak aktif');
   assert($('m-debt-list').textContent.includes('Rina'), 'APK setelah reload pasca-Lunas: Rina masih aktif');
+
+  // 6. Desktop CSS: tombol Lunas (.btn-emerald) memiliki efek hover (box-shadow & border-color) + transisi box-shadow pada .btn
+  const desktopCss = fs.readFileSync(path.join(__dirname, '..', '..', 'css', 'desktop.css'), 'utf8');
+  const btnRuleMatch = desktopCss.match(/#browser-shell\s+\.btn\s*\{[\s\S]*?\}/);
+  assert(btnRuleMatch && /box-shadow/.test(btnRuleMatch[0]), '#browser-shell .btn harus memiliki transisi box-shadow');
+  const emeraldHoverMatch = desktopCss.match(/#browser-shell\s+\.btn-emerald:hover[\s\S]*?\{[\s\S]*?\}/);
+  assert(emeraldHoverMatch, '#browser-shell .btn-emerald:hover harus terdefinisi di css/desktop.css');
+  assert(/box-shadow\s*:/.test(emeraldHoverMatch[0]), '#browser-shell .btn-emerald:hover harus memberi efek box-shadow');
+  assert(/border-color\s*:/.test(emeraldHoverMatch[0]), '#browser-shell .btn-emerald:hover harus menegaskan border-color');
 
   assert.strictEqual(errs.length, 0, 'Tidak boleh ada runtime error: ' + errs.join('; '));
   w.close();
