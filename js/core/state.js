@@ -432,6 +432,11 @@ function smEff() {
   return smEffYear(S.year, S);
 }
 
+/** Bulan saldo tersimpan tahun aktif (hanya baca terpusat agar sinkronisasi aman). */
+function smStored() {
+  return Math.min(11, Math.max(0, +(S && S.startMonth) || 0));
+}
+
 /** Simpan state ke localStorage (terisolasi per user saat cloud aktif; tidak menulis lokal jika belum login). */
 function rkCloudActive() {
   return typeof SB_URL === 'string' && !!SB_URL && typeof SB_KEY === 'string' && !!SB_KEY && typeof window !== 'undefined' && !!window.supabase;

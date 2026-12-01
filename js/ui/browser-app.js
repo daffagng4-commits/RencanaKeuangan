@@ -2126,32 +2126,38 @@ function renderFullWaterJarSvg(rows, grand) {
 }
 
 function brGetWhereDataset() {
-  var C = typeof yearCash === 'function' ? yearCash() : { entries: [] },
+  var startM = typeof whereStartMonth === 'function' ? whereStartMonth() : smEff(),
+    C = typeof yearCash === 'function' ? yearCash(startM) : { entries: [] },
     entriesAll = (C && C.entries) || [],
     p = BR_STATE.wherePeriod,
     dir = BR_STATE.whereDir,
     sel = $('where-month-select'),
     monthIdx = BR_STATE.whereMonth != null ? +BR_STATE.whereMonth : +todayISO().slice(5, 7) - 1;
+  if (monthIdx < startM) monthIdx = startM;
+  if (monthIdx > 11) monthIdx = 11;
   if (sel) {
     var ms = '';
-    for (var m = smEff(); m < 12; m++) ms += '<option value="' + m + '"' + (m === monthIdx ? ' selected' : '') + '>' + MON[m] + ' ' + S.year + '</option>';
+    for (var m = startM; m < 12; m++) ms += '<option value="' + m + '"' + (m === monthIdx ? ' selected' : '') + '>' + MON[m] + ' ' + S.year + '</option>';
     if (sel.innerHTML !== ms) sel.innerHTML = ms;
-    if (monthIdx < smEff()) monthIdx = smEff();
     sel.value = String(monthIdx);
     syncModernSelect(sel, p === 'm');
   }
-  var from, to, label;
+  var from, to;
   if (p === 'm') {
+    var dimM = new Date(Date.UTC(+S.year, monthIdx + 1, 0)).getUTCDate();
     from = S.year + '-' + pad2(monthIdx + 1) + '-01';
-    to = S.year + '-' + pad2(monthIdx + 1) + '-31';
-    label = FULL_MON[monthIdx] + ' ' + S.year;
-  } else {
-    var cp = typeof cashPeriod === 'function' ? cashPeriod(C, p) : { from: S.year + '-01-01', to: S.year + '-12-31' };
+    to = S.year + '-' + pad2(monthIdx + 1) + '-' + pad2(dimM);
+  } else if (p === 'w') {
+    var cp = typeof cashPeriod === 'function' ? cashPeriod(C, 'w') : { from: S.year + '-01-01', to: S.year + '-12-31' };
     from = cp.from;
     to = cp.to;
-    label = p === 'w' ? '7 Hari Terakhir' : 'Sepanjang ' + S.year;
+  } else {
+    from = S.year + '-' + pad2(startM + 1) + '-01';
+    to = S.year + '-12-31';
   }
-  if (+S.year > +todayISO().slice(0, 4)) label += ' · rencana';
+  var label = typeof fmtWhereRangeLabel === 'function'
+    ? fmtWhereRangeLabel(p, from, to, S.year, monthIdx)
+    : (p === 'm' ? FULL_MON[monthIdx] + ' ' + S.year : p === 'w' ? '7 Hari Terakhir' : 'Sepanjang ' + S.year);
   var tSign = dir === 'in' ? '+' : '-',
     filtered = entriesAll.filter(function (e) { return e.cat !== 'Penyesuaian saldo' && e.t === tSign && e.d >= from && e.d <= to; });
   var itemMap = {};
@@ -2227,6 +2233,7 @@ function renderWhereMoney() {
   });
   var cats = Object.keys(catMap).map(function (k) { return catMap[k]; }).sort(function (a, b) { return b.total - a.total; });
   window._brWhereDs = { rows: ds.rows, cats: cats, grand: grand };
+  if ($('where-period-sub')) $('where-period-sub').textContent = ds.label || '—';
   if ($('top5-total-badge')) $('top5-total-badge').textContent = rp(grand);
   var jarStage = $('jar-main-stage');
   if (jarStage) {

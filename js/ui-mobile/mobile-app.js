@@ -1042,6 +1042,8 @@ function mobShellTemplate() {
     '<div class="where-filter-row">' +
     '<div class="seg"><button type="button" class="seg-btn" data-mwperiod="w">Minggu</button><button type="button" class="seg-btn" data-mwperiod="m">Bulan</button><button type="button" class="seg-btn active" data-mwperiod="y">Tahun</button></div>' +
     '<div class="seg"><button type="button" class="seg-btn active" data-mwdir="-">Keluar</button><button type="button" class="seg-btn" data-mwdir="+">Masuk</button></div></div>' +
+    '<select class="input" id="m-where-month-select" style="display:none;margin:0 0 8px" aria-label="Pilih Bulan"></select>' +
+    '<div id="m-where-period-sub" style="font-size:0.72rem;font-weight:600;color:var(--text-muted);margin:0 0 8px">—</div>' +
     '<div class="jar-showcase-grid"><div id="m-jar-stage"></div></div>' +
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><span style="font-size:0.75rem;font-weight:800;color:var(--text-secondary)">Kategori</span>' +
     '<button type="button" class="btn btn-secondary btn-sm" id="m-btn-reset-where" style="display:none">Reset</button></div>' +
@@ -2128,11 +2130,52 @@ function renderMobUpcoming() {
 }
 
 function renderMobWhere(C) {
-  var p = cashPeriod(C, MOB_STATE.wherePeriod),
+  var startM = typeof whereStartMonth === 'function' ? whereStartMonth() : smEff();
+  if (!C || startM !== smEff()) {
+    C = typeof yearCash === 'function' ? yearCash(startM) : (C || { entries: [] });
+  }
+  var per = MOB_STATE.wherePeriod || 'y',
     income = MOB_STATE.whereDir === '+',
-    src = income ? p.incByCat : p.byCat,
-    total = income ? p.inc : p.out,
-    cats = Object.keys(src).map(function (k) { return { name: k || 'Tanpa kategori', v: src[k] }; }).filter(function (x) { return x.v > 0; }).sort(function (a, b) { return b.v - a.v; }),
+    tSign = income ? '+' : '-',
+    sel = $('m-where-month-select'),
+    monthIdx = MOB_STATE.whereMonth != null ? +MOB_STATE.whereMonth : +todayISO().slice(5, 7) - 1;
+  if (monthIdx < startM) monthIdx = startM;
+  if (monthIdx > 11) monthIdx = 11;
+  if (sel) {
+    var ms = '';
+    for (var m = startM; m < 12; m++) ms += '<option value="' + m + '"' + (m === monthIdx ? ' selected' : '') + '>' + FULL_MON[m] + ' ' + S.year + '</option>';
+    if (sel.innerHTML !== ms) sel.innerHTML = ms;
+    sel.value = String(monthIdx);
+    sel.style.display = per === 'm' ? '' : 'none';
+  }
+  var from, to;
+  if (per === 'm') {
+    var dimM = new Date(Date.UTC(+S.year, monthIdx + 1, 0)).getUTCDate();
+    from = S.year + '-' + pad2(monthIdx + 1) + '-01';
+    to = S.year + '-' + pad2(monthIdx + 1) + '-' + pad2(dimM);
+  } else if (per === 'w') {
+    var cp = typeof cashPeriod === 'function' ? cashPeriod(C, 'w') : { from: S.year + '-01-01', to: S.year + '-12-31' };
+    from = cp.from;
+    to = cp.to;
+  } else {
+    from = S.year + '-' + pad2(startM + 1) + '-01';
+    to = S.year + '-12-31';
+  }
+  var periodLabel = typeof fmtWhereRangeLabel === 'function'
+    ? fmtWhereRangeLabel(per, from, to, S.year, monthIdx)
+    : (per === 'm' ? FULL_MON[monthIdx] + ' ' + S.year : per === 'w' ? '7 Hari Terakhir' : 'Sepanjang ' + S.year);
+  if ($('m-where-period-sub')) $('m-where-period-sub').textContent = periodLabel;
+
+  var filtEntries = (C.entries || []).filter(function (e) {
+    return e.t === tSign && !/Penyesuaian/i.test(e.cat) && e.d >= from && e.d <= to;
+  });
+  var src = {}, total = 0;
+  filtEntries.forEach(function (e) {
+    var cName = e.cat || 'Tanpa kategori';
+    src[cName] = (src[cName] || 0) + (e.amt || 0);
+    total += e.amt || 0;
+  });
+  var cats = Object.keys(src).map(function (k) { return { name: k || 'Tanpa kategori', v: src[k] }; }).filter(function (x) { return x.v > 0; }).sort(function (a, b) { return b.v - a.v; }),
     grand = total || cats.reduce(function (s, x) { return s + x.v; }, 0);
 
   if ($('m-where-tot')) $('m-where-tot').textContent = rp(grand);
@@ -2187,10 +2230,10 @@ function renderMobWhere(C) {
     }).join('');
   }
   if (itemsEl) {
-    var filtEntries = C.entries.filter(function (e) {
-      return e.t === (income ? '+' : '-') && !/Penyesuaian/i.test(e.cat) && (!MOB_STATE.whereLock || (e.cat || 'Tanpa kategori') === MOB_STATE.whereLock);
+    var itemEntries = filtEntries.filter(function (e) {
+      return !MOB_STATE.whereLock || (e.cat || 'Tanpa kategori') === MOB_STATE.whereLock;
     });
-    var topRows = groupExpenseItems(filtEntries).rows.slice(0, 5);
+    var topRows = groupExpenseItems(itemEntries).rows.slice(0, 5);
     itemsEl.innerHTML = topRows.length
       ? topRows.map(function (r) {
           var rCat = r.cat || 'Tanpa kategori';
@@ -6744,7 +6787,11 @@ function bindMobileShellEvents(root) {
   root.addEventListener('change', function (e) {
     var t = e.target;
     if (!t) return;
-    if (t.id === 'm-kas-debt-kind') {
+    if (t.id === 'm-where-month-select') {
+      MOB_STATE.whereMonth = +t.value;
+      MOB_STATE.whereLock = null;
+      renderMobWhere();
+    } else if (t.id === 'm-kas-debt-kind') {
       MOB_STATE.kasDebtKind = t.value || 'utang';
       renderMobKas();
     } else if (t.id === 'm-kas-flt-cat') {

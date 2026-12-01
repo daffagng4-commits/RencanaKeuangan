@@ -172,10 +172,61 @@ function signed(v) {
   return (v > 0 ? '+ ' : '− ') + rp(Math.abs(v));
 }
 
-/** Pemasukan/pengeluaran tahun aktif: jadwal bayar (termasuk yang belum lunas) + catatan kas. */
-function yearCash() {
+/** Bulan mulai efektif untuk kartu "Ke Mana Uangnya Pergi" (mempertahankan bulan sejak saldo awal di mode auto). */
+function whereStartMonth() {
   var y = +S.year,
     sm = smEff(),
+    savedSm = typeof smStored === 'function' ? smStored() : sm,
+    todayYr = +todayISO().slice(0, 4);
+  if (S.smManual === true || y !== todayYr) return sm;
+  if (savedSm > 0 && savedSm <= sm) return savedSm;
+  var minM = sm,
+    P = typeof kasLinked === 'function' ? kasLinked() : null;
+  if (P && typeof kasRows === 'function') {
+    kasRows(P).forEach(function (x) {
+      if (!x.d || +x.d.slice(0, 4) !== y || /Penyesuaian/i.test(x.cat || '')) return;
+      var m = +x.d.slice(5, 7) - 1;
+      if (m >= 0 && m < minM) minM = m;
+    });
+  }
+  (S.items || []).forEach(function (it) {
+    occ(it, y).forEach(function (t) {
+      var d = isoD(t),
+        k = it.id + '|' + d;
+      if (S.skip && S.skip[k]) return;
+      var m = +d.slice(5, 7) - 1;
+      if (m >= 0 && m < minM) minM = m;
+    });
+  });
+  return minM;
+}
+
+/** Label rentang tanggal yang seragam untuk filter Minggu / Bulan / Tahun. */
+function fmtWhereRangeLabel(period, from, to, year, monthIdx) {
+  function fmtShort(iso) {
+    if (!iso || iso.length < 10) return '';
+    return (+iso.slice(8, 10)) + ' ' + MON[+iso.slice(5, 7) - 1];
+  }
+  function fmtFull(iso) {
+    if (!iso || iso.length < 10) return '';
+    return fmtShort(iso) + ' ' + iso.slice(0, 4);
+  }
+  function fmtSpan(a, b) {
+    if (!a || !b) return '';
+    if (a === b) return fmtFull(a);
+    return (a.slice(0, 4) === b.slice(0, 4) ? fmtShort(a) : fmtFull(a)) + ' \u2013 ' + fmtFull(b);
+  }
+  var base = period === 'm'
+    ? (FULL_MON[monthIdx] + ' ' + year)
+    : (period === 'w' ? '7 Hari Terakhir' : ('Sepanjang ' + year));
+  if (+year > +todayISO().slice(0, 4)) base += ' \u00b7 rencana';
+  return base + ' (' + fmtSpan(from, to) + ')';
+}
+
+/** Pemasukan/pengeluaran tahun aktif: jadwal bayar (termasuk yang belum lunas) + catatan kas. */
+function yearCash(minMonth) {
+  var y = +S.year,
+    sm = minMonth != null ? Math.min(11, Math.max(0, +minMonth || 0)) : smEff(),
     P = kasLinked(),
     o = { inc: 0, out: 0, byCat: {}, byMonth: [], entries: [] };
   for (var i = 0; i < 12; i++) o.byMonth[i] = 0;
