@@ -73,6 +73,7 @@ const { boot } = require('./ui.js');
   // ---------- 3. Modal Skenario (#modal-scenario): Harga sementara & Berhenti bayar ----------
   w.S.items = [it({ id: 'm', name: 'Langganan', price: 100000, unit: 'bulan', start: '2026-01-01' })];
   w.S.startMonth = 0;
+  w.S.smManual = true;
   w.S.paid = {};
   w.S.skip = {};
   w.renderAll();

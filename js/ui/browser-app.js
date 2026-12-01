@@ -1041,6 +1041,14 @@ function syncModernSelect(selOrId, forceDisplay) {
   if (!sel || !sel._mselect) return;
   var wrap = sel._mselect;
   if (typeof forceDisplay === 'boolean') wrap.style.display = forceDisplay ? 'inline-flex' : 'none';
+  var isDis = !!sel.disabled;
+  wrap.classList.toggle('is-disabled', isDis);
+  var trEl = wrap.querySelector('.mselect-trigger');
+  if (trEl) {
+    trEl.disabled = isDis;
+    trEl.setAttribute('aria-disabled', String(isDis));
+  }
+  if (isDis) wrap.classList.remove('open');
   var menu = wrap.querySelector('.mselect-menu'),
     valBox = wrap.querySelector('.mselect-val'),
     opts = [].slice.call(sel.options || []),
@@ -1265,7 +1273,7 @@ function renderShell(c, R) {
     return;
   }
   if (typeof curTab !== 'undefined' && curTab === 'item') {
-    h.innerHTML = '<h1 class="rk-h1">Kelola Item Berulang</h1><p class="rk-sum">Tambah cepat dengan bahasa alami atau atur siklus, kategori, dan batas akhir pembayaran</p>';
+    h.innerHTML = '<h1 class="rk-h1">Kelola Item Tagihan</h1><p class="rk-sum">Tambah cepat dengan bahasa alami atau atur siklus, kategori, dan batas akhir pembayaran</p>';
     return;
   }
   if (typeof curTab !== 'undefined' && curTab === 'sim') {
@@ -2603,10 +2611,16 @@ function renderJadwal() {
     paidAmt = 0, unpaidAmt = 0, paidCnt = 0, unpaidCnt = 0, totalCnt = 0,
     cntUnpaidItems = 0, cntPaidItems = 0;
 
-  var statsById = {};
+  var statsById = {},
+    fromSm = Date.UTC(+S.year, smEff(), 1),
+    pastPaidById = {};
   items.forEach(function (it) {
     var list = c.occs[it.id] || occ(it, +S.year),
-      itPaid = 0, itUnpaid = 0, itTotal = 0, itCnt = 0;
+      itPaid = 0, itUnpaid = 0, itTotal = 0, itCnt = 0,
+      pastPaid = occ(it, +S.year).filter(function (t) {
+        return t < fromSm && !!S.paid[it.id + '|' + isoD(t)];
+      });
+    pastPaidById[it.id] = pastPaid;
     list.forEach(function (t) {
       var ds = isoD(t), k = it.id + '|' + ds;
       if (S.skip[k]) return;
@@ -2615,9 +2629,10 @@ function renderJadwal() {
       if (S.paid[k]) { paidAmt += pr; paidCnt++; itPaid++; }
       else { unpaidAmt += pr; unpaidCnt++; itUnpaid++; }
     });
+    var hasAnyBill = itCnt > 0 || pastPaid.length > 0;
     if (itUnpaid > 0) cntUnpaidItems++;
-    if (itCnt > 0 && itUnpaid === 0) cntPaidItems++;
-    statsById[it.id] = { total: itTotal, paidCnt: itPaid, billCnt: itCnt, allPaid: itCnt > 0 && itUnpaid === 0, hasUnpaid: itUnpaid > 0 };
+    if (hasAnyBill && itUnpaid === 0) cntPaidItems++;
+    statsById[it.id] = { total: itTotal, paidCnt: itPaid, billCnt: itCnt, pastPaidCnt: pastPaid.length, allPaid: hasAnyBill && itUnpaid === 0, hasUnpaid: itUnpaid > 0 };
   });
 
   if ($('jad-paid-amt')) $('jad-paid-amt').textContent = rp(paidAmt);
@@ -2649,9 +2664,14 @@ function renderJadwal() {
     visM = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], visGrand = 0, doneIdx = 0;
 
   tbody.innerHTML = visible.map(function (it) {
-    var st = statsById[it.id], list = c.occs[it.id] || [];
+    var st = statsById[it.id], list = c.occs[it.id] || [], pastPaid = pastPaidById[it.id] || [];
     visGrand += st.total;
-    var byM = {};
+    var byM = {}, isPastMap = {};
+    pastPaid.forEach(function (t) {
+      var m = new Date(t).getUTCMonth();
+      isPastMap[t] = true;
+      (byM[m] = byM[m] || []).push(t);
+    });
     list.forEach(function (t) {
       var m = new Date(t).getUTCMonth();
       (byM[m] = byM[m] || []).push(t);
@@ -2668,17 +2688,17 @@ function renderJadwal() {
 
     var mc = '';
     for (var m = 0; m < 12; m++) {
-      var mo = byM[m] || [];
+      var mo = (byM[m] || []).slice().sort(function (a, b) { return a - b; });
       if (!mo.length) { mc += '<td><span class="muted-zero">0</span></td>'; continue; }
       mc += '<td><div style="display:inline-flex;flex-wrap:wrap;gap:4px;justify-content:center;">' + mo.map(function (t) {
         var ds = isoD(t), k = it.id + '|' + ds, pr = priceAt(it, t), dayNum = new Date(t).getUTCDate(),
-          isPaid = !!S.paid[k], isSkip = !!S.skip[k], changed = pr !== it.price, spike = it.price > 0 && pr > it.price * 1.2,
+          isPaid = !!S.paid[k], isPastPaid = !!isPastMap[t], isSkip = !!S.skip[k], changed = pr !== it.price, spike = it.price > 0 && pr > it.price * 1.2,
           lateDays = !isPaid && !isSkip && ds < today ? daysBetweenISO(today, ds) : 0,
           ttl = fmtD(ds) + ' · ' + rp(pr) + (isPaid ? ' (Lunas)' : isSkip ? ' (Dilewati)' : lateDays > 0 ? ' · terlewat ' + lateDays + ' hari' : '');
-        if (!isSkip) visM[m] += pr;
+        if (!isSkip && !isPastPaid) visM[m] += pr;
         var cls = ['dt-chip'];
         if (isSkip) cls.push('skipped');
-        else if (isPaid) { cls.push('paid'); if (st.allPaid) cls.push('done-row'); }
+        else if (isPaid) { cls.push('paid'); if (isPastPaid) cls.push('past-paid'); if (st.allPaid) cls.push('done-row'); }
         else if (lateDays > 0) { cls.push('late'); if (lateDays > 45) cls.push('old'); }
         else if (spike) cls.push('spike');
         else if (changed) cls.push('changed');
@@ -2689,14 +2709,14 @@ function renderJadwal() {
     var rowStyle = st.allPaid ? ' style="--i:' + (doneIdx++) + ';"' : '';
     var doneIcon = st.allPaid ? '<span class="st ok" aria-label="Lunas semua">✓</span> ' : '';
     var flashCls = window._rkPaidFlashItem && String(window._rkPaidFlashItem) === String(it.id) ? ' is-paid-flash' : '';
+    var lunasSub = st.billCnt ? (st.paidCnt + '/' + st.billCnt + ' lunas') : (st.pastPaidCnt ? (st.pastPaidCnt + ' lunas lalu') : '0/0 lunas');
     return '<tr class="' + (st.allPaid ? 'done' : '') + flashCls + '" data-r="' + esc(it.id) + '"' + rowStyle + '><td>' +
       '<div class="item-cell-head">' + brCatLogo(it.cat || 'Tagihan rutin', 26) + '<div><div class="item-cell-name">' + doneIcon + esc(it.name) + '</div>' +
       (badges.length ? '<div class="item-tags">' + badges.join('') + '</div>' : '') +
-      '<div class="item-sub">' + esc(subText) + '</div>' +
-      '<button type="button" class="item-edit-link" data-pm-item="' + esc(it.id) + '">✎ Ubah</button></div></div></td>' +
+      '<div class="item-sub">' + esc(subText) + '</div></div></div></td>' +
       '<td><div class="price-main pv">' + rp(it.price) + '</div>' + (it.ch && it.ch.length ? '<div class="price-sub">' + it.ch.length + ' perubahan</div>' : '') + '</td>' +
       mc +
-      '<td><div class="price-main pv">' + rp(st.total) + '</div><div class="price-sub mono">' + st.paidCnt + '/' + st.billCnt + ' lunas</div></td></tr>';
+      '<td><div class="price-main pv">' + rp(st.total) + '</div><div class="price-sub mono">' + lunasSub + '</div></td></tr>';
   }).join('');
 
   var fLbl = BR_STATE.jadwalFilter === 'unpaid' ? ' (filter: Belum lunas)' : BR_STATE.jadwalFilter === 'paid' ? ' (filter: Lunas)' : '';
@@ -2789,8 +2809,21 @@ function brSyncItemDateUI(ds) {
   if ($('item-date-lbl')) $('item-date-lbl').textContent = brFmtShortIndo(val) + ' ' + val.slice(0, 4);
 }
 
+function brSetItemEditLock(locked) {
+  var on = !!locked;
+  if ($('item-price')) $('item-price').disabled = on;
+  if ($('item-cycle')) {
+    $('item-cycle').disabled = on;
+    syncModernSelect('item-cycle');
+  }
+  if ($('item-date-trigger')) $('item-date-trigger').disabled = on;
+  if (on && $('item-date-cal')) $('item-date-cal').classList.remove('open');
+  if ($('item-edit-lock-note')) $('item-edit-lock-note').hidden = !on;
+}
+
 function resetForm() {
   BR_STATE.itemEditId = null;
+  brSetItemEditLock(false);
   if ($('item-form-title')) $('item-form-title').textContent = 'Form Tambah Item Berulang';
   if ($('item-save-btn')) $('item-save-btn').textContent = 'Simpan Item Baru';
   if ($('item-cancel-btn')) $('item-cancel-btn').hidden = true;
@@ -3340,23 +3373,152 @@ function brMonthOptsHtml(selMonth) {
   return html;
 }
 
+function brMonthOptsFromList(months, selMonth, emptyLabel) {
+  if (!months || !months.length) {
+    return '<option value="" disabled selected>' + esc(emptyLabel || 'Tidak ada bulan tagihan tersisa') + '</option>';
+  }
+  return months.map(function (m) {
+    return '<option value="' + m + '"' + (m === selMonth ? ' selected' : '') + '>' + FULL_MON[m] + ' ' + S.year + '</option>';
+  }).join('');
+}
+
+function rkScenarioPreviewHtml(it, scen, params) {
+  if (!it) return '';
+  var p = params || {},
+    y = +(p.y || (S && S.year)) || 2026,
+    sm = typeof smEff === 'function' ? smEff() : 0,
+    fromSm = Date.UTC(y, sm, 1),
+    paidMap = (S && S.paid) || {},
+    skipMap = (S && S.skip) || {};
+
+  var clone = JSON.parse(JSON.stringify(it));
+  clone.ch = Array.isArray(clone.ch) ? clone.ch : [];
+
+  var changes = [];
+  var m = p.m != null && p.m !== '' ? +p.m : sm;
+
+  if (scen === 'change_price' || scen === 'temp_price') {
+    var np = +p.np || 0;
+    var mEnd = scen === 'temp_price' ? (p.mEnd != null && p.mEnd !== '' ? +p.mEnd : m) : m;
+    if (np > 0 && (!isNaN(m)) && (scen !== 'temp_price' || mEnd >= m)) {
+      var fromIso = y + '-' + pad2(m + 1) + '-01';
+      var toIso = scen === 'temp_price' ? isoD(Date.UTC(y, mEnd + 1, 0)) : '';
+      applyPriceChange(clone, fromIso, toIso, np);
+      var beforeOccP = occ(it, y).filter(function (t) { return t >= fromSm && !skipMap[it.id + '|' + isoD(t)] && !paidMap[it.id + '|' + isoD(t)]; });
+      beforeOccP.forEach(function (t) {
+        var oldP = priceAt(it, t), newP = priceAt(clone, t);
+        if (oldP !== newP) {
+          changes.push({ label: fmtD(isoD(t)), before: rp(oldP), after: rp(newP), warn: newP > oldP });
+        }
+      });
+    }
+  } else if (scen === 'cycle') {
+    var cyc = brCycleToCore(p.cycleVal || 'tiap bulan');
+    var beforeDesc = every(it);
+    clone.n = cyc.n;
+    clone.unit = cyc.unit;
+    var afterDesc = every(clone);
+    if (beforeDesc !== afterDesc) {
+      changes.push({ label: 'Siklus tagihan', before: beforeDesc, after: afterDesc });
+    }
+  } else if (scen === 'shift') {
+    var td = Math.min(31, Math.max(1, parseInt(p.shiftDay, 10) || 15));
+    var occInM = occ(it, y).filter(function (t) { return t >= fromSm && new Date(t).getUTCMonth() === m && !paidMap[it.id + '|' + isoD(t)] && !skipMap[it.id + '|' + isoD(t)]; })[0];
+    if (occInM) {
+      var curIso = isoD(occInM);
+      var dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+      var newIso = y + '-' + pad2(m + 1) + '-' + pad2(Math.min(dim, td));
+      if (newIso !== curIso) {
+        applyDateShift(clone, curIso, newIso);
+        changes.push({ label: FULL_MON[m] + ' ' + y, before: fmtD(curIso), after: fmtD(newIso) });
+      }
+    }
+  } else if (scen === 'stop') {
+    if (!isNaN(m)) {
+      clone.end = isoD(Date.UTC(y, m, 0));
+      clone.cnt = 0;
+      var stopStartIso = y + '-' + pad2(m + 1) + '-01';
+      occ(it, y).forEach(function (t) {
+        var ds = isoD(t);
+        if (ds >= stopStartIso && !skipMap[it.id + '|' + ds]) {
+          changes.push({ label: fmtD(ds), before: rp(priceAt(it, t)), after: 'Dihapus', isStop: true });
+        }
+      });
+    }
+  } else {
+    changes.push({ label: 'Pengaturan per tanggal', before: 'Klik chip tanggal', after: 'Lunas / Belum / Lewati' });
+  }
+
+  var futDates = series(clone, Date.UTC(y + 1, 11, 31)).filter(function (t) {
+    if (t < fromSm) return false;
+    var k = it.id + '|' + isoD(t);
+    return !skipMap[k];
+  });
+  var unpaidFut = futDates.filter(function (t) { return !paidMap[it.id + '|' + isoD(t)]; });
+  var nextList = (unpaidFut.length ? unpaidFut : futDates).slice(0, 4);
+
+  var chHtml = changes.length
+    ? changes.slice(0, 4).map(function (ch) {
+        return '<div class="scen-prev-row"><span>' + esc(ch.label) + '</span><span class="scen-prev-diff"><span class="old">' + esc(ch.before) + '</span> → <strong class="' + (ch.isStop ? 'stop' : 'new') + '">' + esc(ch.after) + '</strong></span></div>';
+      }).join('') + (changes.length > 4 ? '<div class="scen-prev-more">+' + (changes.length - 4) + ' jadwal lainnya</div>' : '')
+    : '<div class="scen-prev-empty">Belum ada perbedaan dari jadwal saat ini.</div>';
+
+  var nextHtml = nextList.length
+    ? nextList.map(function (t) {
+        var ds = isoD(t), k = it.id + '|' + ds, pr = priceAt(clone, t);
+        var isP = !!paidMap[k];
+        return '<span class="scen-prev-chip' + (isP ? ' is-paid' : '') + '">' + esc(fmtD(ds)) + ' · <strong>' + esc(rp(pr)) + '</strong>' + (isP ? ' ✓' : '') + '</span>';
+      }).join('')
+    : '<span class="scen-prev-empty">Tidak ada jadwal tersisa setelah ' + esc(fmtD(clone.end || (y + '-12-31'))) + '.</span>';
+
+  return (
+    '<div class="scen-prev-sec"><div class="scen-prev-title">Yang berubah</div>' + chHtml + '</div>' +
+    '<div class="scen-prev-sec"><div class="scen-prev-title">Jadwal selanjutnya</div><div class="scen-prev-chips">' + nextHtml + '</div></div>'
+  );
+}
+
+function brUpdateScenarioPreview(it) {
+  var prevEl = $('scen-preview');
+  if (!prevEl || !it) return;
+  var scen = BR_STATE.scenType || 'change_price';
+  var mEl = $('scen-month'), mEndEl = $('scen-month-end'), pEl = $('scen-new-price'), cyEl = $('scen-cycle-val'), sdEl = $('scen-shift-day');
+  prevEl.innerHTML = rkScenarioPreviewHtml(it, scen, {
+    y: +S.year,
+    m: mEl && mEl.value !== '' ? +mEl.value : smEff(),
+    mEnd: mEndEl && mEndEl.value !== '' ? +mEndEl.value : (mEl && mEl.value !== '' ? +mEl.value : smEff()),
+    np: pEl ? getRpVal(pEl) : 0,
+    cycleVal: cyEl ? cyEl.value : 'tiap bulan',
+    shiftDay: sdEl ? sdEl.value : 15,
+  });
+}
+
 function brRenderScenarioFields(scen, it) {
   if (!it) it = item(BR_STATE.scenItemId) || (S.items && S.items[0]);
   var box = $('scen-editor-fields');
   if (!box || !it) return;
-  var mDef = BR_STATE.scenMonth != null ? BR_STATE.scenMonth : Math.max(smEff(), Math.min(11, +todayISO().slice(5, 7) - 1));
+  var rules = rkScenarioRules(it, +S.year);
+  var rule = rules[scen] || { allowed: true, reason: '' };
+  var eligibleMonths = rkEligibleBillMonths(it, +S.year);
+  var mReq = BR_STATE.scenMonth != null ? BR_STATE.scenMonth : Math.max(smEff(), Math.min(11, +todayISO().slice(5, 7) - 1));
+  var mDef = eligibleMonths.indexOf(mReq) >= 0 ? mReq : (eligibleMonths.length ? eligibleMonths[0] : mReq);
+  var mEndDef = eligibleMonths.length ? eligibleMonths[eligibleMonths.length - 1] : mDef;
   var effPrice = priceAt(it, Date.UTC(+S.year, mDef, 15));
-  if (scen === 'change_price') {
+  var mOptsHtml = brMonthOptsFromList(eligibleMonths, mDef);
+  var mEndOptsHtml = brMonthOptsFromList(eligibleMonths, mEndDef);
+
+  if (!rule.allowed) {
+    box.innerHTML = '<div style="font-size:0.82rem; color:var(--text-muted);">' + esc(rule.reason || 'Mode ini tidak tersedia untuk item ini.') + '</div>';
+  } else if (scen === 'change_price') {
     box.innerHTML =
       '<div class="grid-2"><div class="field"><label class="field-label" for="scen-new-price">Harga Baru (Rp)</label>' +
       '<input class="input mono" id="scen-new-price" type="text" inputmode="numeric" data-num-fmt="rp" value="' + fmtRpInputStr(String(effPrice || 0)) + '" /></div>' +
-      '<div class="field"><label class="field-label" for="scen-month">Mulai Bulan</label><select class="input" id="scen-month">' + brMonthOptsHtml(mDef) + '</select></div></div>';
+      '<div class="field"><label class="field-label" for="scen-month">Pada Bulan</label><select class="input" id="scen-month">' + mOptsHtml + '</select></div></div>';
   } else if (scen === 'temp_price') {
     box.innerHTML =
       '<div class="grid-3"><div class="field"><label class="field-label" for="scen-new-price">Harga Promo (Rp)</label>' +
       '<input class="input mono" id="scen-new-price" type="text" inputmode="numeric" data-num-fmt="rp" value="' + fmtRpInputStr(String(effPrice || 0)) + '" /></div>' +
-      '<div class="field"><label class="field-label" for="scen-month">Dari Bulan</label><select class="input" id="scen-month">' + brMonthOptsHtml(mDef) + '</select></div>' +
-      '<div class="field"><label class="field-label" for="scen-month-end">Sampai Bulan</label><select class="input" id="scen-month-end">' + brMonthOptsHtml(mDef) + '</select></div></div>';
+      '<div class="field"><label class="field-label" for="scen-month">Dari Bulan</label><select class="input" id="scen-month">' + mOptsHtml + '</select></div>' +
+      '<div class="field"><label class="field-label" for="scen-month-end">Sampai Bulan</label><select class="input" id="scen-month-end">' + mEndOptsHtml + '</select></div></div>';
   } else if (scen === 'cycle') {
     var curCyc = brCoreToCycle(it);
     box.innerHTML =
@@ -3366,22 +3528,29 @@ function brRenderScenarioFields(scen, it) {
       '<option value="sekali saja"' + (curCyc === 'sekali saja' ? ' selected' : '') + '>Sekali saja</option>' +
       '<option value="tiap tahun"' + (curCyc === 'tiap tahun' ? ' selected' : '') + '>Tiap 1 tahun</option></select></div>';
   } else if (scen === 'shift') {
-    var occM = occ(it, +S.year).filter(function (t) { return new Date(t).getUTCMonth() === mDef; })[0];
+    var occM = occ(it, +S.year).filter(function (t) {
+      return new Date(t).getUTCMonth() === mDef && !S.paid[it.id + '|' + isoD(t)] && !S.skip[it.id + '|' + isoD(t)];
+    })[0];
     var defD = occM ? new Date(occM).getUTCDate() : Math.min(28, +String(it.start || '').slice(8, 10) || 15);
     box.innerHTML =
       '<div class="grid-2"><div class="field"><label class="field-label" for="scen-shift-day">Geser ke Tanggal (1–31)</label>' +
       '<input class="input mono" id="scen-shift-day" type="number" min="1" max="31" value="' + defD + '" /></div>' +
-      '<div class="field"><label class="field-label" for="scen-month">Bulan</label><select class="input" id="scen-month">' + brMonthOptsHtml(mDef) + '</select></div></div>';
+      '<div class="field"><label class="field-label" for="scen-month">Bulan</label><select class="input" id="scen-month">' + mOptsHtml + '</select></div></div>';
   } else if (scen === 'stop') {
-    box.innerHTML = '<div class="field"><label class="field-label" for="scen-month">Berhenti bayar mulai</label><select class="input" id="scen-month">' + brMonthOptsHtml(mDef) + '</select></div>';
+    box.innerHTML = '<div class="field"><label class="field-label" for="scen-month">Berhenti bayar mulai</label><select class="input" id="scen-month">' + mOptsHtml + '</select></div>';
   } else {
     box.innerHTML = '<div style="font-size:0.82rem; color:var(--text-secondary);">Klik chip tanggal di tabel Jadwal untuk menandai Lunas, Belum, atau Dilewati satu per satu.</div>';
   }
   BR_STATE.scenType = scen;
   box.dataset.activeScen = scen;
   if ($('ms-err')) $('ms-err').textContent = '';
+  var saveBtn = $('btn-save-scenario');
+  if (saveBtn) {
+    var needMonth = scen === 'change_price' || scen === 'temp_price' || scen === 'shift' || scen === 'stop';
+    saveBtn.disabled = !rule.allowed || (needMonth && !eligibleMonths.length);
+  }
   initModernSelects(box);
-  if (scen === 'change_price' || scen === 'temp_price') {
+  if (rule.allowed && (scen === 'change_price' || scen === 'temp_price')) {
     var pInp = $('scen-new-price'), mSel = $('scen-month');
     if (pInp && mSel) {
       pInp.addEventListener('input', function () { pInp.dataset.userEdited = '1'; });
@@ -3392,6 +3561,25 @@ function brRenderScenarioFields(scen, it) {
       });
     }
   }
+  if (rule.allowed && scen === 'shift') {
+    var sdInp = $('scen-shift-day'), mShiftSel = $('scen-month');
+    if (sdInp && mShiftSel) {
+      sdInp.addEventListener('input', function () { sdInp.dataset.userEdited = '1'; });
+      mShiftSel.addEventListener('change', function () {
+        if (sdInp.dataset.userEdited) return;
+        var mv = +mShiftSel.value;
+        var oM = occ(it, +S.year).filter(function (t) {
+          return new Date(t).getUTCMonth() === mv && !S.paid[it.id + '|' + isoD(t)] && !S.skip[it.id + '|' + isoD(t)];
+        })[0];
+        if (oM) sdInp.value = String(new Date(oM).getUTCDate());
+      });
+    }
+  }
+  box.querySelectorAll('input, select').forEach(function (el) {
+    el.addEventListener('input', function () { brUpdateScenarioPreview(it); });
+    el.addEventListener('change', function () { brUpdateScenarioPreview(it); });
+  });
+  brUpdateScenarioPreview(it);
 }
 
 function brOpenScenarioModal(itemId, iso) {
@@ -3400,10 +3588,21 @@ function brOpenScenarioModal(itemId, iso) {
   BR_STATE.scenItemId = it.id;
   BR_STATE.scenMonth = iso && iso.length >= 7 ? (+iso.slice(5, 7) - 1) : Math.max(smEff(), Math.min(11, +todayISO().slice(5, 7) - 1));
   if ($('ms-title')) $('ms-title').textContent = 'Ubah Harga / Jadwal — ' + it.name;
+  var rules = rkScenarioRules(it, +S.year);
+  var order = ['change_price', 'temp_price', 'shift', 'cycle', 'stop', 'manual'];
+  var firstAllowed = order.filter(function (k) { return rules[k] && rules[k].allowed; })[0] || 'manual';
   document.querySelectorAll('#scenario-cards-grid .scen-card').forEach(function (c) {
-    c.classList.toggle('active', c.dataset.scen === 'change_price');
+    var sc = c.dataset.scen;
+    var r = rules[sc] || { allowed: true, reason: '' };
+    var subEl = c.querySelector('.card-sub');
+    if (subEl && !c.dataset.defSub) c.dataset.defSub = subEl.textContent;
+    c.disabled = !r.allowed;
+    c.classList.toggle('is-disabled', !r.allowed);
+    c.setAttribute('aria-disabled', String(!r.allowed));
+    if (subEl) subEl.textContent = !r.allowed && r.reason ? r.reason : (c.dataset.defSub || '');
+    c.classList.toggle('active', sc === firstAllowed);
   });
-  brRenderScenarioFields('change_price', it);
+  brRenderScenarioFields(firstAllowed, it);
   brOpenModal('modal-scenario');
 }
 function openPm(itemId, iso) { brOpenScenarioModal(itemId, iso); }
@@ -3412,13 +3611,17 @@ function brSaveScenario() {
   var it = item(BR_STATE.scenItemId);
   if (!it) return;
   var scen = BR_STATE.scenType || 'change_price',
+    rules = rkScenarioRules(it, +S.year),
+    rule = rules[scen] || { allowed: true, reason: '' },
     mEl = $('scen-month'), m = mEl ? +mEl.value : smEff(),
     y = +S.year,
     setErr = function (msg) { if ($('ms-err')) $('ms-err').textContent = msg; };
   setErr('');
   if (scen === 'manual') { brCloseModal('modal-scenario'); return; }
+  if (!rule.allowed) return setErr(rule.reason || 'Mode ini tidak tersedia untuk item ini.');
   it.ch = it.ch || [];
   if (scen === 'change_price' || scen === 'temp_price') {
+    if (mEl && mEl.value === '') return setErr('Tidak ada bulan tagihan aktif tersisa.');
     var np = getRpVal('scen-new-price');
     if (!(np > 0)) { rkShakeInvalid($('scen-new-price')); return setErr('Isi nominal harga baru yang valid.'); }
     var fromIso = y + '-' + pad2(m + 1) + '-01';
@@ -3434,19 +3637,21 @@ function brSaveScenario() {
     it.n = cyc.n;
     it.unit = cyc.unit;
   } else if (scen === 'shift') {
+    if (mEl && mEl.value === '') return setErr('Tidak ada bulan tagihan aktif tersisa.');
     var targetDay = Math.min(31, Math.max(1, parseInt($('scen-shift-day') && $('scen-shift-day').value, 10) || 15));
-    var listOcc = occ(it, y), occInM = listOcc.filter(function (t) { return new Date(t).getUTCMonth() === m; })[0];
+    var listOcc = occ(it, y), occInM = listOcc.filter(function (t) {
+      return new Date(t).getUTCMonth() === m && !S.paid[it.id + '|' + isoD(t)] && !S.skip[it.id + '|' + isoD(t)];
+    })[0] || listOcc.filter(function (t) { return new Date(t).getUTCMonth() === m; })[0];
     if (!occInM) return setErr('Tidak ada tagihan di bulan ' + FULL_MON[m] + '.');
     var origIso = isoD(occInM);
     var dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
     var newIso = y + '-' + pad2(m + 1) + '-' + pad2(Math.min(dim, targetDay));
     if (newIso !== origIso) {
       if (typeof moveStatusExact === 'function') moveStatusExact(it.id, [[origIso, newIso]], [S.paid, S.skip], [S.real || {}]);
-      var mvObj = {};
-      mvObj[origIso] = newIso;
-      it.ch.push({ from: origIso, to: newIso, mv: mvObj });
+      applyDateShift(it, origIso, newIso);
     }
   } else if (scen === 'stop') {
+    if (mEl && mEl.value === '') return setErr('Tidak ada bulan tagihan aktif tersisa.');
     it.end = isoD(Date.UTC(y, m, 0));
     it.cnt = 0;
   }
@@ -3692,6 +3897,7 @@ function brBindEvents() {
   // Scenario modal (#modal-scenario)
   document.querySelectorAll('#scenario-cards-grid .scen-card').forEach(function (c) {
     c.addEventListener('click', function () {
+      if (c.disabled || c.classList.contains('is-disabled')) return;
       document.querySelectorAll('#scenario-cards-grid .scen-card').forEach(function (x) { x.classList.remove('active'); });
       c.classList.add('active');
       brRenderScenarioFields(c.dataset.scen);
@@ -4344,6 +4550,7 @@ function brBindEvents() {
         if (BR_ITEM_CATS.indexOf(it0.cat) >= 0) BR_STATE.itemCat = it0.cat;
         else BR_STATE.itemCat = 'Lainnya';
         brRenderCatPills('item-cat-pills', BR_ITEM_CATS, BR_STATE.itemCat, 'data-icat-opt');
+        brSetItemEditLock(true);
       }
       return;
     }
@@ -4415,6 +4622,7 @@ function brBindEvents() {
     }
     var icalTrig = t.closest('[data-ical-trig], #kp-start-btn, #kp-end-btn');
     if (icalTrig) {
+      if (icalTrig.disabled) return;
       e.stopPropagation();
       var spec = icalTrig.id === 'kp-start-btn' ? 'kp-start-cal|kpStart|kp-start-lbl' : icalTrig.id === 'kp-end-btn' ? 'kp-end-cal|kpEnd|kp-end-lbl' : icalTrig.dataset.icalTrig,
         parts = spec.split('|'), popI = $(parts[0]);
@@ -4813,33 +5021,33 @@ function brBindEvents() {
     } else if (f.id === 'item-form') {
       e.preventDefault();
       if ($('item-form-err')) $('item-form-err').textContent = '';
-      var nameI = ($('item-name') && $('item-name').value || '').trim(), priceI = getRpVal('item-price'),
+      var nameI = ($('item-name') && $('item-name').value || '').trim();
+      var catI = BR_STATE.itemCat || 'Tagihan rutin';
+      if (BR_STATE.itemEditId) {
+        if (!nameI) {
+          if ($('item-form-err')) $('item-form-err').textContent = 'Nama item belum diisi.';
+          rkShakeInvalid($('item-name'));
+          return;
+        }
+        S.items = S.items.map(function (x) {
+          if (x.id != BR_STATE.itemEditId) return x;
+          return Object.assign({}, x, { name: nameI, cat: catI });
+        });
+        save(); resetForm(); renderAll(); toast('Item "' + nameI + '" diperbarui');
+        return;
+      }
+      var priceI = getRpVal('item-price'),
         cycI = brCycleToCore($('item-cycle') ? $('item-cycle').value : 'tiap bulan'),
         dateRaw = $('item-date') ? $('item-date').value : '',
         startI = ISO_RE.test(dateRaw) ? dateRaw : (ISO_RE.test(BR_STATE.inlineDates.itemDate) ? BR_STATE.inlineDates.itemDate : brDefaultItemDate());
-      var catI = BR_STATE.itemCat || 'Tagihan rutin';
-      var objI = { id: BR_STATE.itemEditId || (Date.now() + Math.floor(Math.random() * 1000)), name: nameI, price: priceI, n: cycI.n, unit: cycI.unit, start: startI, end: '', cnt: 0, cat: catI, ch: [] };
+      var objI = { id: Date.now() + Math.floor(Math.random() * 1000), name: nameI, price: priceI, n: cycI.n, unit: cycI.unit, start: startI, end: '', cnt: 0, cat: catI, ch: [] };
       var errMsg = !nameI ? 'Nama item belum diisi.' : !(priceI > 0) ? 'Nominal harus lebih dari Rp 0.' : !ISO_RE.test(startI) ? 'Tanggal jatuh tempo tidak valid.' : '';
       if (errMsg) {
         if ($('item-form-err')) $('item-form-err').textContent = errMsg;
         rkShakeInvalid(!nameI ? $('item-name') : !(priceI > 0) ? $('item-price') : $('item-date-trigger'));
         return;
       }
-      if (BR_STATE.itemEditId) {
-        var oldItE = item(BR_STATE.itemEditId), beforeOccE = oldItE ? occ(oldItE, S.year) : [];
-        S.items = S.items.map(function (x) {
-          if (x.id != BR_STATE.itemEditId) return x;
-          var nextCh = x.ch || [];
-          if (priceI !== x.price) {
-            nextCh = nextCh.filter(function (c) { return !c || c.mv || c.n || c.unit || c.anchor || c.price == null; });
-          }
-          var upd = Object.assign({}, x, objI, { end: x.end || '', cnt: x.cnt || 0, ch: nextCh });
-          if (typeof remapStatus === 'function') remapStatus(x.id, beforeOccE, occ(upd, S.year), [S.paid, S.skip], [S.real || {}]);
-          return upd;
-        });
-      } else {
-        S.items.push(objI);
-      }
+      S.items.push(objI);
       save(); resetForm(); renderAll(); toast('Item "' + objI.name + '" disimpan');
     } else if (f.id === 'sim-add-form') {
       e.preventDefault();

@@ -6,6 +6,7 @@ const { boot } = require('./ui');
   const { w, $, click, fire, errs } = boot();
   w.switchYear(2026);
   w.S.startMonth = 0;
+  w.S.smManual = true;
 
   const itemSekali = {
     id: 888,

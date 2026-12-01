@@ -2185,6 +2185,25 @@ body[data-shell="mobile-app"] #mobile-app-shell .m-scen-card.active {
 }
 body[data-shell="mobile-app"] #mobile-app-shell .m-scen-card.active strong { color: var(--accent-ink); }
 body[data-shell="mobile-app"] #mobile-app-shell .m-scen-card.full-span { grid-column: 1 / -1; }
+body[data-shell="mobile-app"] #mobile-app-shell .m-scen-card.is-disabled,
+body[data-shell="mobile-app"] #mobile-app-shell .m-scen-card:disabled { opacity: 0.48; cursor: not-allowed; background: var(--bg-subtle); border-color: var(--border-subtle); box-shadow: none; transform: none; }
+body[data-shell="mobile-app"] #mobile-app-shell .scen-preview { padding: 10px 12px; border-radius: 12px; background: var(--bg-subtle); border: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 8px; }
+body[data-shell="mobile-app"] #mobile-app-shell .scen-prev-sec { display: flex; flex-direction: column; gap: 5px; }
+body[data-shell="mobile-app"] #mobile-app-shell .scen-prev-title { font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+body[data-shell="mobile-app"] #mobile-app-shell .scen-prev-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.74rem; padding: 3px 0; border-bottom: 1px dashed var(--border-subtle); }
+body[data-shell="mobile-app"] #mobile-app-shell .scen-prev-row:last-child { border-bottom: none; }
+body[data-shell="mobile-app"] #mobile-app-shell .scen-prev-diff .old { color: var(--text-muted); text-decoration: line-through; }
+body[data-shell="mobile-app"] #mobile-app-shell .scen-prev-diff .new { color: var(--accent-ink); font-weight: 700; }
+body[data-shell="mobile-app"] #mobile-app-shell .scen-prev-diff .stop { color: var(--crimson); font-weight: 700; }
+body[data-shell="mobile-app"] #mobile-app-shell .scen-prev-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+body[data-shell="mobile-app"] #mobile-app-shell .scen-prev-chip { display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px; border-radius: 8px; background: var(--bg-surface); border: 1px solid var(--border-subtle); font-size: 0.70rem; color: var(--text-primary); }
+body[data-shell="mobile-app"] #mobile-app-shell .scen-prev-chip.is-paid { background: var(--emerald-soft); border-color: var(--emerald-border); color: var(--emerald); }
+body[data-shell="mobile-app"] #mobile-app-shell .scen-prev-empty,
+body[data-shell="mobile-app"] #mobile-app-shell .scen-prev-more { font-size: 0.71rem; color: var(--text-muted); }
+body[data-shell="mobile-app"] #mobile-app-shell .item-edit-lock-note { padding: 9px 11px; border-radius: 10px; background: var(--accent-soft); border: 1px solid var(--accent-border); color: var(--accent-ink); font-size: 0.73rem; line-height: 1.45; }
+body[data-shell="mobile-app"] #mobile-app-shell #m-item-form .input:disabled,
+body[data-shell="mobile-app"] #mobile-app-shell #m-item-form .cal-trigger:disabled { opacity: 0.56; cursor: not-allowed; background: var(--bg-subtle); color: var(--text-muted); }
+body[data-shell="mobile-app"] #mobile-app-shell #m-item-form .slider-wrap.is-disabled { opacity: 0.5; pointer-events: none; }
 
 body[data-shell="mobile-app"] #mobile-app-shell .m-notif-activate-btn {
   width: 100%;

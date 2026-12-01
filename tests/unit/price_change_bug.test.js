@@ -52,8 +52,8 @@ test('UI Desktop & APK: 450k -> 500k -> buka ulang tampil 500k -> ganti 440k -> 
     w.openPm(77);
     assert.equal($('scen-new-price').value, '500.000', 'Desktop: modal ubah harga harus menampilkan harga efektif 500.000, bukan harga lama 450.000');
 
-    // Ganti jadi 440k mulai Okt 2026 (lebih awal dari Nov) -> setelah norm(), Nov & Des harus terbaca 440k
-    $('scen-month').value = '9'; // Okt
+    // Ganti jadi 440k mulai Nov 2026 (bulan aktif) -> setelah norm(), Nov & Des harus terbaca 440k
+    $('scen-month').value = '10'; // Nov (bulan aktif yang masih punya tagihan)
     $('scen-new-price').value = '440000';
     fire($('scen-new-price'), 'input');
     click($('btn-save-scenario'));
@@ -67,18 +67,17 @@ test('UI Desktop & APK: 450k -> 500k -> buka ulang tampil 500k -> ganti 440k -> 
     w.S.items = [{ id: 78, name: 'TorBox APK', price: 450000, n: 1, unit: 'bulan', start: '2026-01-01', end: '', cnt: 0, cat: 'Langganan', ch: [{ from: '2026-11-01', to: '', price: 500000, n: null, unit: null, cut: false }] }];
     w.renderAll();
 
-    // Klik tombol [data-medit-it] pada item di APK (sebelumnya mengirim itE.start = 2026-01-01!)
+    // Klik chip tanggal Nov pada item di APK -> Ubah harga / geser jadwal
     w.switchMobileTab('jadwal');
-    const jSub = w.document.querySelector('[data-mjtab="items"], [data-msub="items"]');
-    if (jSub) click(jSub);
-    const mpmBtn = w.document.querySelector('[data-medit-it="78"]');
-    assert.ok(mpmBtn, 'tombol ubah harga/jadwal item di APK ditemukan');
-    click(mpmBtn);
+    const mChipBtn = w.document.querySelector('[data-mchip="78|2026-11-01"]');
+    assert.ok(mChipBtn, 'chip tagihan Nov di APK ditemukan');
+    click(mChipBtn);
+    click(w.document.querySelector('#m-sheet-chip [data-cp-act="edit"]'));
     assert.equal($('m-sc-month').value, '10', 'APK: bulan default harus bulan aktif (Nov=10), bukan Jan=0 dari it.start');
     assert.equal($('m-sc-price').value, '500.000', 'APK: input harga harus menampilkan 500.000, bukan 450.000');
 
-    // Ubah ke 440k di APK -> simpan -> setelah norm(), Nov & Des harus terbaca 440k
-    $('m-sc-month').value = '0'; // bahkan jika user pilih Jan
+    // Ubah ke 440k di APK pada bulan aktif Nov -> simpan -> setelah norm(), Nov & Des harus terbaca 440k
+    $('m-sc-month').value = '10'; // Nov (bulan aktif yang masih punya tagihan)
     $('m-sc-price').value = '440000';
     fire($('m-sc-price'), 'input');
     click($('m-btn-save-scen'));

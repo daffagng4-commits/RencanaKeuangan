@@ -103,9 +103,9 @@
         <span class="nav-label">Jadwal Tagihan</span>
         <span class="nav-badge warn" id="nav-badge-jadwal">0 belum</span>
       </button>
-      <button type="button" class="nav-btn" role="tab" data-tab="item" data-t="item" title="Kelola Item" aria-selected="false">
+      <button type="button" class="nav-btn" role="tab" data-tab="item" data-t="item" title="Kelola Item Tagihan" aria-selected="false">
         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7.5 12 3l9 4.5-9 4.5z"/><path d="M3 12.5 12 17l9-4.5M3 17l9 4.5 9-4.5"/></svg>
-        <span class="nav-label">Kelola Item</span>
+        <span class="nav-label">Kelola Item Tagihan</span>
         <span class="nav-badge" id="nav-badge-item">0</span>
       </button>
       <button type="button" class="nav-btn" role="tab" data-tab="sim" data-t="sim" title="Simulasi" aria-selected="false">
@@ -660,6 +660,7 @@
                 <span class="field-label">Kategori</span>
                 <div class="cat-pill-grid" id="item-cat-pills"></div>
               </div>
+              <div class="item-edit-lock-note" id="item-edit-lock-note" hidden>Nominal, siklus pembayaran, dan tanggal terkunci saat ubah item. Silahkan ganti lewat tab <strong>Jadwal Tagihan</strong>, klik tanggal tertentu -&gt; lalu pilih <strong>&quot;Ubah harga&quot;</strong>.</div>
               <div class="err" id="item-form-err"></div>
               <div style="display: flex; justify-content: flex-end;">
                 <button type="submit" class="btn btn-primary" id="item-save-btn">Simpan Item Baru</button>
@@ -1049,6 +1050,7 @@
           <button type="button" class="scen-card" data-scen="manual"><b>Atur manual</b><div class="card-sub">Klik chip per tagihan</div></button>
         </div>
         <div style="padding: 14px; border-radius: var(--radius-md); background: var(--bg-subtle); border: 1px solid var(--border-subtle);" id="scen-editor-fields"></div>
+        <div class="scen-preview" id="scen-preview" aria-live="polite"></div>
         <div class="err" id="ms-err"></div>
       </div>
       <div class="modal-foot">

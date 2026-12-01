@@ -88,11 +88,21 @@ function series(it, endMs) {
         mvs[k] = g.mv[k];
       });
   });
+  function resolveMv(d) {
+    var cur = d,
+      seen = {};
+    for (var step = 0; step < 16 && mvs[cur] && !seen[cur]; step++) {
+      seen[cur] = true;
+      cur = mvs[cur];
+    }
+    return cur;
+  }
   if (Object.keys(mvs).length) {
     out = out.filter(function (t) {
-      var d = isoD(t);
-      if (!mvs[d]) return true;
-      var mvMs = Date.parse(mvs[d] + 'T00:00:00Z');
+      var d = isoD(t),
+        fin = resolveMv(d);
+      if (fin === d) return true;
+      var mvMs = Date.parse(fin + 'T00:00:00Z');
       if (isNaN(mvMs)) return true;
       add.push(mvMs);
       return false;
@@ -148,19 +158,50 @@ function every(it) {
 /** Tanggal asli sebuah tagihan yang sudah digeser satu per satu (mv); bila tidak digeser, tanggalnya sendiri. */
 function origDate(it, iso) {
   var c = it.ch || [],
+    cur = iso,
+    seen = {},
+    step,
     i,
     k;
-  for (i = c.length - 1; i >= 0; i--)
-    if (c[i].mv) for (k in c[i].mv) if (c[i].mv[k] === iso) return k;
-  return iso;
+  for (step = 0; step < 16 && !seen[cur]; step++) {
+    seen[cur] = true;
+    var found = null;
+    for (i = c.length - 1; i >= 0 && !found; i--) {
+      if (c[i].mv) {
+        for (k in c[i].mv) {
+          if (c[i].mv[k] === cur) {
+            found = k;
+            break;
+          }
+        }
+      }
+    }
+    if (!found) break;
+    cur = found;
+  }
+  return cur;
 }
 
 /** Kebalikan origDate: tanggal tagihan SAAT INI untuk tanggal ASLI `iso` (bila tagihan itu sudah digeser). */
 function curDate(it, iso) {
   var c = it.ch || [],
+    cur = iso,
+    seen = {},
+    step,
     i;
-  for (i = c.length - 1; i >= 0; i--) if (c[i].mv && c[i].mv[iso]) return c[i].mv[iso];
-  return iso;
+  for (step = 0; step < 16 && !seen[cur]; step++) {
+    seen[cur] = true;
+    var found = null;
+    for (i = c.length - 1; i >= 0; i--) {
+      if (c[i].mv && c[i].mv[cur]) {
+        found = c[i].mv[cur];
+        break;
+      }
+    }
+    if (!found) break;
+    cur = found;
+  }
+  return cur;
 }
 
 /**
@@ -261,4 +302,113 @@ function applyPriceChange(it, fromIso, toIso, newPrice) {
   });
   next.push({ from: fromIso, to: toIso || '', price: newPrice, n: null, unit: null, cut: false });
   it.ch = next.sort(cmpFrom);
+}
+
+/** Geser tanggal satu tagihan (dari curIso ke newIso) dengan menambatkan ke tanggal asli agar pergeseran berulang selalu tersimpan. */
+function applyDateShift(it, curIso, newIso) {
+  it.ch = Array.isArray(it.ch) ? it.ch : [];
+  var baseOrig = origDate(it, curIso);
+  var chainKeys = {};
+  chainKeys[baseOrig] = true;
+  chainKeys[curIso] = true;
+  var trace = curIso,
+    seen = {};
+  for (var s = 0; s < 16 && !seen[trace]; s++) {
+    seen[trace] = true;
+    chainKeys[trace] = true;
+    var prev = null;
+    for (var i = it.ch.length - 1; i >= 0 && !prev; i--) {
+      if (it.ch[i] && it.ch[i].mv) {
+        for (var k in it.ch[i].mv) {
+          if (it.ch[i].mv[k] === trace) { prev = k; break; }
+        }
+      }
+    }
+    if (!prev) break;
+    trace = prev;
+  }
+  var next = [];
+  it.ch.forEach(function (c) {
+    if (!c) return;
+    if (!c.mv) { next.push(c); return; }
+    var mv = {}, keys = Object.keys(c.mv);
+    keys.forEach(function (k) {
+      if (!chainKeys[k] && !chainKeys[c.mv[k]]) mv[k] = c.mv[k];
+    });
+    var left = Object.keys(mv).sort();
+    if (left.length) {
+      next.push({ from: left[0], to: left[left.length - 1], price: null, n: null, unit: null, cut: false, mv: mv });
+    }
+  });
+  if (newIso && newIso !== baseOrig) {
+    var mvObj = {};
+    mvObj[baseOrig] = newIso;
+    next.push({ from: baseOrig, to: newIso, price: null, n: null, unit: null, cut: false, mv: mvObj });
+  }
+  it.ch = next.sort(cmpFrom);
+}
+
+/** Daftar bulan (0-11) yang masih punya tagihan aktif belum lunas/dilewati mulai smEff() di tahun y. */
+function rkEligibleBillMonths(it, y) {
+  if (!it) return [];
+  var yr = +(y || (typeof S !== 'undefined' && S ? S.year : 2026));
+  var st = typeof S !== 'undefined' && S ? S : null;
+  var paidMap = (st && st.paid) || {};
+  var skipMap = (st && st.skip) || {};
+  var sm = st && typeof smEff === 'function' ? smEff() : 0;
+  var fromMs = Date.UTC(yr, sm, 1);
+  var seen = {}, months = [];
+  occ(it, yr).forEach(function (t) {
+    if (t < fromMs) return;
+    var ds = isoD(t);
+    var key = it.id + '|' + ds;
+    if (paidMap[key] || skipMap[key]) return;
+    var m = new Date(t).getUTCMonth();
+    if (!seen[m]) { seen[m] = true; months.push(m); }
+  });
+  return months.sort(function (a, b) { return a - b; });
+}
+
+/** Evaluasi mode penyesuaian yang diperbolehkan agar tidak terjadi bentrok jadwal/histori. */
+function rkScenarioRules(it, y) {
+  if (!it) {
+    var noItem = { allowed: false, reason: 'Item tidak ditemukan' };
+    return { change_price: noItem, temp_price: noItem, cycle: noItem, shift: noItem, stop: noItem, manual: noItem };
+  }
+  var yr = +(y || (typeof S !== 'undefined' && S ? S.year : 2026));
+  var st = typeof S !== 'undefined' && S ? S : null;
+  var paidMap = (st && st.paid) || {};
+  var allOccs = occ(it, yr);
+  var unpaidMonths = rkEligibleBillMonths(it, yr);
+  var paidCnt = 0;
+  allOccs.forEach(function (t) {
+    if (paidMap[it.id + '|' + isoD(t)]) paidCnt++;
+  });
+  if (!unpaidMonths.length) {
+    var doneReason = 'Semua tagihan tahun ini sudah lunas/selesai';
+    return {
+      change_price: { allowed: false, reason: doneReason },
+      temp_price: { allowed: false, reason: doneReason },
+      cycle: { allowed: false, reason: doneReason },
+      shift: { allowed: false, reason: doneReason },
+      stop: { allowed: false, reason: doneReason },
+      manual: { allowed: allOccs.length > 0, reason: allOccs.length > 0 ? '' : 'Tidak ada jadwal tahun ini' },
+    };
+  }
+  return {
+    change_price: { allowed: true, reason: '' },
+    temp_price: it.unit === 'sekali'
+      ? { allowed: false, reason: 'Tidak berlaku untuk tagihan sekali saja' }
+      : (it.unit === 'tahun' || unpaidMonths.length < 2)
+        ? { allowed: false, reason: 'Butuh min. 2 bulan tagihan aktif' }
+        : { allowed: true, reason: '' },
+    cycle: (paidCnt > 0 && it.unit !== 'sekali')
+      ? { allowed: false, reason: 'Sudah ada tagihan lunas tahun ini' }
+      : { allowed: true, reason: '' },
+    shift: { allowed: true, reason: '' },
+    stop: it.unit === 'sekali'
+      ? { allowed: false, reason: 'Tagihan sekali saja berhenti otomatis' }
+      : { allowed: true, reason: '' },
+    manual: { allowed: allOccs.length > 0, reason: allOccs.length > 0 ? '' : 'Tidak ada jadwal tahun ini' },
+  };
 }
