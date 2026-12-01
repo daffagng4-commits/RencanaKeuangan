@@ -324,6 +324,10 @@ var MOB_CAT_META = {
   Hadiah: { hex: '#DB2777', grad: ['#EC4899', '#F43F5E'], svg: '<rect x="4.5" y="10.5" width="15" height="9.5" rx="2" fill="#FFFFFF" fill-opacity="0.95"/><rect x="3.5" y="7.5" width="17" height="3.5" rx="1.2" fill="#FFFFFF"/><path d="M12 7.5V20" stroke="#FDE047" stroke-width="2.4"/><path d="M12 7.5c-1.2-2.6-4.5-2.6-4.5-.6 0 1.4 2.2 1.6 4.5.6 2.3 1 4.5.8 4.5-.6 0-2-3.3-2-4.5.6z" fill="#FDE047"/>' },
   Refund: { hex: '#0284C7', grad: ['#06B6D4', '#2563EB'], svg: '<path d="M4.5 11.5a7.5 7.5 0 1 1 2.2 5.3" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/><path d="M4.5 6.5v5h5" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.6" fill="#FDE047"/>' },
   Transfer: { hex: '#0D9488', grad: ['#14B8A6', '#0284C7'], svg: '<path d="M5 9h14M15 5l4 4-4 4M19 15H5M9 11l-4 4 4 4" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>' },
+  Utang: { hex: '#DC2626', grad: ['#F43F5E', '#BE123C'], svg: '<path d="M5.5 4h10l3 3v12.5a1.5 1.5 0 0 1-1.5 1.5h-11.5A1.5 1.5 0 0 1 4 19.5v-14A1.5 1.5 0 0 1 5.5 4z" fill="#FFFFFF" fill-opacity="0.95"/><path d="M8 10h6.5M8 13.5h4.5" stroke="#BE123C" stroke-width="2" stroke-linecap="round"/><circle cx="16.5" cy="16.5" r="3.6" fill="#FDE047"/><path d="M15 16.5h3" stroke="#BE123C" stroke-width="2" stroke-linecap="round"/>' },
+  'Bayar Utang': { hex: '#DC2626', grad: ['#F43F5E', '#BE123C'], svg: '<path d="M5.5 4h10l3 3v12.5a1.5 1.5 0 0 1-1.5 1.5h-11.5A1.5 1.5 0 0 1 4 19.5v-14A1.5 1.5 0 0 1 5.5 4z" fill="#FFFFFF" fill-opacity="0.95"/><path d="M8 10h6.5M8 13.5h4.5" stroke="#BE123C" stroke-width="2" stroke-linecap="round"/><circle cx="16.5" cy="16.5" r="3.6" fill="#FDE047"/><path d="M15 16.5h3" stroke="#BE123C" stroke-width="2" stroke-linecap="round"/>' },
+  Piutang: { hex: '#0D9488', grad: ['#0D9488', '#047857'], svg: '<path d="M5.5 4h10l3 3v12.5a1.5 1.5 0 0 1-1.5 1.5h-11.5A1.5 1.5 0 0 1 4 19.5v-14A1.5 1.5 0 0 1 5.5 4z" fill="#FFFFFF" fill-opacity="0.95"/><path d="M8 10h6.5M8 13.5h4.5" stroke="#0F766E" stroke-width="2" stroke-linecap="round"/><circle cx="16.5" cy="16.5" r="3.6" fill="#FDE047"/><path d="M16.5 15v3M15 16.5h3" stroke="#0F766E" stroke-width="2" stroke-linecap="round"/>' },
+  'Terima Piutang': { hex: '#0D9488', grad: ['#0D9488', '#047857'], svg: '<path d="M5.5 4h10l3 3v12.5a1.5 1.5 0 0 1-1.5 1.5h-11.5A1.5 1.5 0 0 1 4 19.5v-14A1.5 1.5 0 0 1 5.5 4z" fill="#FFFFFF" fill-opacity="0.95"/><path d="M8 10h6.5M8 13.5h4.5" stroke="#0F766E" stroke-width="2" stroke-linecap="round"/><circle cx="16.5" cy="16.5" r="3.6" fill="#FDE047"/><path d="M16.5 15v3M15 16.5h3" stroke="#0F766E" stroke-width="2" stroke-linecap="round"/>' },
   'Gaji & Pemasukan': { hex: '#16A34A', grad: ['#16A34A', '#65A30D'], svg: '<rect x="3.5" y="6.5" width="17" height="11" rx="2.5" fill="#ECFDF5"/><circle cx="12" cy="12" r="2.8" fill="#16A34A"/><path d="M17 4.5l2.5-1.5M20 7.5l2 0" stroke="#FDE047" stroke-width="2" stroke-linecap="round"/>' },
   Pemasukan: { hex: '#16A34A', grad: ['#16A34A', '#65A30D'], svg: '<rect x="3.5" y="6.5" width="17" height="11" rx="2.5" fill="#ECFDF5"/><circle cx="12" cy="12" r="2.8" fill="#16A34A"/><path d="M17 4.5l2.5-1.5M20 7.5l2 0" stroke="#FDE047" stroke-width="2" stroke-linecap="round"/>' },
   'Tabungan perjalanan': { hex: '#0284C7', grad: ['#38BDF8', '#0284C7'], svg: '<path d="M12 3l8 6-8 12L4 9l8-6z" fill="#FFFFFF" fill-opacity="0.92"/><circle cx="12" cy="10" r="2.2" fill="#0284C7"/>' },
@@ -1071,7 +1075,7 @@ function mobShellTemplate() {
     '<div class="bento-2" id="m-kas-debt-box" style="display:none"><div class="field"><label class="field-label" for="m-kas-debt-name">Nama Orang / Utang</label><input class="input" id="m-kas-debt-name" maxlength="40" placeholder="mis. Budi" /></div>' +
     '<div class="field"><label class="field-label" for="m-kas-debt-kind">Jenis</label><select class="input" id="m-kas-debt-kind"><option value="piutang">Piutang</option><option value="utang">Utang</option></select></div></div>' +
     '<button type="submit" class="btn btn-primary" style="width:100%">Simpan Transaksi</button></form></div>' +
-    '<div class="card" id="m-kas-card-debt"><div class="card-hd"><h2 class="card-title">Utang &amp; Piutang</h2></div><div class="stack" style="gap:8px" id="m-debt-list"></div></div>' +
+    '<div class="card" id="m-kas-card-debt"><div class="card-hd"><h2 class="card-title">Utang &amp; Piutang</h2><button type="button" class="btn btn-primary btn-sm" id="m-btn-debt-new">+ Tambah</button></div><div class="stack" style="gap:8px" id="m-debt-list"></div></div>' +
     '<div class="card" id="m-kas-card-hist"><div class="card-hd"><h2 class="card-title">Riwayat Transaksi</h2><button type="button" class="btn btn-secondary btn-sm" id="m-kas-flt-reset">Reset</button></div>' +
     '<div class="stack" style="gap:8px;margin-bottom:10px"><div class="m-kas-flt-row">' +
     '<div class="mselect" id="m-kas-cat-ms"><select class="input" id="m-kas-flt-cat" style="display:none"><option value="all">Semua Kategori</option></select>' +
@@ -2262,7 +2266,8 @@ function renderMobRecentTx(P) {
   }).slice(0, 5);
   box.innerHTML = list.length
     ? list.map(function (x) {
-        return '<div class="list-row"><div style="display:flex;align-items:center;gap:8px;min-width:0">' + mobCatLogo(x.cat || 'Lainnya', 24) + '<div style="min-width:0"><div style="font-size:0.80rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(x.note || x.cat || 'Transaksi') + '</div><div style="font-size:0.68rem;color:var(--text-muted)">' + fmtD(x.d) + '</div></div></div>' +
+        var rkLogoCat = typeof brDebtLogoKey === 'function' ? brDebtLogoKey(x) : (x.cat || 'Lainnya');
+        return '<div class="list-row"><div style="display:flex;align-items:center;gap:8px;min-width:0">' + mobCatLogo(rkLogoCat, 24) + '<div style="min-width:0"><div style="font-size:0.80rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(x.note || x.cat || 'Transaksi') + '</div><div style="font-size:0.68rem;color:var(--text-muted)">' + fmtD(x.d) + '</div></div></div>' +
           '<span class="mono pv" style="font-size:0.80rem;font-weight:800;color:' + (x.t === '+' ? 'var(--emerald)' : 'var(--text-primary)') + '">' + (x.t === '+' ? '+' : '-') + mobFmtShort(x.amt) + '</span></div>';
       }).join('')
     : '<div style="font-size:0.78rem;color:var(--text-muted);text-align:center;padding:8px">Belum ada transaksi kas.</div>';
@@ -2348,15 +2353,17 @@ function renderMobKas() {
           var out = '';
           if (x.sisaU > 0) {
             var subU = x.bayarU > 0 ? 'Sisa dari ' + rp(x.utang) : 'Saya berutang';
-            out += '<div class="list-row"><div style="min-width:0"><div style="font-size:0.80rem;font-weight:700">' + esc(x.name) + ' <span class="badge b-cr">utang</span></div><div style="font-size:0.68rem;color:var(--text-muted)">' + subU + '</div></div>' +
-              '<div style="display:flex;align-items:center;gap:5px;flex-shrink:0"><strong class="mono pv" style="font-size:0.79rem">' + mobFmtShort(x.sisaU) + '</strong>' +
+            out += '<div class="list-row" style="flex-direction:column;align-items:stretch;gap:8px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0"><div style="display:flex;align-items:center;gap:8px;min-width:0">' + mobCatLogo('Utang', 28) + '<div style="min-width:0"><div style="font-size:0.80rem;font-weight:700;display:flex;align-items:center;gap:5px;flex-wrap:wrap">' + esc(x.name) + ' <span class="badge b-cr">utang</span></div><div style="font-size:0.68rem;color:var(--text-muted)">' + subU + '</div></div></div><strong class="mono pv" style="font-size:0.80rem;flex-shrink:0">' + mobFmtShort(x.sisaU) + '</strong></div>' +
+              '<div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap">' +
+              '<button type="button" class="btn btn-secondary btn-sm" data-mdebt-add="' + esc(x.name) + '" data-mkind="utang">Tambah</button>' +
               '<button type="button" class="btn btn-secondary btn-sm" data-mdebt-cicil="' + esc(x.name) + '" data-mkind="utang" data-mamt="' + x.sisaU + '">Cicil</button>' +
               '<button type="button" class="btn btn-emerald btn-sm" data-mdebt-pay="' + esc(x.name) + '" data-mkind="utang" data-mamt="' + x.sisaU + '">Lunas</button></div></div>';
           }
           if (x.sisaP > 0) {
             var subP = x.bayarP > 0 ? 'Sisa dari ' + rp(x.piutang) : 'Orang berutang';
-            out += '<div class="list-row"><div style="min-width:0"><div style="font-size:0.80rem;font-weight:700">' + esc(x.name) + ' <span class="badge b-em">piutang</span></div><div style="font-size:0.68rem;color:var(--text-muted)">' + subP + '</div></div>' +
-              '<div style="display:flex;align-items:center;gap:5px;flex-shrink:0"><strong class="mono pv" style="font-size:0.79rem">' + mobFmtShort(x.sisaP) + '</strong>' +
+            out += '<div class="list-row" style="flex-direction:column;align-items:stretch;gap:8px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0"><div style="display:flex;align-items:center;gap:8px;min-width:0">' + mobCatLogo('Piutang', 28) + '<div style="min-width:0"><div style="font-size:0.80rem;font-weight:700;display:flex;align-items:center;gap:5px;flex-wrap:wrap">' + esc(x.name) + ' <span class="badge b-em">piutang</span></div><div style="font-size:0.68rem;color:var(--text-muted)">' + subP + '</div></div></div><strong class="mono pv" style="font-size:0.80rem;flex-shrink:0">' + mobFmtShort(x.sisaP) + '</strong></div>' +
+              '<div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap">' +
+              '<button type="button" class="btn btn-secondary btn-sm" data-mdebt-add="' + esc(x.name) + '" data-mkind="piutang">Tambah</button>' +
               '<button type="button" class="btn btn-secondary btn-sm" data-mdebt-cicil="' + esc(x.name) + '" data-mkind="piutang" data-mamt="' + x.sisaP + '">Cicil</button>' +
               '<button type="button" class="btn btn-emerald btn-sm" data-mdebt-pay="' + esc(x.name) + '" data-mkind="piutang" data-mamt="' + x.sisaP + '">Lunas</button></div></div>';
           }
@@ -2390,7 +2397,8 @@ function renderMobKas() {
                 : ' &middot; <span style="color:var(--emerald);font-weight:700">Lunas ✓</span>';
             }
           }
-          return '<div class="list-row"><div style="display:flex;align-items:center;gap:8px;min-width:0">' + mobCatLogo(x.cat || 'Lainnya', 24) + '<div style="min-width:0"><div style="font-size:0.80rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(x.note || x.cat || 'Transaksi') + '</div><div style="font-size:0.68rem;color:var(--text-muted)">' + fmtD(x.d) + (x.cat ? ' &middot; ' + esc(x.cat) : '') + db + '</div></div></div>' +
+          var hLogoCat = typeof brDebtLogoKey === 'function' ? brDebtLogoKey(x) : (x.cat || 'Lainnya');
+          return '<div class="list-row"><div style="display:flex;align-items:center;gap:8px;min-width:0">' + mobCatLogo(hLogoCat, 24) + '<div style="min-width:0"><div style="font-size:0.80rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(x.note || x.cat || 'Transaksi') + '</div><div style="font-size:0.68rem;color:var(--text-muted)">' + fmtD(x.d) + (x.cat ? ' &middot; ' + esc(x.cat) : '') + db + '</div></div></div>' +
             '<div style="display:flex;align-items:center;gap:5px"><span class="mono pv" style="font-size:0.80rem;font-weight:800;color:' + (x.t === '+' ? 'var(--emerald)' : 'var(--crimson)') + '">' + (x.t === '+' ? '+' : '-') + rp(x.amt) + '</span>' +
             (x.ro ? '' : '<button type="button" class="btn btn-secondary btn-sm" style="color:var(--crimson)" data-mdeltx="' + esc(x.id) + '">✕</button>') + '</div></div>';
         }).join('')
@@ -5907,10 +5915,17 @@ function bindMobileShellEvents(root) {
     }
     var mdtx = e.target.closest('[data-mdeltx]');
     if (mdtx) { kasDelTx(mdtx.getAttribute('data-mdeltx')); return; }
-    var mdc = e.target.closest('[data-mdebt-cicil]');
-    if (mdc) {
-      var kindC = mdc.getAttribute('data-mkind'), nmC = mdc.getAttribute('data-mdebt-cicil'), amtC = +mdc.getAttribute('data-mamt') || 0;
-      MOB_STATE.kasType = kindC === 'utang' ? '-' : '+';
+    var mDebtNew = e.target.closest('#m-btn-debt-new'),
+      mda = e.target.closest('[data-mdebt-add]'),
+      mdc = e.target.closest('[data-mdebt-cicil]');
+    if (mDebtNew || mda || mdc) {
+      var kindM = mDebtNew ? 'utang' : (mda ? mda.getAttribute('data-mkind') : mdc.getAttribute('data-mkind'));
+      var nmM = mDebtNew ? '' : (mda ? mda.getAttribute('data-mdebt-add') : mdc.getAttribute('data-mdebt-cicil'));
+      var amtM = mdc ? (+mdc.getAttribute('data-mamt') || 0) : 0;
+      var kTypeM = mDebtNew ? '+' : (mda ? (kindM === 'utang' ? '+' : '-') : (kindM === 'utang' ? '-' : '+'));
+      var dkValM = (mDebtNew || mda) ? kindM : (kindM === 'utang' ? 'bayar-utang' : 'bayar-piutang');
+      MOB_STATE.kasType = kTypeM;
+      MOB_STATE.kasCat = 'Lainnya';
       root.querySelectorAll('[data-mktype]').forEach(function (x) { x.classList.toggle('active', x.getAttribute('data-mktype') === MOB_STATE.kasType); });
       var mktAct = root.querySelector('[data-mktype].active');
       if (typeof rkSyncSegPills === 'function' && mktAct && mktAct.closest('.seg')) rkSyncSegPills(mktAct.closest('.seg'), true);
@@ -5918,16 +5933,19 @@ function bindMobileShellEvents(root) {
       if ($('m-kas-debt')) $('m-kas-debt').checked = true;
       if ($('m-kas-debt-box')) $('m-kas-debt-box').style.display = 'grid';
       renderMobKas();
-      if ($('m-kas-debt-kind')) $('m-kas-debt-kind').value = kindC === 'utang' ? 'bayar-utang' : 'bayar-piutang';
-      if ($('m-kas-debt-name')) $('m-kas-debt-name').value = nmC;
-      if ($('m-kas-note')) $('m-kas-note').value = (kindC === 'utang' ? 'Cicil utang ' : 'Cicil piutang ') + nmC;
+      if ($('m-kas-debt-kind')) $('m-kas-debt-kind').value = dkValM;
+      if ($('m-kas-debt-name')) $('m-kas-debt-name').value = nmM;
+      if ($('m-kas-note')) {
+        $('m-kas-note').value = mDebtNew ? '' : ((mda ? (kindM === 'utang' ? 'Tambah utang ' : 'Tambah piutang ') : (kindM === 'utang' ? 'Cicil utang ' : 'Cicil piutang ')) + nmM);
+      }
+      var mFocusTarget = mDebtNew && $('m-kas-debt-name') ? $('m-kas-debt-name') : $('m-kas-amt');
       if ($('m-kas-amt')) {
         $('m-kas-amt').value = '';
-        $('m-kas-amt').placeholder = amtC > 0 ? ('Sisa ' + rp(amtC)) : '50.000';
+        $('m-kas-amt').placeholder = mdc && amtM > 0 ? ('Sisa ' + rp(amtM)) : (mda ? 'Tambah nominal' : '50.000');
         if ($('m-kas-amt-readout')) $('m-kas-amt-readout').textContent = 'Rp 0';
-        if ($('m-kas-card-form') && $('m-kas-card-form').scrollIntoView) $('m-kas-card-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
-        $('m-kas-amt').focus();
       }
+      if ($('m-kas-card-form') && $('m-kas-card-form').scrollIntoView) $('m-kas-card-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (mFocusTarget) mFocusTarget.focus();
       return;
     }
     var mdp = e.target.closest('[data-mdebt-pay]');
