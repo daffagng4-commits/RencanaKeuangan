@@ -1858,7 +1858,8 @@ function renderBarCompareChart() {
     tip = $('bar-tooltip'),
     detail = $('bar-month-detail');
   if (!svg || !wrap) return;
-  var yc = typeof yearCash === 'function' ? yearCash() : { entries: [] },
+  var startM = typeof whereStartMonth === 'function' ? whereStartMonth() : smEff(),
+    yc = typeof yearCash === 'function' ? yearCash(startM) : { entries: [] },
     c = calc(),
     sm = smEff(),
     incByM = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -1882,7 +1883,7 @@ function renderBarCompareChart() {
       note: row ? 'Tagihan ' + rp(row.sp) + (outByM[m] > row.sp ? ' + Kas ' + rp(outByM[m] - row.sp) : '') : (outByM[m] ? 'Kas keluar ' + rp(outByM[m]) : 'Bulan sebelum periode aktif'),
     });
   }
-  var bars = BR_STATE.bsPeriod === 'm' ? allBars.slice(sm) : allBars;
+  var bars = BR_STATE.bsPeriod === 'm' ? allBars.slice(startM) : allBars;
   if (!bars.length) bars = allBars;
   var W = 880, H = 250, padL = 56, padR = 20, padT = 26, padB = 34, plotH = H - padT - padB;
   var maxV = Math.max.apply(null, [1000000].concat(bars.map(function (b) { return Math.max(b.inc, b.exp); }))),

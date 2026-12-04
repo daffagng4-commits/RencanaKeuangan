@@ -113,6 +113,35 @@ function fire(el, type) {
   assert($('m-where-period-sub').textContent.includes('25 Nov') && $('m-where-period-sub').textContent.includes('1 Des 2026'),
     'APK Minggu harus tampilkan rentang 25 Nov – 1 Des 2026: ' + $('m-where-period-sub').textContent);
 
+  // === SINKRONISASI HERO APK, BAR CHART APK, & BAR CHART DESKTOP DENGAN JAR CHART (OPSI A) ===
+  // Kembalikan ke filter Tahun & cek saat today = Des tapi data dimulai sejak Nov (mode auto) + ada Penyesuaian saldo
+  P.tx.push({ id: 'adj12', d: '2026-12-01', t: '+', amt: 500000, cat: 'Penyesuaian saldo', note: 'Koreksi' });
+  w.renderAll();
+
+  // Desktop Bar Chart: pada mode default (bsPeriod = 'm') di Des, Nov tetap ikut + Penyesuaian saldo diabaikan
+  w.setShellMode('browser');
+  const deskBarFoot = $('bar-month-detail').textContent.replace(/\s+/g, ' ');
+  assert(/Masuk Rp 4\.500\.000/.test(deskBarFoot) && /Keluar Rp 1\.300\.000/.test(deskBarFoot),
+    'Desktop Bar Chart (periode aktif Nov–Des) harus sama dgn Jar Chart (4,5jt masuk / 1,3jt keluar, tanpa Penyesuaian): ' + deskBarFoot);
+
+  // APK Hero, KPI Beban/Bulan, & Bar Chart: harus identik dengan Jar Chart (Nov–Des, tanpa Penyesuaian saldo)
+  w.setShellMode('mobile-app');
+  w.switchMobileTab('rincian');
+  click(mobRoot.querySelector('[data-mwperiod="y"]'));
+  click(mobRoot.querySelector('[data-mwdir="+"]'));
+  const jarYearInc = $('m-where-tot').textContent.trim();
+  click(mobRoot.querySelector('[data-mwdir="-"]'));
+  const jarYearOut = $('m-where-tot').textContent.trim();
+
+  assert.strictEqual($('m-hero-inc').textContent.trim(), jarYearInc, 'APK Hero Pemasukan setahun harus sama dengan Jar Chart Tahun Masuk (Rp 4.500.000)');
+  assert.strictEqual($('m-hero-out').textContent.trim(), jarYearOut, 'APK Hero Pengeluaran setahun harus sama dengan Jar Chart Tahun Keluar (Rp 1.300.000)');
+  assert($('m-hero-inc-sub') && $('m-hero-inc-sub').textContent.includes('Nov') && $('m-hero-inc-sub').textContent.includes('Des 2026'),
+    'APK Hero sub-label Pemasukan harus menampilkan rentang Nov–Des 2026');
+  assert($('m-hero-out-sub') && $('m-hero-out-sub').textContent.includes('Nov') && $('m-hero-out-sub').textContent.includes('Des 2026'),
+    'APK Hero sub-label Pengeluaran harus menampilkan rentang Nov–Des 2026');
+  assert($('m-bar-detail').textContent.includes('Rp 4.500.000') && $('m-bar-detail').textContent.includes('Rp 1.300.000'),
+    'APK Bar Chart detail harus sama dengan Jar Chart (4,5jt masuk / 1,3jt keluar): ' + $('m-bar-detail').textContent);
+
   assert.strictEqual(errs.length, 0, 'Tidak boleh ada runtime error: ' + errs.join('; '));
   w.close();
   console.log('OK where_money_period_range: filter Bulan/Minggu/Tahun menjaga bulan sejak saldo awal & menampilkan rentang tanggal di Desktop + APK.');

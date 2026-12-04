@@ -268,6 +268,20 @@ function yearCash(minMonth) {
   return o;
 }
 
+/** Ringkasan pemasukan & pengeluaran tahun aktif sejak bulan saldo awal (mengecualikan Penyesuaian saldo, selaras dengan Jar Chart). */
+function yearFlowSummary() {
+  var startM = typeof whereStartMonth === 'function' ? whereStartMonth() : smEff(),
+    C = yearCash(startM),
+    inc = 0,
+    out = 0;
+  (C.entries || []).forEach(function (e) {
+    if (/Penyesuaian/i.test(e.cat || '')) return;
+    if (e.t === '+') inc += e.amt || 0;
+    else out += e.amt || 0;
+  });
+  return { startM: startM, C: C, inc: inc, out: out, months: Math.max(1, 12 - startM) };
+}
+
 /** Irisan transaksi masuk/keluar untuk tab 7 hari / bulan / tahun. */
 function cashPeriod(C, p) {
   var y = +S.year,

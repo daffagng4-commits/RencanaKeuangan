@@ -14579,6 +14579,20 @@ function yearCash(minMonth) {
   return o;
 }
 
+/** Ringkasan pemasukan & pengeluaran tahun aktif sejak bulan saldo awal (mengecualikan Penyesuaian saldo, selaras dengan Jar Chart). */
+function yearFlowSummary() {
+  var startM = typeof whereStartMonth === 'function' ? whereStartMonth() : smEff(),
+    C = yearCash(startM),
+    inc = 0,
+    out = 0;
+  (C.entries || []).forEach(function (e) {
+    if (/Penyesuaian/i.test(e.cat || '')) return;
+    if (e.t === '+') inc += e.amt || 0;
+    else out += e.amt || 0;
+  });
+  return { startM: startM, C: C, inc: inc, out: out, months: Math.max(1, 12 - startM) };
+}
+
 /** Irisan transaksi masuk/keluar untuk tab 7 hari / bulan / tahun. */
 function cashPeriod(C, p) {
   var y = +S.year,
@@ -28950,7 +28964,8 @@ function renderBarCompareChart() {
     tip = $('bar-tooltip'),
     detail = $('bar-month-detail');
   if (!svg || !wrap) return;
-  var yc = typeof yearCash === 'function' ? yearCash() : { entries: [] },
+  var startM = typeof whereStartMonth === 'function' ? whereStartMonth() : smEff(),
+    yc = typeof yearCash === 'function' ? yearCash(startM) : { entries: [] },
     c = calc(),
     sm = smEff(),
     incByM = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -28974,7 +28989,7 @@ function renderBarCompareChart() {
       note: row ? 'Tagihan ' + rp(row.sp) + (outByM[m] > row.sp ? ' + Kas ' + rp(outByM[m] - row.sp) : '') : (outByM[m] ? 'Kas keluar ' + rp(outByM[m]) : 'Bulan sebelum periode aktif'),
     });
   }
-  var bars = BR_STATE.bsPeriod === 'm' ? allBars.slice(sm) : allBars;
+  var bars = BR_STATE.bsPeriod === 'm' ? allBars.slice(startM) : allBars;
   if (!bars.length) bars = allBars;
   var W = 880, H = 250, padL = 56, padR = 20, padT = 26, padB = 34, plotH = H - padT - padB;
   var maxV = Math.max.apply(null, [1000000].concat(bars.map(function (b) { return Math.max(b.inc, b.exp); }))),
@@ -33703,8 +33718,8 @@ function mobShellTemplate() {
     '<div class="wallet-hero"><div class="rk-sync-hint"><span class="rk-sync-hint-dot" aria-hidden="true"></span>Menyinkronkan data cloud…</div><div class="wallet-top"><div><div class="wallet-kicker">Saldo Realtime &middot; <span id="m-hero-lbl">2026</span></div>' +
     '<div class="rk-skel-wrap"><div class="wallet-bal pv" id="m-rincian-saldo">Rp 0</div></div></div></div>' +
     '<div class="wallet-io-grid">' +
-    '<div class="wallet-io-box"><div class="wallet-io-hd"><span class="wallet-io-ico in" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></span><span class="wallet-io-lbl">Pemasukan</span></div><div class="rk-skel-wrap"><div class="wallet-io-val mono pv" id="m-hero-inc">Rp 0</div></div><div class="wallet-io-sub">Total setahun</div></div>' +
-    '<div class="wallet-io-box"><div class="wallet-io-hd"><span class="wallet-io-ico out" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M19 12l-7 7-7-7"/></svg></span><span class="wallet-io-lbl">Pengeluaran</span></div><div class="rk-skel-wrap"><div class="wallet-io-val mono pv" id="m-hero-out">Rp 0</div></div><div class="wallet-io-sub">Total setahun</div></div>' +
+    '<div class="wallet-io-box"><div class="wallet-io-hd"><span class="wallet-io-ico in" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></span><span class="wallet-io-lbl">Pemasukan</span></div><div class="rk-skel-wrap"><div class="wallet-io-val mono pv" id="m-hero-inc">Rp 0</div></div><div class="wallet-io-sub" id="m-hero-inc-sub">Total setahun</div></div>' +
+    '<div class="wallet-io-box"><div class="wallet-io-hd"><span class="wallet-io-ico out" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M19 12l-7 7-7-7"/></svg></span><span class="wallet-io-lbl">Pengeluaran</span></div><div class="rk-skel-wrap"><div class="wallet-io-val mono pv" id="m-hero-out">Rp 0</div></div><div class="wallet-io-sub" id="m-hero-out-sub">Total setahun</div></div>' +
     '</div></div></div>' +
     '</div>' +
     '<div class="acct-popover" id="m-acct-popover" role="dialog" aria-label="Menu Akun &amp; Pengaturan">' +
@@ -34477,19 +34492,23 @@ function renderMobRincian() {
     P = kasLinked(),
     KB = P ? kasBal(P) : { bal: S.saldo, A: { n: 0 } },
     rw = P ? kasRunway(P, KB.bal) : null,
-    C = yearCash();
+    ys = typeof yearFlowSummary === 'function' ? yearFlowSummary() : { startM: smEff(), C: yearCash(), inc: 0, out: 0, months: Math.max(1, 12 - smEff()) },
+    C = ys.C;
 
   if ($('m-hero-lbl')) $('m-hero-lbl').textContent = y + ' · ' + FULL_MON[smEff()];
   if ($('m-rincian-saldo')) {
     $('m-rincian-saldo').textContent = rp(KB.bal);
     $('m-rincian-saldo').style.color = KB.bal < 0 ? '#C93B3B' : '#0F172A';
   }
-  if ($('m-hero-inc')) $('m-hero-inc').textContent = rp(C.inc || 0);
-  if ($('m-hero-out')) $('m-hero-out').textContent = rp(C.out || 0);
+  var heroSpan = ys.startM < 11 ? ('Total ' + MON[ys.startM] + '\u2013Des ' + y) : ('Total Des ' + y);
+  if ($('m-hero-inc')) $('m-hero-inc').textContent = rp(ys.inc);
+  if ($('m-hero-out')) $('m-hero-out').textContent = rp(ys.out);
+  if ($('m-hero-inc-sub')) $('m-hero-inc-sub').textContent = heroSpan;
+  if ($('m-hero-out-sub')) $('m-hero-out-sub').textContent = heroSpan;
 
   // Ringkasan KPI Slider
   var endEl = $('m-metric-end'),
-    nMon = R.length || 1,
+    nMon = ys.months || R.length || 1,
     endBal = typeof brProjectedYearEndBal === 'function' ? brProjectedYearEndBal(c) : c.end,
     negDate = P && typeof kasFirstNegative === 'function' ? kasFirstNegative(P) : null,
     da = typeof brCalcYearEndDailyAllowance === 'function'
@@ -34517,8 +34536,8 @@ function renderMobRincian() {
   if ($('m-metric-jatah-sub')) {
     $('m-metric-jatah-sub').textContent = da.available ? ('Atau ' + mobFmtShort(da.monthly) + '/bln') : da.hint;
   }
-  if ($('m-metric-avg')) $('m-metric-avg').textContent = mobFmtShort(C.out / nMon);
-  if ($('m-metric-tot')) $('m-metric-tot').textContent = 'Total ' + mobFmtShort(C.out);
+  if ($('m-metric-avg')) $('m-metric-avg').textContent = mobFmtShort(ys.out / nMon);
+  if ($('m-metric-tot')) $('m-metric-tot').textContent = 'Total ' + mobFmtShort(ys.out);
 
   var paidCnt = 0,
     totCnt = 0,
@@ -35014,7 +35033,9 @@ function renderMobBarSvg(C) {
     svg.querySelectorAll('.bar-col').forEach(function (x) { x.classList.remove('is-hovered'); });
     if (tip) tip.classList.remove('visible');
   };
-  if (det) det.innerHTML = 'Masuk <strong class="mono pv" style="color:var(--emerald)">' + rp(C.inc) + '</strong> &middot; Keluar <strong class="mono pv">' + rp(C.out) + '</strong>';
+  var barTotInc = M.reduce(function (s, r) { return s + r.inc; }, 0),
+    barTotOut = M.reduce(function (s, r) { return s + r.out; }, 0);
+  if (det) det.innerHTML = 'Masuk <strong class="mono pv" style="color:var(--emerald)">' + rp(barTotInc) + '</strong> &middot; Keluar <strong class="mono pv">' + rp(barTotOut) + '</strong>';
 }
 
 function renderMobRecentTx(P) {
@@ -38697,7 +38718,7 @@ function bindMobileShellEvents(root) {
     }
     if (e.target.closest('#m-btn-reset-where')) { MOB_STATE.whereLock = null; renderMobWhere(yearCash()); return; }
     var mbsp = e.target.closest('[data-mbsp]');
-    if (mbsp) { MOB_STATE.bsPeriod = mbsp.getAttribute('data-mbsp'); root.querySelectorAll('[data-mbsp]').forEach(function (x) { x.classList.toggle('active', x === mbsp); }); if (typeof rkSyncSegPills === 'function' && mbsp.closest('.seg')) rkSyncSegPills(mbsp.closest('.seg'), true); renderMobBarSvg(yearCash()); if (typeof rkAnimateChartOnly === 'function') rkAnimateChartOnly($('m-bar-wrap')); return; }
+    if (mbsp) { MOB_STATE.bsPeriod = mbsp.getAttribute('data-mbsp'); root.querySelectorAll('[data-mbsp]').forEach(function (x) { x.classList.toggle('active', x === mbsp); }); if (typeof rkSyncSegPills === 'function' && mbsp.closest('.seg')) rkSyncSegPills(mbsp.closest('.seg'), true); renderMobBarSvg(typeof yearFlowSummary === 'function' ? yearFlowSummary().C : yearCash()); if (typeof rkAnimateChartOnly === 'function') rkAnimateChartOnly($('m-bar-wrap')); return; }
     var mtxf = e.target.closest('[data-mtxf]');
     if (mtxf) { MOB_STATE.txDir = mtxf.getAttribute('data-mtxf'); root.querySelectorAll('[data-mtxf]').forEach(function (x) { x.classList.toggle('active', x === mtxf); }); if (typeof rkSyncSegPills === 'function' && mtxf.closest('.seg')) rkSyncSegPills(mtxf.closest('.seg'), true); renderMobRecentTx(kasLinked()); return; }
 
