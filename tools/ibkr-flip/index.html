@@ -3,233 +3,912 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Simulator deposit IBKR: USDC vs Flip</title>
+<title>Deposit IBKR: USDC vs Flip | RencanaKeuangan</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#eef2f5;--panel:#fff;--ink:#14213d;--mute:#5b6678;--line:#d6dde6;--win:#0f766e;--winbg:#d9f2ee;--bad:#b45309;--bar:#c7d2e0;--warn:#9a3412;
-box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1522;--panel:#16203a;--ink:#e8edf6;--mute:#9aa7bd;--line:#2a3756;--win:#5eead4;--winbg:#12403f;--bad:#fbbf24;--bar:#34456b;--warn:#fdba74}}
-:root[data-theme="dark"]{--bg:#0e1522;--panel:#16203a;--ink:#e8edf6;--mute:#9aa7bd;--line:#2a3756;--win:#5eead4;--winbg:#12403f;--bad:#fbbf24;--bar:#34456b;--warn:#fdba74}
+:root{
+  color-scheme:light;
+  --bg-canvas:#F3F5F2;
+  --bg-surface:#FFFFFF;
+  --bg-subtle:#EDF1EC;
+  --bg-muted:#F7F9F6;
+  --text-primary:#0F172A;
+  --text-secondary:#475569;
+  --text-muted:#64748B;
+  --border-subtle:#E2E8E2;
+  --border-strong:#CBD5CD;
+  --accent:#0F52BA;
+  --accent-hover:#0B4197;
+  --accent-soft:#EBF2FE;
+  --accent-border:#BFDBFE;
+  --win:#0D7A52;
+  --winbg:#E7F6EF;
+  --winborder:#A7E3C6;
+  --amber:#B45309;
+  --amberbg:#FFFBEB;
+  --amberborder:#FDE68A;
+  --crimson:#C93B3B;
+  --crimsonbg:#FEF2F2;
+  --bar:#CBD5E1;
+  --shadow-sm:0 1px 3px rgba(15,23,42,0.05),0 1px 2px rgba(15,23,42,0.03);
+  --shadow-md:0 10px 28px -10px rgba(15,23,42,0.10);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg-canvas:#0B1220;
+    --bg-surface:#131C2E;
+    --bg-subtle:#1B263B;
+    --bg-muted:#172136;
+    --text-primary:#E2E8F0;
+    --text-secondary:#CBD5E1;
+    --text-muted:#94A3B8;
+    --border-subtle:#24324A;
+    --border-strong:#334155;
+    --accent:#60A5FA;
+    --accent-hover:#93C5FD;
+    --accent-soft:rgba(59,130,246,0.16);
+    --accent-border:rgba(96,165,250,0.34);
+    --win:#34D399;
+    --winbg:rgba(52,211,153,0.13);
+    --winborder:rgba(52,211,153,0.35);
+    --amber:#FBBF24;
+    --amberbg:rgba(251,191,36,0.14);
+    --amberborder:rgba(251,191,36,0.34);
+    --crimson:#F87171;
+    --crimsonbg:rgba(248,113,113,0.14);
+    --bar:#334155;
+    --shadow-sm:0 2px 6px rgba(0,0,0,0.28);
+    --shadow-md:0 14px 32px -12px rgba(0,0,0,0.55);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg-canvas:#0B1220;
+  --bg-surface:#131C2E;
+  --bg-subtle:#1B263B;
+  --bg-muted:#172136;
+  --text-primary:#E2E8F0;
+  --text-secondary:#CBD5E1;
+  --text-muted:#94A3B8;
+  --border-subtle:#24324A;
+  --border-strong:#334155;
+  --accent:#60A5FA;
+  --accent-hover:#93C5FD;
+  --accent-soft:rgba(59,130,246,0.16);
+  --accent-border:rgba(96,165,250,0.34);
+  --win:#34D399;
+  --winbg:rgba(52,211,153,0.13);
+  --winborder:rgba(52,211,153,0.35);
+  --amber:#FBBF24;
+  --amberbg:rgba(251,191,36,0.14);
+  --amberborder:rgba(251,191,36,0.34);
+  --crimson:#F87171;
+  --crimsonbg:rgba(248,113,113,0.14);
+  --bar:#334155;
+  --shadow-sm:0 2px 6px rgba(0,0,0,0.28);
+  --shadow-md:0 14px 32px -12px rgba(0,0,0,0.55);
+}
 *{box-sizing:border-box}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5;font-variant-numeric:tabular-nums}
-main{max-width:1040px;margin:0 auto;padding:28px 18px 48px}
-h1{font-size:clamp(26px,5vw,40px);line-height:1.1;margin:0 0 6px;font-weight:800;letter-spacing:-.02em}
-.sub{color:var(--mute);margin:0 0 24px;max-width:60ch}
-.grid{display:grid;grid-template-columns:320px 1fr;gap:18px;align-items:start}
-@media(max-width:820px){.grid{grid-template-columns:1fr}}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
-.panel h2{font-size:16px;margin:0 0 12px}
-label{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px}
-input[type=number],input.fmt{width:100%;font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--ink)}
-input:focus-visible,summary:focus-visible{outline:2px solid var(--win);outline-offset:2px}
-.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px;color:var(--ink);margin-top:14px}
-.chk input{margin-top:4px}
-details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
-summary{cursor:pointer;font-size:14px;font-weight:600}
-.row{border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:10px;background:var(--panel)}
-.row.win{border:2px solid var(--win);background:var(--winbg)}
-.top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
-.nm{font-weight:800;font-size:18px}
-.badge{font-size:12px;font-weight:600;color:var(--win);margin-left:8px}
-.cost{font-weight:800;font-size:18px}
-.cost small{font-weight:400;color:var(--mute);font-size:13px}
-.bar{height:8px;background:var(--line);border-radius:4px;margin:10px 0 8px;overflow:hidden}
-.bar i{display:block;height:100%;background:var(--bar);border-radius:4px;transition:width .25s}
+html{scroll-padding-top:72px}
+body{
+  margin:0;
+  background:var(--bg-canvas);
+  color:var(--text-primary);
+  font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  line-height:1.45;
+  font-variant-numeric:tabular-nums;
+  -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:"DM Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-variant-numeric:tabular-nums}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+[hidden]{display:none!important}
+button,input,select{font:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible{
+  outline:2px solid var(--accent);
+  outline-offset:2px;
+}
+
+/* Topbar kompak (56px) */
+.topbar{
+  position:sticky;
+  top:0;
+  z-index:20;
+  background:var(--bg-surface);
+  border-bottom:1px solid var(--border-subtle);
+  box-shadow:var(--shadow-sm);
+}
+.topbar-in{
+  max-width:1400px;
+  margin:0 auto;
+  padding:10px 24px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  flex-wrap:wrap;
+}
+.brand-row{display:flex;align-items:center;gap:12px;min-width:0}
+.brand-dot{
+  width:32px;height:32px;border-radius:10px;
+  background:linear-gradient(135deg,var(--accent),var(--win));
+  color:#fff;font-weight:800;font-size:14px;
+  display:inline-flex;align-items:center;justify-content:center;
+  flex-shrink:0;
+}
+.topbar h1{font-size:17px;font-weight:800;letter-spacing:-0.02em;margin:0;line-height:1.2}
+.topbar-sub{font-size:12px;color:var(--text-muted);margin:1px 0 0}
+.topbar-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.status-pill{
+  display:inline-flex;align-items:center;gap:7px;
+  padding:6px 11px;border-radius:999px;
+  font-size:12px;font-weight:700;
+  background:var(--bg-subtle);color:var(--text-secondary);
+  border:1px solid var(--border-subtle);
+}
+.status-pill.is-linked{background:var(--winbg);color:var(--win);border-color:var(--winborder)}
+.status-pill-dot{width:7px;height:7px;border-radius:999px;background:currentColor}
+.topbar-link{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:7px 12px;border-radius:9px;
+  font-size:12.5px;font-weight:700;text-decoration:none;
+  background:var(--bg-muted);color:var(--text-primary);
+  border:1px solid var(--border-strong);
+  transition:background 140ms ease,border-color 140ms ease;
+}
+.topbar-link:hover{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+
+/* Desktop Split-View Workspace (1280px - 1440px) */
+main{max-width:1400px;margin:0 auto;padding:20px 24px 44px}
+.workspace-grid{
+  display:grid;
+  grid-template-columns:minmax(345px,385px) minmax(0,1fr);
+  gap:20px;
+  align-items:start;
+}
+@media (max-width:960px){
+  .topbar-in{padding:10px 16px}
+  main{padding:16px 16px 36px}
+  .workspace-grid{grid-template-columns:1fr}
+}
+
+.panel{
+  background:var(--bg-surface);
+  border:1px solid var(--border-subtle);
+  border-radius:16px;
+  padding:18px;
+  box-shadow:var(--shadow-sm);
+}
+.sidebar-panel{
+  position:sticky;
+  top:76px;
+  max-height:calc(100dvh - 96px);
+  overflow-y:auto;
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+}
+@media (max-width:960px){
+  .sidebar-panel{position:static;max-height:none;overflow:visible}
+}
+
+.seg-ctrl{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  padding:4px;
+  border-radius:11px;
+  background:var(--bg-subtle);
+  border:1px solid var(--border-subtle);
+  gap:4px;
+}
+.seg-btn{
+  border:none;border-radius:8px;padding:7px 10px;
+  font-size:12.5px;font-weight:700;cursor:pointer;
+  background:transparent;color:var(--text-secondary);
+  transition:background 150ms ease,color 150ms ease,box-shadow 150ms ease;
+}
+.seg-btn.active{
+  background:var(--bg-surface);color:var(--text-primary);
+  box-shadow:var(--shadow-sm);
+}
+
+.field-group{
+  display:flex;flex-direction:column;gap:10px;
+  padding:13px;border-radius:12px;
+  background:var(--bg-muted);border:1px solid var(--border-subtle);
+}
+.group-hd{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-size:11.5px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;
+  color:var(--text-secondary);
+}
+.group-tag{
+  font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;
+  background:var(--bg-surface);border:1px solid var(--border-subtle);color:var(--text-muted);
+  text-transform:none;letter-spacing:0;
+}
+.field-row-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field label{font-size:12px;font-weight:600;color:var(--text-secondary);margin:0}
+.inp-wrap{
+  display:flex;align-items:center;gap:6px;
+  padding:0 10px;border-radius:9px;
+  background:var(--bg-surface);border:1px solid var(--border-strong);
+  transition:border-color 140ms ease,box-shadow 140ms ease;
+}
+.inp-wrap:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.inp-pre{font-size:12px;font-weight:700;color:var(--text-muted);flex-shrink:0}
+input[type=number],input.fmt,select{
+  width:100%;font:inherit;font-size:14.5px;font-weight:600;
+  padding:8px 0;border:none;background:transparent;color:var(--text-primary);min-width:0;
+}
+select{
+  padding:8px 10px;border-radius:9px;background:var(--bg-surface);
+  border:1px solid var(--border-strong);
+}
+input:focus,select:focus{outline:none}
+input:disabled{opacity:.45;cursor:not-allowed}
+
+.preset-row{display:flex;flex-wrap:wrap;gap:6px}
+.preset-chip{
+  padding:5px 9px;border-radius:8px;cursor:pointer;
+  font-size:11.5px;font-weight:700;
+  background:var(--bg-surface);color:var(--text-secondary);
+  border:1px solid var(--border-strong);
+  transition:all 130ms ease;
+}
+.preset-chip:hover{border-color:var(--accent);color:var(--accent)}
+.preset-chip.active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+
+.mr{display:flex;gap:6px;margin-bottom:6px;align-items:center}
+.mr input{
+  min-width:0;padding:7px 9px;border-radius:8px;
+  background:var(--bg-surface);border:1px solid var(--border-strong);font-size:13.5px;
+}
+.mr button,#mAdd{
+  font:inherit;font-size:12.5px;font-weight:700;padding:6px 10px;
+  border:1px solid var(--border-strong);border-radius:8px;
+  background:var(--bg-surface);color:var(--text-primary);cursor:pointer;
+}
+.mr button:hover,#mAdd:hover{border-color:var(--accent);color:var(--accent)}
+
+.chk{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:var(--text-secondary);margin-top:4px;cursor:pointer}
+.chk input{width:auto;margin-top:2px;cursor:pointer}
+.meta{font-size:12px;color:var(--text-muted);margin:0;line-height:1.45}
+
+details.adv-details{
+  border:1px solid var(--border-subtle);
+  border-radius:12px;
+  padding:10px 13px;
+  background:var(--bg-surface);
+}
+details.adv-details summary{
+  cursor:pointer;font-size:12.5px;font-weight:700;color:var(--text-secondary);
+  list-style:none;display:flex;align-items:center;justify-content:space-between;
+}
+details.adv-details summary::after{content:"▾";font-size:12px;color:var(--text-muted)}
+details.adv-details[open] summary::after{content:"▴"}
+details.adv-details .adv-body{margin-top:11px;display:flex;flex-direction:column;gap:9px}
+
+/* Results Workspace (Right Pane) */
+.results-col{display:flex;flex-direction:column;gap:16px;min-width:0}
+
+.verdict-card{
+  border-radius:16px;
+  padding:18px 20px;
+  background:var(--bg-surface);
+  border:1px solid var(--border-subtle);
+  border-left:4px solid var(--win);
+  box-shadow:var(--shadow-sm);
+  display:flex;flex-direction:column;gap:12px;
+  transition:box-shadow 180ms ease;
+}
+.verdict-card.is-flash{box-shadow:0 0 0 3px var(--winbg),var(--shadow-md)}
+.verdict-card.is-warn{border-left-color:var(--amber)}
+.verdict-top{
+  display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;
+}
+.verdict-kicker{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:3px 9px;border-radius:999px;
+  font-size:11px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;
+  background:var(--winbg);color:var(--win);border:1px solid var(--winborder);
+}
+.verdict-title{margin:6px 0 2px;font-size:21px;font-weight:800;letter-spacing:-0.02em}
+.verdict-metrics{display:flex;gap:18px;flex-wrap:wrap;align-items:baseline}
+.vm-box{
+  padding:8px 14px;border-radius:11px;
+  background:var(--bg-muted);border:1px solid var(--border-subtle);
+}
+.vm-box.is-win{background:var(--winbg);border-color:var(--winborder)}
+.vm-lbl{font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em}
+.vm-val{font-size:22px;font-weight:800;color:var(--text-primary);margin-top:2px;line-height:1.15}
+.vm-box.is-win .vm-val{color:var(--win)}
+.vm-sub{font-size:11.5px;color:var(--text-muted);margin-top:2px}
+.verdict-foot{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding-top:10px;border-top:1px solid var(--border-subtle);
+}
+.verdict-copy{font-size:13px;color:var(--text-secondary);margin:0;flex:1 1 320px}
+.cta-sync{
+  display:inline-flex;align-items:center;gap:8px;cursor:pointer;
+  padding:9px 15px;border-radius:10px;border:1px solid var(--accent);
+  background:var(--accent);color:#fff;font-size:13px;font-weight:700;
+  transition:all 150ms ease;flex-shrink:0;
+}
+.cta-sync:hover{background:var(--accent-hover);transform:translateY(-1px)}
+.cta-sync.is-active{background:var(--win);border-color:var(--win)}
+
+/* Head-to-Head Grid */
+.h2h-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:16px;
+  align-items:stretch;
+}
+@media (max-width:740px){.h2h-grid{grid-template-columns:1fr}}
+
+.row{
+  border:1px solid var(--border-subtle);
+  border-radius:15px;
+  padding:16px 18px;
+  background:var(--bg-surface);
+  box-shadow:var(--shadow-sm);
+  display:flex;flex-direction:column;gap:12px;
+  transition:border-color 160ms ease,box-shadow 160ms ease;
+}
+.row.win{
+  border:2px solid var(--win);
+  background:linear-gradient(180deg,var(--winbg) 0%,var(--bg-surface) 92px);
+}
+.top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.card-tag-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.nm{font-weight:800;font-size:17px;letter-spacing:-0.015em}
+.badge{
+  display:inline-flex;align-items:center;gap:4px;
+  font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;
+  background:var(--win);color:#fff;
+}
+.badge.is-lose{
+  background:var(--bg-subtle);color:var(--text-muted);border:1px solid var(--border-subtle);
+}
+.cost{font-weight:800;font-size:21px;text-align:right;line-height:1.15}
+.cost small{display:block;font-weight:600;color:var(--text-muted);font-size:11.5px;margin-top:2px}
+
+.net-pills{display:flex;gap:6px;flex-wrap:wrap}
+.net-pill{
+  display:inline-flex;align-items:center;gap:5px;cursor:pointer;
+  padding:4px 9px;border-radius:8px;font-size:11.5px;font-weight:700;
+  background:var(--bg-subtle);color:var(--text-secondary);
+  border:1px solid var(--border-subtle);
+  transition:all 130ms ease;
+}
+.net-pill:hover{border-color:var(--accent);color:var(--accent)}
+.net-pill.active{background:var(--bg-surface);border-color:var(--text-primary);color:var(--text-primary);box-shadow:var(--shadow-sm)}
+.net-dot{width:6px;height:6px;border-radius:999px;background:var(--win)}
+
+.eff-wrap{display:flex;flex-direction:column;gap:5px}
+.eff-hd{display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;color:var(--text-muted)}
+.bar{height:8px;background:var(--bg-subtle);border-radius:999px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--bar);border-radius:999px;transition:width .25s ease}
 .row.win .bar i{background:var(--win)}
-.meta{font-size:13px;color:var(--mute)}
-.warn{font-size:13px;color:var(--warn);margin-top:4px}
-.note{font-size:14px;color:var(--mute);margin:4px 0 18px}
+
+.h2h-rows{display:flex;flex-direction:column;gap:0;border-top:1px solid var(--border-subtle);margin-top:auto}
+.h2h-row{
+  display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+  padding:7px 0;border-bottom:1px dashed var(--border-subtle);
+  font-size:12.5px;
+}
+.h2h-row:last-child{border-bottom:none}
+.h2h-row span{color:var(--text-muted)}
+.h2h-row strong{color:var(--text-primary);font-weight:700;text-align:right}
+.h2h-row.is-total strong{font-weight:800;font-size:13px}
+
+.warn{
+  font-size:12px;font-weight:600;color:var(--amber);
+  background:var(--amberbg);border:1px solid var(--amberborder);
+  border-radius:8px;padding:7px 10px;
+}
+
+/* Sensitivity Table */
+.panel-hd{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.panel-hd h2{font-size:15.5px;font-weight:800;margin:0;letter-spacing:-0.015em}
+.panel-sub{font-size:12px;color:var(--text-muted);margin:0}
 .scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:14px;min-width:460px}
-th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:13px;min-width:520px}
+th,td{padding:9px 10px;text-align:right;border-bottom:1px solid var(--border-subtle)}
+th{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted)}
 th:first-child,td:first-child{text-align:left}
-table input[type=number]{width:116px;padding:6px 8px;font-size:14px}td.best{font-weight:800;color:var(--win)}
-.pr{display:flex;gap:6px;margin-bottom:6px}.pr input{min-width:0}.mr{display:flex;gap:6px;margin-bottom:6px}.mr input{min-width:0}[hidden]{display:none!important}input:disabled{opacity:.4;cursor:not-allowed}select{width:100%;font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}td button,#addRow,#mAdd,.mr button{font:inherit;font-size:14px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--ink);cursor:pointer}#addRow{margin-top:8px}.fine{font-size:13px;color:var(--mute);margin-top:22px}
+tbody tr[data-row-amt]{cursor:pointer;transition:background 120ms ease}
+tbody tr[data-row-amt]:hover{background:var(--accent-soft)}
+tbody tr.is-cur{background:var(--bg-muted)}
+td.best{font-weight:800;color:var(--win)}
+td.save-col{font-weight:700;color:var(--win)}
+
+.note{font-size:12.5px;color:var(--text-muted);margin:8px 0 0;line-height:1.5}
+.fine-details{
+  border:1px solid var(--border-subtle);border-radius:12px;padding:12px 16px;
+  background:var(--bg-surface);font-size:12.5px;color:var(--text-muted);line-height:1.55;
+}
+.fine-details summary{cursor:pointer;font-weight:700;color:var(--text-secondary)}
+.fine-details p{margin:8px 0 0}
 </style>
 </head>
 <body>
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand-row">
+      <span class="brand-dot" aria-hidden="true">$</span>
+      <div>
+        <h1>Deposit IBKR: USDC vs Flip</h1>
+        <p class="topbar-sub">Bandingkan dana bersih USD masuk IBKR, biaya transfer, dan spread kurs secara live.</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span class="status-pill" id="link-status-pill"><span class="status-pill-dot" aria-hidden="true"></span><span id="link-status-txt">Belum terhubung ke Rebalance</span></span>
+      <a class="topbar-link" href="../rebalance/index.html">Buka Rebalance ↗</a>
+    </div>
+  </div>
+</header>
+
 <main>
-<h1>Deposit ke IBKR: USDC atau Flip?</h1>
-<p class="sub">Masukkan nominal rupiah, lihat berapa USD yang benar-benar sampai di IBKR dan berapa biayanya di tiap rute.</p>
-<div class="grid">
-<section class="panel" aria-label="Pengaturan">
-<h2>Pengaturan</h2>
-<label for="amt">Total uang yang kamu keluarkan (Rp)</label>
-<input id="amt" class="fmt" type="text" inputmode="numeric" value="1.000.000">
-<label for="rate">Kurs beli USDC di Tokocrypto (Rp per USDC)</label>
-<input id="rate" class="fmt" type="text" inputmode="decimal" value="17.883">
-<label for="buyFee">Fee beli USDC di Tokocrypto (%)</label><input id="buyFee" type="number" min="0" step="0.0001" value="0.2222">
-<div class="chk"><input id="mOn" type="checkbox"><label for="mOn" style="margin:0;color:var(--ink)">Beli USDC beberapa kali dengan kurs berbeda</label></div>
-<div id="mBox" hidden>
-<label>Tiap pembelian: rupiah dan kurs (Rp per USDC)</label>
-<div id="mb"></div><button type="button" id="mAdd">Tambah pembelian</button>
-<label for="mSep">Cara kirim ke IBKR</label>
-<select id="mSep"><option value="one">Digabung, kirim sekali</option><option value="sep">Kirim tiap pembelian</option></select>
-<p class="meta" id="mSum"></p>
-</div>
-<div class="chk"><input id="minOn" type="checkbox" checked><label for="minOn" style="margin:0;color:var(--ink)">Terapkan fee minimum $1 dari Zerohash (belum pasti masih berlaku)</label></div>
-<div class="chk"><input id="linkOn" type="checkbox"><label for="linkOn" style="margin:0;color:var(--ink)">Hubungkan rute termurah ke tab Rebalance porto</label></div>
-<p class="meta" id="linkMsg"></p>
-<details open><summary>Fee jaringan Tokocrypto (Rp)</summary>
-<label for="f0">Solana</label><input id="f0" class="fmt" type="text" inputmode="numeric" value="5.000">
-<label for="f1">Base</label><input id="f1" class="fmt" type="text" inputmode="numeric" value="3.589">
-<label for="f2">AVAXC</label><input id="f2" class="fmt" type="text" inputmode="numeric" value="1.005">
-</details>
-<details><summary>Flip</summary>
+  <div class="workspace-grid">
+    <section class="panel sidebar-panel" aria-label="Pengaturan">
+      <div class="seg-ctrl" role="tablist" aria-label="Mode pembelian">
+        <button type="button" class="seg-btn active" role="tab" aria-selected="true" data-mode="single">Sekali Transfer</button>
+        <button type="button" class="seg-btn" role="tab" aria-selected="false" data-mode="multi">Multi-kurs (DCA)</button>
+      </div>
+      <input id="mOn" class="sr-only" type="checkbox">
+      <input id="linkOn" class="sr-only" type="checkbox">
 
-<label for="fT">Biaya transfer (Rp)</label><input id="fT" class="fmt" type="text" inputmode="numeric" value="24.750">
-<label for="fK">Biaya kurs (Rp)</label><input id="fK" class="fmt" type="text" inputmode="numeric" value="4.250">
+      <div class="field-group" id="singleBox">
+        <div class="group-hd"><span>Nominal Setoran</span><span class="group-tag">IDR</span></div>
+        <div class="field">
+          <label for="amt">Total uang yang kamu keluarkan</label>
+          <div class="inp-wrap"><span class="inp-pre">Rp</span><input id="amt" class="fmt mono" type="text" inputmode="numeric" value="5.000.000"></div>
+        </div>
+        <div class="preset-row" aria-label="Preset nominal cepat">
+          <button type="button" class="preset-chip" data-amt-preset="1000000">1 jt</button>
+          <button type="button" class="preset-chip" data-amt-preset="2000000">2 jt</button>
+          <button type="button" class="preset-chip" data-amt-preset="3000000">3 jt</button>
+          <button type="button" class="preset-chip active" data-amt-preset="5000000">5 jt</button>
+          <button type="button" class="preset-chip" data-amt-preset="10000000">10 jt</button>
+          <button type="button" class="preset-chip" data-amt-preset="20000000">20 jt</button>
+        </div>
+      </div>
 
-<p class="meta" id="fTot"></p>
+      <div class="field-group" id="mBox" hidden>
+        <div class="group-hd"><span>Pembelian Bertahap</span><span class="group-tag">DCA</span></div>
+        <label style="font-size:12px;color:var(--text-secondary);font-weight:600">Tiap pembelian: rupiah &amp; kurs (Rp/USDC)</label>
+        <div id="mb"></div>
+        <button type="button" id="mAdd">+ Tambah pembelian</button>
+        <div class="field">
+          <label for="mSep">Cara kirim ke IBKR</label>
+          <select id="mSep"><option value="one">Digabung, kirim sekali</option><option value="sep">Kirim tiap pembelian</option></select>
+        </div>
+        <p class="meta" id="mSum"></p>
+      </div>
 
+      <div class="field-group" id="cryptoSingleBox">
+        <div class="group-hd"><span>Rute Kripto (USDC)</span><span class="group-tag">Tokocrypto</span></div>
+        <div class="field-row-2">
+          <div class="field" id="rateWrap">
+            <label for="rate">Kurs USDC (Rp)</label>
+            <div class="inp-wrap"><span class="inp-pre">Rp</span><input id="rate" class="fmt mono" type="text" inputmode="decimal" value="17.883"></div>
+          </div>
+          <div class="field">
+            <label for="buyFee">Fee beli (%)</label>
+            <div class="inp-wrap"><input id="buyFee" class="mono" type="number" min="0" step="0.0001" value="0.2222"><span class="inp-pre">%</span></div>
+          </div>
+        </div>
+      </div>
 
-<label for="flipRate">Kurs Flip (Rp per USD)</label><input id="flipRate" class="fmt" type="text" inputmode="decimal" value="17.911">
+      <div class="field-group">
+        <div class="group-hd"><span>Rute Flip Globe</span><span class="group-tag">Langsung USD</span></div>
+        <div class="field">
+          <label for="flipRate">Kurs Flip (Rp per USD)</label>
+          <div class="inp-wrap"><span class="inp-pre">Rp</span><input id="flipRate" class="fmt mono" type="text" inputmode="decimal" value="17.911"></div>
+        </div>
+        <div class="field-row-2">
+          <div class="field">
+            <label for="fT">Biaya transfer</label>
+            <div class="inp-wrap"><span class="inp-pre">Rp</span><input id="fT" class="fmt mono" type="text" inputmode="numeric" value="24.750"></div>
+          </div>
+          <div class="field">
+            <label for="fK">Biaya kurs</label>
+            <div class="inp-wrap"><span class="inp-pre">Rp</span><input id="fK" class="fmt mono" type="text" inputmode="numeric" value="4.250"></div>
+          </div>
+        </div>
+        <p class="meta" id="fTot"></p>
+      </div>
 
-</details>
-</section>
-<section aria-live="polite">
-<div id="results"></div>
-<p class="note" id="breakeven"></p>
-<div class="panel">
-<h2>Total fee (% dari uang yang dikeluarkan) di berbagai nominal</h2>
-<div class="scroll"><table id="tbl"></table></div><p class="note" style="margin:10px 0 0">Baris pertama memakai nominal yang kamu isi dan fee Flip yang kamu ketik. Baris lain adalah perkiraan: biaya transfer Flip tetap, biaya kurs Flip dihitung 0,45% dari jumlah yang dikirim (berdasarkan data Flip-mu).</p>
-</div>
-</section>
-</div>
-<p class="fine">Fee Zerohash: 0,35% untuk $5.000 pertama, 0,20% untuk $15.000 berikutnya, 0,10% di atas $20.000. Fee beli 0,2222% = fee taker 0,20% + biaya ICEx 0,0222%, tanpa PPN (tabel resmi Tokocrypto per 18 Juni 2026; order maker 0,1222%); isi 0 kalau kurs di atas sudah hasil bersih pembelian. Fee jaringan dipotong dari saldo USDC. Fee Flip berbeda untuk tiap nominal dan hanya diketahui sistem Flip, jadi isi fee dan kurs dari aplikasinya setiap kali membandingkan. IBKR juga bisa menolak deposit stablecoin yang sangat kecil (panduan resminya menyebut minimum $10). Kurs dan fee berubah, jadi isi dengan angka yang tampil di aplikasi saat kamu transaksi. Ini simulasi, bukan nasihat keuangan.</p>
+      <details class="adv-details">
+        <summary>Pengaturan Lanjutan (Jaringan &amp; Zerohash)</summary>
+        <div class="adv-body">
+          <div class="field">
+            <label for="f0">Fee jaringan Solana</label>
+            <div class="inp-wrap"><span class="inp-pre">Rp</span><input id="f0" class="fmt mono" type="text" inputmode="numeric" value="5.000"></div>
+          </div>
+          <div class="field">
+            <label for="f1">Fee jaringan Base</label>
+            <div class="inp-wrap"><span class="inp-pre">Rp</span><input id="f1" class="fmt mono" type="text" inputmode="numeric" value="3.589"></div>
+          </div>
+          <div class="field">
+            <label for="f2">Fee jaringan AVAXC</label>
+            <div class="inp-wrap"><span class="inp-pre">Rp</span><input id="f2" class="fmt mono" type="text" inputmode="numeric" value="1.005"></div>
+          </div>
+          <label class="chk"><input id="minOn" type="checkbox" checked><span>Terapkan fee minimum $1 Zerohash (opsional)</span></label>
+        </div>
+      </details>
+    </section>
+
+    <section class="results-col" aria-live="polite">
+      <div class="verdict-card" id="verdict"></div>
+
+      <div id="results"></div>
+
+      <div class="panel">
+        <div class="panel-hd">
+          <div>
+            <h2>Matriks Biaya &amp; Penghematan di Berbagai Nominal</h2>
+            <p class="panel-sub">Klik baris nominal mana saja untuk langsung menguji perbandingan di nominal tersebut.</p>
+          </div>
+        </div>
+        <div class="scroll"><table id="tbl"></table></div>
+        <p class="note" id="breakeven"></p>
+        <p class="note">Baris pertama memakai nominal dan fee Flip saat ini. Baris preset lainnya memperkirakan biaya kurs Flip sebesar 0,45% + biaya transfer tetap.</p>
+      </div>
+
+      <details class="fine-details">
+        <summary>Catatan Perhitungan &amp; Asumsi Fee (Zerohash, Tokocrypto, Flip)</summary>
+        <p>Fee Zerohash: 0,35% untuk $5.000 pertama, 0,20% untuk $15.000 berikutnya, 0,10% di atas $20.000. Fee beli 0,2222% = fee taker 0,20% + biaya ICEx 0,0222%, tanpa PPN (tabel Tokocrypto 18 Juni 2026; order maker 0,1222%); isi 0 bila kurs USDC sudah merupakan kurs bersih. Fee jaringan dipotong dari saldo USDC. Fee Flip bergantung nominal di aplikasi Flip saat transaksi. IBKR mensyaratkan deposit stablecoin praktis min. $10. Ini simulator estimasi, bukan nasihat keuangan.</p>
+      </details>
+    </section>
+  </div>
 </main>
 <script src="../bridge.js"></script>
 <script>
-const NET=[{n:"USDC via Solana",id:"f0",min:3},{n:"USDC via Base",id:"f1",min:3},{n:"USDC via AVAXC",id:"f2",min:5}];
+const NET=[
+  {n:"USDC via Solana",short:"Solana",id:"f0",min:3},
+  {n:"USDC via Base",short:"Base",id:"f1",min:3},
+  {n:"USDC via AVAXC",short:"AVAXC",id:"f2",min:5}
+];
 const $=id=>document.getElementById(id);
 const num=s=>parseFloat(String(s).replace(/\./g,"").replace(",","."))||0;
 const v=id=>{const e=$(id);return Math.max(0,e.classList.contains("fmt")?num(e.value):(parseFloat(e.value)||0))};
-const fv=id=>{const s=$(id).value.trim();return s===""?"":Math.max(0,num(s))};
 function fmtIn(e){
- const el=e.target,raw=el.value,pos=el.selectionStart;
- const sig=raw.slice(0,pos).replace(/[^0-9,]/g,"").length;
- const s=raw.replace(/[^0-9,]/g,""),ci=s.indexOf(",");
- let ip=ci<0?s:s.slice(0,ci);
- const dp=ci<0?null:s.slice(ci+1).replace(/,/g,"");
- ip=ip.replace(/^0+(?=\d)/,"").replace(/\B(?=(\d{3})+(?!\d))/g,".");
- const out=dp===null?ip:ip+","+dp;
- el.value=out;
- let c=0,np=0;
- while(np<out.length&&c<sig){if(/[0-9,]/.test(out[np]))c++;np++}
- el.setSelectionRange(np,np);
+  const el=e.target,raw=el.value,pos=el.selectionStart;
+  const sig=raw.slice(0,pos).replace(/[^0-9,]/g,"").length;
+  const s=raw.replace(/[^0-9,]/g,""),ci=s.indexOf(",");
+  let ip=ci<0?s:s.slice(0,ci);
+  const dp=ci<0?null:s.slice(ci+1).replace(/,/g,"");
+  ip=ip.replace(/^0+(?=\d)/,"").replace(/\B(?=(\d{3})+(?!\d))/g,".");
+  const out=dp===null?ip:ip+","+dp;
+  el.value=out;
+  let c=0,np=0;
+  while(np<out.length&&c<sig){if(/[0-9,]/.test(out[np]))c++;np++}
+  el.setSelectionRange(np,np);
 }
-const idr=x=>"Rp"+Math.round(x).toLocaleString("id-ID");
+const idr=x=>"Rp "+Math.round(x).toLocaleString("id-ID");
 const usd=x=>"$"+x.toFixed(2);
-
+let selectedCryptoIdx=null;
 
 function tier(a){return .0035*Math.min(a,5000)+.002*Math.max(0,Math.min(a,20000)-5000)+.001*Math.max(0,a-20000)}
 function calc(X,fl,rt){
- const rate=rt||v("rate")||1,minOn=$("minOn").checked,rows=[];
- NET.forEach(n=>{
-  const bought=X*(1-v("buyFee")/100)/rate,fee=v(n.id)/rate,recv=Math.max(0,bought-fee);
-  const zh=minOn?Math.max(tier(recv),1):tier(recv);
-  const net=Math.max(0,recv-zh),w=[];
-  if(bought<n.min)w.push("Di bawah minimum penarikan Tokocrypto ("+n.min+" USDC).");
-  
-  rows.push({name:n.n,net,loss:X-net*rate,w,ok:!w.length,zh,fee:v(n.id)});
- });
- const fr=v("flipRate")||1,ff=fl===""||fl==null?null:{fee:Math.max(0,+fl||0),est:false};
- if(!ff){rows.push({name:"Flip",net:0,loss:1e12,w:["Isi fee Flip dari aplikasi Flip di pengaturan."],ok:false,flip:true,nofee:true});}
- else{const net=Math.max(0,(X-ff.fee)/fr);rows.push({name:"Flip",net,loss:ff.fee,w:ff.est?["Fee Flip ini perkiraan dari fee yang kamu isi. Isi fee asli dari aplikasi Flip agar akurat."]:[],ok:true,flip:true,ffee:ff.fee});}
- return rows;
+  const rate=rt||v("rate")||1,minOn=$("minOn").checked,rows=[];
+  NET.forEach((n,idx)=>{
+    const bought=X*(1-v("buyFee")/100)/rate,fee=v(n.id)/rate,recv=Math.max(0,bought-fee);
+    const zh=minOn?Math.max(tier(recv),1):tier(recv);
+    const net=Math.max(0,recv-zh),w=[];
+    if(bought<n.min)w.push("Di bawah minimum penarikan Tokocrypto ("+n.min+" USDC).");
+    rows.push({name:n.n,short:n.short,netIdx:idx,net,loss:X-net*rate,effRate:net>0?X/net:0,w,ok:!w.length,zh,fee:v(n.id),buyFeeIdr:X*v("buyFee")/100});
+  });
+  const fr=v("flipRate")||1,ff=fl===""||fl==null?null:{fee:Math.max(0,+fl||0),est:false};
+  if(!ff){
+    rows.push({name:"Flip",short:"Flip",net:0,loss:1e12,effRate:0,w:["Isi biaya transfer/kurs Flip dari aplikasi Flip untuk membandingkan."],ok:false,flip:true,nofee:true});
+  }else{
+    const net=Math.max(0,(X-ff.fee)/fr);
+    const spreadLoss=Math.max(0,net*(fr-rate));
+    rows.push({name:"Flip",short:"Flip",net,loss:ff.fee,spreadLoss,totalEconomicLoss:X-net*rate,effRate:net>0?X/net:0,w:ff.est?["Fee Flip merupakan perkiraan. Isi fee asli aplikasi Flip agar akurat."]:[],ok:true,flip:true,ffee:ff.fee});
+  }
+  return rows;
 }
 const SIZES=[1e6,2e6,3e6,5e6,10e6,20e6];
-function updTbl(){
- let h="<tr><th>Nominal</th>"+NET.map(n=>"<th>"+n.n.replace("USDC via ","")+"</th>").join("")+"<th>Flip</th></tr>";
- const cur=(multi()||{}).X||v("amt");[cur,...SIZES].forEach((s,ix)=>{if(!(s>0))return;
-  const r=calc(s,"",(multi()||{}).rate).filter(x=>!x.flip),fp=.0045,S=Math.max(0,(s-v("fT"))/(1+fp)),ff=(ix===0&&flipTot()!=="")?flipTot():s-S,m=Math.min(ff,...r.map(x=>x.loss));
-  h+="<tr><td>"+(ix===0?"<b>"+idr(s)+"</b> (nominalmu)":idr(s))+"</td>"+r.map(x=>'<td'+(x.loss===m?' class="best"':'')+'>'+(x.loss/s*100).toFixed(2)+"%</td>").join("")+'<td'+(ff===m?' class="best"':'')+'>'+(ff/s*100).toFixed(2)+"%</td></tr>";
- });
- $("tbl").innerHTML=h;
+function updTbl(curX){
+  let h="<thead><tr><th>Nominal</th>"+NET.map(n=>"<th>"+n.short+"</th>").join("")+"<th>Flip</th><th>Hemat</th></tr></thead><tbody>";
+  const cur=(multi()||{}).X||v("amt");
+  [cur,...SIZES].forEach((s,ix)=>{
+    if(!(s>0))return;
+    const r=calc(s,"",(multi()||{}).rate).filter(x=>!x.flip),fp=.0045,S=Math.max(0,(s-v("fT"))/(1+fp)),ff=(ix===0&&flipTot()!=="")?flipTot():s-S;
+    const flipNet=Math.max(0,(s-ff)/(v("flipRate")||1));
+    const flipEconLoss=s-flipNet*((multi()||{}).rate||v("rate")||1);
+    const allLosses=[...r.map(x=>x.loss),flipEconLoss];
+    const m=Math.min(...allLosses);
+    const sortedLosses=[...allLosses].sort((a,b)=>a-b);
+    const saveIdr=Math.max(0,(sortedLosses[1]||m)-m);
+    const isMatch=ix>0&&Math.abs(s-curX)<1;
+    h+='<tr data-row-amt="'+Math.round(s)+'" class="'+(ix===0?'is-cur':'')+(isMatch?' is-cur':'')+'">'
+      +"<td>"+(ix===0?"<b>"+idr(s)+"</b> (saat ini)":idr(s))+"</td>"
+      +r.map(x=>'<td'+(x.loss===m?' class="best"':'')+'>'+(x.loss/s*100).toFixed(2)+"%</td>").join("")
+      +'<td'+(flipEconLoss===m?' class="best"':'')+'>'+(Math.max(0,flipEconLoss)/s*100).toFixed(2)+"%</td>"
+      +'<td class="save-col">+'+idr(saveIdr)+"</td></tr>";
+  });
+  $("tbl").innerHTML=h+"</tbody>";
 }
 function flipTot(){const a=$("fT").value.trim(),b=$("fK").value.trim();return a===""&&b===""?"":num(a)+num(b)}
 function syncFlip(X){
- const t=flipTot(),f=t===""?0:t;
- $("fTot").textContent="Dari total "+idr(X)+", biaya Flip "+idr(f)+", sisa "+idr(Math.max(0,X-f))+" ditukar ke USD.";
- 
+  const t=flipTot(),f=t===""?0:t;
+  $("fTot").textContent="Total biaya Flip: "+idr(f)+" · dana ditukar ke USD: "+idr(Math.max(0,X-f));
 }
-
 function multi(){
- if(!$("mOn").checked)return null;
- const b=[...document.querySelectorAll("#mb .mr")].map(d=>({x:num(d.querySelector(".mx").value),k:num(d.querySelector(".mk").value)})).filter(o=>o.x>0&&o.k>0);
- if(!b.length)return null;
- const X=b.reduce((a,o)=>a+o.x,0),U=b.reduce((a,o)=>a+o.x/o.k,0);
- return{b,X,rate:X/U,sep:$("mSep").value==="sep"};
+  if(!$("mOn").checked)return null;
+  const b=[...document.querySelectorAll("#mb .mr")].map(d=>({x:num(d.querySelector(".mx").value),k:num(d.querySelector(".mk").value)})).filter(o=>o.x>0&&o.k>0);
+  if(!b.length)return null;
+  const X=b.reduce((a,o)=>a+o.x,0),U=b.reduce((a,o)=>a+o.x/o.k,0);
+  return{b,X,rate:X/U,sep:$("mSep").value==="sep"};
 }
 function calcMulti(M,fl){
- const base=calc(M.X,fl,M.rate);
- if(!M.sep)return base;
- const per=M.b.map(o=>calc(o.x,"",o.k).filter(r=>!r.flip));
- return base.map((r,i)=>{
-  if(r.flip)return r;
-  const P=per.map(p=>p[i]);
-  return{...r,net:P.reduce((a,p)=>a+p.net,0),loss:P.reduce((a,p)=>a+p.loss,0),zh:P.reduce((a,p)=>a+p.zh,0),fee:P.reduce((a,p)=>a+p.fee,0),w:[...new Set(P.flatMap(p=>p.w))],ok:P.every(p=>p.ok)};
- });
+  const base=calc(M.X,fl,M.rate);
+  if(!M.sep)return base;
+  const per=M.b.map(o=>calc(o.x,"",o.k).filter(r=>!r.flip));
+  return base.map((r,i)=>{
+    if(r.flip)return r;
+    const P=per.map(p=>p[i]);
+    const net=P.reduce((a,p)=>a+p.net,0);
+    return{...r,net,loss:P.reduce((a,p)=>a+p.loss,0),effRate:net>0?M.X/net:0,zh:P.reduce((a,p)=>a+p.zh,0),fee:P.reduce((a,p)=>a+p.fee,0),buyFeeIdr:P.reduce((a,p)=>a+p.buyFeeIdr,0),w:[...new Set(P.flatMap(p=>p.w))],ok:P.every(p=>p.ok)};
+  });
 }
 function addM(x,k){
- const d=document.createElement("div");d.className="mr";
- d.innerHTML='<input class="mx fmt" type="text" inputmode="numeric" placeholder="Rupiah" aria-label="Rupiah" value="'+x+'"><input class="mk fmt" type="text" inputmode="decimal" placeholder="Kurs" aria-label="Kurs" value="'+k+'"><button type="button" aria-label="Hapus pembelian">×</button>';
- d.querySelector("button").onclick=()=>{d.remove();render()};
- d.querySelectorAll("input").forEach(i=>{i.addEventListener("input",fmtIn);i.addEventListener("input",render)});
- $("mb").appendChild(d);
+  const d=document.createElement("div");d.className="mr";
+  d.innerHTML='<input class="mx fmt mono" type="text" inputmode="numeric" placeholder="Rupiah" aria-label="Rupiah" value="'+x+'"><input class="mk fmt mono" type="text" inputmode="decimal" placeholder="Kurs" aria-label="Kurs" value="'+k+'"><button type="button" aria-label="Hapus pembelian">×</button>';
+  d.querySelector("button").onclick=()=>{d.remove();render()};
+  d.querySelectorAll("input").forEach(i=>{i.addEventListener("input",fmtIn);i.addEventListener("input",render)});
+  $("mb").appendChild(d);
 }
 addM("","");addM("","");
 $("mAdd").onclick=()=>addM("","");
 $("mSep").addEventListener("change",render);
-$("mOn").addEventListener("change",()=>{const o=$("mOn").checked;$("mBox").hidden=!o;$("amt").disabled=o;$("rate").disabled=o;document.querySelectorAll('label[for="amt"],label[for="rate"]').forEach(l=>l.style.opacity=o?".4":"");render()});
-function render(){
- let bestRow=null;
- const M=multi(),X=M?M.X:v("amt"),rows=M?calcMulti(M,flipTot()):calc(X,flipTot()),rate=M?M.rate:(v("rate")||1);
- syncFlip(X);
- $("mSum").textContent=M?("Total "+idr(M.X)+", kurs rata-rata "+M.rate.toLocaleString("id-ID",{maximumFractionDigits:2})+" per USDC, "+(M.sep?M.b.length+" kali kirim ke IBKR":"1 kali kirim ke IBKR")):($("mOn").checked?"Isi rupiah dan kurs untuk minimal satu pembelian.":"");
- if(!X){$("results").innerHTML='<div class="row">Isi nominal rupiah untuk mulai.</div>';}
- else{
-  const okRows=rows.filter(r=>r.ok),best=okRows.length?okRows.reduce((a,b)=>a.net>b.net?a:b):null;
+
+function setTransferMode(isMulti){
+  $("mOn").checked=!!isMulti;
+  $("mBox").hidden=!isMulti;
+  $("singleBox").hidden=!!isMulti;
+  $("rateWrap").hidden=!!isMulti;
+  $("amt").disabled=!!isMulti;
+  $("rate").disabled=!!isMulti;
+  document.querySelectorAll('.seg-btn[data-mode]').forEach(b=>{
+    const active=(b.dataset.mode==="multi")===!!isMulti;
+    b.classList.toggle("active",active);
+    b.setAttribute("aria-selected",String(active));
+  });
+}
+
+document.querySelectorAll('.seg-btn[data-mode]').forEach(btn=>{
+  btn.addEventListener("click",()=>{
+    setTransferMode(btn.dataset.mode==="multi");
+    render();
+  });
+});
+
+document.querySelectorAll('[data-amt-preset]').forEach(btn=>{
+  btn.addEventListener("click",()=>{
+    if($("mOn").checked)setTransferMode(false);
+    const val=Number(btn.dataset.amtPreset);
+    $("amt").value=Math.round(val).toLocaleString("id-ID");
+    selectedCryptoIdx=null;
+    render(true);
+  });
+});
+
+function syncPresetActive(X){
+  const isM=$("mOn").checked;
+  document.querySelectorAll('[data-amt-preset]').forEach(btn=>{
+    btn.classList.toggle("active",!isM&&Math.abs(Number(btn.dataset.amtPreset)-X)<1);
+  });
+}
+
+function render(flashVerdict){
+  let bestRow=null;
+  const M=multi(),X=M?M.X:v("amt"),rows=M?calcMulti(M,flipTot()):calc(X,flipTot()),rate=M?M.rate:(v("rate")||1),fr=v("flipRate")||1;
+  syncFlip(X);
+  syncPresetActive(X);
+  $("mSum").textContent=M?("Total "+idr(M.X)+", kurs rata-rata "+M.rate.toLocaleString("id-ID",{maximumFractionDigits:2})+" per USDC, "+(M.sep?M.b.length+" kali kirim ke IBKR":"1 kali kirim ke IBKR")):($("mOn").checked?"Isi rupiah dan kurs untuk minimal satu pembelian.":"");
+
+  const th=v("minOn")||$("minOn").checked?1/.0035*rate:0;
+  const breakEvenText=$("minOn").checked
+    ?"Fee minimum $1 Zerohash mulai netral di atas "+idr(th)+" (0,35% = $1)."
+    :"Fee minimum $1 Zerohash dimatikan (biaya Zerohash murni persentase).";
+  $("breakeven").textContent=breakEvenText;
+
+  const cryptoRows=rows.filter(r=>!r.flip);
+  const flipRow=rows.find(r=>r.flip);
+  const okRows=rows.filter(r=>r.ok);
+  const best=okRows.length?okRows.reduce((a,b)=>a.net>b.net?a:b):null;
   bestRow=best;
-  const maxLoss=Math.max(...rows.filter(r=>!r.nofee).map(r=>r.loss),1);
-  rows.sort((a,b)=>b.net-a.net);
-  $("results").innerHTML=rows.map(r=>{
-   const win=r===best;
-   const detail=r.flip?(r.nofee?"":"= biaya transfer "+idr(v("fT"))+" + biaya kurs "+idr(v("fK"))+".<br>Hitungannya: "+idr(X)+" − "+idr(r.ffee)+" = "+idr(Math.max(0,X-r.ffee))+", lalu ditukar dengan kurs Flip "+v("flipRate").toLocaleString("id-ID",{maximumFractionDigits:2})+" per USD = <b>"+usd(r.net)+"</b> bersih di IBKR."):"Fee beli "+idr(X*v("buyFee")/100)+" + fee jaringan "+idr(r.fee)+" + fee Zerohash "+usd(r.zh)+" (≈ "+idr(r.zh*rate)+")";
-   return '<div class="row'+(win?' win':'')+'"><div class="top"><div><span class="nm">'+r.name+'</span>'+(win?'<span class="badge">Termurah</span>':'')+'</div>'
-   +'<div class="cost">'+(r.nofee?"—":usd(r.net)+' <small>bersih di IBKR</small>')+'</div></div>'
-   +'<div class="bar"><i style="width:'+Math.max(2,Math.min(100,r.loss/maxLoss*100))+'%"></i></div>'
-   +'<div class="meta">'+(r.nofee?"":'Total fee: <b>'+idr(r.loss)+'</b> ('+(r.loss/X*100).toFixed(2)+'%) &nbsp; ')+detail+'</div>'
-   +r.w.map(t=>'<div class="warn">'+t+'</div>').join('')+'</div>';
-  }).join("");
- }
- const th=v("minOn")||$("minOn").checked?1/.0035*rate:0;
- $("breakeven").textContent=$("minOn").checked?"Fee minimum $1 baru tidak terasa kalau deposit di atas sekitar "+idr(th)+" (0,35% dari jumlah itu = $1).":"Fee minimum $1 dimatikan, jadi biaya Zerohash murni persentase.";
- updTbl();
- publishLink(bestRow,X);
- if(window.rkChanged)window.rkChanged();
-}
-function publishLink(best,X){
- const on=$("linkOn").checked,msg=$("linkMsg");
- try{
-  if(on&&best&&best.net>0&&X>0){
-   const rate=X/best.net;
-   localStorage.setItem("rk-xroute",JSON.stringify({on:true,name:best.name,X:Math.round(X),net:best.net,rate:rate,loss:best.loss,pct:best.loss/X,t:Date.now()}));
-   msg.textContent="Terhubung: "+best.name+" (termurah), kurs efektif Rp"+rate.toLocaleString("id-ID",{maximumFractionDigits:2})+" per USD, biaya "+(best.loss/X*100).toFixed(2)+"%. Dipakai otomatis di tab Rebalance porto.";
+
+  const bestCrypto=cryptoRows.filter(r=>r.ok).sort((a,b)=>b.net-a.net)[0]||[...cryptoRows].sort((a,b)=>b.net-a.net)[0];
+  const shownCrypto=selectedCryptoIdx!=null&&cryptoRows[selectedCryptoIdx]?cryptoRows[selectedCryptoIdx]:bestCrypto;
+
+  const linked=$("linkOn").checked;
+  if(!X){
+    $("verdict").className="verdict-card is-warn";
+    $("verdict").innerHTML='<div><span class="verdict-kicker">Menunggu nominal</span><h2 class="verdict-title">Isi nominal rupiah di panel kiri untuk melihat rute termurah.</h2><p class="verdict-copy">Atau pilih salah satu preset cepat (1 jt – 20 jt) untuk simulasi instan.</p></div>';
+    $("results").innerHTML="";
   }else{
-   localStorage.removeItem("rk-xroute");
-   msg.textContent=on?"Belum ada rute valid (isi nominal dan fee Flip). Tab Rebalance memakai isian manual.":"Tidak terhubung. Tab Rebalance memakai kurs dan biaya wire isian manual.";
+    const runnerUp=best?(best===flipRow?bestCrypto:flipRow):null;
+    const diffUsd=best&&runnerUp&&!runnerUp.nofee?Math.max(0,best.net-runnerUp.net):0;
+    const diffIdr=best&&runnerUp&&!runnerUp.nofee?diffUsd*rate:0;
+    const pctSave=X>0?(diffIdr/X*100):0;
+    const verdictNote=best
+      ?(best.flip
+        ?"Untuk "+idr(X)+", <b>Flip</b> lebih untung <b>"+idr(diffIdr)+"</b> (+"+usd(diffUsd)+") dibanding "+bestCrypto.name+". Kripto baru unggul saat nominal cukup besar menutupi fee beli &amp; Zerohash."
+        :"Untuk "+idr(X)+", <b>"+best.name+"</b> menghemat <b>"+idr(diffIdr)+"</b> (+"+usd(diffUsd)+") dibanding Flip. "+(flipRow&&flipRow.ok?"Flip kalah karena selisih kurs + biaya admin total lebih tinggi.":"Lengkapi fee Flip di kiri untuk perbandingan presisi."))
+      :"Tidak ada rute yang memenuhi syarat minimum penarikan pada nominal "+idr(X)+".";
+
+    $("verdict").className="verdict-card"+(best?"":" is-warn")+(flashVerdict?" is-flash":"");
+    $("verdict").innerHTML=
+      '<div class="verdict-top"><div>'
+      +'<span class="verdict-kicker">'+(best?'★ Rekomendasi Terbaik':'⚠ Periksa Syarat Minimum')+'</span>'
+      +'<h2 class="verdict-title">'+(best?best.name:'Belum ada rute valid')+'</h2>'
+      +'</div><div class="verdict-metrics">'
+      +'<div class="vm-box is-win"><div class="vm-lbl">Dana Bersih di IBKR</div><div class="vm-val mono">'+(best?usd(best.net):'—')+'</div><div class="vm-sub mono">'+(best?'Kurs efektif '+idr(best.effRate)+'/USD':'Nominal terlalu kecil')+'</div></div>'
+      +'<div class="vm-box"><div class="vm-lbl">Selisih Hemat vs Alternatif</div><div class="vm-val mono">'+(best&&runnerUp&&!runnerUp.nofee?'+'+idr(diffIdr):'—')+'</div><div class="vm-sub mono">'+(best&&runnerUp&&!runnerUp.nofee?'+'+usd(diffUsd)+' ('+pctSave.toFixed(2)+'%)':breakEvenText)+'</div></div>'
+      +'</div></div>'
+      +'<div class="verdict-foot"><p class="verdict-copy">'+verdictNote+'</p>'
+      +'<button type="button" id="btn-sync-rebalance" class="cta-sync'+(linked&&best?' is-active':'')+'" aria-pressed="'+String(linked)+'">'+(linked&&best?'✓ Terhubung ke Rebalance':'Pakai rute ini di Rebalance →')+'</button>'
+      +'</div><p class="meta" id="linkMsg"></p>';
+
+    const netVals=rows.filter(r=>!r.nofee).map(r=>r.net);
+    const maxNet=Math.max(...netVals,1);
+    const minNet=Math.min(...netVals,maxNet);
+
+    function effBarWidth(r){
+      if(r.nofee||!r.net)return 8;
+      if(maxNet===minNet)return 96;
+      return 38+((r.net-minNet)/(maxNet-minNet))*60;
+    }
+
+    const cryptoWin=shownCrypto===best;
+    const cryptoDeltaUsd=best&&!cryptoWin?Math.max(0,best.net-shownCrypto.net):0;
+    const cryptoLossPct=X>0?(shownCrypto.loss/X*100):0;
+    const netPillsHtml=cryptoRows.map(cr=>{
+      const isAct=cr.netIdx===shownCrypto.netIdx;
+      const isCheapest=cr===bestCrypto;
+      return '<button type="button" class="net-pill'+(isAct?' active':'')+'" data-net-pick="'+cr.netIdx+'">'
+        +(isCheapest?'<span class="net-dot" title="Jaringan kripto termurah"></span>':'')
+        +cr.short+' · <span class="mono">'+(cr.ok?usd(cr.net):'Min $'+NET[cr.netIdx].min)+'</span></button>';
+    }).join("");
+
+    const cryptoCard=
+      '<article class="row'+(cryptoWin?' win':'')+'">'
+      +'<div class="top"><div><div class="card-tag-row"><span class="nm">'+shownCrypto.name+'</span>'
+      +(cryptoWin?'<span class="badge">★ Paling Hemat</span>':'<span class="badge is-lose">-'+(usd(cryptoDeltaUsd))+' · +'+idr(cryptoDeltaUsd*rate)+'</span>')
+      +'</div></div><div class="cost mono">'+usd(shownCrypto.net)+'<small>bersih di IBKR</small></div></div>'
+      +'<div class="net-pills" aria-label="Pilih jaringan kripto">'+netPillsHtml+'</div>'
+      +'<div class="eff-wrap"><div class="eff-hd"><span>Efisiensi dana masuk</span><span class="mono">'+(Math.max(0,100-cryptoLossPct)).toFixed(2)+'%</span></div><div class="bar"><i style="width:'+effBarWidth(shownCrypto).toFixed(1)+'%"></i></div></div>'
+      +'<div class="h2h-rows">'
+      +'<div class="h2h-row"><span>Fee beli Tokocrypto</span><strong class="mono">'+idr(shownCrypto.buyFeeIdr)+'</strong></div>'
+      +'<div class="h2h-row"><span>Fee jaringan ('+shownCrypto.short+')</span><strong class="mono">'+idr(shownCrypto.fee)+'</strong></div>'
+      +'<div class="h2h-row"><span>Fee Zerohash (konversi USD)</span><strong class="mono">'+usd(shownCrypto.zh)+' (≈ '+idr(shownCrypto.zh*rate)+')</strong></div>'
+      +'<div class="h2h-row"><span>Kurs efektif bersih</span><strong class="mono">'+idr(shownCrypto.effRate)+' / USD</strong></div>'
+      +'<div class="h2h-row"><span>Estimasi tiba di IBKR</span><strong>~5–15 menit</strong></div>'
+      +'<div class="h2h-row is-total"><span>Total biaya ekonomi</span><strong class="mono">'+idr(shownCrypto.loss)+' ('+cryptoLossPct.toFixed(2)+'%)</strong></div>'
+      +'</div>'
+      +shownCrypto.w.map(t=>'<div class="warn">'+t+'</div>').join('')
+      +'</article>';
+
+    const flipWin=flipRow===best;
+    const flipDeltaUsd=best&&!flipWin&&!flipRow.nofee?Math.max(0,best.net-flipRow.net):0;
+    const flipEconLoss=flipRow.nofee?0:Math.max(0,flipRow.totalEconomicLoss||0);
+    const flipEconPct=X>0?(flipEconLoss/X*100):0;
+    const flipSpreadText=fr>rate
+      ?"+"+idr(flipRow.spreadLoss||0)+" (kurs lebih mahal "+(fr-rate).toLocaleString("id-ID",{maximumFractionDigits:2})+")"
+      :idr(0);
+
+    const flipCard=
+      '<article class="row'+(flipWin?' win':'')+'">'
+      +'<div class="top"><div><div class="card-tag-row"><span class="nm">'+flipRow.name+'</span>'
+      +(flipWin?'<span class="badge">★ Paling Hemat</span>':(flipRow.nofee?'<span class="badge is-lose">Fee belum diisi</span>':'<span class="badge is-lose">-'+(usd(flipDeltaUsd))+' · +'+idr(flipDeltaUsd*rate)+'</span>'))
+      +'</div></div><div class="cost mono">'+(flipRow.nofee?'—':usd(flipRow.net))+'<small>'+(flipRow.nofee?'menunggu biaya Flip':'bersih di IBKR')+'</small></div></div>'
+      +'<div class="net-pills"><span class="net-pill active">Transfer Globe · Langsung USD</span></div>'
+      +'<div class="eff-wrap"><div class="eff-hd"><span>Efisiensi dana masuk</span><span class="mono">'+(flipRow.nofee?'—':Math.max(0,100-flipEconPct).toFixed(2)+'%')+'</span></div><div class="bar"><i style="width:'+effBarWidth(flipRow).toFixed(1)+'%"></i></div></div>'
+      +'<div class="h2h-rows">'
+      +'<div class="h2h-row"><span>Biaya transfer Flip</span><strong class="mono">'+idr(v("fT"))+'</strong></div>'
+      +'<div class="h2h-row"><span>Biaya kurs Flip</span><strong class="mono">'+idr(v("fK"))+'</strong></div>'
+      +'<div class="h2h-row"><span>Selisih spread vs USDC</span><strong class="mono">'+flipSpreadText+'</strong></div>'
+      +'<div class="h2h-row"><span>Kurs efektif bersih</span><strong class="mono">'+(flipRow.nofee?'—':idr(flipRow.effRate)+' / USD')+'</strong></div>'
+      +'<div class="h2h-row"><span>Estimasi tiba di IBKR</span><strong>1–2 hari kerja</strong></div>'
+      +'<div class="h2h-row is-total"><span>Total biaya ekonomi</span><strong class="mono">'+(flipRow.nofee?'—':idr(flipEconLoss)+' ('+flipEconPct.toFixed(2)+'%)')+'</strong></div>'
+      +'</div>'
+      +flipRow.w.map(t=>'<div class="warn">'+t+'</div>').join('')
+      +'</article>';
+
+    $("results").innerHTML='<div class="h2h-grid">'+cryptoCard+flipCard+'</div>';
   }
- }catch(e){msg.textContent="Penyimpanan peramban diblokir, tautan tidak bisa dipakai."}
+
+  updTbl(X);
+  publishLink(bestRow,X);
+  if(flashVerdict){
+    setTimeout(()=>{if($("verdict"))$("verdict").classList.remove("is-flash");},320);
+  }
+  if(window.rkChanged)window.rkChanged();
 }
-$("linkOn").addEventListener("change",render);
+
+function publishLink(best,X){
+  const on=$("linkOn").checked,msg=$("linkMsg"),pill=$("link-status-pill"),pillTxt=$("link-status-txt");
+  try{
+    if(on&&best&&best.net>0&&X>0){
+      const rate=X/best.net;
+      localStorage.setItem("rk-xroute",JSON.stringify({on:true,name:best.name,X:Math.round(X),net:best.net,rate:rate,loss:best.loss,pct:best.loss/X,t:Date.now()}));
+      const txt="Terhubung: "+best.name+" (kurs efektif Rp"+Math.round(rate).toLocaleString("id-ID")+"/USD, biaya "+(best.loss/X*100).toFixed(2)+"%). Dipakai otomatis di tab Rebalance.";
+      if(msg)msg.textContent=txt;
+      if(pill)pill.classList.add("is-linked");
+      if(pillTxt)pillTxt.textContent="Terhubung: "+best.name;
+    }else{
+      localStorage.removeItem("rk-xroute");
+      const txt=on?"Belum ada rute valid (isi nominal & fee Flip). Tab Rebalance memakai isian manual.":"Belum terhubung ke tab Rebalance.";
+      if(msg)msg.textContent=txt;
+      if(pill)pill.classList.remove("is-linked");
+      if(pillTxt)pillTxt.textContent=on?"Menunggu rute valid":"Belum terhubung ke Rebalance";
+    }
+  }catch(e){if(msg)msg.textContent="Penyimpanan peramban diblokir, tautan tidak bisa dipakai.";}
+}
+
+document.addEventListener("click",(e)=>{
+  const syncBtn=e.target.closest("#btn-sync-rebalance");
+  if(syncBtn){
+    $("linkOn").checked=!$("linkOn").checked;
+    $("linkOn").dispatchEvent(new Event("change",{bubbles:true}));
+    return;
+  }
+  const netBtn=e.target.closest("[data-net-pick]");
+  if(netBtn){
+    selectedCryptoIdx=Number(netBtn.dataset.netPick);
+    render();
+    return;
+  }
+  const tr=e.target.closest("#tbl tr[data-row-amt]");
+  if(tr){
+    const rawAmt=Number(tr.dataset.rowAmt);
+    if(rawAmt>0){
+      if($("mOn").checked)setTransferMode(false);
+      $("amt").value=Math.round(rawAmt).toLocaleString("id-ID");
+      selectedCryptoIdx=null;
+      render(true);
+    }
+  }
+});
+
+$("linkOn").addEventListener("change",()=>render(true));
 document.querySelectorAll("input.fmt").forEach(i=>i.addEventListener("input",fmtIn));
-document.querySelectorAll("input").forEach(i=>i.addEventListener("input",render));
+document.querySelectorAll("input").forEach(i=>{
+  if(i.id==="linkOn"||i.id==="mOn")return;
+  i.addEventListener("input",()=>{selectedCryptoIdx=null;render();});
+});
+if(window.self!==window.top){var _tl=document.querySelector(".topbar-link");if(_tl)_tl.hidden=true;}
 render();
-window.rkGetState=function(){var f={};document.querySelectorAll("input[id],select[id]").forEach(function(e){f[e.id]=e.type==="checkbox"?e.checked:e.value});var m=[].map.call(document.querySelectorAll("#mb .mr"),function(d){return{x:d.querySelector(".mx").value,k:d.querySelector(".mk").value}});return{v:1,fields:f,multi:m}};
-window.rkSetState=function(s){if(!s||typeof s!=="object")return;var f=s.fields||{};Object.keys(f).forEach(function(id){var e=$(id);if(!e)return;if(e.type==="checkbox")e.checked=!!f[id];else if(typeof f[id]==="string")e.value=f[id]});$("mb").innerHTML="";var rows=Array.isArray(s.multi)&&s.multi.length?s.multi:[{x:"",k:""},{x:"",k:""}];rows.forEach(function(o){addM(o.x||"",o.k||"")});var on=$("mOn").checked;$("mBox").hidden=!on;$("amt").disabled=on;$("rate").disabled=on;document.querySelectorAll('label[for="amt"],label[for="rate"]').forEach(function(l){l.style.opacity=on?".4":""});render()};
+
+window.rkGetState=function(){
+  var f={};
+  document.querySelectorAll("input[id],select[id]").forEach(function(e){f[e.id]=e.type==="checkbox"?e.checked:e.value;});
+  var m=[].map.call(document.querySelectorAll("#mb .mr"),function(d){return{x:d.querySelector(".mx").value,k:d.querySelector(".mk").value};});
+  return{v:1,fields:f,multi:m};
+};
+window.rkSetState=function(s){
+  if(!s||typeof s!=="object")return;
+  var f=s.fields||{};
+  Object.keys(f).forEach(function(id){
+    var e=$(id);if(!e)return;
+    if(e.type==="checkbox")e.checked=!!f[id];
+    else if(typeof f[id]==="string")e.value=f[id];
+  });
+  $("mb").innerHTML="";
+  var rows=Array.isArray(s.multi)&&s.multi.length?s.multi:[{x:"",k:""},{x:"",k:""}];
+  rows.forEach(function(o){addM(o.x||"",o.k||"");});
+  setTransferMode($("mOn").checked);
+  render();
+};
 </script>
 </body>
 </html>

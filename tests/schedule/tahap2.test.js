@@ -35,7 +35,7 @@ const { boot } = require('./ui.js');
   assert(!alatMenu.classList.contains('open') && alatBtn.getAttribute('aria-expanded') === 'false', 'menu Alat tertutup awalnya');
   click(alatBtn);
   assert(alatMenu.classList.contains('open') && alatBtn.getAttribute('aria-expanded') === 'true', 'menu Alat terbuka');
-  assert.strictEqual(alatMenu.querySelectorAll('a.alat-item').length, 2, 'dua tautan eksternal di menu (Rebalance, IBKR vs Flip)');
+  assert.strictEqual(alatMenu.querySelectorAll('a.alat-item').length, 3, 'tiga tautan eksternal di menu (Rebalance, IBKR vs Flip, Panduan Pajak Coretax)');
   key('Escape');
   assert(!alatMenu.classList.contains('open'), 'Escape menutup menu Alat');
   click(alatBtn);

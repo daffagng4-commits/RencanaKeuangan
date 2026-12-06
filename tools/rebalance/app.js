@@ -892,10 +892,10 @@ function renderToleranceList(settings) {
     const band = bandFor(target, cap);
     const low = Math.max(0, target - band);
     const high = Math.min(1, target + band);
-    return `<div class="tol-row"><span>${name} <small>target ${pct(target)}</small></span><span>aman ${pct(low)} - ${pct(high)}</span><em>±${formatTargetNumber(band * 100)} poin</em></div>`;
+    return `<div class="tol-row"><span class="tol-name"><strong>${name}</strong> <small>target ${pct(target)}</small></span><span class="tol-range">aman ${pct(low)} - ${pct(high)}</span><em class="tol-band">±${formatTargetNumber(band * 100)} poin</em></div>`;
   };
   const parentCap = CONFIG.parentBand;
-  const group = (title, rows) => `<p class="tol-title">${title}</p>${rows.join("")}`;
+  const group = (title, rows) => `<section class="tol-group"><div class="tol-group-head"><p class="tol-title">${title}</p></div><div class="tol-group-rows">${rows.join("")}</div></section>`;
   box.innerHTML = [
     group("Parent (porsi dari total portfolio)", [row("ETF Global", settings.etfGlobalTarget, parentCap), row("Saham Lokal", settings.stockGlobalTarget, parentCap)]),
     group("Child Saham (porsi di dalam Saham Lokal)", settings.stockTargets.map((item) => row(item.name, item.weight, CONFIG.stockBand))),
@@ -1144,7 +1144,7 @@ function actionCard(state, entry, execution) {
   }
   const estimate = now ? "" : '<span class="timeline-badge soft">Estimasi</span>';
   const note = now ? "" : `<p class="timeline-note">Dihitung dengan harga hari ini; hitung ulang di awal bulan ${entry.month}.</p>`;
-  return `<li class="timeline-card${now ? " is-now" : ""}"><div class="timeline-head"><strong>Bulan ${entry.month}${now ? " · sekarang" : ""}</strong><span class="timeline-badges">${estimate}<span class="timeline-badge">${phaseBadge(state, entry)}</span></span></div>${fundControl(state, entry)}${note}<ul>${items.join("")}</ul></li>`;
+  return `<li class="timeline-card${now ? " is-now" : ""}"><div class="timeline-head"><strong>Bulan ${entry.month}${now ? " · sekarang" : ""}</strong><span class="timeline-badges">${estimate}<span class="timeline-badge">${phaseBadge(state, entry)}</span></span></div>${note}<ul class="timeline-steps">${items.join("")}</ul>${fundControl(state, entry)}</li>`;
 }
 
 function renderActionPlan(state) {
@@ -1154,7 +1154,7 @@ function renderActionPlan(state) {
   const cards = visible.map((entry, index) => actionCard(state, entry, plans[index]));
   const rest = state.schedule.slice(TIMELINE_VISIBLE_MONTHS);
   if (rest.length) {
-    cards.push(`<li class="timeline-card"><div class="timeline-head"><strong>Bulan ${rest[0].month}–${rest[rest.length - 1].month}</strong><span class="timeline-badge">Lanjutan</span></div><ul><li>Lanjutkan pola yang sama. Total saham ${formatCurrency(sum(rest.map((item) => item.stock)))}, total tabungan ETF ${formatCurrency(sum(rest.map((item) => item.etf)))}. Setoran IBKR tetap di akhir tiap kuartal dengan pembagian yang sudah dikoreksi.</li></ul></li>`);
+    cards.push(`<li class="timeline-card"><div class="timeline-head"><strong>Bulan ${rest[0].month}–${rest[rest.length - 1].month}</strong><span class="timeline-badges"><span class="timeline-badge soft">Lanjutan</span></span></div><ul class="timeline-steps"><li>Lanjutkan pola yang sama. Total saham ${formatCurrency(sum(rest.map((item) => item.stock)))}, total tabungan ETF ${formatCurrency(sum(rest.map((item) => item.etf)))}. Setoran IBKR tetap di akhir tiap kuartal dengan pembagian yang sudah dikoreksi.</li></ul></li>`);
   }
   elements.actionTimeline.innerHTML = cards.join("");
 }
@@ -1240,9 +1240,11 @@ function render() {
   renderCharts(state);
   renderRoutes(state);
   renderHealth(state);
+  renderAssetActionTable(state);
   renderActionPlan(state);
   renderShortfall(state);
   renderProjection(state);
+  syncFundPresetChips();
   if (window.rkChanged) window.rkChanged();
 }
 
@@ -1318,6 +1320,21 @@ function readRoute() {
   }
 }
 
+function syncHeaderRoutePill(route) {
+  const pill = document.getElementById("header-route-pill");
+  if (!pill) return;
+  const label = pill.querySelector("span:last-child");
+  if (route) {
+    pill.classList.add("is-linked");
+    pill.classList.remove("is-manual");
+    if (label) label.textContent = `Rute FX: ${route.name} (${formatCurrency(Math.round(route.rate))})`;
+  } else {
+    pill.classList.remove("is-linked");
+    pill.classList.add("is-manual");
+    if (label) label.textContent = "Rute FX: Manual";
+  }
+}
+
 function syncRouteLink() {
   const route = readRoute();
   const box = elements.routeLink;
@@ -1342,6 +1359,7 @@ function syncRouteLink() {
   } else {
     box.hidden = true;
   }
+  syncHeaderRoutePill(route || null);
   scheduleRender();
 }
 
@@ -1446,6 +1464,229 @@ Object.values(elements.targetInputs).forEach((input) => {
   input.addEventListener("focus", () => { input.value = String(parseCurrency(input.value) || ""); });
   input.addEventListener("blur", () => { input.value = formatInputCurrency(parseCurrency(input.value)); scheduleRender(); });
 });
+let activeAssetFilter = "all";
+
+function syncFundPresetChips() {
+  const current = parseCurrency(elements.monthlyFund ? elements.monthlyFund.value : "");
+  document.querySelectorAll("[data-fund-preset]").forEach((btn) => {
+    const val = Number(btn.getAttribute("data-fund-preset") || 0);
+    btn.classList.toggle("active", current > 0 && current === val);
+  });
+}
+
+function renderAssetActionTable(state) {
+  const tbody = document.getElementById("asset-action-body");
+  if (!tbody || !state || !state.settings) return;
+
+  const firstMonthNum = state.firstMonth ? state.firstMonth.month : 1;
+  const stockPlanEntry = Array.isArray(state.stockPlan)
+    ? state.stockPlan.find((p) => p.month === firstMonthNum)
+    : null;
+  const stockPlanMap = new Map(
+    (stockPlanEntry && Array.isArray(stockPlanEntry.allocation) ? stockPlanEntry.allocation : [])
+      .map((item) => [item.key, item.amount])
+  );
+
+  const firstSettlement = Array.isArray(state.settlements)
+    ? state.settlements.find((s) => s.month === firstMonthNum)
+    : null;
+  const etfSettlementMap = new Map(
+    (firstSettlement && Array.isArray(firstSettlement.allocation) ? firstSettlement.allocation : [])
+      .map((item) => [item.key, item.amount])
+  );
+
+  const monthlyEtfBudget = state.firstMonth ? state.firstMonth.etf : 0;
+  const estEtfAlloc = monthlyEtfBudget > 0
+    ? (state.inverseActive
+      ? allocateRebalance(state.etfValues, monthlyEtfBudget, state.settings.etfTargets)
+      : allocateByWeights(monthlyEtfBudget, state.settings.etfTargets))
+    : [];
+  const estEtfMap = new Map(estEtfAlloc.map((item) => [item.key, item.amount]));
+
+  const rows = [];
+
+  state.settings.stockTargets.forEach((item, index) => {
+    const value = state.stockValues[index] || 0;
+    const share = (state.stockShares[index] || 0) * 100;
+    const target = (item.weight || 0) * 100;
+    const band = bandFor(item.weight || 0, CONFIG.stockBand) * 100;
+    const delta = share - target;
+    const amount = stockPlanMap.get(item.key) || 0;
+    const resolvedPrice = resolveStockPrice(item.key, firstMonthNum);
+
+    let badgeClass = "is-hold";
+    let badgeText = "Hold · Rp 0";
+    if (amount > 0) {
+      badgeClass = "is-buy";
+      if (resolvedPrice && resolvedPrice.price > 0) {
+        const lotCost = buyCost(resolvedPrice.price, 1, state.technical.stockFee);
+        const lots = lotCost > 0 ? Math.floor(amount / lotCost) : 0;
+        badgeText = lots > 0 ? `Beli ${lots} lot · ${formatCurrency(amount)}` : `Tabung RDN · ${formatCurrency(amount)}`;
+      } else {
+        badgeText = `Beli ${formatCurrency(amount)}`;
+      }
+    } else if (delta > band) {
+      badgeClass = "is-over";
+      badgeText = "Overweight · Tahan";
+    }
+
+    rows.push({ group: "stock", groupLabel: "Saham Lokal (IDX)", item, value, share, target, band, delta, badgeClass, badgeText });
+  });
+
+  state.settings.etfTargets.forEach((item, index) => {
+    const value = state.etfValues[index] || 0;
+    const share = (state.etfShares[index] || 0) * 100;
+    const target = (item.weight || 0) * 100;
+    const band = bandFor(item.weight || 0, CONFIG.etfBand) * 100;
+    const delta = share - target;
+    const settAmt = etfSettlementMap.get(item.key) || 0;
+    const saveAmt = estEtfMap.get(item.key) || 0;
+
+    let badgeClass = "is-hold";
+    let badgeText = "Hold · Rp 0";
+    if (settAmt > 0) {
+      badgeClass = "is-buy";
+      badgeText = `Kirim & Beli ${formatCurrency(settAmt)}`;
+    } else if (saveAmt > 0) {
+      badgeClass = "is-save";
+      badgeText = `Tabung ${formatCurrency(saveAmt)}`;
+    } else if (delta > band) {
+      badgeClass = "is-over";
+      badgeText = "Overweight · Tahan";
+    }
+
+    rows.push({ group: "etf", groupLabel: "ETF Global (IBKR)", item, value, share, target, band, delta, badgeClass, badgeText });
+  });
+
+  tbody.innerHTML = rows.map((row) => {
+    const low = Math.max(0, row.target - row.band);
+    const high = Math.min(100, row.target + row.band);
+    const fillW = Math.min(100, Math.max(0, row.share));
+    const fillState = row.delta < -row.band ? "is-under" : row.delta > row.band ? "is-over" : "";
+    const driftClass = Math.abs(row.delta) < 0.05 ? "is-flat" : row.delta < 0 ? "is-neg" : "is-pos";
+    const driftText = `${row.delta >= 0 ? "+" : ""}${row.delta.toFixed(1)}%`;
+    const isHidden = activeAssetFilter !== "all" && activeAssetFilter !== row.group;
+
+    return `<tr data-asset-key="${row.item.key}" data-group="${row.group}"${isHidden ? " hidden" : ""}>
+      <td>
+        <div class="asset-name-cell">
+          <strong>${row.item.name}</strong>
+          <span class="asset-group-tag">${row.groupLabel}</span>
+        </div>
+      </td>
+      <td class="num mono">${formatCurrency(row.value)}</td>
+      <td class="alloc-cell">
+        <div class="alloc-nums">
+          <strong class="mono">${row.share.toFixed(1)}%</strong>
+          <span class="mono" style="color:var(--text-muted)">Target ${row.target.toFixed(1)}%</span>
+        </div>
+        <div class="alloc-bullet" title="Aktual ${row.share.toFixed(1)}% | Target ${row.target.toFixed(1)}% (±${row.band.toFixed(1)}%)">
+          <span class="alloc-band" style="left:${low.toFixed(1)}%;width:${Math.max(2, high - low).toFixed(1)}%"></span>
+          <div class="alloc-fill ${fillState}" style="width:${fillW.toFixed(1)}%"></div>
+          <span class="alloc-target-mark" style="left:${Math.min(100, Math.max(0, row.target)).toFixed(1)}%"></span>
+        </div>
+      </td>
+      <td class="num"><span class="drift-val ${driftClass}">${driftText}</span></td>
+      <td class="num"><span class="action-badge ${row.badgeClass}">${row.badgeText}</span></td>
+    </tr>`;
+  }).join("");
+}
+
+function autoBalanceGroup(group) {
+  const inputMap = {
+    global: [elements.targetInputs.etfGlobal, elements.targetInputs.stockGlobal],
+    stock: [elements.targetInputs.bmri, elements.targetInputs.bbri],
+    etf: [elements.targetInputs.etf1, elements.targetInputs.etf2, elements.targetInputs.etf3, elements.targetInputs.etf4],
+  };
+  const inputs = (inputMap[group] || []).filter(Boolean);
+  if (!inputs.length) return;
+  const nums = inputs.map((el) => Math.max(0, parseDecimal(el.value)));
+  const total = sum(nums);
+  let scaled;
+  if (total <= 0) {
+    const base = Math.floor(100 / inputs.length);
+    scaled = inputs.map((_, idx) => (idx === 0 ? 100 - base * (inputs.length - 1) : base));
+  } else {
+    scaled = nums.map((n) => Math.round((n / total) * 1000) / 10);
+    const diff = Math.round((100 - sum(scaled)) * 10) / 10;
+    if (Math.abs(diff) > 0) {
+      let maxIdx = 0;
+      scaled.forEach((v, idx) => { if (v > scaled[maxIdx]) maxIdx = idx; });
+      scaled[maxIdx] = Math.round((scaled[maxIdx] + diff) * 10) / 10;
+    }
+  }
+  inputs.forEach((el, idx) => {
+    el.value = decimalInputFormatter.format(scaled[idx]);
+  });
+  render();
+}
+
+function initWorkspaceUi() {
+  document.querySelectorAll("[data-reb-in-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.getAttribute("data-reb-in-tab");
+      document.querySelectorAll("[data-reb-in-tab]").forEach((b) => {
+        const active = b.getAttribute("data-reb-in-tab") === target;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      const rutinPane = document.getElementById("pane-input-rutin");
+      const configPane = document.getElementById("pane-input-config");
+      if (rutinPane) rutinPane.hidden = target !== "rutin";
+      if (configPane) configPane.hidden = target !== "config";
+    });
+  });
+
+  document.querySelectorAll("[data-reb-out-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.getAttribute("data-reb-out-tab");
+      document.querySelectorAll("[data-reb-out-tab]").forEach((b) => {
+        const active = b.getAttribute("data-reb-out-tab") === target;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      ["timeline", "charts", "projection"].forEach((name) => {
+        const pane = document.getElementById(`pane-out-${name}`);
+        if (pane) pane.hidden = target !== name;
+      });
+      if (target === "charts") {
+        Object.values(charts).forEach((chart) => {
+          if (chart && typeof chart.resize === "function") chart.resize();
+        });
+      }
+    });
+  });
+
+  document.querySelectorAll("[data-asset-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeAssetFilter = btn.getAttribute("data-asset-filter") || "all";
+      document.querySelectorAll("[data-asset-filter]").forEach((b) => {
+        b.classList.toggle("active", b.getAttribute("data-asset-filter") === activeAssetFilter);
+      });
+      document.querySelectorAll("#asset-action-body tr[data-group]").forEach((row) => {
+        const group = row.getAttribute("data-group");
+        row.hidden = activeAssetFilter !== "all" && activeAssetFilter !== group;
+      });
+    });
+  });
+
+  document.querySelectorAll("[data-fund-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const val = Number(btn.getAttribute("data-fund-preset") || 0);
+      if (elements.monthlyFund && val > 0) {
+        elements.monthlyFund.value = formatInputCurrency(val);
+        render();
+      }
+    });
+  });
+
+  document.querySelectorAll("[data-autobal]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      autoBalanceGroup(btn.getAttribute("data-autobal"));
+    });
+  });
+}
+
 elements.targetMonth.addEventListener("change", () => {
   clearMonthlyInputs();
   updatePeriodCopy();
@@ -1458,6 +1699,7 @@ elements.resetButton.addEventListener("click", () => {
   restoreInitialValues();
 });
 
+initWorkspaceUi();
 syncEtfUnitLabels();
 initializeCharts();
 updatePeriodCopy();

@@ -1,0 +1,2115 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kalkulator &amp; Panduan Pajak Coretax | RencanaKeuangan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+:root{
+  color-scheme:light;
+  --bg-canvas:#F3F5F2;
+  --bg-surface:#FFFFFF;
+  --bg-subtle:#EDF1EC;
+  --bg-muted:#F7F9F6;
+  --text-primary:#0F172A;
+  --text-secondary:#475569;
+  --text-muted:#64748B;
+  --border-subtle:#E2E8E2;
+  --border-strong:#CBD5CD;
+  --accent:#0F52BA;
+  --accent-hover:#0B4197;
+  --accent-soft:#EBF2FE;
+  --accent-border:#BFDBFE;
+  --win:#0D7A52;
+  --winbg:#E7F6EF;
+  --winborder:#A7E3C6;
+  --amber:#B45309;
+  --amberbg:#FFFBEB;
+  --amberborder:#FDE68A;
+  --crimson:#C93B3B;
+  --crimsonbg:#FEF2F2;
+  --crimsonborder:#FECACA;
+  --shadow-sm:0 1px 2px rgba(15,23,42,0.05);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg-canvas:#0D1117;
+    --bg-surface:#161B22;
+    --bg-subtle:#21262D;
+    --bg-muted:#1B2028;
+    --text-primary:#F0F6FC;
+    --text-secondary:#A5B4C6;
+    --text-muted:#7D8590;
+    --border-subtle:rgba(240,246,252,0.09);
+    --border-strong:rgba(240,246,252,0.16);
+    --accent:#58A6FF;
+    --accent-hover:#79B8FF;
+    --accent-soft:rgba(56,139,253,0.14);
+    --accent-border:rgba(88,166,255,0.32);
+    --win:#3FB950;
+    --winbg:rgba(63,185,80,0.13);
+    --winborder:rgba(63,185,80,0.34);
+    --amber:#D29922;
+    --amberbg:rgba(210,153,34,0.14);
+    --amberborder:rgba(210,153,34,0.34);
+    --crimson:#F85149;
+    --crimsonbg:rgba(248,81,73,0.13);
+    --crimsonborder:rgba(248,81,73,0.32);
+    --shadow-sm:0 1px 3px rgba(0,0,0,0.32);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg-canvas:#0D1117;
+  --bg-surface:#161B22;
+  --bg-subtle:#21262D;
+  --bg-muted:#1B2028;
+  --text-primary:#F0F6FC;
+  --text-secondary:#A5B4C6;
+  --text-muted:#7D8590;
+  --border-subtle:rgba(240,246,252,0.09);
+  --border-strong:rgba(240,246,252,0.16);
+  --accent:#58A6FF;
+  --accent-hover:#79B8FF;
+  --accent-soft:rgba(56,139,253,0.14);
+  --accent-border:rgba(88,166,255,0.32);
+  --win:#3FB950;
+  --winbg:rgba(63,185,80,0.13);
+  --winborder:rgba(63,185,80,0.34);
+  --amber:#D29922;
+  --amberbg:rgba(210,153,34,0.14);
+  --amberborder:rgba(210,153,34,0.34);
+  --crimson:#F85149;
+  --crimsonbg:rgba(248,81,73,0.13);
+  --crimsonborder:rgba(248,81,73,0.32);
+  --shadow-sm:0 1px 3px rgba(0,0,0,0.32);
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-padding-block-start:72px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{
+  margin:0;
+  background:var(--bg-canvas);
+  color:var(--text-primary);
+  font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-size:14px;
+  line-height:1.5;
+  font-variant-numeric:tabular-nums;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,h4,p,ul,ol{margin:0}
+ul,ol{padding:0;list-style:none}
+button,input,select{font:inherit;color:inherit}
+.mono{font-family:"DM Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-variant-numeric:tabular-nums}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+[hidden]{display:none!important}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{
+  outline:2px solid var(--accent);
+  outline-offset:2px;
+}
+
+/* Sticky 56px Topbar */
+.topbar{
+  position:sticky;top:0;z-index:30;
+  background:var(--bg-surface);
+  border-bottom:1px solid var(--border-subtle);
+  box-shadow:var(--shadow-sm);
+}
+.topbar-in{
+  max-width:1400px;margin:0 auto;min-height:56px;padding:8px 24px;
+  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+}
+.brand-row{display:flex;align-items:center;gap:11px;min-width:0}
+.brand-mark{
+  width:34px;height:34px;border-radius:10px;
+  background:var(--accent);color:#fff;font-weight:800;font-size:12.5px;
+  display:grid;place-items:center;flex-shrink:0;
+}
+.topbar h1{font-size:16px;font-weight:800;letter-spacing:-0.02em;line-height:1.2}
+.topbar-sub{font-size:11.5px;color:var(--text-muted);margin-top:1px}
+.topbar-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.topbar-select{
+  padding:6px 10px;border-radius:9px;
+  border:1px solid var(--border-strong);
+  background:var(--bg-muted);color:var(--text-primary);
+  font-size:12px;font-weight:700;cursor:pointer;
+}
+.status-pill{
+  display:inline-flex;align-items:center;gap:7px;
+  padding:5px 11px;border-radius:999px;font-size:11.5px;font-weight:700;
+  background:var(--winbg);color:var(--win);border:1px solid var(--winborder);
+}
+.status-pill.is-warn{background:var(--amberbg);color:var(--amber);border-color:var(--amberborder)}
+.status-pill-dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+.icon-btn{
+  padding:6px 11px;border-radius:9px;border:1px solid var(--border-strong);
+  background:var(--bg-surface);color:var(--text-secondary);
+  font-size:12px;font-weight:700;cursor:pointer;
+}
+.icon-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+
+/* Split Workspace */
+main{max-width:1400px;margin:0 auto;padding:18px 24px 48px}
+.workspace-grid{
+  display:grid;
+  grid-template-columns:minmax(370px,430px) minmax(0,1fr);
+  gap:20px;
+  align-items:start;
+}
+.panel{
+  background:var(--bg-surface);
+  border:1px solid var(--border-subtle);
+  border-radius:16px;
+  padding:16px;
+  box-shadow:var(--shadow-sm);
+  min-width:0;
+}
+.sidebar-panel{
+  position:sticky;top:72px;max-height:calc(100dvh - 90px);overflow-y:auto;
+  display:flex;flex-direction:column;gap:14px;scrollbar-width:thin;
+}
+.side-intro{
+  font-size:12px;color:var(--text-secondary);line-height:1.45;
+  padding-bottom:10px;border-bottom:1px solid var(--border-subtle);
+}
+
+/* Broker Accordion Cards in Left Calculator */
+.broker-card{
+  border:1px solid var(--border-subtle);
+  border-radius:13px;
+  background:var(--bg-muted);
+  overflow:hidden;
+}
+.broker-card.is-off{opacity:0.68}
+.broker-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:11px 13px;
+  background:var(--bg-subtle);
+  border-bottom:1px solid var(--border-subtle);
+}
+.broker-card.is-off .broker-head{border-bottom-color:transparent}
+.broker-toggle{
+  display:flex;align-items:center;gap:9px;cursor:pointer;min-width:0;
+}
+.broker-toggle input{accent-color:var(--accent);width:16px;height:16px;cursor:pointer;flex-shrink:0}
+.broker-toggle strong{font-size:13.5px;font-weight:800;color:var(--text-primary)}
+.broker-tag{
+  font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;
+  background:var(--bg-surface);border:1px solid var(--border-subtle);color:var(--text-muted);
+  white-space:nowrap;
+}
+.broker-body{
+  padding:11px;display:flex;flex-direction:column;gap:10px;
+}
+
+.act-box{
+  border:1px solid var(--border-subtle);border-radius:10px;
+  background:var(--bg-surface);padding:10px 11px;
+  display:flex;flex-direction:column;gap:9px;
+}
+.act-check{
+  display:flex;align-items:flex-start;gap:8px;cursor:pointer;
+}
+.act-check input{margin-top:3px;accent-color:var(--accent);cursor:pointer;flex-shrink:0}
+.act-check strong{display:block;font-size:12.5px;font-weight:700;color:var(--text-primary);line-height:1.3}
+.act-check small{display:block;margin-top:2px;font-size:11px;color:var(--text-muted);line-height:1.35}
+
+.act-fields{
+  display:flex;flex-direction:column;gap:8px;
+  padding-top:8px;border-top:1px dashed var(--border-subtle);
+}
+.fields-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.f-col{display:flex;flex-direction:column;gap:4px;min-width:0}
+.f-col label{font-size:11px;font-weight:700;color:var(--text-secondary);line-height:1.25}
+.inp-wrap{
+  display:flex;align-items:center;gap:5px;padding:0 9px;border-radius:8px;
+  border:1px solid var(--border-strong);background:var(--bg-muted);
+}
+.inp-wrap:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.inp-wrap span{font-family:"DM Mono",ui-monospace,monospace;font-size:11.5px;font-weight:700;color:var(--text-muted);flex-shrink:0}
+.inp-wrap input,.f-select{
+  width:100%;min-width:0;padding:7px 0;border:0;outline:0;background:transparent;
+  font-family:"DM Mono",ui-monospace,monospace;font-size:13px;font-weight:700;color:var(--text-primary);
+}
+.f-select{
+  padding:7px 9px;border-radius:8px;border:1px solid var(--border-strong);background:var(--bg-muted);
+  font-family:inherit;font-size:12px;
+}
+
+.seg-mini{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;
+  padding:3px;border-radius:8px;background:var(--bg-subtle);border:1px solid var(--border-subtle);
+}
+.seg-mini.cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.seg-mini-btn{
+  border:0;border-radius:6px;padding:5px 6px;
+  background:transparent;color:var(--text-secondary);
+  font-size:11px;font-weight:700;cursor:pointer;
+}
+.seg-mini-btn.active{background:var(--bg-surface);color:var(--accent);box-shadow:var(--shadow-sm)}
+
+.inline-badge-info{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:6px 9px;border-radius:7px;background:var(--winbg);border:1px solid var(--winborder);
+  font-size:11.5px;color:var(--win);font-weight:700;
+}
+.inline-badge-info.is-warn{
+  background:var(--amberbg);border-color:var(--amberborder);color:var(--amber);
+}
+
+/* Right Output Workspace */
+.content-col{display:flex;flex-direction:column;gap:18px;min-width:0}
+
+.result-hero{
+  border:1px solid var(--border-subtle);border-left:5px solid var(--win);
+  border-radius:16px;padding:18px 20px;background:var(--bg-surface);box-shadow:var(--shadow-sm);
+  display:flex;flex-direction:column;gap:14px;
+}
+.result-hero.is-warn{border-left-color:var(--amber)}
+.hero-kicker{
+  display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;
+  font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;
+  background:var(--winbg);color:var(--win);border:1px solid var(--winborder);
+  width:fit-content;
+}
+.result-hero.is-warn .hero-kicker{background:var(--amberbg);color:var(--amber);border-color:var(--amberborder)}
+.hero-title{margin-top:6px;font-size:18.5px;font-weight:800;letter-spacing:-0.02em}
+.hero-desc{margin-top:3px;font-size:12.5px;color:var(--text-secondary)}
+
+.kpi-grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.kpi-card{
+  padding:13px 14px;border-radius:12px;border:1px solid var(--border-subtle);
+  background:var(--bg-muted);display:flex;flex-direction:column;gap:4px;min-width:0;
+}
+.kpi-card.is-primary{border-color:var(--accent-border);background:var(--accent-soft)}
+.kpi-card.is-warn{border-color:var(--amberborder);background:var(--amberbg)}
+.kpi-lbl{font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.03em}
+.kpi-val{font-size:20px;font-weight:800;letter-spacing:-0.02em;color:var(--text-primary);line-height:1.2}
+.kpi-sub{font-size:11.5px;color:var(--text-secondary);line-height:1.4}
+
+.notice-banner{
+  padding:12px 14px;border-radius:11px;
+  border:1px solid var(--amberborder);border-left:4px solid var(--amber);
+  background:var(--amberbg);color:var(--text-primary);font-size:12.5px;line-height:1.55;
+}
+.notice-banner.is-safe{border-color:var(--winborder);border-left-color:var(--win);background:var(--winbg)}
+
+.section-hd{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  margin-bottom:12px;
+}
+.step-num-pill{
+  display:inline-flex;align-items:center;gap:8px;
+}
+.step-num{
+  width:26px;height:26px;border-radius:8px;display:grid;place-items:center;
+  background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent-border);
+  font-family:"DM Mono",ui-monospace,monospace;font-size:12px;font-weight:800;flex-shrink:0;
+}
+.section-hd h2{font-size:15.5px;font-weight:800;letter-spacing:-0.015em}
+.section-sub{font-size:12px;color:var(--text-muted);margin-top:2px}
+
+/* Document Checklist */
+.doc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.doc-item{
+  display:flex;align-items:flex-start;gap:9px;
+  padding:11px 12px;border-radius:10px;
+  border:1px solid var(--border-subtle);background:var(--bg-muted);cursor:pointer;
+}
+.doc-item:hover{border-color:var(--accent-border)}
+.doc-item input{margin-top:3px;accent-color:var(--win);cursor:pointer;flex-shrink:0}
+.doc-item strong{display:block;font-size:12.5px;font-weight:700;color:var(--text-primary)}
+.doc-item small{display:block;margin-top:2px;font-size:11.5px;color:var(--text-muted);line-height:1.4}
+.doc-item.is-done strong{text-decoration:line-through;color:var(--text-muted)}
+
+/* Billing Payment Cards */
+.billing-stack{display:flex;flex-direction:column;gap:11px}
+.bill-card{
+  border:1px solid var(--amberborder);border-left:4px solid var(--amber);
+  border-radius:12px;padding:13px 15px;background:var(--bg-muted);
+  display:flex;flex-direction:column;gap:8px;
+}
+.bill-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.bill-top strong{font-size:13.5px;font-weight:800;color:var(--text-primary)}
+.bill-amt{font-family:"DM Mono",ui-monospace,monospace;font-size:16px;font-weight:800;color:var(--amber)}
+.bill-meta{font-size:12.5px;color:var(--text-secondary);line-height:1.55}
+.bill-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.step-path{
+  padding:6px 10px;border-radius:8px;background:var(--bg-surface);border:1px solid var(--border-subtle);
+  font-family:"DM Mono",ui-monospace,monospace;font-size:11.5px;color:var(--text-primary);
+}
+.copy-chip{
+  display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:8px;
+  border:1px solid var(--accent-border);background:var(--accent-soft);color:var(--accent);
+  font-family:"DM Mono",ui-monospace,monospace;font-size:11.5px;font-weight:700;cursor:pointer;
+}
+.copy-chip:hover{filter:brightness(0.95)}
+
+/* Contekan SPT Tables */
+.sub-card{
+  border:1px solid var(--border-subtle);border-radius:12px;padding:14px;background:var(--bg-muted);
+  display:flex;flex-direction:column;gap:10px;
+}
+.sub-card-hd{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.sub-card-hd h3{font-size:13.5px;font-weight:800;color:var(--text-primary)}
+.sub-card-hd span{font-size:11.5px;font-weight:700;color:var(--text-muted)}
+
+.table-scroll{overflow-x:auto}
+.cheat-table{width:100%;border-collapse:collapse;font-size:12.5px;min-width:560px}
+.cheat-table th{
+  padding:8px 10px;text-align:left;font-size:11px;font-weight:800;text-transform:uppercase;
+  letter-spacing:0.03em;color:var(--text-muted);border-bottom:1px solid var(--border-strong);
+}
+.cheat-table th.num,.cheat-table td.num{text-align:right}
+.cheat-table td{padding:10px;border-bottom:1px solid var(--border-subtle);vertical-align:top}
+.cheat-table tbody tr:last-child td{border-bottom:0}
+.code-pill{
+  display:inline-block;padding:2px 7px;border-radius:6px;
+  background:var(--bg-surface);border:1px solid var(--border-strong);
+  font-family:"DM Mono",ui-monospace,monospace;font-size:11px;font-weight:700;
+}
+
+.as39-box{
+  border:1px solid var(--winborder);border-left:4px solid var(--win);
+  border-radius:12px;padding:14px 16px;background:var(--winbg);
+  display:flex;flex-direction:column;gap:8px;
+}
+
+/* Reference & Edge Cases Accordions */
+.ref-details{
+  border:1px solid var(--border-subtle);border-radius:12px;padding:12px 15px;
+  background:var(--bg-surface);
+}
+.ref-details summary{
+  cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;
+  font-size:13.5px;font-weight:800;color:var(--text-primary);
+}
+.ref-details summary::after{content:"▾";font-size:12px;color:var(--text-muted)}
+.ref-details[open] summary::after{content:"▴"}
+.ref-body{margin-top:12px;padding-top:12px;border-top:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:10px;font-size:12.5px;color:var(--text-secondary);line-height:1.55}
+.edge-item{padding:10px 12px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--bg-muted)}
+.edge-item strong{display:block;color:var(--text-primary);margin-bottom:4px;font-size:12.5px}
+
+/* Smart PDF / CSV Auto-Detect Bar */
+.import-panel{
+  margin-bottom:18px;
+  border:1px solid var(--border-subtle);
+  border-radius:16px;
+  background:var(--bg-surface);
+  padding:16px 18px;
+  box-shadow:var(--shadow-sm);
+  display:flex;flex-direction:column;gap:12px;
+}
+.dropzone{
+  display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  border:1.5px dashed var(--border-strong);border-radius:12px;
+  padding:14px 16px;background:var(--bg-muted);
+  transition:border-color 140ms ease,background-color 140ms ease;
+}
+.dropzone.is-dragover{border-color:var(--accent);background:var(--accent-soft)}
+.drop-info{display:flex;flex-direction:column;gap:4px;min-width:240px;flex:1}
+.privacy-pill{
+  display:inline-flex;align-items:center;gap:6px;width:fit-content;
+  padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;
+  background:var(--winbg);color:var(--win);border:1px solid var(--winborder);
+}
+.drop-info strong{font-size:14px;font-weight:800;color:var(--text-primary)}
+.drop-info small{font-size:12px;color:var(--text-secondary)}
+.drop-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.btn-primary{
+  padding:8px 14px;border-radius:9px;border:1px solid var(--accent);
+  background:var(--accent);color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;
+}
+.btn-primary:hover{background:var(--accent-hover)}
+.paste-wrap,.pass-bar{
+  display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:11px;
+  background:var(--bg-muted);border:1px solid var(--border-subtle);
+}
+.pass-bar-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.paste-wrap textarea{
+  width:100%;resize:vertical;padding:9px 11px;border-radius:8px;
+  border:1px solid var(--border-strong);background:var(--bg-surface);
+  font-family:"DM Mono",ui-monospace,monospace;font-size:12px;color:var(--text-primary);
+}
+.import-results{display:flex;flex-direction:column;gap:8px}
+.import-res-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;font-weight:700;color:var(--text-secondary)}
+.import-res-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.import-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.imp-card{
+  padding:11px 13px;border-radius:10px;border:1px solid var(--border-subtle);
+  background:var(--bg-muted);display:flex;flex-direction:column;gap:7px;min-width:0;
+}
+.imp-card.is-verified{border-color:var(--winborder);background:var(--bg-surface)}
+.imp-card.is-review{border-color:var(--amberborder);background:var(--amberbg)}
+.imp-card.is-unknown,.imp-card.is-error{border-color:var(--crimsonborder);background:var(--crimsonbg)}
+.imp-card.is-applied{box-shadow:inset 3px 0 0 var(--win)}
+.imp-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.imp-card-top strong{font-size:12px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.imp-card-badges{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.audit-pill{
+  display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;
+  font-size:10.5px;font-weight:800;border:1px solid transparent;white-space:nowrap;
+}
+.audit-pill.is-verified{background:var(--winbg);color:var(--win);border-color:var(--winborder)}
+.audit-pill.is-review{background:var(--amberbg);color:var(--amber);border-color:var(--amberborder)}
+.audit-pill.is-error{background:var(--crimsonbg);color:var(--crimson);border-color:var(--crimsonborder)}
+.imp-checks{display:flex;flex-direction:column;gap:3px}
+.imp-check-row{font-size:11px;font-weight:600;line-height:1.4}
+.imp-check-row.is-ok{color:var(--win)}
+.imp-check-row.is-bad{color:var(--amber)}
+.imp-fields{display:flex;flex-direction:column;gap:5px;margin-top:2px}
+.imp-field-row{
+  display:flex;flex-direction:column;gap:3px;padding:7px 9px;border-radius:8px;
+  background:var(--bg-surface);border:1px solid var(--border-subtle);min-width:0;
+}
+.imp-field-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.imp-field-lbl{font-size:11.5px;font-weight:700;color:var(--text-primary)}
+.imp-field-meta{display:flex;align-items:center;gap:6px}
+.imp-stat{
+  font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;white-space:nowrap;
+}
+.imp-stat.is-found{background:var(--winbg);color:var(--win)}
+.imp-stat.is-est{background:var(--amberbg);color:var(--amber)}
+.imp-stat.is-miss{background:var(--bg-subtle);color:var(--text-muted)}
+.imp-inp-wrap{
+  display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:6px;
+  background:var(--bg-muted);border:1px solid var(--border-strong);
+}
+.imp-inp-wrap:focus-within{border-color:var(--accent)}
+.imp-inp-wrap span{font-size:11px;font-weight:700;color:var(--text-muted)}
+.imp-edit-inp{
+  width:116px;border:none;background:transparent;color:var(--text-primary);
+  font-family:"DM Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;
+  font-size:12px;font-weight:600;text-align:right;outline:none;
+}
+.imp-edit-inp::placeholder{color:var(--text-muted);font-weight:400;font-size:10.5px}
+.imp-src{
+  font-size:10.5px;color:var(--text-muted);font-family:"DM Mono",ui-monospace,monospace;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.imp-card-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap;margin-top:2px}
+.imp-summary{font-size:11.5px;color:var(--text-secondary);line-height:1.45}
+.imp-warn{font-size:11px;color:var(--amber);font-weight:600;line-height:1.4}
+.inp-wrap.is-autofilled{border-color:var(--win);box-shadow:0 0 0 3px var(--winbg)}
+
+@media (max-width:1024px){
+  .workspace-grid,.import-cards{grid-template-columns:1fr}
+  .sidebar-panel{position:static;max-height:none;overflow:visible}
+  .kpi-grid-3,.doc-grid{grid-template-columns:1fr}
+}
+@media (max-width:720px){
+  .topbar-in{padding:10px 16px}
+  main{padding:14px 16px 36px}
+  .fields-2{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand-row">
+      <div class="brand-mark" aria-hidden="true">CT</div>
+      <div>
+        <h1>Kalkulator &amp; Panduan Pajak Coretax</h1>
+        <p class="topbar-sub">Ceklis transaksi Stockbit, IBKR, dan Tokocrypto → hitung otomatis &amp; contekan isi Coretax</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <label for="tax-year" class="sr-only">Tahun Pajak</label>
+      <select id="tax-year" class="topbar-select" aria-label="Pilih Tahun Pajak">
+        <option value="2026">Tahun Pajak 2026 (PMK 50/2025 Penuh)</option>
+        <option value="2025">Tahun Pajak 2025 (Transisi Jan–Jul vs Agt–Des)</option>
+      </select>
+      <span id="action-summary-pill" class="status-pill">
+        <span class="status-pill-dot" aria-hidden="true"></span>
+        <span id="action-summary-txt">Menghitung...</span>
+      </span>
+      <button type="button" id="theme-toggle" class="icon-btn" title="Ganti tema terang/gelap">Tema</button>
+      <button type="button" id="btn-reset-tax" class="icon-btn">Reset</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- AUTO-DETECT PDF / CSV TAX REPORT PANEL -->
+  <section id="import-panel" class="import-panel" aria-label="Impor otomatis laporan pajak broker">
+    <div id="pdf-dropzone" class="dropzone">
+      <div class="drop-info">
+        <span class="privacy-pill">Diproses 100% lokal di browser · dokumen tidak dikirim ke server</span>
+        <strong>Punya PDF / CSV Tax Report dari Stockbit, IBKR, atau Tokocrypto?</strong>
+        <small>Seret &amp; lepas file ke sini sekaligus (Tax Report Stockbit, IBKR 1042-S / Activity Statement, Tokocrypto Tax History). Hasil baca tampil di pratinjau agar Anda bisa cek kecocokan angka sebelum diterapkan ke kalkulator.</small>
+      </div>
+      <div class="drop-actions">
+        <input type="file" id="pdf-file-input" accept=".pdf,.csv,.txt" multiple hidden>
+        <button type="button" id="btn-pick-files" class="btn-primary">Pilih File (PDF / CSV)</button>
+        <button type="button" id="btn-toggle-paste" class="icon-btn">Tempel Teks</button>
+        <button type="button" id="btn-demo-import" class="icon-btn">Coba Data Contoh</button>
+      </div>
+    </div>
+
+    <div id="pdf-pass-bar" class="pass-bar" hidden>
+      <strong id="pdf-pass-title" style="font-size:12.5px">PDF diproteksi kata sandi</strong>
+      <div class="pass-bar-row">
+        <input type="password" id="pdf-pass-input" class="topbar-select" placeholder="Masukkan password PDF (mis. tgl lahir / PIN)" style="flex:1;min-width:200px">
+        <button type="button" id="btn-pdf-unlock" class="btn-primary">Buka &amp; Deteksi</button>
+      </div>
+    </div>
+
+    <div id="paste-wrap" class="paste-wrap" hidden>
+      <label for="paste-input" style="font-size:12px;font-weight:700;color:var(--text-secondary)">Tempel salinan teks PDF atau isi CSV laporan pajak broker di sini:</label>
+      <textarea id="paste-input" rows="4" placeholder="Contoh: salin isi Tax Report Stockbit, Form 1042-S / Activity Statement IBKR, atau CSV Tokocrypto..."></textarea>
+      <div class="drop-actions">
+        <button type="button" id="btn-parse-paste" class="btn-primary">Deteksi &amp; Periksa</button>
+      </div>
+    </div>
+
+    <div id="import-results" class="import-results" hidden>
+      <div class="import-res-hd">
+        <span id="import-res-count">0 dokumen diproses</span>
+        <div class="import-res-actions">
+          <button type="button" id="btn-apply-all-imports" class="btn-primary" style="padding:4px 11px;font-size:11.5px" hidden>Terapkan Semua ke Kalkulator</button>
+          <button type="button" id="btn-clear-imports" class="icon-btn" style="padding:3px 9px;font-size:11px">Bersihkan Riwayat Impor</button>
+        </div>
+      </div>
+      <div id="import-cards" class="import-cards"></div>
+    </div>
+  </section>
+
+  <div class="workspace-grid">
+    <!-- KIRI: KALKULATOR & CEKLIS AKTIVITAS PER BROKER -->
+    <aside class="panel sidebar-panel" aria-label="Ceklis aktivitas dan input per broker">
+      <p class="side-intro">Centang broker &amp; aktivitas yang Anda lakukan sepanjang tahun pajak, isi angkanya, lalu ikuti contekan bayar dan lapor di sebelah kanan.</p>
+
+      <!-- 1. STOCKBIT -->
+      <section class="broker-card" id="card-stockbit">
+        <div class="broker-head">
+          <label class="broker-toggle">
+            <input type="checkbox" id="bk-stockbit" checked>
+            <strong>1. Stockbit (Saham Lokal BEI)</strong>
+          </label>
+          <span class="broker-tag">IDR</span>
+        </div>
+        <div class="broker-body" id="bk-stockbit-body">
+          <div class="act-box">
+            <label class="act-check">
+              <input type="checkbox" id="sb-buy" checked>
+              <div>
+                <strong>Beli / Punya Saldo Saham 31 Des</strong>
+                <small>Tidak kena pajak beli; wajib masuk Daftar Harta L-1 Bag. A</small>
+              </div>
+            </label>
+            <div class="act-fields" id="sb-buy-fields">
+              <div class="fields-2">
+                <div class="f-col">
+                  <label for="in-sb-cost">Modal Beli (Perolehan)</label>
+                  <div class="inp-wrap"><span>Rp</span><input id="in-sb-cost" class="fmt-idr" type="text" inputmode="numeric" value="25.000.000"></div>
+                </div>
+                <div class="f-col">
+                  <label for="in-sb-mv">Nilai Pasar 31 Des</label>
+                  <div class="inp-wrap"><span>Rp</span><input id="in-sb-mv" class="fmt-idr" type="text" inputmode="numeric" value="28.000.000"></div>
+                </div>
+              </div>
+              <div class="f-col">
+                <label for="in-sb-rdn">Saldo Cash RDN per 31 Des</label>
+                <div class="inp-wrap"><span>Rp</span><input id="in-sb-rdn" class="fmt-idr" type="text" inputmode="numeric" value="500.000"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="act-box">
+            <label class="act-check">
+              <input type="checkbox" id="sb-sell">
+              <div>
+                <strong>Jual Saham di Stockbit</strong>
+                <small>PPh Final 0,1% sudah dipotong otomatis saat jual</small>
+              </div>
+            </label>
+            <div class="act-fields" id="sb-sell-fields" hidden>
+              <div class="f-col">
+                <label for="in-sb-sell-gross">Total Bruto Penjualan Setahun (dari Tax Report)</label>
+                <div class="inp-wrap"><span>Rp</span><input id="in-sb-sell-gross" class="fmt-idr" type="text" inputmode="numeric" value="15.000.000"></div>
+              </div>
+              <div class="inline-badge-info">
+                <span>PPh Final 0,1% (dipotong Stockbit)</span>
+                <strong id="out-sb-sell-tax" class="mono">Rp 15.000</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="act-box">
+            <label class="act-check">
+              <input type="checkbox" id="sb-div" checked>
+              <div>
+                <strong>Terima Dividen Saham Lokal</strong>
+                <small>Pilih apakah diinvestasikan kembali di NKRI (min. 3 thn) atau tidak</small>
+              </div>
+            </label>
+            <div class="act-fields" id="sb-div-fields">
+              <div class="seg-mini" role="group" aria-label="Perlakuan dividen Stockbit">
+                <button type="button" class="seg-mini-btn active" data-sb-div-mode="reinvest">Reinvest 100%</button>
+                <button type="button" class="seg-mini-btn" data-sb-div-mode="partial">Sebagian</button>
+                <button type="button" class="seg-mini-btn" data-sb-div-mode="pay10">Bayar 10%</button>
+              </div>
+              <div class="f-col">
+                <label for="in-sb-div-gross">Total Dividen Tunai Diterima</label>
+                <div class="inp-wrap"><span>Rp</span><input id="in-sb-div-gross" class="fmt-idr" type="text" inputmode="numeric" value="4.000.000"></div>
+              </div>
+              <div class="f-col" id="sb-div-reinv-wrap" hidden>
+                <label for="in-sb-div-reinv">Nominal Reinvestasi di NKRI (min. 3 thn)</label>
+                <div class="inp-wrap"><span>Rp</span><input id="in-sb-div-reinv" class="fmt-idr" type="text" inputmode="numeric" value="2.500.000"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. IBKR -->
+      <section class="broker-card" id="card-ibkr">
+        <div class="broker-head">
+          <label class="broker-toggle">
+            <input type="checkbox" id="bk-ibkr" checked>
+            <strong>2. IBKR (ETF / Saham US)</strong>
+          </label>
+          <span class="broker-tag">USD → IDR</span>
+        </div>
+        <div class="broker-body" id="bk-ibkr-body">
+          <div class="fields-2">
+            <div class="f-col">
+              <label for="in-ibkr-kurs">Kurs Pajak KMK (Rp/USD)</label>
+              <div class="inp-wrap"><span>Rp</span><input id="in-ibkr-kurs" class="fmt-idr" type="text" inputmode="numeric" value="16.000"></div>
+            </div>
+            <div class="f-col" id="ib-pkpdn-wrap">
+              <label for="in-ibkr-pkpdn">PKP Gaji RI (stlh PTKP)</label>
+              <div class="inp-wrap"><span>Rp</span><input id="in-ibkr-pkpdn" class="fmt-idr" type="text" inputmode="numeric" value="180.000.000"></div>
+            </div>
+          </div>
+
+          <div class="act-box">
+            <label class="act-check">
+              <input type="checkbox" id="ib-buy" checked>
+              <div>
+                <strong>Beli / Punya Saldo ETF &amp; Saham US 31 Des</strong>
+                <small>Tidak kena pajak beli; wajib masuk Harta Luar Negeri L-1 Bag. A</small>
+              </div>
+            </label>
+            <div class="act-fields" id="ib-buy-fields">
+              <div class="fields-2">
+                <div class="f-col">
+                  <label for="in-ib-cost">Modal Beli (USD)</label>
+                  <div class="inp-wrap"><span>$</span><input id="in-ib-cost" type="number" min="0" step="any" value="3000"></div>
+                </div>
+                <div class="f-col">
+                  <label for="in-ib-mv">Nilai 31 Des (USD)</label>
+                  <div class="inp-wrap"><span>$</span><input id="in-ib-mv" type="number" min="0" step="any" value="3500"></div>
+                </div>
+              </div>
+              <div class="f-col">
+                <label for="in-ib-cash">Saldo Cash USD Mengendap 31 Des</label>
+                <div class="inp-wrap"><span>$</span><input id="in-ib-cash" type="number" min="0" step="any" value="100"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="act-box">
+            <label class="act-check">
+              <input type="checkbox" id="ib-sell">
+              <div>
+                <strong>Jual ETF / Saham US di IBKR</strong>
+                <small>AS 0% (W-8BEN); di RI kena Tarif Progresif PPh Ps. 17 (jika untung)</small>
+              </div>
+            </label>
+            <div class="act-fields" id="ib-sell-fields" hidden>
+              <div class="f-col">
+                <label for="in-ib-pnl">Neto Realized Gain / Loss (USD — isi minus jika rugi)</label>
+                <div class="inp-wrap"><span>$</span><input id="in-ib-pnl" type="number" step="any" value="1000"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="act-box">
+            <label class="act-check">
+              <input type="checkbox" id="ib-div" checked>
+              <div>
+                <strong>Terima Dividen ETF / Saham US</strong>
+                <small>Apakah tetap di akun IBKR atau ditarik &amp; reinvestasi di NKRI?</small>
+              </div>
+            </label>
+            <div class="act-fields" id="ib-div-fields">
+              <div class="seg-mini cols-2" role="group" aria-label="Perlakuan dividen IBKR">
+                <button type="button" class="seg-mini-btn active" data-ib-div-mode="keep">Tidak Reinvest (IBKR)</button>
+                <button type="button" class="seg-mini-btn" data-ib-div-mode="reinvest">Reinvestasi ke RI</button>
+              </div>
+              <div class="fields-2">
+                <div class="f-col">
+                  <label for="in-ib-div-gross">Dividen Bruto (USD)</label>
+                  <div class="inp-wrap"><span>$</span><input id="in-ib-div-gross" type="number" min="0" step="any" value="500"></div>
+                </div>
+                <div class="f-col">
+                  <label for="in-ib-wht">Potongan IRS AS</label>
+                  <select id="in-ib-wht" class="f-select">
+                    <option value="15">15% (W-8BEN Aktif)</option>
+                    <option value="30">30% (Tanpa W-8BEN)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="f-col" id="ib-div-reinv-wrap" hidden>
+                <label for="in-ib-div-reinv">Nominal Reinvestasi di NKRI (USD, min. 3 thn)</label>
+                <div class="inp-wrap"><span>$</span><input id="in-ib-div-reinv" type="number" min="0" step="any" value="500"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. TOKOCRYPTO -->
+      <section class="broker-card" id="card-toko">
+        <div class="broker-head">
+          <label class="broker-toggle">
+            <input type="checkbox" id="bk-toko" checked>
+            <strong>3. Tokocrypto (BTC / Kripto)</strong>
+          </label>
+          <span class="broker-tag">PFAK OJK</span>
+        </div>
+        <div class="broker-body" id="bk-toko-body">
+          <div class="act-box">
+            <label class="act-check">
+              <input type="checkbox" id="tk-buy" checked>
+              <div>
+                <strong>Beli / Punya Saldo BTC &amp; Kripto 31 Des</strong>
+                <small>PMK 50/2025: beli kripto bebas PPN (0%); masuk Harta Kode 039</small>
+              </div>
+            </label>
+            <div class="act-fields" id="tk-buy-fields">
+              <div class="fields-2">
+                <div class="f-col">
+                  <label for="in-tk-cost">Modal Beli (IDR)</label>
+                  <div class="inp-wrap"><span>Rp</span><input id="in-tk-cost" class="fmt-idr" type="text" inputmode="numeric" value="10.000.000"></div>
+                </div>
+                <div class="f-col">
+                  <label for="in-tk-mv">Nilai Pasar 31 Des</label>
+                  <div class="inp-wrap"><span>Rp</span><input id="in-tk-mv" class="fmt-idr" type="text" inputmode="numeric" value="14.000.000"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="act-box">
+            <label class="act-check">
+              <input type="checkbox" id="tk-sell">
+              <div>
+                <strong>Jual / Swap BTC di Tokocrypto</strong>
+                <small id="tk-sell-sub">PMK 50/2025: PPh 22 Final 0,21% dipungut otomatis Tokocrypto</small>
+              </div>
+            </label>
+            <div class="act-fields" id="tk-sell-fields" hidden>
+              <div class="f-col">
+                <label for="in-tk-sell-gross">Total Nilai Jual/Swap Setahun</label>
+                <div class="inp-wrap"><span>Rp</span><input id="in-tk-sell-gross" class="fmt-idr" type="text" inputmode="numeric" value="5.000.000"></div>
+              </div>
+              <div class="inline-badge-info">
+                <span>PPh 22 Final 0,21% (dipungut Tokocrypto)</span>
+                <strong id="out-tk-sell-tax" class="mono">Rp 10.500</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="act-box">
+            <label class="act-check">
+              <input type="checkbox" id="tk-extra">
+              <div>
+                <strong>Cold Wallet / Jual di Exchange Luar Negeri</strong>
+                <small>Transfer ke cold wallet (0%) vs jual di bursa luar negeri (1% setor sendiri)</small>
+              </div>
+            </label>
+            <div class="act-fields" id="tk-extra-fields" hidden>
+              <div class="fields-2">
+                <div class="f-col">
+                  <label for="in-tk-cold-mv">Nilai Cold Wallet 31 Des</label>
+                  <div class="inp-wrap"><span>Rp</span><input id="in-tk-cold-mv" class="fmt-idr" type="text" inputmode="numeric" value="0"></div>
+                </div>
+                <div class="f-col">
+                  <label for="in-tk-foreign-sell">Jual di Exchange LN</label>
+                  <div class="inp-wrap"><span>Rp</span><input id="in-tk-foreign-sell" class="fmt-idr" type="text" inputmode="numeric" value="0"></div>
+                </div>
+              </div>
+              <div class="inline-badge-info is-warn" id="out-tk-ln-box" hidden>
+                <span>PPh 22 Final 1% wajib setor sendiri (411122-100)</span>
+                <strong id="out-tk-ln-tax" class="mono">Rp 0</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- KANAN: HASIL HITUNGAN & LANGKAH BAYAR + CONTEKAN CORETAX -->
+    <section class="content-col" aria-live="polite">
+      <!-- 0. HERO RINGKASAN HASIL -->
+      <div id="result-hero" class="result-hero is-warn">
+        <div>
+          <span id="hero-kicker" class="hero-kicker">Hasil Perhitungan Otomatis</span>
+          <h2 id="hero-title" class="hero-title">Ringkasan Pajak &amp; Pelaporan Coretax Anda</h2>
+          <p id="hero-desc" class="hero-desc"></p>
+        </div>
+
+        <div class="kpi-grid-3">
+          <div class="kpi-card is-warn" id="kpi-pay-card">
+            <span class="kpi-lbl">Wajib Anda Bayar Sendiri</span>
+            <strong id="out-total-pay" class="kpi-val mono">Rp 0</strong>
+            <span id="out-pay-split" class="kpi-sub">Nihil</span>
+          </div>
+
+          <div class="kpi-card">
+            <span class="kpi-lbl">Sudah Dipotong Broker / IRS</span>
+            <strong id="out-total-auto" class="kpi-val mono">Rp 0</strong>
+            <span id="out-auto-split" class="kpi-sub">Tidak ada</span>
+          </div>
+
+          <div class="kpi-card is-primary">
+            <span class="kpi-lbl">Laporan Realisasi (AS.39)</span>
+            <strong id="out-as39-val" class="kpi-val mono">Tidak Perlu</strong>
+            <span id="out-as39-sub" class="kpi-sub">Khusus dividen yang diinvestasikan</span>
+          </div>
+        </div>
+
+        <div id="year-2025-banner" class="notice-banner" hidden>
+          <strong>Catatan Transisi Tahun Pajak 2025 (PMK 68/2022 vs PMK 50/2025):</strong> Transaksi Tokocrypto periode <strong>1 Jan – 31 Jul 2025</strong> dikenakan tarif lama (<strong>PPh 22 Final 0,1% + PPN 0,11%</strong>), sedangkan transaksi sejak <strong>1 Agustus 2025</strong> mengikuti <strong>PMK 50/2025</strong> (<strong>PPh 22 Final 0,21%</strong> di Tokocrypto / <strong>1%</strong> di exchange LN, serta PPN aset kripto <strong>0%</strong>).
+        </div>
+
+        <div id="empty-state-msg" class="notice-banner" hidden>
+          <strong>Belum ada broker dipilih:</strong> Centang minimal satu broker di panel kiri (Stockbit, IBKR, atau Tokocrypto) untuk melihat hasil hitungan dan langkah Coretax.
+        </div>
+      </div>
+
+      <!-- LANGKAH 1: UNDUH LAPORAN DARI BROKER AKTIF -->
+      <section id="step-docs" class="panel" aria-label="Langkah 1 unduh dokumen">
+        <div class="section-hd">
+          <div class="step-num-pill">
+            <span class="step-num">1</span>
+            <div>
+              <h2>Langkah 1 · Unduh Laporan dari Broker Aktif</h2>
+              <p class="section-sub">Hanya dokumen untuk broker yang Anda centang di kiri yang perlu diunduh</p>
+            </div>
+          </div>
+          <span id="doc-progress-txt" class="mono" style="font-size:12px;font-weight:800;color:var(--win)">0/0 selesai</span>
+        </div>
+
+        <div class="doc-grid" id="doc-grid">
+          <label class="doc-item" data-doc-broker="stockbit">
+            <input type="checkbox" id="doc-stockbit">
+            <div>
+              <strong>Stockbit Tax Report (PDF)</strong>
+              <small>App/Web Stockbit → E-Statement → Tax Report → Pilih Tahun → Kirim ke Email</small>
+            </div>
+          </label>
+          <label class="doc-item" data-doc-broker="ibkr-1042s">
+            <input type="checkbox" id="doc-ibkr-1042s">
+            <div>
+              <strong>IBKR Form 1042-S (Bukti Potong IRS)</strong>
+              <small>Client Portal → Reporting → Tax Documents → Form 1042-S (untuk klaim PPh Ps. 24)</small>
+            </div>
+          </label>
+          <label class="doc-item" data-doc-broker="ibkr-stmt">
+            <input type="checkbox" id="doc-ibkr-stmt">
+            <div>
+              <strong>IBKR Activity Statement (Annual)</strong>
+              <small>Reporting → Statements → Activity (cek Realized P/L, Dividen &amp; Saldo 31 Des)</small>
+            </div>
+          </label>
+          <label class="doc-item" data-doc-broker="tokocrypto">
+            <input type="checkbox" id="doc-tokocrypto">
+            <div>
+              <strong>Tokocrypto Tax History (IDR)</strong>
+              <small>tokocrypto.com → Riwayat Pajak → Ekspor riwayat pajak dalam IDR</small>
+            </div>
+          </label>
+        </div>
+      </section>
+
+      <!-- LANGKAH 2: BAYAR PAJAK MANDIRI & KODE BILLING -->
+      <section id="step-pay" class="panel" aria-label="Langkah 2 bayar pajak mandiri">
+        <div class="section-hd">
+          <div class="step-num-pill">
+            <span class="step-num">2</span>
+            <div>
+              <h2>Langkah 2 · Bayar Pajak Mandiri (Buat Kode Billing / Deposit Coretax)</h2>
+              <p class="section-sub">Nominal dan kode setoran (KAP-KJS) sudah dihitung dari angka input Anda</p>
+            </div>
+          </div>
+        </div>
+
+        <div id="pay-clear-note" class="notice-banner is-safe" hidden>
+          <strong>✓ Tidak ada pajak yang perlu Anda bayar sendiri</strong> — semua pajak transaksi sudah dipotong broker atau bebas pajak (reinvestasi). Langsung lanjut ke <strong>Langkah 3</strong> untuk mengisi SPT Coretax!
+        </div>
+
+        <div id="billing-cards" class="billing-stack"></div>
+      </section>
+
+      <!-- LANGKAH 3: CONTEKAN ISI SPT DI CORETAX -->
+      <section id="step-report" class="panel" aria-label="Langkah 3 contekan isi Coretax">
+        <div class="section-hd">
+          <div class="step-num-pill">
+            <span class="step-num">3</span>
+            <div>
+              <h2>Langkah 3 · Contekan Angka Isi SPT di Coretax (PER-11/PJ/2025)</h2>
+              <p class="section-sub">Salin langsung baris dan angka di bawah ke Lampiran L-1 Bagian A, L-2, dan menu AS.39</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="phases-stack" style="display:flex;flex-direction:column;gap:14px">
+          <!-- 3A. HARTA -->
+          <div class="sub-card">
+            <div class="sub-card-hd">
+              <h3>3A. Lampiran L-1 Bagian A · Daftar Harta per 31 Desember</h3>
+              <span>Wajib isi 2 nilai: Harga Perolehan &amp; Nilai Saat Ini</span>
+            </div>
+            <div class="table-scroll">
+              <table class="cheat-table">
+                <thead>
+                  <tr>
+                    <th>Aset &amp; Institusi</th>
+                    <th>Kode Harta</th>
+                    <th>Lokasi</th>
+                    <th class="num">Harga Perolehan</th>
+                    <th class="num">Nilai 31 Des</th>
+                  </tr>
+                </thead>
+                <tbody id="cheat-harta-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 3B. PENGHASILAN & KREDIT PAJAK -->
+          <div class="sub-card">
+            <div class="sub-card-hd">
+              <h3>3B. Lampiran L-2 · Penghasilan &amp; Kredit Pajak PPh Ps. 24</h3>
+              <span>Dikelompokkan per pos di SPT Tahunan OP Coretax</span>
+            </div>
+            <div class="table-scroll">
+              <table class="cheat-table">
+                <thead>
+                  <tr>
+                    <th>Pos Lampiran L-2 Coretax</th>
+                    <th>Sumber</th>
+                    <th class="num">Nominal Diisi (IDR)</th>
+                    <th class="num">Kredit / Pajak Terkait</th>
+                  </tr>
+                </thead>
+                <tbody id="cheat-income-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 3C. AS.39 REALISASI INVESTASI -->
+          <div id="step-as39" class="as39-box" hidden>
+            <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap">
+              <strong style="font-size:13.5px;color:var(--win)">3C. Wajib Lapor Realisasi Investasi Dividen (e-Pelaporan AS.39)</strong>
+              <strong id="as39-total-idr" class="mono" style="font-size:15px;color:var(--win)">Rp 0</strong>
+            </div>
+            <p id="as39-desc" style="font-size:12.5px;color:var(--text-primary);line-height:1.55"></p>
+            <div class="step-path">Coretax → Layanan Wajib Pajak → Layanan Administrasi → Buat Permohonan → AS.39 e-Pelaporan (Tahan 3 Tahun, Lapor Maks. 31 Maret)</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- REFERENSI & KASUS KHUSUS (COLLAPSED BY DEFAULT) -->
+      <details class="ref-details" id="ref-rules">
+        <summary>Referensi Tarif Resmi &amp; 4 Kasus Khusus (*Edge Cases*)</summary>
+        <div class="ref-body">
+          <div class="edge-item">
+            <strong>Ringkasan Tarif Era Coretax (2025–2026)</strong>
+            • <b>Stockbit:</b> Jual BEI 0,1% PPh Final (potong otomatis); Beli 0%; Dividen Lokal 0% jika reinvestasi ≥3 thn di NKRI (lapor AS.39) atau 10% PPh Final setor sendiri (<code>411128-419</code>, maks. tgl 15 bln berikutnya).<br>
+            • <b>IBKR (US):</b> Beli 0%; Jual Capital Gain 0% di AS → Tarif Progresif PPh Ps. 17 UU HPP (5%–35%) di RI via PPh Ps. 29; Dividen US kena IRS 15% (W-8BEN aktif) yang dapat dikreditkan via PPh Ps. 24 — atau bebas pajak RI jika direpatriasi &amp; reinvestasi ke NKRI (namun pajak 15% AS tsb tidak boleh dikreditkan).<br>
+            • <b>Tokocrypto (PFAK berizin OJK · PMK 50/2025):</b> Beli kripto PPN dihapus 0%; Jual/Swap 0,21% PPh 22 Final otomatis (Jan–Jul 2025 lama: 0,1% + 0,11% PPN); Jual di exchange LN 1% setor sendiri (<code>411122-100</code>); Transfer ke cold wallet 0% (wajib masuk L-1 Kode <code>039</code>).
+          </div>
+          <div class="edge-item">
+            <strong>Kasus 1 · Dividen Lokal Sebagian Diinvestasikan</strong>
+            Berlaku proporsional (`PMK 18/2021` jo. `PMK 81/2024`): porsi yang diinvestasikan di NKRI sebelum 31 Maret bebas PPh (lapor `AS.39` 3 tahun), sedangkan sisa tunai yang tidak diinvestasikan wajib setor mandiri 10% (`411128-419`) maks. tanggal 15 bulan berikutnya.
+          </div>
+          <div class="edge-item">
+            <strong>Kasus 2 · Cold Wallet Pribadi vs Exchange Luar Negeri</strong>
+            Memindahkan BTC ke cold wallet pribadi bukan objek pajak (0%), cukup laporkan saldo 31 Des di L-1 (`039`). Namun transaksi jual/*swap* di exchange luar negeri yang belum ditunjuk DJP kena 1% PPh 22 Final setor sendiri (`411122-100`).
+          </div>
+          <div class="edge-item">
+            <strong>Kasus 3 · Rugi (*Capital Loss*) IBKR di Tahun Sama (`PMK 192/2018`)</strong>
+            Kerugian luar negeri tidak boleh mengurangi penghasilan gaji/usaha dalam negeri. Bila total *Realized P/L* saham US Anda minus, isi Rp 0 (nihil) di Penghasilan Neto Luar Negeri.
+          </div>
+          <div class="edge-item">
+            <strong>Kasus 4 · Pelaporan Harta (`PER-11/PJ/2025`) &amp; Kurs KMK</strong>
+            Wajib mencantumkan <b>Harga Perolehan</b> (modal awal) dan <b>Nilai Saat Ini per 31 Des</b>. Akun USD IBKR dikonversi menggunakan Kurs Pajak KMK / kurs akhir tahun.
+          </div>
+        </div>
+      </details>
+    </section>
+  </div>
+</main>
+
+<script src="../bridge.js"></script>
+<script src="parser.js"></script>
+<script>
+(function () {
+  var LOCAL_KEY = "rk-tool-pajak-coretax";
+  var $ = function (id) { return document.getElementById(id); };
+
+  var state = {
+    taxYear: "2026",
+    sbDivMode: "reinvest",
+    ibDivMode: "keep"
+  };
+
+  function parseIdr(val) {
+    var d = String(val || "").replace(/[^\d]/g, "");
+    return d ? parseInt(d, 10) : 0;
+  }
+
+  function parseNum(val) {
+    var n = parseFloat(val);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  function fmtIdr(n) {
+    return "Rp " + Math.round(n).toLocaleString("id-ID");
+  }
+
+  function fmtUsd(n) {
+    return "$" + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
+  }
+
+  function formatIdrInput(el) {
+    var v = parseIdr(el.value);
+    el.value = v > 0 ? v.toLocaleString("id-ID") : "0";
+  }
+
+  // Tarif Progresif PPh Pasal 17 UU HPP
+  function calcPph17(pkp) {
+    var rem = Math.max(0, pkp);
+    var brackets = [
+      [60000000, 0.05],
+      [190000000, 0.15],
+      [250000000, 0.25],
+      [4500000000, 0.30],
+      [Infinity, 0.35]
+    ];
+    var tax = 0;
+    for (var i = 0; i < brackets.length && rem > 0; i++) {
+      var cap = brackets[i][0];
+      var rate = brackets[i][1];
+      var slice = Math.min(rem, cap);
+      tax += slice * rate;
+      rem -= slice;
+    }
+    return tax;
+  }
+
+  function notifyChange() {
+    if (window.parent === window) {
+      try { localStorage.setItem(LOCAL_KEY, JSON.stringify(window.rkGetState())); } catch (e) {}
+    } else if (typeof window.rkChanged === "function") {
+      window.rkChanged();
+    }
+  }
+
+  function toggleVisibility() {
+    var sbOn = $("bk-stockbit").checked;
+    var ibOn = $("bk-ibkr").checked;
+    var tkOn = $("bk-toko").checked;
+
+    $("card-stockbit").classList.toggle("is-off", !sbOn);
+    $("bk-stockbit-body").hidden = !sbOn;
+    $("sb-buy-fields").hidden = !$("sb-buy").checked;
+    $("sb-sell-fields").hidden = !$("sb-sell").checked;
+    $("sb-div-fields").hidden = !$("sb-div").checked;
+    $("sb-div-reinv-wrap").hidden = state.sbDivMode !== "partial";
+
+    $("card-ibkr").classList.toggle("is-off", !ibOn);
+    $("bk-ibkr-body").hidden = !ibOn;
+    $("ib-buy-fields").hidden = !$("ib-buy").checked;
+    $("ib-sell-fields").hidden = !$("ib-sell").checked;
+    $("ib-div-fields").hidden = !$("ib-div").checked;
+    $("ib-div-reinv-wrap").hidden = state.ibDivMode !== "reinvest";
+    $("ib-pkpdn-wrap").hidden = !($("ib-sell").checked || $("ib-div").checked);
+
+    $("card-toko").classList.toggle("is-off", !tkOn);
+    $("bk-toko-body").hidden = !tkOn;
+    $("tk-buy-fields").hidden = !$("tk-buy").checked;
+    $("tk-sell-fields").hidden = !$("tk-sell").checked;
+    $("tk-extra-fields").hidden = !$("tk-extra").checked;
+
+    document.querySelectorAll("[data-sb-div-mode]").forEach(function (b) {
+      b.classList.toggle("active", b.getAttribute("data-sb-div-mode") === state.sbDivMode);
+    });
+    document.querySelectorAll("[data-ib-div-mode]").forEach(function (b) {
+      b.classList.toggle("active", b.getAttribute("data-ib-div-mode") === state.ibDivMode);
+    });
+
+    $("year-2025-banner").hidden = state.taxYear !== "2025";
+    $("tk-sell-sub").textContent = state.taxYear === "2025"
+      ? "Jan–Jul 2025: 0,1% PPh + 0,11% PPN | Mulai Agt 2025: 0,21% PPh 22 Final, PPN 0%"
+      : "PMK 50/2025: PPh 22 Final 0,21% dipungut otomatis Tokocrypto";
+  }
+
+  function updateChecklist(sbOn, ibOn, tkOn) {
+    var reqMap = {
+      "doc-stockbit": sbOn,
+      "doc-ibkr-1042s": ibOn && $("ib-div").checked,
+      "doc-ibkr-stmt": ibOn && ($("ib-buy").checked || $("ib-sell").checked || $("ib-div").checked),
+      "doc-tokocrypto": tkOn && ($("tk-buy").checked || $("tk-sell").checked)
+    };
+    var activeCount = 0, doneCount = 0;
+    Object.keys(reqMap).forEach(function (id) {
+      var cb = $(id);
+      var item = cb.closest(".doc-item");
+      var req = !!reqMap[id];
+      item.hidden = !req;
+      item.classList.toggle("is-done", cb.checked);
+      if (req) {
+        activeCount++;
+        if (cb.checked) doneCount++;
+      }
+    });
+    $("step-docs").hidden = activeCount === 0;
+    $("doc-progress-txt").textContent = doneCount + "/" + activeCount + " selesai";
+  }
+
+  function computeModel() {
+    var sbOn = $("bk-stockbit").checked;
+    var ibOn = $("bk-ibkr").checked;
+    var tkOn = $("bk-toko").checked;
+
+    var res = {
+      anyBroker: sbOn || ibOn || tkOn,
+      sbOn: sbOn, ibOn: ibOn, tkOn: tkOn,
+      totalPayPraSpt: 0, totalPaySpt: 0, totalPay: 0, totalAuto: 0, totalAs39: 0,
+      sbSellGross: 0, sbSellTax: 0,
+      sbDivGross: 0, sbDivExempt: 0, sbDivTaxable: 0, sbDivTax: 0,
+      ibKurs: Math.max(0, parseIdr($("in-ibkr-kurs").value)),
+      ibPkpDn: Math.max(0, parseIdr($("in-ibkr-pkpdn").value)),
+      ibRawGainUsd: 0, ibEffGainUsd: 0, ibDivGrossUsd: 0,
+      ibDivExemptUsd: 0, ibDivExemptIdr: 0, ibDivTaxableUsd: 0,
+      ibUsWhtTotal: 0, ibUsWhtCreditable: 0,
+      ibNetoLn: 0, ibMaxCredit24: 0, ibCredit24: 0, ibExtraTax: 0,
+      tkSellGross: 0, tkSellTax: 0, tkLnSellGross: 0, tkLnTax: 0,
+      hartaRows: [], incomeRows: [], billingItems: []
+    };
+
+    // 1. Stockbit
+    if (sbOn) {
+      if ($("sb-buy").checked) {
+        var sbCost = parseIdr($("in-sb-cost").value);
+        var sbMv = parseIdr($("in-sb-mv").value);
+        var sbRdn = parseIdr($("in-sb-rdn").value);
+        if (sbCost > 0 || sbMv > 0) {
+          res.hartaRows.push({ name: "Saham Lokal (Stockbit)", code: "031 / 032", loc: "Dalam Negeri", cost: sbCost, mv: sbMv });
+        }
+        if (sbRdn > 0) {
+          res.hartaRows.push({ name: "Saldo Cash RDN (Stockbit)", code: "Kas/Setara Kas", loc: "Dalam Negeri", cost: sbRdn, mv: sbRdn });
+        }
+      }
+      if ($("sb-sell").checked) {
+        res.sbSellGross = parseIdr($("in-sb-sell-gross").value);
+        res.sbSellTax = Math.round(res.sbSellGross * 0.001);
+        res.totalAuto += res.sbSellTax;
+        $("out-sb-sell-tax").textContent = fmtIdr(res.sbSellTax);
+        if (res.sbSellGross > 0) {
+          res.incomeRows.push({ pos: "L-2 · Penghasilan PPh Final", src: "Jual Saham BEI (Stockbit · 0,1%)", amt: res.sbSellGross, taxInfo: fmtIdr(res.sbSellTax) + " (otomatis)" });
+        }
+      }
+      if ($("sb-div").checked) {
+        res.sbDivGross = parseIdr($("in-sb-div-gross").value);
+        var sbReinvIn = parseIdr($("in-sb-div-reinv").value);
+        if (state.sbDivMode === "reinvest") res.sbDivExempt = res.sbDivGross;
+        else if (state.sbDivMode === "pay10") res.sbDivExempt = 0;
+        else res.sbDivExempt = Math.min(res.sbDivGross, Math.max(0, sbReinvIn));
+
+        res.sbDivTaxable = Math.max(0, res.sbDivGross - res.sbDivExempt);
+        res.sbDivTax = Math.round(res.sbDivTaxable * 0.10);
+        res.totalPayPraSpt += res.sbDivTax;
+        res.totalAs39 += res.sbDivExempt;
+
+        if (res.sbDivExempt > 0) {
+          res.incomeRows.push({ pos: "L-2 · Bukan Objek Pajak", src: "Dividen Lokal Reinvestasi NKRI (Stockbit)", amt: res.sbDivExempt, taxInfo: "Rp 0 (Lapor AS.39)" });
+        }
+        if (res.sbDivTaxable > 0) {
+          res.incomeRows.push({ pos: "L-2 · Penghasilan PPh Final", src: "Dividen Lokal Tidak Reinvestasi (10%)", amt: res.sbDivTaxable, taxInfo: fmtIdr(res.sbDivTax) + " (411128-419)" });
+          res.billingItems.push({
+            title: "PPh Final Dividen Lokal 10% (Stockbit)",
+            amount: res.sbDivTax,
+            due: "Maks. tgl 15 bulan berikutnya",
+            code: "411128-419",
+            copyLabel: "Salin 411128-419",
+            note: "Dasar: " + fmtIdr(res.sbDivTaxable) + " dividen non-reinvestasi × 10% (PMK 81/2024).",
+            path: "Coretax → Pembayaran → Layanan Mandiri Kode Billing → KAP 411128 · KJS 419"
+          });
+        }
+      }
+    }
+
+    // 2. IBKR
+    if (ibOn) {
+      var kurs = res.ibKurs;
+      if ($("ib-buy").checked) {
+        var ibCostUsd = Math.max(0, parseNum($("in-ib-cost").value));
+        var ibMvUsd = Math.max(0, parseNum($("in-ib-mv").value));
+        var ibCashUsd = Math.max(0, parseNum($("in-ib-cash").value));
+        if (ibCostUsd > 0 || ibMvUsd > 0) {
+          res.hartaRows.push({
+            name: "Saham / ETF US (IBKR · " + fmtUsd(ibMvUsd) + ")",
+            code: "031 / 032", loc: "Amerika Serikat",
+            cost: Math.round(ibCostUsd * kurs), mv: Math.round(ibMvUsd * kurs)
+          });
+        }
+        if (ibCashUsd > 0) {
+          var cashIdr = Math.round(ibCashUsd * kurs);
+          res.hartaRows.push({
+            name: "Cash USD di IBKR (" + fmtUsd(ibCashUsd) + ")",
+            code: "Kas/Setara Kas", loc: "Amerika Serikat",
+            cost: cashIdr, mv: cashIdr
+          });
+        }
+      }
+
+      if ($("ib-sell").checked) {
+        res.ibRawGainUsd = parseNum($("in-ib-pnl").value);
+        res.ibEffGainUsd = Math.max(0, res.ibRawGainUsd);
+      }
+
+      if ($("ib-div").checked) {
+        res.ibDivGrossUsd = Math.max(0, parseNum($("in-ib-div-gross").value));
+        var whtPct = parseNum($("in-ib-wht").value) || 15;
+        res.ibUsWhtTotal = Math.round(res.ibDivGrossUsd * (whtPct / 100) * kurs);
+        res.totalAuto += res.ibUsWhtTotal;
+
+        if (state.ibDivMode === "reinvest") {
+          var ibReinvUsd = Math.max(0, parseNum($("in-ib-div-reinv").value));
+          res.ibDivExemptUsd = Math.min(res.ibDivGrossUsd, ibReinvUsd);
+        } else {
+          res.ibDivExemptUsd = 0;
+        }
+        res.ibDivTaxableUsd = Math.max(0, res.ibDivGrossUsd - res.ibDivExemptUsd);
+        res.ibDivExemptIdr = Math.round(res.ibDivExemptUsd * kurs);
+        res.ibUsWhtCreditable = Math.round(res.ibDivTaxableUsd * (whtPct / 100) * kurs);
+        res.totalAs39 += res.ibDivExemptIdr;
+      }
+
+      res.ibNetoLn = Math.round((res.ibEffGainUsd + res.ibDivTaxableUsd) * kurs);
+      if (res.ibNetoLn > 0) {
+        var pkpTotal = res.ibPkpDn + res.ibNetoLn;
+        var pphTotal = calcPph17(pkpTotal);
+        var pphDn = calcPph17(res.ibPkpDn);
+        res.ibMaxCredit24 = pkpTotal > 0 ? (res.ibNetoLn / pkpTotal) * pphTotal : 0;
+        res.ibCredit24 = Math.min(res.ibUsWhtCreditable, res.ibMaxCredit24);
+        res.ibExtraTax = Math.max(0, Math.round((pphTotal - pphDn) - res.ibCredit24));
+        res.totalPaySpt += res.ibExtraTax;
+
+        res.incomeRows.push({
+          pos: "L-2 · Penghasilan Neto Luar Negeri",
+          src: "IBKR (AS) — Gain " + fmtUsd(res.ibEffGainUsd) + " + Dividen Kena RI " + fmtUsd(res.ibDivTaxableUsd),
+          amt: res.ibNetoLn,
+          taxInfo: "Kredit PPh 24: " + fmtIdr(res.ibCredit24)
+        });
+      }
+
+      if (res.ibDivExemptIdr > 0) {
+        res.incomeRows.push({
+          pos: "L-2 · Bukan Objek Pajak",
+          src: "Dividen US Direpatriasi & Reinvestasi di NKRI (" + fmtUsd(res.ibDivExemptUsd) + ")",
+          amt: res.ibDivExemptIdr,
+          taxInfo: "Rp 0 (Potong AS tdk dpt dikreditkan)"
+        });
+      }
+
+      if (res.ibExtraTax > 0) {
+        var lossTxt = ($("ib-sell").checked && res.ibRawGainUsd < 0)
+          ? " Catatan: rugi jual saham US (" + fmtUsd(res.ibRawGainUsd) + ") dibaca Rp 0 (PMK 192/2018)."
+          : "";
+        res.billingItems.push({
+          title: "Kurang Bayar SPT Tahunan · Penghasilan IBKR (PPh Ps. 29)",
+          amount: res.ibExtraTax,
+          due: "Maks. 31 Maret saat lapor SPT Tahunan",
+          code: "411618-100",
+          copyLabel: "Salin 411618-100",
+          note: "Neto LN " + fmtIdr(res.ibNetoLn) + " digabung ke PPh Ps. 17 (PKP RI " + fmtIdr(res.ibPkpDn) + "), dikurangi Kredit PPh Ps. 24 " + fmtIdr(res.ibCredit24) + " (batas maks. " + fmtIdr(res.ibMaxCredit24) + ")." + lossTxt,
+          path: "Coretax → Deposit Pajak (411618-100) atau bayar billing otomatis saat submit SPT Kurang Bayar"
+        });
+      } else if ($("ib-sell").checked && res.ibRawGainUsd < 0 && res.ibNetoLn === 0) {
+        res.incomeRows.push({
+          pos: "L-2 · Penghasilan Neto Luar Negeri",
+          src: "IBKR (Neto Rugi " + fmtUsd(res.ibRawGainUsd) + " · PMK 192/2018)",
+          amt: 0,
+          taxInfo: "Rugi LN tdk bisa kurangi gaji RI"
+        });
+      }
+    }
+
+    // 3. Tokocrypto
+    if (tkOn) {
+      if ($("tk-buy").checked) {
+        var tkCost = parseIdr($("in-tk-cost").value);
+        var tkMv = parseIdr($("in-tk-mv").value);
+        if (tkCost > 0 || tkMv > 0) {
+          res.hartaRows.push({ name: "Aset Kripto BTC (Tokocrypto)", code: "039 (Investasi Lainnya)", loc: "Dalam Negeri", cost: tkCost, mv: tkMv });
+        }
+      }
+      if ($("tk-sell").checked) {
+        res.tkSellGross = parseIdr($("in-tk-sell-gross").value);
+        res.tkSellTax = Math.round(res.tkSellGross * 0.0021);
+        res.totalAuto += res.tkSellTax;
+        $("out-tk-sell-tax").textContent = fmtIdr(res.tkSellTax);
+        if (res.tkSellGross > 0) {
+          res.incomeRows.push({ pos: "L-2 · Penghasilan PPh Final", src: "Jual/Swap Kripto (Tokocrypto · 0,21% PMK 50/2025)", amt: res.tkSellGross, taxInfo: fmtIdr(res.tkSellTax) + " (otomatis)" });
+        }
+      }
+      if ($("tk-extra").checked) {
+        var coldMv = parseIdr($("in-tk-cold-mv").value);
+        res.tkLnSellGross = parseIdr($("in-tk-foreign-sell").value);
+        res.tkLnTax = Math.round(res.tkLnSellGross * 0.01);
+        res.totalPayPraSpt += res.tkLnTax;
+        $("out-tk-ln-box").hidden = res.tkLnSellGross <= 0;
+        $("out-tk-ln-tax").textContent = fmtIdr(res.tkLnTax);
+        if (coldMv > 0) {
+          res.hartaRows.push({ name: "BTC di Cold Wallet Pribadi", code: "039 (Investasi Lainnya)", loc: "Self-Custody", cost: coldMv, mv: coldMv });
+        }
+        if (res.tkLnSellGross > 0) {
+          res.incomeRows.push({ pos: "L-2 · Penghasilan PPh Final", src: "Jual/Swap Kripto di Exchange LN (1% PMK 50/2025)", amt: res.tkLnSellGross, taxInfo: fmtIdr(res.tkLnTax) + " (411122-100)" });
+          res.billingItems.push({
+            title: "PPh Pasal 22 Final Kripto Exchange Luar Negeri (1%)",
+            amount: res.tkLnTax,
+            due: "SPT Masa Unifikasi / Setor Sendiri",
+            code: "411122-100",
+            copyLabel: "Salin 411122-100",
+            note: "Dasar: " + fmtIdr(res.tkLnSellGross) + " transaksi bursa LN × 1% (PMK 50/2025).",
+            path: "Coretax → e-Bupot Penyetoran Sendiri / SPT Masa Unifikasi → Pembayaran KAP 411122-100"
+          });
+        }
+      }
+    }
+
+    res.totalPay = res.totalPayPraSpt + res.totalPaySpt;
+    return res;
+  }
+
+  function render() {
+    state.taxYear = $("tax-year").value;
+    toggleVisibility();
+    var m = computeModel();
+    updateChecklist(m.sbOn, m.ibOn, m.tkOn);
+
+    $("empty-state-msg").hidden = m.anyBroker;
+    $("step-pay").hidden = !m.anyBroker;
+    $("step-report").hidden = !m.anyBroker;
+
+    // Hero KPIs & topbar pill
+    var hero = $("result-hero");
+    var topPill = $("action-summary-pill");
+    var payCard = $("kpi-pay-card");
+    var needPay = m.totalPay > 0;
+
+    hero.classList.toggle("is-warn", needPay);
+    topPill.classList.toggle("is-warn", needPay);
+    payCard.classList.toggle("is-warn", needPay);
+
+    $("out-total-pay").textContent = fmtIdr(m.totalPay);
+    if (!m.anyBroker) {
+      $("action-summary-txt").textContent = "Pilih broker di kiri";
+      $("hero-kicker").textContent = "Menunggu Input";
+      $("hero-title").textContent = "Centang broker yang Anda gunakan";
+      $("hero-desc").textContent = "Pilih Stockbit, IBKR, atau Tokocrypto di panel kiri.";
+      $("out-pay-split").textContent = "—";
+    } else if (needPay) {
+      $("action-summary-txt").textContent = "Bayar Mandiri: " + fmtIdr(m.totalPay);
+      $("hero-kicker").textContent = "Ada Pajak Setor Mandiri";
+      $("hero-title").textContent = "Total Pajak Wajib Anda Bayar: " + fmtIdr(m.totalPay);
+      $("hero-desc").textContent = "Ikuti Langkah 1–3 di bawah untuk membuat billing yang sesuai dan mengisi SPT Coretax.";
+      var parts = [];
+      if (m.totalPayPraSpt > 0) parts.push("Pra-SPT (Tgl 15): " + fmtIdr(m.totalPayPraSpt));
+      if (m.totalPaySpt > 0) parts.push("Saat SPT (31 Mar): " + fmtIdr(m.totalPaySpt));
+      $("out-pay-split").textContent = parts.join(" · ");
+    } else {
+      $("action-summary-txt").textContent = "Tanpa Setor Mandiri (Lapor Saja)";
+      $("hero-kicker").textContent = "Bebas Billing Tambahan";
+      $("hero-title").textContent = "Tidak Ada Pajak Tambahan yang Perlu Dibayar";
+      $("hero-desc").textContent = "Transaksi sudah final otomatis / reinvestasi dividen; tinggal laporkan di Langkah 3.";
+      $("out-pay-split").textContent = "Nihil — langsung isi Daftar Harta" + (m.totalAs39 > 0 ? " & AS.39" : "");
+    }
+
+    $("out-total-auto").textContent = fmtIdr(m.totalAuto);
+    var autoParts = [];
+    if (m.sbSellTax > 0) autoParts.push("Stockbit " + fmtIdr(m.sbSellTax));
+    if (m.ibUsWhtTotal > 0) autoParts.push("IRS " + fmtIdr(m.ibUsWhtTotal));
+    if (m.tkSellTax > 0) autoParts.push("Tokocrypto " + fmtIdr(m.tkSellTax));
+    $("out-auto-split").textContent = autoParts.length ? autoParts.join(" · ") : "Belum ada pemotongan otomatis";
+
+    if (m.totalAs39 > 0) {
+      $("out-as39-val").textContent = "Wajib · " + fmtIdr(m.totalAs39);
+      $("out-as39-sub").textContent = "Laporkan tiap tahun (3 thn) maks. 31 Maret";
+    } else {
+      $("out-as39-val").textContent = "Tidak Perlu";
+      $("out-as39-sub").textContent = "Tidak ada dividen yang direinvestasi";
+    }
+
+    // Langkah 2 Billing Cards
+    var hasBilling = m.billingItems.length > 0;
+    $("pay-clear-note").hidden = !m.anyBroker || hasBilling;
+    $("billing-cards").innerHTML = m.billingItems.map(function (b) {
+      return '<div class="bill-card">'
+        + '<div class="bill-top"><strong>' + b.title + '</strong><span class="bill-amt">' + fmtIdr(b.amount) + '</span></div>'
+        + '<p class="bill-meta"><strong>Tenggat:</strong> ' + b.due + ' · ' + b.note + '</p>'
+        + '<div class="bill-foot"><div class="step-path">' + b.path + '</div>'
+        + '<button type="button" class="copy-chip" data-copy="' + b.code + '">' + b.copyLabel + '</button></div>'
+        + '</div>';
+    }).join("");
+
+    // Langkah 3A Harta Table
+    $("cheat-harta-body").innerHTML = m.hartaRows.length
+      ? m.hartaRows.map(function (r) {
+          return '<tr><td><strong>' + r.name + '</strong></td>'
+            + '<td><span class="code-pill">' + r.code + '</span></td>'
+            + '<td>' + r.loc + '</td>'
+            + '<td class="num mono">' + fmtIdr(r.cost) + '</td>'
+            + '<td class="num mono"><strong>' + fmtIdr(r.mv) + '</strong></td></tr>';
+        }).join("")
+      : '<tr><td colspan="5" style="color:var(--text-muted)">Tidak ada aset dengan saldo > Rp 0 yang dipilih untuk Daftar Harta.</td></tr>';
+
+    // Langkah 3B Income Table
+    $("cheat-income-body").innerHTML = m.incomeRows.length
+      ? m.incomeRows.map(function (r) {
+          return '<tr><td><strong>' + r.pos + '</strong></td>'
+            + '<td>' + r.src + '</td>'
+            + '<td class="num mono"><strong>' + fmtIdr(r.amt) + '</strong></td>'
+            + '<td class="num mono">' + r.taxInfo + '</td></tr>';
+        }).join("")
+      : '<tr><td colspan="4" style="color:var(--text-muted)">Hanya beli/simpan: tidak ada penghasilan yang perlu diisi di L-2, cukup isi Daftar Harta di 3A!</td></tr>';
+
+    // Langkah 3C AS.39
+    $("step-as39").hidden = m.totalAs39 <= 0;
+    if (m.totalAs39 > 0) {
+      $("as39-total-idr").textContent = fmtIdr(m.totalAs39);
+      $("as39-desc").innerHTML = "Anda harus menempatkan total dividen bebas pajak sebesar <strong>" + fmtIdr(m.totalAs39) + "</strong> di instrumen investasi sah NKRI paling lambat <strong>31 Maret tahun berikutnya</strong> (ditahan min. 3 Tahun Pajak) dan menyampaikannya di menu e-Pelaporan AS.39 selama 3 tahun berturut-turut.";
+    }
+  }
+
+  // Events
+  document.addEventListener("click", function (e) {
+    var sbBtn = e.target.closest("[data-sb-div-mode]");
+    if (sbBtn) {
+      state.sbDivMode = sbBtn.getAttribute("data-sb-div-mode");
+      render();
+      notifyChange();
+      return;
+    }
+    var ibBtn = e.target.closest("[data-ib-div-mode]");
+    if (ibBtn) {
+      state.ibDivMode = ibBtn.getAttribute("data-ib-div-mode");
+      render();
+      notifyChange();
+      return;
+    }
+    var copyBtn = e.target.closest("[data-copy]");
+    if (copyBtn) {
+      var code = copyBtn.getAttribute("data-copy");
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).catch(function () {});
+      }
+      var orig = copyBtn.textContent;
+      copyBtn.textContent = "✓ Tersalin " + code;
+      setTimeout(function () { copyBtn.textContent = orig; }, 1400);
+      return;
+    }
+  });
+
+  ["bk-stockbit", "sb-buy", "sb-sell", "sb-div",
+   "bk-ibkr", "ib-buy", "ib-sell", "ib-div",
+   "bk-toko", "tk-buy", "tk-sell", "tk-extra",
+   "doc-stockbit", "doc-ibkr-1042s", "doc-ibkr-stmt", "doc-tokocrypto"].forEach(function (id) {
+    $(id).addEventListener("change", function () { render(); notifyChange(); });
+  });
+
+  ["tax-year", "in-ib-wht"].forEach(function (id) {
+    $(id).addEventListener("change", function () { render(); notifyChange(); });
+  });
+
+  document.querySelectorAll("input.fmt-idr").forEach(function (inp) {
+    inp.addEventListener("input", function () { render(); notifyChange(); });
+    inp.addEventListener("blur", function () { formatIdrInput(inp); render(); });
+  });
+
+  ["in-ib-cost", "in-ib-mv", "in-ib-cash", "in-ib-pnl", "in-ib-div-gross", "in-ib-div-reinv"].forEach(function (id) {
+    $(id).addEventListener("input", function () { render(); notifyChange(); });
+  });
+
+  $("theme-toggle").addEventListener("click", function () {
+    var cur = document.documentElement.getAttribute("data-theme");
+    document.documentElement.setAttribute("data-theme", cur === "dark" ? "light" : "dark");
+  });
+
+  var importedDocs = [];
+  var pendingPdfQueue = [];
+
+  var BROKER_REVIEW_FIELDS = {
+    "stockbit": [
+      { key: "sellGross", label: "Bruto Penjualan Saham", unit: "IDR" },
+      { key: "sellTax", label: "PPh Final 0,1% Jual (audit)", unit: "IDR" },
+      { key: "divGross", label: "Dividen Tunai", unit: "IDR" },
+      { key: "cost", label: "Harga Perolehan 31 Des", unit: "IDR" },
+      { key: "mv", label: "Nilai Pasar 31 Des", unit: "IDR" },
+      { key: "rdn", label: "Saldo Cash RDN 31 Des", unit: "IDR" }
+    ],
+    "ibkr-1042s": [
+      { key: "divGrossUsd", label: "Dividen Bruto (Box 2)", unit: "USD" },
+      { key: "whtUsd", label: "Potongan IRS (Box 7a)", unit: "USD" },
+      { key: "whtRate", label: "Tarif WHT (%)", unit: "PCT" }
+    ],
+    "ibkr-activity": [
+      { key: "costUsd", label: "Modal Beli ETF", unit: "USD" },
+      { key: "mvUsd", label: "Nilai Pasar 31 Des", unit: "USD" },
+      { key: "cashUsd", label: "Saldo Cash USD", unit: "USD" },
+      { key: "realizedPnlUsd", label: "Realized P/L Jual", unit: "USD", allowNegative: true },
+      { key: "divGrossUsd", label: "Total Dividen", unit: "USD" },
+      { key: "whtUsd", label: "Total Withholding Tax", unit: "USD" },
+      { key: "whtRate", label: "Tarif WHT (%)", unit: "PCT" }
+    ],
+    "tokocrypto": [
+      { key: "sellGross", label: "Total Jual / Swap Kripto", unit: "IDR" },
+      { key: "sellTax", label: "PPh Pasal 22 Dipotong (audit)", unit: "IDR" },
+      { key: "buyCost", label: "Modal Beli BTC / Kripto", unit: "IDR" },
+      { key: "mv", label: "Nilai Pasar 31 Des", unit: "IDR" }
+    ]
+  };
+
+  function escHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function markAutofill(id) {
+    var inp = $(id);
+    if (!inp) return;
+    var wrap = inp.closest(".inp-wrap");
+    if (!wrap) return;
+    wrap.classList.add("is-autofilled");
+    setTimeout(function () { wrap.classList.remove("is-autofilled"); }, 2200);
+  }
+
+  function setIdrField(id, val) {
+    var el = $(id);
+    if (!el) return;
+    el.value = Math.max(0, Math.round(val)).toLocaleString("id-ID");
+    markAutofill(id);
+  }
+
+  function formatDraftValue(val, spec, ev) {
+    if (!ev || (!ev.found && !ev.inferred)) return "";
+    if (val === null || val === undefined || !Number.isFinite(val)) return "";
+    if (spec.unit === "IDR") return Math.max(0, Math.round(val)).toLocaleString("id-ID");
+    return String(val);
+  }
+
+  function renderImportCards() {
+    var box = $("import-results");
+    var cardsEl = $("import-cards");
+    var applyAllBtn = $("btn-apply-all-imports");
+    if (!importedDocs.length) {
+      box.hidden = true;
+      if (applyAllBtn) applyAllBtn.hidden = true;
+      cardsEl.innerHTML = "";
+      return;
+    }
+    box.hidden = false;
+
+    var recognizedDocs = importedDocs.filter(function (x) { return x.parsed && x.parsed.broker !== "unknown"; });
+    var unappliedDocs = recognizedDocs.filter(function (x) { return !x.applied; });
+    if (applyAllBtn) applyAllBtn.hidden = unappliedDocs.length === 0;
+
+    var countLabel = importedDocs.length + " dokumen";
+    if (unappliedDocs.length > 0) {
+      countLabel += " · " + unappliedDocs.length + " menunggu konfirmasi";
+    } else if (recognizedDocs.length > 0) {
+      countLabel += " · " + recognizedDocs.length + " diterapkan ke kalkulator";
+    }
+    $("import-res-count").textContent = countLabel;
+
+    cardsEl.innerHTML = importedDocs.map(function (item, idx) {
+      var p = item.parsed || {};
+      var audit = p.audit || { status: p.broker === "unknown" ? "error" : "review", label: p.broker === "unknown" ? "Tidak Dikenali" : "Perlu Cek Manual", checks: [] };
+      var st = audit.status || "review";
+      var cardCls = "imp-card is-" + st + (p.broker === "unknown" ? " is-unknown" : "") + (item.applied ? " is-applied" : "");
+      var badgeIcon = st === "verified" ? "✓ " : (st === "review" ? "⚠ " : "✕ ");
+
+      var checksHtml = (audit.checks || []).map(function (c) {
+        return '<div class="imp-check-row ' + (c.ok ? "is-ok" : "is-bad") + '">' + (c.ok ? "✓ " : "⚠ ") + escHtml(c.text) + "</div>";
+      }).join("");
+
+      var specs = BROKER_REVIEW_FIELDS[p.broker] || [];
+      var evMap = p.evidence || {};
+      var fieldsHtml = "";
+      if (specs.length) {
+        fieldsHtml = '<div class="imp-fields">' + specs.map(function (spec) {
+          var ev = evMap[spec.key];
+          var badgeCls = ev && ev.found ? "is-found" : (ev && ev.inferred ? "is-est" : "is-miss");
+          var badgeTxt = ev && ev.found ? "Terbaca" : (ev && ev.inferred ? "Estimasi" : "Belum terbaca");
+          var srcTxt = ev && ev.source
+            ? ("← dari: " + ev.source)
+            : "Belum terbaca dari dokumen — kosongkan jika tidak ada, atau ketik manual";
+          var valStr = item.draft && typeof item.draft[spec.key] === "string" ? item.draft[spec.key] : "";
+          var inpHtml = '<div class="imp-inp-wrap">'
+            + (spec.unit === "IDR" ? "<span>Rp</span>" : (spec.unit === "USD" ? "<span>USD</span>" : ""))
+            + '<input type="text" class="imp-edit-inp" data-doc-idx="' + idx + '" data-field-key="' + spec.key + '" value="' + escHtml(valStr) + '" placeholder="Belum terbaca" aria-label="' + escHtml(spec.label) + '">'
+            + (spec.unit === "PCT" ? "<span>%</span>" : "")
+            + "</div>";
+          return '<div class="imp-field-row">'
+            + '<div class="imp-field-head">'
+            + '<span class="imp-field-lbl">' + escHtml(spec.label) + "</span>"
+            + '<div class="imp-field-meta"><span class="imp-stat ' + badgeCls + '">' + badgeTxt + "</span>" + inpHtml + "</div>"
+            + "</div>"
+            + '<div class="imp-src" title="' + escHtml(srcTxt) + '">' + escHtml(srcTxt) + "</div>"
+            + "</div>";
+        }).join("") + "</div>";
+      }
+
+      var warnsHtml = (p.warnings || []).map(function (w) {
+        return '<p class="imp-warn">⚠ ' + escHtml(w) + "</p>";
+      }).join("");
+
+      var actionsHtml = '<div class="imp-card-actions">'
+        + '<button type="button" class="icon-btn" data-action="remove-doc" data-doc-idx="' + idx + '" style="padding:4px 10px;font-size:11px">' + (item.applied ? "Hapus" : "Batalkan") + "</button>"
+        + (p.broker !== "unknown"
+          ? '<button type="button" class="btn-primary" data-action="apply-doc" data-doc-idx="' + idx + '" style="padding:5px 11px;font-size:11.5px">' + (item.applied ? "✓ Terapkan Ulang" : "Terapkan ke Kalkulator") + "</button>"
+          : "")
+        + "</div>";
+
+      return '<div class="' + cardCls + '" data-doc-idx="' + idx + '">'
+        + '<div class="imp-card-top"><strong>' + escHtml(item.filename) + '</strong><div class="imp-card-badges"><span class="broker-tag">' + escHtml(p.brokerLabel) + (p.taxYear ? " · " + escHtml(p.taxYear) : "") + '</span><span class="audit-pill is-' + st + '">' + badgeIcon + escHtml(audit.label) + "</span></div></div>"
+        + (checksHtml ? '<div class="imp-checks">' + checksHtml + "</div>" : "")
+        + fieldsHtml
+        + warnsHtml
+        + actionsHtml
+        + "</div>";
+    }).join("");
+  }
+
+  function stageParsedResult(parsed, filename) {
+    var p = parsed || { broker: "unknown", brokerLabel: "Dokumen Tidak Dikenali", data: {}, evidence: {}, warnings: [] };
+    var d = p.data || {};
+    var ev = p.evidence || {};
+    var specs = BROKER_REVIEW_FIELDS[p.broker] || [];
+    var draft = {};
+    specs.forEach(function (spec) {
+      draft[spec.key] = formatDraftValue(d[spec.key], spec, ev[spec.key]);
+    });
+
+    var existingIdx = importedDocs.findIndex(function (x) { return x.filename === filename && x.parsed.broker === p.broker; });
+    var entry = {
+      id: (existingIdx >= 0 ? importedDocs[existingIdx].id : ("doc-" + Date.now() + "-" + importedDocs.length)),
+      filename: filename,
+      parsed: p,
+      applied: false,
+      dirty: {},
+      draft: draft
+    };
+    if (existingIdx >= 0) importedDocs[existingIdx] = entry;
+    else importedDocs.push(entry);
+
+    renderImportCards();
+    return p;
+  }
+
+  function applyStagedDoc(idx, opts) {
+    var entry = importedDocs[idx];
+    if (!entry || !entry.parsed || entry.parsed.broker === "unknown") return null;
+    var parsed = entry.parsed;
+    var draft = entry.draft || {};
+    var dirty = entry.dirty || {};
+
+    function hasVal(key) {
+      return typeof draft[key] === "string" && draft[key].trim() !== "";
+    }
+    function readNum(key, unit) {
+      if (!hasVal(key)) return null;
+      var raw = draft[key].trim();
+      return unit === "IDR" ? window.PajakParser.parseIndoNumber(raw) : window.PajakParser.parseUsNumber(raw);
+    }
+
+    if (parsed.taxYear === "2025" || parsed.taxYear === "2026") {
+      $("tax-year").value = parsed.taxYear;
+    }
+
+    if (parsed.broker === "stockbit") {
+      $("bk-stockbit").checked = true;
+      $("doc-stockbit").checked = true;
+      var sbCost = readNum("cost", "IDR");
+      var sbMv = readNum("mv", "IDR");
+      var sbRdn = readNum("rdn", "IDR");
+      if ((sbCost !== null && sbCost > 0) || (sbMv !== null && sbMv > 0) || (sbRdn !== null && sbRdn > 0)) {
+        $("sb-buy").checked = true;
+        if (sbCost !== null) setIdrField("in-sb-cost", sbCost);
+        if (sbMv !== null) setIdrField("in-sb-mv", sbMv);
+        if (sbRdn !== null) setIdrField("in-sb-rdn", sbRdn);
+      }
+      var sbSell = readNum("sellGross", "IDR");
+      if (sbSell !== null && sbSell > 0) {
+        $("sb-sell").checked = true;
+        setIdrField("in-sb-sell-gross", sbSell);
+      }
+      var sbDiv = readNum("divGross", "IDR");
+      if (sbDiv !== null && sbDiv > 0) {
+        $("sb-div").checked = true;
+        setIdrField("in-sb-div-gross", sbDiv);
+      }
+    } else if (parsed.broker === "ibkr-1042s") {
+      $("bk-ibkr").checked = true;
+      $("doc-ibkr-1042s").checked = true;
+      var div1042 = readNum("divGrossUsd", "USD");
+      var wht1042 = readNum("whtUsd", "USD");
+      var rate1042 = readNum("whtRate", "PCT");
+      if (((dirty.whtUsd || dirty.divGrossUsd) && !dirty.whtRate) || (rate1042 !== 15 && rate1042 !== 30)) {
+        if (div1042 !== null && div1042 > 0 && wht1042 !== null && wht1042 > 0) {
+          rate1042 = (wht1042 / div1042) > 0.22 ? 30 : 15;
+        }
+      }
+      if (div1042 !== null && div1042 > 0) {
+        $("ib-div").checked = true;
+        $("in-ib-div-gross").value = String(div1042);
+        markAutofill("in-ib-div-gross");
+      }
+      if (rate1042 === 15 || rate1042 === 30) {
+        $("in-ib-wht").value = String(rate1042);
+      }
+    } else if (parsed.broker === "ibkr-activity") {
+      $("bk-ibkr").checked = true;
+      $("doc-ibkr-stmt").checked = true;
+      var ibCost = readNum("costUsd", "USD");
+      var ibMv = readNum("mvUsd", "USD");
+      var ibCash = readNum("cashUsd", "USD");
+      if ((ibCost !== null && ibCost > 0) || (ibMv !== null && ibMv > 0) || (ibCash !== null && ibCash > 0)) {
+        $("ib-buy").checked = true;
+        if (ibCost !== null) { $("in-ib-cost").value = String(ibCost); markAutofill("in-ib-cost"); }
+        if (ibMv !== null) { $("in-ib-mv").value = String(ibMv); markAutofill("in-ib-mv"); }
+        if (ibCash !== null) { $("in-ib-cash").value = String(ibCash); markAutofill("in-ib-cash"); }
+      }
+      var ibPnl = readNum("realizedPnlUsd", "USD");
+      if (ibPnl !== null) {
+        $("ib-sell").checked = true;
+        $("in-ib-pnl").value = String(ibPnl);
+        markAutofill("in-ib-pnl");
+      }
+      var ibDiv = readNum("divGrossUsd", "USD");
+      var ibWht = readNum("whtUsd", "USD");
+      var ibRate = readNum("whtRate", "PCT");
+      if (((dirty.whtUsd || dirty.divGrossUsd) && !dirty.whtRate) || (ibRate !== 15 && ibRate !== 30)) {
+        if (ibDiv !== null && ibDiv > 0 && ibWht !== null && ibWht > 0) {
+          ibRate = (ibWht / ibDiv) > 0.22 ? 30 : 15;
+        }
+      }
+      if (ibDiv !== null && ibDiv > 0) {
+        $("ib-div").checked = true;
+        $("in-ib-div-gross").value = String(ibDiv);
+        markAutofill("in-ib-div-gross");
+        if (ibRate === 15 || ibRate === 30) $("in-ib-wht").value = String(ibRate);
+      }
+    } else if (parsed.broker === "tokocrypto") {
+      $("bk-toko").checked = true;
+      $("doc-tokocrypto").checked = true;
+      var tkCost = readNum("buyCost", "IDR");
+      var tkMv = readNum("mv", "IDR");
+      if ((tkCost !== null && tkCost > 0) || (tkMv !== null && tkMv > 0)) {
+        $("tk-buy").checked = true;
+        if (tkCost !== null) setIdrField("in-tk-cost", tkCost);
+        if (tkMv !== null) setIdrField("in-tk-mv", tkMv);
+      }
+      var tkSell = readNum("sellGross", "IDR");
+      if (tkSell !== null && tkSell > 0) {
+        $("tk-sell").checked = true;
+        setIdrField("in-tk-sell-gross", tkSell);
+      }
+    }
+
+    entry.applied = true;
+    if (!(opts && opts.deferRender)) {
+      renderImportCards();
+      render();
+      notifyChange();
+    }
+    return parsed;
+  }
+
+  function applyAllStagedDocs() {
+    var count = 0;
+    for (var i = 0; i < importedDocs.length; i++) {
+      if (importedDocs[i].parsed && importedDocs[i].parsed.broker !== "unknown") {
+        applyStagedDoc(i, { deferRender: true });
+        count++;
+      }
+    }
+    if (count > 0) {
+      renderImportCards();
+      render();
+      notifyChange();
+    }
+    return count;
+  }
+
+  function importTextContent(text, filename, opts) {
+    if (!window.PajakParser) return null;
+    var parsed = window.PajakParser.parseDocument(text, filename || "dokumen.txt", opts && opts.meta ? opts.meta : null);
+    stageParsedResult(parsed, filename || "Teks Tempelan");
+    if (opts && opts.autoApply) {
+      var idx = importedDocs.findIndex(function (x) { return x.filename === (filename || "Teks Tempelan") && x.parsed.broker === parsed.broker; });
+      if (idx >= 0) applyStagedDoc(idx);
+    }
+    return parsed;
+  }
+  window.rkImportText = importTextContent;
+  window.rkApplyImport = applyStagedDoc;
+  window.rkApplyAllImports = applyAllStagedDocs;
+
+  async function extractPdfTextWithRetry(arrayBuffer, password) {
+    if (window.pdfjsLib && window.pdfjsLib.getDocument) {
+      if (window.pdfjsLib.GlobalWorkerOptions) {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      }
+      var loadingTask = window.pdfjsLib.getDocument({
+        data: new Uint8Array(arrayBuffer),
+        password: password || undefined
+      });
+      var pdf = await loadingTask.promise;
+      var meta = { producer: "", creator: "" };
+      try {
+        var md = await pdf.getMetadata();
+        if (md && md.info) {
+          meta.producer = md.info.Producer || "";
+          meta.creator = md.info.Creator || "";
+        }
+      } catch (e) {}
+      var pages = [];
+      for (var p = 1; p <= pdf.numPages; p++) {
+        var page = await pdf.getPage(p);
+        var tc = await page.getTextContent();
+        pages.push(window.PajakParser.reconstructPdfLines(tc.items));
+      }
+      return { text: pages.join("\n"), meta: meta };
+    }
+    var fbText = await window.PajakParser.extractPdfTextFallback(new Uint8Array(arrayBuffer));
+    return { text: fbText, meta: null };
+  }
+
+  async function handleFiles(fileList) {
+    var files = Array.prototype.slice.call(fileList || []);
+    for (var i = 0; i < files.length; i++) {
+      var f = files[i];
+      var isPdf = /\.pdf$/i.test(f.name) || f.type === "application/pdf";
+      try {
+        if (!isPdf) {
+          var txt = await f.text();
+          importTextContent(txt, f.name);
+        } else {
+          var buf = await f.arrayBuffer();
+          try {
+            var res = await extractPdfTextWithRetry(buf, "");
+            var pdfTxt = res && typeof res.text === "string" ? res.text : "";
+            if (!pdfTxt.trim()) {
+              pdfTxt = await window.PajakParser.extractPdfTextFallback(new Uint8Array(buf));
+            }
+            importTextContent(pdfTxt, f.name, { meta: res ? res.meta : null });
+          } catch (err) {
+            if (err && (err.name === "PasswordException" || /password/i.test(String(err.message || "")))) {
+              pendingPdfQueue.push({ file: f, buf: buf });
+              $("pdf-pass-bar").hidden = false;
+              $("pdf-pass-title").textContent = "Masukkan kata sandi untuk: " + f.name;
+              $("pdf-pass-input").focus();
+            } else {
+              var fallbackTxt = await window.PajakParser.extractPdfTextFallback(new Uint8Array(buf));
+              importTextContent(fallbackTxt, f.name);
+            }
+          }
+        }
+      } catch (readErr) {
+        stageParsedResult({
+          broker: "unknown",
+          brokerLabel: "Gagal Membaca File",
+          taxYear: null,
+          data: {},
+          evidence: {},
+          audit: {
+            status: "error",
+            label: "Gagal Baca File",
+            checks: [{ ok: false, text: String(readErr && readErr.message ? readErr.message : readErr) }]
+          },
+          warnings: [String(readErr && readErr.message ? readErr.message : readErr)]
+        }, f.name);
+      }
+    }
+  }
+
+  var dz = $("pdf-dropzone");
+  $("btn-pick-files").addEventListener("click", function () { $("pdf-file-input").click(); });
+  $("pdf-file-input").addEventListener("change", function (e) {
+    if (e.target.files && e.target.files.length) handleFiles(e.target.files);
+    e.target.value = "";
+  });
+  ["dragenter", "dragover"].forEach(function (evName) {
+    dz.addEventListener(evName, function (e) { e.preventDefault(); dz.classList.add("is-dragover"); });
+  });
+  ["dragleave", "drop"].forEach(function (evName) {
+    dz.addEventListener(evName, function (e) {
+      e.preventDefault();
+      dz.classList.remove("is-dragover");
+      if (evName === "drop" && e.dataTransfer && e.dataTransfer.files) {
+        handleFiles(e.dataTransfer.files);
+      }
+    });
+  });
+
+  $("btn-toggle-paste").addEventListener("click", function () {
+    $("paste-wrap").hidden = !$("paste-wrap").hidden;
+    if (!$("paste-wrap").hidden) $("paste-input").focus();
+  });
+  $("btn-parse-paste").addEventListener("click", function () {
+    var txt = $("paste-input").value.trim();
+    if (!txt) return;
+    importTextContent(txt, "Teks Tempelan (" + new Date().toLocaleTimeString("id-ID") + ")");
+    $("paste-wrap").hidden = true;
+    $("paste-input").value = "";
+  });
+
+  $("btn-pdf-unlock").addEventListener("click", async function () {
+    var item = pendingPdfQueue.shift();
+    if (!item) { $("pdf-pass-bar").hidden = true; return; }
+    var pwd = $("pdf-pass-input").value;
+    try {
+      var res = await extractPdfTextWithRetry(item.buf, pwd);
+      importTextContent(res && res.text ? res.text : "", item.file.name, { meta: res ? res.meta : null });
+      $("pdf-pass-input").value = "";
+      if (pendingPdfQueue.length) {
+        $("pdf-pass-title").textContent = "Masukkan kata sandi untuk: " + pendingPdfQueue[0].file.name;
+      } else {
+        $("pdf-pass-bar").hidden = true;
+      }
+    } catch (e) {
+      pendingPdfQueue.unshift(item);
+      $("pdf-pass-title").textContent = "Kata sandi salah untuk " + item.file.name + " — coba lagi";
+    }
+  });
+
+  $("import-cards").addEventListener("input", function (e) {
+    var inp = e.target;
+    if (!inp || !inp.classList || !inp.classList.contains("imp-edit-inp")) return;
+    var idx = parseInt(inp.getAttribute("data-doc-idx"), 10);
+    var key = inp.getAttribute("data-field-key");
+    var entry = importedDocs[idx];
+    if (!entry || !key) return;
+    entry.draft[key] = inp.value;
+    entry.dirty = entry.dirty || {};
+    entry.dirty[key] = true;
+    if (entry.applied) {
+      entry.applied = false;
+      var card = inp.closest(".imp-card");
+      if (card) card.classList.remove("is-applied");
+      var btn = card ? card.querySelector('[data-action="apply-doc"]') : null;
+      if (btn) btn.textContent = "Terapkan ke Kalkulator";
+      var applyAllBtn = $("btn-apply-all-imports");
+      if (applyAllBtn) applyAllBtn.hidden = false;
+    }
+  });
+
+  $("import-cards").addEventListener("click", function (e) {
+    var btn = e.target.closest ? e.target.closest("button[data-action]") : null;
+    if (!btn) return;
+    var action = btn.getAttribute("data-action");
+    var idx = parseInt(btn.getAttribute("data-doc-idx"), 10);
+    if (action === "apply-doc") {
+      applyStagedDoc(idx);
+    } else if (action === "remove-doc") {
+      if (idx >= 0 && idx < importedDocs.length) {
+        importedDocs.splice(idx, 1);
+        renderImportCards();
+      }
+    }
+  });
+
+  $("btn-apply-all-imports").addEventListener("click", function () {
+    applyAllStagedDocs();
+  });
+
+  $("btn-demo-import").addEventListener("click", function () {
+    if (!window.PajakParser || !window.PajakParser.DEMO_SAMPLES) return;
+    importedDocs = [];
+    window.PajakParser.DEMO_SAMPLES.forEach(function (s) {
+      importTextContent(s.text, s.filename);
+    });
+  });
+
+  $("btn-clear-imports").addEventListener("click", function () {
+    importedDocs = [];
+    renderImportCards();
+  });
+
+  $("btn-reset-tax").addEventListener("click", function () {
+    importedDocs = [];
+    pendingPdfQueue = [];
+    $("pdf-pass-bar").hidden = true;
+    $("paste-wrap").hidden = true;
+    renderImportCards();
+    state = { taxYear: "2026", sbDivMode: "reinvest", ibDivMode: "keep" };
+    $("tax-year").value = "2026";
+    $("bk-stockbit").checked = true; $("sb-buy").checked = true; $("sb-sell").checked = false; $("sb-div").checked = true;
+    $("in-sb-cost").value = "25.000.000"; $("in-sb-mv").value = "28.000.000"; $("in-sb-rdn").value = "500.000";
+    $("in-sb-sell-gross").value = "15.000.000"; $("in-sb-div-gross").value = "4.000.000"; $("in-sb-div-reinv").value = "2.500.000";
+
+    $("bk-ibkr").checked = true; $("ib-buy").checked = true; $("ib-sell").checked = false; $("ib-div").checked = true;
+    $("in-ibkr-kurs").value = "16.000"; $("in-ibkr-pkpdn").value = "180.000.000";
+    $("in-ib-cost").value = "3000"; $("in-ib-mv").value = "3500"; $("in-ib-cash").value = "100";
+    $("in-ib-pnl").value = "1000"; $("in-ib-div-gross").value = "500"; $("in-ib-wht").value = "15"; $("in-ib-div-reinv").value = "500";
+
+    $("bk-toko").checked = true; $("tk-buy").checked = true; $("tk-sell").checked = false; $("tk-extra").checked = false;
+    $("in-tk-cost").value = "10.000.000"; $("in-tk-mv").value = "14.000.000";
+    $("in-tk-sell-gross").value = "5.000.000"; $("in-tk-cold-mv").value = "0"; $("in-tk-foreign-sell").value = "0";
+
+    ["doc-stockbit", "doc-ibkr-1042s", "doc-ibkr-stmt", "doc-tokocrypto"].forEach(function (id) { $(id).checked = false; });
+    render();
+    notifyChange();
+  });
+
+  if (window.self !== window.top) $("theme-toggle").hidden = true;
+
+  window.rkGetState = function () {
+    var fields = {};
+    document.querySelectorAll("input[id], select[id]").forEach(function (el) {
+      fields[el.id] = el.type === "checkbox" ? el.checked : el.value;
+    });
+    return { v: 2, state: state, fields: fields };
+  };
+
+  window.rkSetState = function (s) {
+    if (!s || typeof s !== "object") return;
+    if (s.state) Object.assign(state, s.state);
+    if (s.fields) {
+      Object.keys(s.fields).forEach(function (id) {
+        var el = $(id);
+        if (!el) return;
+        if (el.type === "checkbox") el.checked = !!s.fields[id];
+        else el.value = s.fields[id];
+      });
+    }
+    render();
+  };
+
+  if (window.parent === window) {
+    try {
+      var saved = JSON.parse(localStorage.getItem(LOCAL_KEY) || "null");
+      if (saved && saved.v === 2) window.rkSetState(saved);
+    } catch (e) {}
+  }
+  render();
+})();
+</script>
+</body>
+</html>
