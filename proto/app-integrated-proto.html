@@ -1,0 +1,4023 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Prototipe v2 Terintegrasi — Rencana Keuangan (Debit + Bills)</title>
+<style>
+  @font-face {
+    font-family: "Plus Jakarta Sans";
+    font-style: normal;
+    font-weight: 200 800;
+    font-display: swap;
+    src: url("../css/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");
+  }
+
+  :root {
+    color-scheme: light;
+    --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --bg-outer: #E8EEF5;
+    --bg-canvas: #F3F5F2;
+    --bg-surface: #FFFFFF;
+    --bg-subtle: #EDF1EC;
+    --bg-muted-row: #F7F9F6;
+    --bg-hover: #E6ECE5;
+    --text-primary: #0F172A;
+    --text-secondary: #475569;
+    --text-muted: #526174;
+    --border-subtle: #E2E8E2;
+    --border-strong: #CBD5CD;
+    --accent: #0F52BA;
+    --accent-hover: #0B4197;
+    --accent-soft: #EBF2FE;
+    --accent-border: #BFDBFE;
+    --accent-ink: #0F52BA;
+    --emerald: #0D7A52;
+    --emerald-soft: #E7F6EF;
+    --emerald-border: #A7E3C6;
+    --crimson: #C93B3B;
+    --crimson-soft: #FEF2F2;
+    --crimson-border: #FECACA;
+    --amber: #B45309;
+    --amber-soft: #FFFBEB;
+    --amber-border: #FDE68A;
+    --violet: #6D28D9;
+    --mob-hdr-top: #0E3F86;
+    --mob-hdr-bot: #0A2F6B;
+    --radius-sm: 10px;
+    --radius-md: 14px;
+    --radius-lg: 18px;
+    --radius-xl: 22px;
+    --radius-pill: 9999px;
+    --tap: 44px;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --shadow-card: 0 2px 6px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.05);
+    --shadow-md: 0 10px 24px rgba(15, 23, 42, 0.11);
+    --shadow-lg: 0 18px 46px rgba(15, 23, 42, 0.17);
+    --shadow-device: 0 24px 64px rgba(15, 23, 42, 0.24), 0 0 0 1px rgba(15, 23, 42, 0.10);
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg-outer: #05080D;
+    --bg-canvas: #0A0E14;
+    --bg-surface: #121821;
+    --bg-subtle: #18212E;
+    --bg-muted-row: #141C27;
+    --bg-hover: #1E2939;
+    --text-primary: #F1F5F9;
+    --text-secondary: #94A3B8;
+    --text-muted: #8FA0B5;
+    --border-subtle: #1F2A3A;
+    --border-strong: #2E3D52;
+    --accent: #4D8EFF;
+    --accent-hover: #6BA2FF;
+    --accent-soft: rgba(77, 142, 255, 0.14);
+    --accent-border: rgba(77, 142, 255, 0.34);
+    --accent-ink: #84B2FF;
+    --emerald: #34D399;
+    --emerald-soft: rgba(52, 211, 153, 0.13);
+    --emerald-border: rgba(52, 211, 153, 0.34);
+    --crimson: #F87171;
+    --crimson-soft: rgba(248, 113, 113, 0.13);
+    --crimson-border: rgba(248, 113, 113, 0.34);
+    --amber: #FBBF24;
+    --amber-soft: rgba(251, 191, 36, 0.13);
+    --amber-border: rgba(251, 191, 36, 0.34);
+    --violet: #A78BFA;
+    --mob-hdr-top: #092B60;
+    --mob-hdr-bot: #061C42;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+    --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.28), 0 10px 28px rgba(0, 0, 0, 0.26);
+    --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.44);
+    --shadow-lg: 0 20px 54px rgba(0, 0, 0, 0.56);
+    --shadow-device: 0 26px 68px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    font-family: var(--font-sans);
+    background: var(--bg-outer);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: clip;
+  }
+
+  button, input, select {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  [data-privacy="on"] .sensitive-val {
+    filter: blur(7px);
+    user-select: none;
+  }
+
+  /* ============ Top Thin Proto Bar ============ */
+  .proto-bar {
+    position: sticky;
+    top: 0;
+    z-index: 80;
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 7px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .proto-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .proto-chip {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--accent-ink);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-pill);
+    padding: 3px 10px;
+    white-space: nowrap;
+  }
+
+  .proto-sub {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+
+  .proto-controls {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+
+  .seg-group {
+    display: inline-flex;
+    align-items: center;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-pill);
+    padding: 3px;
+    gap: 2px;
+  }
+
+  .seg-btn {
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 5px 11px;
+    min-height: 30px;
+    border-radius: var(--radius-pill);
+    transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 100ms var(--ease-out);
+    white-space: nowrap;
+  }
+
+  .seg-btn.is-active {
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .seg-btn:active {
+    transform: scale(0.97);
+  }
+
+  .proto-btn {
+    border: 1px solid var(--border-strong);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 5px 11px;
+    min-height: 34px;
+    border-radius: var(--radius-pill);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background-color 150ms var(--ease-out), transform 100ms var(--ease-out);
+    white-space: nowrap;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .proto-btn:hover { background: var(--bg-hover); }
+  }
+  .proto-btn:active { transform: scale(0.97); }
+
+  /* ============ Stage & App Shells ============ */
+  .stage {
+    padding: 16px 16px 28px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+  }
+
+  .app-shell {
+    width: 100%;
+    max-width: 1280px;
+    min-height: 760px;
+    background: var(--bg-canvas);
+    border-radius: var(--radius-xl);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-card);
+    display: flex;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Desktop Shell: Left Sidebar + Right Main Column */
+  .desk-sidebar {
+    width: 244px;
+    flex-shrink: 0;
+    background: var(--bg-surface);
+    border-right: 1px solid var(--border-subtle);
+    padding: 16px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  body[data-preview="apk"] .desk-sidebar,
+  body[data-preview="apk"] .desk-topbar {
+    display: none;
+  }
+
+  .sb-brand-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 6px;
+  }
+
+  .sb-logo {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--mob-hdr-top);
+    color: #FFFFFF;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+
+  .sb-brand-title {
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .sb-brand-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .sb-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+  }
+
+  .sb-item {
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary);
+    width: 100%;
+    min-height: 42px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .sb-item:hover {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+  }
+
+  .sb-item.is-active {
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+    font-weight: 700;
+  }
+
+  .sb-item-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+
+  .sb-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-subtle);
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+
+  .sb-item.is-active .sb-badge {
+    background: var(--bg-surface);
+    color: var(--accent-ink);
+  }
+
+  .sb-footer {
+    border-top: 1px solid var(--border-subtle);
+    padding-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .sb-user-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-muted-row);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .av-circle {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #FFFFFF;
+    font-weight: 800;
+    font-size: 13px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+
+  .desk-main-col {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .desk-topbar {
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .desk-top-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .year-pill {
+    font-size: 12px;
+    font-weight: 800;
+    padding: 5px 12px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-strong);
+  }
+
+  .desk-top-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .workspace {
+    flex: 1;
+    padding: 22px 24px 28px;
+    min-width: 0;
+  }
+
+  /* ============ APK Shell Chrome ============ */
+  body[data-preview="apk"] .app-shell {
+    max-width: 390px;
+    flex-direction: column;
+    border-radius: 32px;
+    border: 6px solid #0F172A;
+    box-shadow: var(--shadow-device);
+    height: min(824px, calc(100dvh - 82px));
+    min-height: 0;
+  }
+
+  :root[data-theme="dark"] body[data-preview="apk"] .app-shell {
+    border-color: #2E3D52;
+  }
+
+  .mob-header {
+    display: none;
+  }
+
+  body[data-preview="apk"] .mob-header {
+    display: block;
+    background-color: var(--mob-hdr-top);
+    background-image: linear-gradient(180deg, var(--mob-hdr-top) 0%, var(--mob-hdr-bot) 100%);
+    color: #FFFFFF;
+    padding: 12px 14px 16px;
+    border-bottom-left-radius: 26px;
+    border-bottom-right-radius: 26px;
+    box-shadow: 0 8px 24px -10px rgba(7, 22, 54, 0.34);
+    flex-shrink: 0;
+    position: relative;
+    overflow: hidden;
+  }
+
+  body[data-preview="apk"]:not([data-tab="rincian"]) .mob-header {
+    padding-bottom: 12px;
+    border-bottom-left-radius: 20px;
+    border-bottom-right-radius: 20px;
+  }
+
+  .mob-hdr-motif {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .mob-header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .mob-wordmark {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .mob-hdr-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .mob-ico-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    background: rgba(255, 255, 255, 0.14);
+    color: #FFFFFF;
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    font-weight: 800;
+  }
+
+  .mob-greet-block {
+    margin: 10px 0 10px;
+    font-size: 11.5px;
+    letter-spacing: 0.055em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.90);
+    position: relative;
+    z-index: 1;
+  }
+
+  .mob-wallet-hero {
+    position: relative;
+    z-index: 1;
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 18px;
+    padding: 14px 14px 12px;
+    box-shadow: 0 12px 26px -8px rgba(7, 22, 54, 0.42);
+  }
+
+  .mob-wallet-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .mob-wallet-kicker {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .btn-kelola-compact {
+    border: 1px solid var(--accent-border);
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 4px 10px;
+    min-height: 28px;
+    border-radius: var(--radius-pill);
+    white-space: nowrap;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .mob-wallet-bal {
+    font-size: clamp(22px, 6.2vw, 26px);
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    margin: 5px 0 11px;
+    white-space: nowrap;
+  }
+
+  .mob-wallet-io {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .mob-io-box {
+    background: var(--bg-muted-row);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 8px 10px;
+    min-width: 0;
+  }
+
+  .mob-io-hd {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 3px;
+  }
+
+  .mob-io-ico {
+    width: 18px;
+    height: 18px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .mob-io-ico.in { background: var(--emerald-soft); color: var(--emerald); }
+  .mob-io-ico.out { background: var(--crimson-soft); color: var(--crimson); }
+
+  body[data-preview="apk"]:not([data-tab="rincian"]) .mob-greet-block,
+  body[data-preview="apk"]:not([data-tab="rincian"]) .mob-wallet-hero {
+    display: none;
+  }
+
+  body[data-preview="apk"] .workspace {
+    overflow-y: auto;
+    padding: 14px 12px 24px;
+  }
+
+  .apk-bottom-nav {
+    display: none;
+  }
+
+  body[data-preview="apk"] .apk-bottom-nav {
+    position: sticky;
+    bottom: 0;
+    z-index: 50;
+    background: var(--bg-surface);
+    border-top: 1px solid var(--border-subtle);
+    padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .bn-btn {
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary);
+    min-height: 44px;
+    border-radius: var(--radius-sm);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 2px;
+    transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 100ms var(--ease-out);
+  }
+
+  .bn-btn.is-active {
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+  }
+
+  .bn-btn:active { transform: scale(0.95); }
+
+  .bn-plus-fab {
+    width: 44px;
+    height: 44px;
+    margin: 0 auto;
+    border-radius: 50%;
+    border: 0;
+    background: var(--accent);
+    color: #FFFFFF;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 4px 14px rgba(15, 82, 186, 0.34);
+    transition: transform 120ms var(--ease-out);
+  }
+
+  .bn-plus-fab:active { transform: scale(0.94); }
+
+  /* Real narrow viewport <= 480px: edge-to-edge without phone bezel & pin bottom nav fixed */
+  @media (max-width: 480px) {
+    .proto-bar { padding: 7px 10px; gap: 6px; }
+    .proto-sub { display: none; }
+    .stage { padding: 0; }
+    .app-shell,
+    body[data-preview="apk"] .app-shell {
+      max-width: 100%;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      height: auto;
+      min-height: calc(100dvh - 86px);
+    }
+    body[data-preview="apk"] .workspace {
+      overflow-y: visible;
+      padding: 12px 12px 92px;
+    }
+    body[data-preview="apk"] .apk-bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+    }
+  }
+
+  /* ============ Common Controls & Cards ============ */
+  .icon-svg { width: 17px; height: 17px; flex-shrink: 0; display: block; }
+
+  .btn {
+    border: 1px solid var(--border-strong);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    min-height: 38px;
+    padding: 7px 13px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: background-color 140ms var(--ease-out), transform 100ms var(--ease-out);
+    white-space: nowrap;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .btn:hover { background: var(--bg-hover); }
+  }
+  .btn:active { transform: scale(0.97); }
+
+  .btn-sm { min-height: 34px; padding: 5px 10px; font-size: 12px; }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #FFFFFF; }
+  @media (hover: hover) and (pointer: fine) {
+    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  }
+  .btn-emerald { background: var(--emerald); border-color: var(--emerald); color: #FFFFFF; }
+  @media (hover: hover) and (pointer: fine) {
+    .btn-emerald:hover { filter: brightness(0.94); }
+  }
+  .btn-icon { width: 38px; height: 38px; padding: 0; border-radius: var(--radius-pill); }
+
+  body[data-preview="apk"] .btn { min-height: 40px; }
+  body[data-preview="apk"] .btn-sm { min-height: 36px; }
+
+  .panel {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 18px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  body[data-preview="apk"] .panel {
+    padding: 14px;
+    border-radius: var(--radius-md);
+  }
+
+  .page-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+
+  .page-title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+  }
+
+  body[data-preview="apk"] .page-title {
+    font-size: 19px;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  body[data-preview="apk"] .grid-2 {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  /* ============ Tab 1: Rincian + Hero Arus Kas Asli + Obolo Card Deck ============ */
+  .rincian-main-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 348px;
+    gap: 18px;
+    align-items: start;
+  }
+
+  body[data-preview="apk"] .rincian-main-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  body[data-preview="apk"] .rincian-obolo-col { order: 1; }
+  body[data-preview="apk"] .rincian-hero-col { order: 2; }
+
+  .hero-balance-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .hero-kicker {
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+  }
+
+  .hero-amt {
+    font-size: clamp(26px, 2.8vw, 34px);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    margin-top: 4px;
+    white-space: nowrap;
+  }
+
+  .hero-right-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  body[data-preview="apk"] .rincian-desk-hero-hd {
+    display: none;
+  }
+
+  .apk-cf-head {
+    display: none;
+  }
+
+  body[data-preview="apk"] .apk-cf-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+
+  .cf-chart-stage {
+    background: var(--bg-muted-row);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 12px 12px 8px;
+    margin-bottom: 14px;
+  }
+
+  .cf-legend {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+  }
+
+  .cf-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 5px;
+  }
+
+  .kpi-grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  body[data-preview="apk"] .kpi-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .metric-tile {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 10px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .metric-tile-lbl {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    line-height: 1.3;
+  }
+
+  .metric-tile-val {
+    font-size: 12.5px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+
+  .metric-tile-hint {
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  body[data-preview="apk"] .metric-tile { padding: 10px; }
+  body[data-preview="apk"] .metric-tile-val { font-size: 12.5px; }
+
+  /* Obolo Team Cards Style Widget */
+  .obolo-card-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .obolo-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .obolo-title {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .obolo-sub {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  .obolo-arrows {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .obolo-arrow-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    font-size: 16px;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+    transition: background-color 140ms var(--ease-out), transform 100ms var(--ease-out);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .obolo-arrow-btn:hover { background: var(--bg-hover); }
+  }
+  .obolo-arrow-btn:active { transform: scale(0.94); }
+
+  .obolo-fan {
+    position: relative;
+    padding-top: 34px;
+    width: 100%;
+  }
+
+  .obolo-fan-deck {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1.586 / 1;
+  }
+
+  .obolo-card {
+    position: absolute;
+    inset: 0;
+    border-radius: 16px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow: var(--shadow-md);
+    transform-origin: center top;
+    transition: transform 280ms var(--ease-out), opacity 220ms var(--ease-out);
+    overflow: hidden;
+    text-align: left;
+  }
+
+  .obolo-card::before {
+    content: "";
+    position: absolute;
+    right: -30px;
+    top: -30px;
+    width: 140px;
+    height: 140px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.16) 0%, transparent 72%);
+    pointer-events: none;
+  }
+
+  .obolo-card.is-slot-0 { z-index: 10; opacity: 1; transform: translate3d(0, 0, 0) scale(1); cursor: pointer; }
+  .obolo-card.is-slot-1 { z-index: 9; opacity: 0.88; transform: translate3d(0, -15px, 0) scale(0.94); pointer-events: none; }
+  .obolo-card.is-slot-2 { z-index: 8; opacity: 0.76; transform: translate3d(0, -30px, 0) scale(0.88); pointer-events: none; }
+  .obolo-card.is-slot-hidden { z-index: 7; opacity: 0; transform: translate3d(0, -34px, 0) scale(0.84); pointer-events: none; }
+
+  .obolo-type-pill {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+    border: 1px solid currentColor;
+    opacity: 0.85;
+  }
+
+  .obolo-id-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .obolo-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+
+  .obolo-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .obolo-dot {
+    width: 7px;
+    height: 7px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--border-strong);
+    transition: width 200ms var(--ease-out), background-color 200ms var(--ease-out);
+  }
+
+  .obolo-dot.is-on {
+    width: 20px;
+    background: var(--accent);
+  }
+
+  .obolo-ring-box {
+    background: var(--bg-muted-row);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 11px 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .obolo-ring-track { stroke: var(--border-strong); fill: none; }
+  .obolo-ring-prog {
+    stroke: var(--accent);
+    fill: none;
+    stroke-linecap: round;
+    transition: stroke-dasharray 320ms var(--ease-out);
+  }
+
+  .obolo-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .btn-soft-accent {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent-ink);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .btn-soft-accent:hover { filter: brightness(0.97); }
+  }
+
+  .metric-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .metric-box {
+    background: var(--bg-muted-row);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 9px 10px;
+    min-width: 0;
+  }
+
+  .metric-box-lbl {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 3px;
+    line-height: 1.25;
+  }
+
+  .metric-box-val {
+    font-size: 13.5px;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+
+  body[data-preview="apk"] .metric-box { padding: 8px; }
+  body[data-preview="apk"] .metric-box-val { font-size: clamp(11px, 3.1vw, 13px); }
+
+  .pos { color: var(--emerald); }
+  .neg { color: var(--crimson); }
+
+  /* ============ Tab 2: Transaksi -> Debit Cards (1.586:1 ISO Ratio) ============ */
+  .subtab-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+
+  .debit-split {
+    display: grid;
+    grid-template-columns: minmax(320px, 386px) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+
+  body[data-preview="apk"] .debit-split {
+    display: block;
+  }
+
+  body[data-preview="apk"][data-apk-detail="0"] .debit-detail-col { display: none; }
+  body[data-preview="apk"][data-apk-detail="1"] .debit-stack-col { display: none; }
+
+  .apk-back-bar { display: none; }
+  body[data-preview="apk"][data-apk-detail="1"] .apk-back-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .apk-detail-card-wrap { display: none; }
+  body[data-preview="apk"][data-apk-detail="1"] .apk-detail-card-wrap {
+    display: block;
+    margin-bottom: 14px;
+  }
+
+  /* Accordion Summary */
+  .sum-acc {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    margin-bottom: 14px;
+    overflow: hidden;
+  }
+
+  .sum-acc-btn {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    min-height: var(--tap);
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .sum-acc-body {
+    border-top: 1px solid var(--border-subtle);
+    background: var(--bg-muted-row);
+    padding: 12px 14px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  body[data-preview="apk"] .sum-acc-body { grid-template-columns: 1fr; }
+
+  /* Card Stack (ISO 1.586:1 ratio with crisp visible top strip & no chip overlap) */
+  .wallet-stack {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .card-stage {
+    position: relative;
+    perspective: 1100px;
+    transition: margin 220ms var(--ease-out);
+  }
+
+  /* Desktop stack spacing: card ~360px wide -> ~227px tall; overlap -134px leaves ~93px clean header strip */
+  .card-stage + .card-stage {
+    margin-top: -134px;
+  }
+
+  .card-stage.is-selected {
+    z-index: 6;
+    margin-bottom: 146px;
+  }
+
+  .card-stage:last-child.is-selected {
+    margin-bottom: 0;
+  }
+
+  /* APK stack spacing: card ~340px wide -> ~214px tall; overlap -124px leaves ~90px clean top strip above EMV chip */
+  body[data-preview="apk"] .card-stage + .card-stage {
+    margin-top: -124px;
+  }
+
+  body[data-preview="apk"] .card-stage.is-selected {
+    z-index: auto;
+    margin-bottom: 0;
+  }
+
+  .card-3d {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1.586 / 1;
+    transform-style: preserve-3d;
+    transition: transform 340ms var(--ease-out);
+    cursor: pointer;
+    border-radius: 18px;
+  }
+
+  .card-3d.is-flipped {
+    transform: rotateY(180deg);
+  }
+
+  .card-face {
+    position: absolute;
+    inset: 0;
+    border-radius: 18px;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+    box-shadow: var(--shadow-md);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+  }
+
+  .card-face::before {
+    content: "";
+    position: absolute;
+    right: -32px;
+    top: -36px;
+    width: 160px;
+    height: 160px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.16) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .card-face-back {
+    transform: rotateY(180deg);
+  }
+
+  .card-top-row,
+  .card-mid-row,
+  .card-bottom-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .card-top-row { align-items: flex-start; }
+
+  .card-bank-name {
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+  }
+
+  .card-alias {
+    font-size: 12px;
+    font-weight: 600;
+    opacity: 0.86;
+    margin-top: 2px;
+  }
+
+  .card-bal-right { text-align: right; flex-shrink: 0; }
+
+  .card-bal-lbl {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    opacity: 0.78;
+  }
+
+  .card-bal-val {
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+
+  .card-chip-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-flip-pill {
+    border: 1px solid currentColor;
+    background: rgba(255, 255, 255, 0.14);
+    color: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 5px 10px;
+    min-height: 28px;
+    border-radius: var(--radius-pill);
+  }
+
+  .card-mag-strip {
+    height: 28px;
+    margin: -2px -18px 6px;
+    background: rgba(15, 23, 42, 0.72);
+  }
+
+  /* ============ 3-Layer Icon Pill & Bills Cards ============ */
+  .item-icon-badge {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    color: #FFFFFF;
+    flex-shrink: 0;
+  }
+
+  .bills-grid {
+    display: grid;
+    grid-template-columns: minmax(310px, 368px) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+
+  .bills-grid.is-calendar {
+    grid-template-columns: minmax(400px, 1.12fr) minmax(300px, 0.88fr);
+  }
+
+  .bills-grid.is-table {
+    grid-template-columns: 1fr;
+  }
+
+  body[data-preview="apk"] .bills-grid,
+  body[data-preview="apk"] .bills-grid.is-calendar {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .bills-sisa-val {
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+  }
+
+  body[data-preview="apk"] .bills-sisa-val { font-size: clamp(22px, 6.4vw, 27px); }
+
+  .pill-lunas {
+    display: inline-flex;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--emerald-soft);
+    border: 1px solid var(--emerald-border);
+    color: var(--emerald);
+    white-space: nowrap;
+  }
+
+  .usage-track {
+    width: 100%;
+    height: 8px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-subtle);
+    overflow: hidden;
+    margin: 10px 0;
+  }
+
+  .usage-fill {
+    height: 100%;
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+    transition: width 240ms var(--ease-out);
+  }
+
+  .bill-brand-card {
+    border-radius: var(--radius-lg);
+    color: #FFFFFF;
+    padding: 14px 16px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: var(--shadow-sm);
+    transition: transform 150ms var(--ease-out);
+  }
+
+  .bill-card-head {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: left;
+  }
+
+  .bill-icon-tile {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+
+  .bill-status-pill {
+    display: inline-block;
+    margin-top: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+    background: rgba(255, 255, 255, 0.22);
+    color: #FFFFFF;
+  }
+
+  .bill-status-pill.is-overdue { background: #FFFFFF; color: #991B1B; }
+  .bill-status-pill.is-paid { background: rgba(16, 185, 129, 0.30); }
+
+  .bill-expand-area {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.22);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    animation: fadeSlideIn 170ms var(--ease-out);
+  }
+
+  @keyframes fadeSlideIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .bill-act-btn {
+    min-height: 36px;
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 700;
+    border: 1px solid rgba(255, 255, 255, 0.34);
+    background: rgba(255, 255, 255, 0.14);
+    color: #FFFFFF;
+  }
+
+  .bill-act-btn.is-primary {
+    background: #FFFFFF;
+    color: #0F172A;
+    border-color: #FFFFFF;
+    flex: 1 1 130px;
+  }
+
+  /* Calendar Grid */
+  .cal-weekdays, .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .cal-weekdays {
+    margin-bottom: 8px;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+  }
+
+  .cal-cell {
+    min-height: 60px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-muted-row);
+    padding: 5px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  body[data-preview="apk"] .cal-cell { min-height: 52px; }
+  .cal-cell.is-empty { background: transparent; border-color: transparent; cursor: default; }
+  .cal-cell.is-selected { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+  .cal-cell.is-today .cal-day-num { background: var(--accent); color: #FFFFFF; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; }
+
+  .cal-bill-dot { width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; color: #FFFFFF; }
+  .cal-more-pill { font-size: 10px; font-weight: 800; padding: 2px 5px; border-radius: var(--radius-pill); background: var(--text-primary); color: var(--bg-surface); line-height: 1; }
+
+  /* 12-Month Schedule Table View */
+  .table-scroll-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .sched-table {
+    width: 100%;
+    min-width: 880px;
+    border-collapse: collapse;
+    font-size: 12px;
+    background: var(--bg-surface);
+  }
+
+  .sched-table th, .sched-table td {
+    padding: 9px 8px;
+    border-bottom: 1px solid var(--border-subtle);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .sched-table th:first-child, .sched-table td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: var(--bg-surface);
+    text-align: left;
+    min-width: 185px;
+    border-right: 1px solid var(--border-subtle);
+  }
+
+  .sched-table thead th {
+    background: var(--bg-muted-row);
+    color: var(--text-secondary);
+    font-weight: 700;
+    font-size: 11px;
+  }
+
+  .sched-table thead th:first-child { background: var(--bg-muted-row); }
+
+  .sched-table tfoot td {
+    background: var(--bg-muted-row);
+    font-weight: 800;
+  }
+
+  .sched-table tfoot td:first-child { background: var(--bg-muted-row); }
+
+  .dt-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 30px;
+    height: 26px;
+    padding: 0 7px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-strong);
+    background: var(--bg-muted-row);
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .dt-chip.is-paid {
+    background: var(--emerald-soft);
+    border-color: var(--emerald-border);
+    color: var(--emerald);
+  }
+
+  .dt-chip.is-overdue {
+    background: var(--crimson-soft);
+    border-color: var(--crimson-border);
+    color: var(--crimson);
+  }
+
+  /* ============ Forms, Preset Grids, Custom Cycle Row ============ */
+  .input {
+    width: 100%;
+    height: 40px;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    font-size: 14px;
+  }
+
+  body[data-preview="apk"] .input,
+  body[data-preview="apk"] select.input {
+    min-height: var(--tap);
+    font-size: 16px;
+  }
+
+  .custom-cycle-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .custom-cycle-prefix {
+    height: 40px;
+    padding: 0 12px;
+    display: inline-flex;
+    align-items: center;
+    border-radius: var(--radius-sm);
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-subtle);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-secondary);
+  }
+
+  .custom-cycle-num { width: 82px; text-align: center; appearance: textfield; }
+  .custom-cycle-num::-webkit-inner-spin-button,
+  .custom-cycle-num::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  body[data-preview="apk"] .custom-cycle-prefix { height: var(--tap); }
+
+  .preset-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 7px;
+  }
+
+  .preset-chip {
+    border: 1px solid var(--border-strong);
+    background: var(--bg-muted-row);
+    border-radius: var(--radius-sm);
+    padding: 7px 8px;
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    text-align: left;
+  }
+
+  .preset-chip.is-active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+  }
+
+  .swatch-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 1px solid rgba(15, 23, 42, 0.20);
+  }
+
+  .month-switcher {
+    display: inline-flex;
+    align-items: center;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-pill);
+    padding: 2px;
+    gap: 4px;
+  }
+
+  .month-nav-btn {
+    border: 0;
+    background: transparent;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+  }
+
+  .month-nav-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .month-label { font-size: 12.5px; font-weight: 700; padding: 0 6px; white-space: nowrap; }
+
+  .select-compact {
+    height: 36px;
+    padding: 5px 11px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-strong);
+    background: var(--bg-surface);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  body[data-preview="apk"] .select-compact { min-height: 40px; font-size: 14px; }
+
+  /* Transactions list */
+  .tx-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-muted-row);
+  }
+
+  .tx-dot {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    font-weight: 800;
+  }
+
+  .tx-dot.is-in { background: var(--emerald-soft); border-color: var(--emerald-border); color: var(--emerald); }
+  .tx-dot.is-xfer { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-ink); }
+  .tx-dot.is-bill { background: var(--amber-soft); border-color: var(--amber-border); color: var(--amber); }
+
+  /* Modal & Sheet */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(15, 23, 42, 0.58);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  .modal-backdrop.is-open { display: flex; }
+
+  .modal-card {
+    width: 100%;
+    max-width: 460px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+    padding: 20px;
+    max-height: 90dvh;
+    overflow-y: auto;
+  }
+
+  body[data-preview="apk"] .modal-backdrop { align-items: flex-end; padding: 0; }
+  body[data-preview="apk"] .modal-card {
+    max-width: 420px;
+    border-radius: 22px 22px 0 0;
+    padding: 18px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .form-stack { display: flex; flex-direction: column; gap: 12px; }
+  .field-group { display: flex; flex-direction: column; gap: 5px; }
+  .field-label { font-size: 12px; font-weight: 700; color: var(--text-secondary); }
+  .field-hint { font-size: 11px; color: var(--text-muted); }
+  .input-hero-rp { font-size: 22px; font-weight: 800; height: 50px; text-align: right; }
+  .form-error { padding: 9px 11px; border-radius: var(--radius-sm); background: var(--crimson-soft); border: 1px solid var(--crimson-border); color: var(--crimson); font-size: 12px; font-weight: 700; display: none; }
+  .form-error.is-visible { display: block; }
+
+  /* Toast */
+  .toast-wrap {
+    position: fixed;
+    left: 50%;
+    bottom: 20px;
+    transform: translateX(-50%);
+    z-index: 120;
+    pointer-events: none;
+    max-width: calc(100vw - 24px);
+    width: max-content;
+  }
+
+  body[data-preview="apk"] .toast-wrap { bottom: 76px; }
+
+  .toast-pill {
+    pointer-events: auto;
+    background: var(--text-primary);
+    color: var(--bg-surface);
+    padding: 10px 14px;
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-lg);
+    font-size: 12.5px;
+    font-weight: 600;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    max-width: min(440px, calc(100vw - 24px));
+  }
+
+  .toast-pill.is-visible { display: inline-flex; }
+  .toast-undo-btn {
+    border: 0;
+    background: rgba(255, 255, 255, 0.18);
+    color: #FFFFFF;
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    font-size: 12px;
+    font-weight: 800;
+  }
+  :root[data-theme="dark"] .toast-undo-btn { background: rgba(15, 23, 42, 0.18); color: #0F172A; }
+
+  .empty-state { padding: 24px 14px; text-align: center; border: 1px dashed var(--border-strong); border-radius: var(--radius-md); color: var(--text-muted); font-size: 13px; }
+  .hidden { display: none !important; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body data-preview="desktop" data-tab="rincian" data-apk-detail="0" data-privacy="off">
+
+  <!-- Proto Control Bar -->
+  <header class="proto-bar" aria-label="Bilah Pratinjau Prototipe">
+    <div class="proto-brand">
+      <span class="proto-chip">Proto v2 Terintegrasi</span>
+      <span class="proto-sub">Kerangka Desktop &amp; APK</span>
+    </div>
+    <div class="proto-controls">
+      <div class="seg-group" role="group" aria-label="Pilih Mode Pratinjau">
+        <button type="button" class="seg-btn is-active" id="btn-mode-desk" data-preview-btn="desktop" aria-pressed="true">Mode Web Desktop</button>
+        <button type="button" class="seg-btn" id="btn-mode-apk" data-preview-btn="apk" aria-pressed="false">Mode APK HP (390px)</button>
+      </div>
+      <button type="button" class="proto-btn" id="btn-theme-toggle" aria-pressed="false">Tema: Terang</button>
+      <button type="button" class="proto-btn" id="btn-reset-demo">Reset Data Demo</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="app-shell" id="app-shell">
+
+      <!-- DESKTOP SIDEBAR (#browser-shell) -->
+      <aside class="desk-sidebar" aria-label="Navigasi Utama Desktop">
+        <div class="sb-brand-row">
+          <div class="sb-logo" aria-hidden="true">RK</div>
+          <div>
+            <div class="sb-brand-title">Rencana Keuangan</div>
+            <div class="sb-brand-sub">Dompet &amp; Arus Kas</div>
+          </div>
+        </div>
+
+        <nav class="sb-nav" role="tablist" aria-label="Tab Utama Desktop" id="desk-sb-nav">
+          <button type="button" class="sb-item is-active" role="tab" data-nav-tab="rincian" aria-selected="true">
+            <span class="sb-item-left">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>
+              <span>Rincian</span>
+            </span>
+          </button>
+          <button type="button" class="sb-item" role="tab" data-nav-tab="transaksi" aria-selected="false">
+            <span class="sb-item-left">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+              <span>Transaksi</span>
+            </span>
+            <span class="sb-badge num" id="sb-badge-cards">3 kartu</span>
+          </button>
+          <button type="button" class="sb-item" role="tab" data-nav-tab="jadwal" aria-selected="false">
+            <span class="sb-item-left">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+              <span>Jadwal Tagihan</span>
+            </span>
+            <span class="sb-badge num" id="sb-badge-unpaid">8 belum</span>
+          </button>
+          <button type="button" class="sb-item" role="tab" data-nav-tab="item" aria-selected="false">
+            <span class="sb-item-left">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7.5 12 3l9 4.5-9 4.5z"/><path d="M3 12.5 12 17l9-4.5M3 17l9 4.5 9-4.5"/></svg>
+              <span>Kelola Item</span>
+            </span>
+            <span class="sb-badge num" id="sb-badge-items">9</span>
+          </button>
+          <button type="button" class="sb-item" role="tab" data-nav-tab="simulasi" aria-selected="false">
+            <span class="sb-item-left">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+              <span>Simulasi</span>
+            </span>
+            <span class="sb-badge num" id="sb-badge-sim">0 aktif</span>
+          </button>
+
+          <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:4px">
+            <button type="button" class="sb-item" id="btn-desk-trip">
+              <span class="sb-item-left">
+                <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2l-.8.9L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3z"/></svg>
+                <span>Perjalanan</span>
+              </span>
+              <span class="sb-badge">Utuh</span>
+            </button>
+            <button type="button" class="sb-item" id="btn-desk-settings">
+              <span class="sb-item-left">
+                <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                <span>Pengaturan &amp; Alat</span>
+              </span>
+            </button>
+          </div>
+        </nav>
+
+        <div class="sb-footer">
+          <div class="sb-user-card">
+            <div class="av-circle" aria-hidden="true">D</div>
+            <div style="min-width:0">
+              <div style="font-size:12.5px;font-weight:700">Halo, Daffa</div>
+              <div style="font-size:11px;color:var(--text-muted)">Mode Lokal · Tersimpan</div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- MAIN COLUMN -->
+      <div class="desk-main-col">
+
+        <!-- Desktop Topbar -->
+        <header class="desk-topbar">
+          <div class="desk-top-left">
+            <span class="year-pill num">Tahun 2026</span>
+            <span style="font-size:12.5px;color:var(--text-muted)" id="desk-top-context">Ringkasan Arus Kas &amp; Kartu</span>
+          </div>
+          <div class="desk-top-right">
+            <span class="proto-chip num sensitive-val" id="desk-top-total-bal">Saldo Debit: Rp 0</span>
+            <button type="button" class="btn btn-icon" id="btn-desk-privacy" aria-label="Sembunyikan atau tampilkan nominal" aria-pressed="false"></button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-desk-quick-xfer">Transfer &rsaquo;</button>
+          </div>
+        </header>
+
+        <!-- APK Navy Header (.apk-header-block + .wallet-hero asli) -->
+        <header class="mob-header" aria-label="Header Aplikasi Mobile">
+          <svg class="mob-hdr-motif" viewBox="0 0 390 220" preserveAspectRatio="none" aria-hidden="true">
+            <circle cx="330" cy="24" r="95" fill="rgba(255,255,255,0.06)"/>
+            <circle cx="60" cy="180" r="80" fill="rgba(255,255,255,0.04)"/>
+          </svg>
+          <div class="mob-header-top">
+            <div class="mob-wordmark">
+              <span style="display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:rgba(255,255,255,0.16);font-size:12px">RK</span>
+              <span>RenKeu</span>
+            </div>
+            <div class="mob-hdr-actions">
+              <button type="button" class="mob-ico-btn" id="btn-mob-more-hdr" aria-label="Akun &amp; Menu lainnya">D</button>
+              <button type="button" class="mob-ico-btn" id="btn-mob-privacy" aria-label="Privasi nominal" aria-pressed="false"></button>
+              <button type="button" class="mob-ico-btn" id="btn-mob-notif" aria-label="Notifikasi tagihan">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="mob-greet-block">Halo, <strong>Daffa</strong></div>
+          <div class="mob-wallet-hero" id="mob-wallet-hero">
+            <div class="mob-wallet-top">
+              <span class="mob-wallet-kicker">SALDO REALTIME &middot; 2026 &middot; DES</span>
+              <button type="button" class="btn-kelola-compact" id="btn-apk-kelola-debit">Kelola Debit</button>
+            </div>
+            <div class="mob-wallet-bal num sensitive-val" id="mob-hdr-bal">Rp 0</div>
+            <div class="mob-wallet-io">
+              <div class="mob-io-box">
+                <div class="mob-io-hd">
+                  <span class="mob-io-ico in" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span>
+                  <span>Pemasukan</span>
+                </div>
+                <div class="metric-box-val num sensitive-val" id="mob-hdr-in">+Rp 0</div>
+              </div>
+              <div class="mob-io-box">
+                <div class="mob-io-hd">
+                  <span class="mob-io-ico out" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M19 12l-7 7-7-7"/></svg></span>
+                  <span>Pengeluaran</span>
+                </div>
+                <div class="metric-box-val num sensitive-val" id="mob-hdr-out">-Rp 0</div>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <!-- Dynamic Tab Workspace -->
+        <div class="workspace" id="workspace"></div>
+
+        <!-- APK 5-Slot Bottom Navigation -->
+        <nav class="apk-bottom-nav" aria-label="Navigasi Aplikasi Bawah">
+          <button type="button" class="bn-btn is-active" data-nav-tab="rincian" aria-selected="true">
+            <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>
+            <span>Rincian</span>
+          </button>
+          <button type="button" class="bn-btn" data-nav-tab="transaksi" aria-selected="false">
+            <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+            <span>Transaksi</span>
+          </button>
+          <div>
+            <button type="button" class="bn-plus-fab" id="btn-apk-fab" aria-label="Aksi cepat tambah">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+          </div>
+          <button type="button" class="bn-btn" data-nav-tab="jadwal" aria-selected="false">
+            <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+            <span>Jadwal</span>
+          </button>
+          <button type="button" class="bn-btn" id="btn-apk-more" aria-label="Menu lainnya">
+            <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
+            <span>Lainnya</span>
+          </button>
+        </nav>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal / Sheet Backdrop -->
+  <div class="modal-backdrop" id="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px">
+        <h2 style="margin:0;font-size:17px;font-weight:800" id="modal-title">Dialog</h2>
+        <button type="button" class="btn btn-icon" id="modal-close-btn" aria-label="Tutup">&times;</button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast Host -->
+  <div class="toast-wrap" aria-live="polite">
+    <div class="toast-pill" id="toast-pill">
+      <span id="toast-msg"></span>
+      <button type="button" class="toast-undo-btn hidden" id="toast-undo-btn">Urungkan</button>
+    </div>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+
+  var STORAGE_KEY = 'rk-proto-integrated-v2';
+  var TODAY_ISO = '2026-12-06';
+  var MONTHS = ['2026-11', '2026-12', '2027-01'];
+  var MONTH_LABELS = { '2026-11': 'Nov 2026', '2026-12': 'Des 2026', '2027-01': 'Jan 2027' };
+  var MONTH_NAMES_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  var DAYS_SHORT = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+
+  // 9 Popular Indonesian Bank Presets + 1 Custom (WCAG >= 4.5:1 verified)
+  var CARD_PRESETS = {
+    jago: { label: 'Jago', bank: 'Bank Jago', grad: 'linear-gradient(135deg, #FDE047 0%, #F59E0B 100%)', ink: '#18181B', chip: '#D97706', swatch: '#F59E0B', network: 'VISA' },
+    mandiri: { label: 'Mandiri', bank: 'Mandiri', grad: 'linear-gradient(135deg, #0F294A 0%, #1E3A8A 70%, #1D4ED8 100%)', ink: '#FFFFFF', chip: '#FBBF24', swatch: '#1E3A8A', network: 'VISA' },
+    bca: { label: 'BCA', bank: 'BCA', grad: 'linear-gradient(135deg, #0B4197 0%, #0F52BA 60%, #2563EB 100%)', ink: '#FFFFFF', chip: '#FBBF24', swatch: '#0F52BA', network: 'MASTERCARD' },
+    'bca-prioritas': { label: 'BCA Prioritas', bank: 'BCA Prioritas', grad: 'linear-gradient(135deg, #0F172A 0%, #1E293B 58%, #334155 100%)', ink: '#F8FAFC', chip: '#E2E8F0', swatch: '#1E293B', network: 'MASTERCARD' },
+    bri: { label: 'BRI', bank: 'BRI', grad: 'linear-gradient(135deg, #003D7A 0%, #00529C 65%, #0284C7 100%)', ink: '#FFFFFF', chip: '#FBBF24', swatch: '#00529C', network: 'GPN' },
+    bni: { label: 'BNI', bank: 'BNI', grad: 'linear-gradient(135deg, #0F5156 0%, #115E59 55%, #EA580C 100%)', ink: '#FFFFFF', chip: '#FDE047', swatch: '#0F5156', network: 'MASTERCARD' },
+    seabank: { label: 'SeaBank', bank: 'SeaBank', grad: 'linear-gradient(135deg, #FFEDD5 0%, #FB923C 45%, #EA580C 100%)', ink: '#18181B', chip: '#9A3412', swatch: '#EA580C', network: 'GPN' },
+    blu: { label: 'Blu', bank: 'blu by BCA', grad: 'linear-gradient(135deg, #083344 0%, #0E7490 65%, #0284C7 100%)', ink: '#FFFFFF', chip: '#A5F3FC', swatch: '#0E7490', network: 'MASTERCARD' },
+    jenius: { label: 'Jenius', bank: 'Jenius BTPN', grad: 'linear-gradient(135deg, #3B0764 0%, #6D28D9 65%, #2563EB 100%)', ink: '#FFFFFF', chip: '#FDE68A', swatch: '#6D28D9', network: 'VISA' },
+    custom: { label: 'Kustom', bank: 'Kartu Kustom', grad: 'linear-gradient(135deg, #1E293B 0%, #0F172A 100%)', ink: '#FFFFFF', chip: '#FBBF24', swatch: '#334155', network: 'VISA' }
+  };
+
+  var CUSTOM_CARD_SWATCHES = [
+    { name: 'Biru Samudra', grad: 'linear-gradient(135deg, #0F294A 0%, #1D4ED8 100%)', ink: '#FFFFFF', hex: '#1D4ED8' },
+    { name: 'Zamrud Dalam', grad: 'linear-gradient(135deg, #064E3B 0%, #047857 100%)', ink: '#FFFFFF', hex: '#047857' },
+    { name: 'Obsidian', grad: 'linear-gradient(135deg, #0F172A 0%, #334155 100%)', ink: '#FFFFFF', hex: '#1E293B' },
+    { name: 'Ungu Indigo', grad: 'linear-gradient(135deg, #312E81 0%, #6D28D9 100%)', ink: '#FFFFFF', hex: '#6D28D9' },
+    { name: 'Marun Hangat', grad: 'linear-gradient(135deg, #7F1D1D 0%, #B91C1C 100%)', ink: '#FFFFFF', hex: '#B91C1C' },
+    { name: 'Amber Cerah', grad: 'linear-gradient(135deg, #FDE047 0%, #F59E0B 100%)', ink: '#18181B', hex: '#F59E0B' }
+  ];
+
+  // 3-Layer Vector Icon Resolver (Brand Auto-Match -> Category brCatLogo Fallback -> User Override)
+  var BRAND_MATCHERS = [
+    { re: /netflix/i, key: 'netflix', color: '#B91C1C', label: 'Netflix', svg: '<path d="M7 4h3.5l3.5 9.5V4H17v16h-3.4L10 10.3V20H7V4z" fill="currentColor"/>' },
+    { re: /spotify/i, key: 'spotify', color: '#047857', label: 'Spotify', svg: '<circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M8 9.8c2.6-.7 5.5-.5 8 .6M8.6 12.8c2.1-.5 4.4-.3 6.4.6M9.3 15.6c1.5-.3 3.2-.2 4.6.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" fill="none"/>' },
+    { re: /chatgpt|openai/i, key: 'chatgpt', color: '#1E293B', label: 'ChatGPT', svg: '<path d="M12 3l2.1 5.2L19.5 10l-4.2 3.3 1.4 5.4L12 15.8 7.3 18.7l1.4-5.4L4.5 10l5.4-1.8z" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linejoin="round"/>' },
+    { re: /youtube/i, key: 'youtube', color: '#BE123C', label: 'YouTube', svg: '<rect x="3" y="6" width="18" height="12" rx="3.5" stroke="currentColor" stroke-width="2" fill="none"/><polygon points="10.5 9.2 15.5 12 10.5 14.8" fill="currentColor"/>' },
+    { re: /pln|listrik|token/i, key: 'pln', color: '#B45309', label: 'PLN', svg: '<polygon points="13 2.5 4.5 13.5 11.5 13.5 10.5 21.5 19.5 10.5 12.5 10.5" fill="currentColor"/>' },
+    { re: /biznet|indihome|wifi|internet|myrepublic/i, key: 'wifi', color: '#1D4ED8', label: 'Internet', svg: '<path d="M3.5 9.5a12.5 12.5 0 0 1 17 0M6.8 13.2a8 8 0 0 1 10.4 0M10.2 16.8a3.2 3.2 0 0 1 3.6 0" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" fill="none"/><circle cx="12" cy="19.5" r="1.3" fill="currentColor"/>' },
+    { re: /bpjs/i, key: 'bpjs', color: '#0F766E', label: 'BPJS', svg: '<path d="M12 3l7.5 3v6c0 5-3.2 8.2-7.5 9.5C7.7 20.2 4.5 17 4.5 12V6L12 3z" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 8.5v7M8.5 12h7" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>' },
+    { re: /asuransi|allianz|prudential|axa/i, key: 'asuransi', color: '#6D28D9', label: 'Asuransi', svg: '<path d="M12 3.5a8.5 8.5 0 0 0-8.5 8.5h17A8.5 8.5 0 0 0 12 3.5z" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 12v6.5a2 2 0 0 1-4 0" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>' }
+  ];
+
+  var CAT_FALLBACKS = {
+    'Tagihan rutin': { color: '#1D4ED8', svg: '<rect x="5" y="4" width="14" height="16" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M8.5 9h7M8.5 13h7M8.5 16.5h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' },
+    Hiburan: { color: '#7E22CE', svg: '<polygon points="7 5 19 12 7 19" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/>' },
+    Kesehatan: { color: '#047857', svg: '<path d="M12 20.5s-7-4.5-7-10.2a4.2 4.2 0 0 1 7-3.1 4.2 4.2 0 0 1 7 3.1c0 5.7-7 10.2-7 10.2z" stroke="currentColor" stroke-width="2" fill="none"/>' },
+    Transport: { color: '#0369A1', svg: '<rect x="5" y="5" width="14" height="11" rx="3" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="8.5" cy="13.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="13.5" r="1.3" fill="currentColor"/><path d="M7 16l-1.5 3M17 16l1.5 3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' },
+    Makanan: { color: '#C2410C', svg: '<path d="M7 4v7a3 3 0 0 0 3 3v6M15.5 4v16M15.5 4c2 0 3 1.8 3 4.5s-1 4.5-3 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>' },
+    Investasi: { color: '#0F766E', svg: '<polyline points="4 17 10 11 14 14 20 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/><polyline points="15 7 20 7 20 12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>' },
+    Utilitas: { color: '#B45309', svg: '<circle cx="12" cy="12" r="5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' },
+    Lainnya: { color: '#334155', svg: '<circle cx="7" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="17" cy="12" r="1.6" fill="currentColor"/>' }
+  };
+
+  function resolveItemIcon(name, cat, iconKeyOverride, colorOverride) {
+    var iconSvg = null;
+    var resolvedColor = colorOverride || null;
+    var sourceLabel = 'Kategori';
+
+    if (iconKeyOverride && iconKeyOverride !== 'auto') {
+      var byKey = BRAND_MATCHERS.find(function (m) { return m.key === iconKeyOverride; });
+      if (byKey) {
+        iconSvg = byKey.svg;
+        resolvedColor = resolvedColor || byKey.color;
+        sourceLabel = 'Pilihan Manual';
+      }
+    }
+    if (!iconSvg && name) {
+      var matched = BRAND_MATCHERS.find(function (m) { return m.re.test(name); });
+      if (matched) {
+        iconSvg = matched.svg;
+        resolvedColor = resolvedColor || matched.color;
+        sourceLabel = 'Auto-Match Brand';
+      }
+    }
+    if (!iconSvg) {
+      var fb = CAT_FALLBACKS[cat] || CAT_FALLBACKS['Tagihan rutin'];
+      iconSvg = fb.svg;
+      resolvedColor = resolvedColor || fb.color;
+      sourceLabel = 'Fallback Kategori (' + (cat || 'Tagihan rutin') + ')';
+    }
+    return {
+      color: resolvedColor || '#1D4ED8',
+      svg: iconSvg,
+      sourceLabel: sourceLabel
+    };
+  }
+
+  function makeInitialState() {
+    return {
+      preview: 'desktop',
+      theme: 'light',
+      tab: 'rincian',
+      txSubTab: 'debit',
+      txFilterAcct: 'all',
+      txHistDir: 'all',
+      txSearch: '',
+      privacy: false,
+      debitSummaryOpen: false,
+      rincianCardIdx: 0,
+      cfRange: 'm',
+      activeCardId: 'jago-rt',
+      flippedCardId: null,
+      apkCardDetailOpen: false,
+      debitMonth: '2026-12',
+      billsMonth: '2026-12',
+      billsSort: 'due',
+      billsView: 'stack',
+      expandedBillId: 'chatgpt-plus',
+      selectedCalIso: '2026-12-07',
+      simFlags: { trimSubs: false, addLoan: false },
+      accounts: [
+        { id: 'jago-rt', preset: 'jago', bank: 'Bank Jago', name: 'Kantong Rumah Tangga', network: 'VISA', last4: '0391', exp: '09/29', customColor: null, openBalByMonth: { '2026-11': 5800000, '2026-12': 5200000, '2027-01': 4213100 } },
+        { id: 'mandiri-utama', preset: 'mandiri', bank: 'Mandiri', name: 'Debit Utama', network: 'VISA', last4: '4820', exp: '11/28', customColor: null, openBalByMonth: { '2026-11': 11200000, '2026-12': 4850000, '2027-01': 12450000 } },
+        { id: 'bca-prioritas', preset: 'bca-prioritas', bank: 'BCA Prioritas', name: 'Tabungan', network: 'MASTERCARD', last4: '8104', exp: '04/30', customColor: null, openBalByMonth: { '2026-11': 26000000, '2026-12': 28500000, '2027-01': 28500000 } }
+      ],
+      transactions: [
+        { id: 'tx-101', acctId: 'jago-rt', d: '2026-12-05', t: '-', amt: 285000, cat: 'Belanja Dapur', note: 'Sayur & bahan mingguan' },
+        { id: 'tx-102', acctId: 'jago-rt', d: '2026-12-05', t: '+', amt: 250000, cat: 'Refund', note: 'Patungan makan keluarga' },
+        { id: 'tx-103', acctId: 'jago-rt', d: '2026-12-04', t: '-', amt: 165000, cat: 'Transport', note: 'BBM & tol dalam kota' },
+        { id: 'tx-104', acctId: 'jago-rt', d: '2026-12-03', t: '-', amt: 700000, cat: 'Belanja', note: 'Kebutuhan rumah & gas' },
+        { id: 'tx-105', acctId: 'jago-rt', d: '2026-12-02', t: '-', amt: 86900, cat: 'Tagihan', note: 'Pembayaran Spotify Family', billKey: 'spotify-fam|2026-12-02' },
+        { id: 'tx-201', acctId: 'mandiri-utama', d: '2026-12-05', t: '-', amt: 420000, cat: 'Makanan', note: 'Makan siang tim kantor' },
+        { id: 'tx-202', acctId: 'mandiri-utama', d: '2026-12-03', t: '-', amt: 480000, cat: 'Kesehatan', note: 'Resep apotek & cek rutin' },
+        { id: 'tx-203', acctId: 'mandiri-utama', d: '2026-12-01', t: '+', amt: 8500000, cat: 'Gaji', note: 'Gaji bulanan Desember' },
+        { id: 'tx-301', acctId: 'bca-prioritas', d: '2026-12-04', t: '+', amt: 500000, cat: 'Investasi', note: 'Imbal hasil RDPU' },
+        { id: 'tx-302', acctId: 'bca-prioritas', d: '2026-12-02', t: '-', amt: 500000, cat: 'Lainnya', note: 'Kirim dana keluarga' }
+      ],
+      debts: [
+        { id: 'debt-1', person: 'Budi Pratama', kind: 'piutang', note: 'Talangan tiket kereta', amt: 450000, acctId: 'jago-rt', settled: false },
+        { id: 'debt-2', person: 'Cicilan Laptop', kind: 'utang', note: 'Sisa 1x angsuran Desember', amt: 1500000, acctId: 'mandiri-utama', settled: false }
+      ],
+      items: [
+        { id: 'spotify-fam', name: 'Spotify Family', cat: 'Hiburan', price: 86900, n: 1, unit: 'bulan', start: '2026-01-02', payAcct: 'jago-rt', iconKey: 'auto', brandColor: null },
+        { id: 'yt-premium', name: 'YouTube Premium', cat: 'Hiburan', price: 69000, n: 1, unit: 'bulan', start: '2026-01-04', payAcct: 'jago-rt', iconKey: 'auto', brandColor: null },
+        { id: 'chatgpt-plus', name: 'ChatGPT Plus', cat: 'Tagihan rutin', price: 320000, n: 1, unit: 'bulan', start: '2026-01-07', payAcct: 'jago-rt', iconKey: 'auto', brandColor: null },
+        { id: 'listrik-pln', name: 'Listrik PLN', cat: 'Utilitas', price: 485000, n: 1, unit: 'bulan', start: '2026-01-07', payAcct: 'mandiri-utama', iconKey: 'auto', brandColor: null },
+        { id: 'wifi-biznet', name: 'WiFi Biznet', cat: 'Tagihan rutin', price: 375000, n: 1, unit: 'bulan', start: '2026-01-08', payAcct: 'mandiri-utama', iconKey: 'auto', brandColor: null },
+        { id: 'netflix-prem', name: 'Netflix Premium', cat: 'Hiburan', price: 186000, n: 1, unit: 'bulan', start: '2026-01-10', payAcct: 'jago-rt', iconKey: 'auto', brandColor: null },
+        { id: 'bpjs-kes', name: 'BPJS Kesehatan', cat: 'Kesehatan', price: 300000, n: 1, unit: 'bulan', start: '2026-01-10', payAcct: 'mandiri-utama', iconKey: 'auto', brandColor: null },
+        { id: 'vit-blackmores', name: 'Vitamin Blackmores', cat: 'Kesehatan', price: 245000, n: 1, unit: 'bulan', start: '2026-01-14', payAcct: 'jago-rt', iconKey: 'auto', brandColor: null },
+        { id: 'asuransi-kes', name: 'Asuransi Kesehatan', cat: 'Kesehatan', price: 650000, n: 1, unit: 'bulan', start: '2026-01-18', payAcct: 'bca-prioritas', iconKey: 'auto', brandColor: null }
+      ],
+      // Key: 'itemId|YYYY-MM-DD' -> { paidAmt, cardId, paidDate, txId }
+      paidReal: {
+        'spotify-fam|2026-12-02': { paidAmt: 86900, cardId: 'jago-rt', paidDate: '2026-12-02', txId: 'tx-105' },
+        'spotify-fam|2026-11-02': { paidAmt: 86900, cardId: 'jago-rt', paidDate: '2026-11-02', txId: null },
+        'listrik-pln|2026-11-07': { paidAmt: 520000, cardId: 'mandiri-utama', paidDate: '2026-11-07', txId: null },
+        'wifi-biznet|2026-11-08': { paidAmt: 375000, cardId: 'mandiri-utama', paidDate: '2026-11-08', txId: null }
+      },
+      // Custom one-off date override / deleted occurrences
+      skippedKeys: {},
+      billsPrevBaseline: { '2026-11': 3320000, '2026-12': 3490000, '2027-01': 2716900 }
+    };
+  }
+
+  function loadState() {
+    var base = makeInitialState();
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.accounts) && Array.isArray(parsed.items)) {
+          base = Object.assign(base, parsed);
+        }
+      }
+    } catch (_) {}
+    var qs = new URLSearchParams(window.location.search);
+    var m = qs.get('mode');
+    var th = qs.get('theme');
+    var tb = qs.get('tab');
+    if (m === 'apk' || m === 'desktop') base.preview = m;
+    if (th === 'light' || th === 'dark') base.theme = th;
+    if (tb && ['rincian', 'transaksi', 'jadwal', 'item', 'simulasi'].indexOf(tb) !== -1) base.tab = tb;
+    return base;
+  }
+
+  var state = loadState();
+  var toastTimer = null;
+  var activeUndoFn = null;
+
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+  }
+
+  function esc(str) {
+    return String(str == null ? '' : str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function rp(n) {
+    var num = Math.round(Number(n) || 0);
+    return (num < 0 ? '-Rp\u00A0' : 'Rp\u00A0') + Math.abs(num).toLocaleString('id-ID');
+  }
+
+  function rpShort(n) {
+    var a = Math.abs(Math.round(Number(n) || 0));
+    var s = n < 0 ? '-' : '';
+    if (a >= 1e6) return s + (a / 1e6).toFixed(a % 1e6 === 0 ? 0 : 1).replace('.', ',') + 'jt';
+    if (a >= 1e3) return s + Math.round(a / 1e3) + 'rb';
+    return String(Math.round(n));
+  }
+
+  function parseRpInput(val) {
+    var digits = String(val || '').replace(/[^\d]/g, '');
+    return digits ? parseInt(digits, 10) : 0;
+  }
+
+  function formatDateShort(iso) {
+    var p = String(iso || '').split('-').map(Number);
+    if (p.length !== 3) return iso;
+    var d = new Date(p[0], p[1] - 1, p[2]);
+    return DAYS_SHORT[d.getDay()] + ', ' + d.getDate() + ' ' + MONTH_NAMES_SHORT[d.getMonth()];
+  }
+
+  function formatDateFull(iso) {
+    var p = String(iso || '').split('-').map(Number);
+    if (p.length !== 3) return iso;
+    return formatDateShort(iso) + ' ' + p[0];
+  }
+
+  function diffDaysIso(a, b) {
+    var p1 = a.split('-').map(Number);
+    var p2 = b.split('-').map(Number);
+    return Math.round((Date.UTC(p2[0], p2[1] - 1, p2[2]) - Date.UTC(p1[0], p1[1] - 1, p1[2])) / 86400000);
+  }
+
+  function clampDateParts(y, mZero, dTarget) {
+    var maxDay = new Date(y, mZero + 1, 0).getDate();
+    var day = Math.min(dTarget, maxDay);
+    return y + '-' + String(mZero + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+  }
+
+  function buildItemOccurrencesForYear(item, year) {
+    var out = [];
+    if (!item.start) return out;
+    var sp = item.start.split('-').map(Number);
+    var sy = sp[0], sm = sp[1] - 1, sd = sp[2];
+    var step = Math.max(1, Number(item.n) || 1);
+
+    if (item.unit === 'sekali') {
+      if (sy === year) out.push({ item: item, iso: item.start, monthIdx: sm, day: sd });
+      return out;
+    }
+    if (item.unit === 'tahun') {
+      if (year >= sy && (year - sy) % step === 0) {
+        out.push({ item: item, iso: clampDateParts(year, sm, sd), monthIdx: sm, day: sd });
+      }
+      return out;
+    }
+    if (item.unit === 'bulan') {
+      for (var m = 0; m < 12; m++) {
+        var totalMon = (year - sy) * 12 + (m - sm);
+        if (totalMon >= 0 && totalMon % step === 0) {
+          var isoM = clampDateParts(year, m, sd);
+          out.push({ item: item, iso: isoM, monthIdx: m, day: Number(isoM.slice(8, 10)) });
+        }
+      }
+      return out;
+    }
+    // hari or minggu stepping
+    var cur = new Date(Date.UTC(sy, sm, sd));
+    var endBound = Date.UTC(year, 11, 31);
+    var startBound = Date.UTC(year, 0, 1);
+    var deltaDays = item.unit === 'minggu' ? step * 7 : step;
+    var guard = 0;
+    while (cur.getTime() <= endBound && guard < 400) {
+      guard++;
+      var ts = cur.getTime();
+      if (ts >= startBound) {
+        var isoD = cur.getUTCFullYear() + '-' + String(cur.getUTCMonth() + 1).padStart(2, '0') + '-' + String(cur.getUTCDate()).padStart(2, '0');
+        out.push({ item: item, iso: isoD, monthIdx: cur.getUTCMonth(), day: cur.getUTCDate() });
+      }
+      cur = new Date(ts + deltaDays * 86400000);
+    }
+    return out;
+  }
+
+  function getOccurrencesForMonth(monthStr) {
+    var year = Number(monthStr.slice(0, 4));
+    var list = [];
+    state.items.forEach(function (it) {
+      var occs = buildItemOccurrencesForYear(it, year);
+      occs.forEach(function (o) {
+        if (o.iso.slice(0, 7) !== monthStr) return;
+        var key = it.id + '|' + o.iso;
+        if (state.skippedKeys[key]) return;
+        var paidInfo = state.paidReal[key] || null;
+        list.push({
+          key: key,
+          itemId: it.id,
+          month: monthStr,
+          dueDate: o.iso,
+          name: it.name,
+          cat: it.cat,
+          amount: it.price,
+          payAcct: it.payAcct,
+          iconKey: it.iconKey,
+          brandColor: it.brandColor,
+          paid: Boolean(paidInfo),
+          paidAmt: paidInfo ? paidInfo.paidAmt : null,
+          paidCardId: paidInfo ? paidInfo.cardId : null,
+          paidDate: paidInfo ? paidInfo.paidDate : null,
+          txId: paidInfo ? paidInfo.txId : null
+        });
+      });
+    });
+    return list;
+  }
+
+  function getAccount(id) {
+    return state.accounts.find(function (a) { return a.id === id; }) || state.accounts[0];
+  }
+
+  function getCardStyle(acct) {
+    if (acct.preset === 'custom' && acct.customColor) {
+      var sw = CUSTOM_CARD_SWATCHES.find(function (s) { return s.hex === acct.customColor; }) || CUSTOM_CARD_SWATCHES[0];
+      return { grad: sw.grad, swatch: sw.hex, ink: sw.ink, chip: '#FBBF24' };
+    }
+    return CARD_PRESETS[acct.preset] || CARD_PRESETS.bca;
+  }
+
+  function getCardStats(acctId, month) {
+    var acct = getAccount(acctId);
+    var m = month || state.debitMonth;
+    var openBal = (acct.openBalByMonth && typeof acct.openBalByMonth[m] === 'number') ? acct.openBalByMonth[m] : 0;
+    var txs = state.transactions
+      .filter(function (tx) { return tx.acctId === acct.id && tx.d.slice(0, 7) === m; })
+      .sort(function (a, b) { return a.d === b.d ? (b.id > a.id ? 1 : -1) : (b.d > a.d ? 1 : -1); });
+
+    var masuk = 0, keluar = 0;
+    txs.forEach(function (tx) { if (tx.t === '+') masuk += tx.amt; else keluar += tx.amt; });
+    var balance = openBal + masuk - keluar;
+    var usagePct = Math.min(100, Math.round((keluar / Math.max(openBal + masuk, 1)) * 100));
+    return { acct: acct, openBal: openBal, masuk: masuk, keluar: keluar, balance: balance, usagePct: usagePct, txs: txs };
+  }
+
+  function getCombinedDebitStats(month) {
+    var m = month || state.debitMonth;
+    var totalBalance = 0;
+    state.accounts.forEach(function (a) { totalBalance += getCardStats(a.id, m).balance; });
+    var extIn = 0, extOut = 0;
+    state.transactions.forEach(function (tx) {
+      if (tx.d.slice(0, 7) !== m || tx.xferId) return; // anti-double-count transfer
+      if (tx.t === '+') extIn += tx.amt;
+      else extOut += tx.amt;
+    });
+    return { totalBalance: totalBalance, externalIn: extIn, externalOut: extOut };
+  }
+
+  function getBillsStats(month) {
+    var m = month || state.billsMonth;
+    var list = getOccurrencesForMonth(m);
+    var total = 0, paidTotal = 0, paidCount = 0;
+    list.forEach(function (b) {
+      var eff = b.paid && b.paidAmt != null ? b.paidAmt : b.amount;
+      total += eff;
+      if (b.paid) { paidTotal += eff; paidCount += 1; }
+    });
+    var remaining = Math.max(0, total - paidTotal);
+    var pctPaid = total > 0 ? Math.round((paidTotal / total) * 100) : 0;
+    var prevTotal = (state.billsPrevBaseline && state.billsPrevBaseline[m]) || total;
+    var deltaPct = prevTotal > 0 ? (((total - prevTotal) / prevTotal) * 100) : 0;
+    return { list: list, total: total, paidTotal: paidTotal, paidCount: paidCount, remaining: remaining, pctPaid: pctPaid, deltaPct: deltaPct };
+  }
+
+  function getBillStatusMeta(b) {
+    if (b.paid) return { label: 'Lunas ✓', rank: 3, cls: 'is-paid' };
+    var diff = diffDaysIso(TODAY_ISO, b.dueDate);
+    if (diff < 0) return { label: 'Terlewat', rank: 0, cls: 'is-overdue' };
+    if (diff === 0) return { label: 'Hari ini', rank: 0, cls: 'is-overdue' };
+    if (diff === 1) return { label: 'Besok', rank: 1, cls: '' };
+    return { label: diff + ' hari lagi', rank: 2, cls: '' };
+  }
+
+  function sortBills(list, mode) {
+    var copy = list.slice();
+    copy.sort(function (a, b) {
+      if (mode === 'amount') {
+        var va = a.paid && a.paidAmt != null ? a.paidAmt : a.amount;
+        var vb = b.paid && b.paidAmt != null ? b.paidAmt : b.amount;
+        return vb - va || (a.dueDate > b.dueDate ? 1 : -1);
+      }
+      if (mode === 'status') {
+        return getBillStatusMeta(a).rank - getBillStatusMeta(b).rank || (a.dueDate > b.dueDate ? 1 : -1);
+      }
+      if (a.paid !== b.paid) return a.paid ? 1 : -1;
+      return a.dueDate > b.dueDate ? 1 : (a.dueDate < b.dueDate ? -1 : 0);
+    });
+    return copy;
+  }
+
+  function emvChipSvg(color) {
+    return (
+      '<svg width="36" height="26" viewBox="0 0 36 26" aria-hidden="true">' +
+        '<rect x="0.5" y="0.5" width="35" height="25" rx="5" fill="' + (color || '#FBBF24') + '" fill-opacity="0.92" stroke="rgba(0,0,0,0.22)"/>' +
+        '<line x1="12" y1="1" x2="12" y2="25" stroke="rgba(0,0,0,0.28)" stroke-width="1"/>' +
+        '<line x1="24" y1="1" x2="24" y2="25" stroke="rgba(0,0,0,0.28)" stroke-width="1"/>' +
+        '<line x1="1" y1="9" x2="12" y2="9" stroke="rgba(0,0,0,0.28)" stroke-width="1"/>' +
+        '<line x1="24" y1="9" x2="35" y2="9" stroke="rgba(0,0,0,0.28)" stroke-width="1"/>' +
+        '<line x1="1" y1="17" x2="12" y2="17" stroke="rgba(0,0,0,0.28)" stroke-width="1"/>' +
+        '<line x1="24" y1="17" x2="35" y2="17" stroke="rgba(0,0,0,0.28)" stroke-width="1"/>' +
+      '</svg>'
+    );
+  }
+
+  function eyeIconSvg(hidden) {
+    return hidden
+      ? '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>'
+      : '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+  }
+
+  function renderWalletCardHtml(acct, balance, isSel, isFlip, ctx) {
+    var st = getCardStyle(acct);
+    var styleStr = 'background-color:' + (st.swatch || '#1E3A8A') + ';background-image:' + st.grad + ';color:' + st.ink + ';';
+    var pillLabel = isFlip ? 'Sisi Depan ↻' : 'Balik Kartu ↻';
+    return (
+      '<div class="card-stage' + (isSel ? ' is-selected' : '') + '">' +
+        '<div class="card-3d' + (isFlip ? ' is-flipped' : '') + '" data-action="card-tap" data-card-id="' + esc(acct.id) + '" data-ctx="' + esc(ctx) + '" tabindex="0" role="button" aria-label="Kartu ' + esc(acct.bank + ' ' + acct.name) + '">' +
+          '<div class="card-face card-face-front" style="' + styleStr + '">' +
+            '<div class="card-top-row">' +
+              '<div>' +
+                '<div class="card-bank-name">' + esc(acct.bank) + '</div>' +
+                '<div class="card-alias">' + esc(acct.name) + '</div>' +
+              '</div>' +
+              '<div class="card-bal-right">' +
+                '<div class="card-bal-lbl">Saldo aktif</div>' +
+                '<div class="card-bal-val num sensitive-val">' + esc(rp(balance)) + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="card-mid-row">' +
+              '<div class="card-chip-wrap">' +
+                emvChipSvg(st.chip) +
+                '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" opacity="0.78" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.5 16a6 6 0 0 1 7 0"/></svg>' +
+              '</div>' +
+              '<span class="num sensitive-val" style="font-size:12px;font-weight:700;opacity:0.9">•••• ' + esc(acct.last4) + '</span>' +
+            '</div>' +
+            '<div class="card-bottom-row">' +
+              '<button type="button" class="card-flip-pill" data-action="flip-card" data-card-id="' + esc(acct.id) + '">' + pillLabel + '</button>' +
+              '<span style="font-size:12px;font-weight:800;letter-spacing:0.08em">' + esc(acct.network) + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="card-face card-face-back" style="' + styleStr + '">' +
+            '<div class="card-mag-strip" aria-hidden="true"></div>' +
+            '<div style="display:flex;flex-direction:column;gap:8px;position:relative;z-index:1">' +
+              '<div class="card-top-row">' +
+                '<div>' +
+                  '<div class="card-bank-name">' + esc(acct.bank) + '</div>' +
+                  '<div class="card-alias">' + esc(acct.name) + '</div>' +
+                '</div>' +
+                '<button type="button" class="card-flip-pill" data-action="flip-card" data-card-id="' + esc(acct.id) + '">Depan ↻</button>' +
+              '</div>' +
+              '<div class="num sensitive-val" style="font-size:16px;font-weight:800;letter-spacing:0.08em">•••• •••• •••• ' + esc(acct.last4) + '</div>' +
+              '<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700">' +
+                '<span>Berlaku s/d <span class="num">' + esc(acct.exp) + '</span></span>' +
+                '<span style="letter-spacing:0.08em">' + esc(acct.network) + '</span>' +
+              '</div>' +
+              '<div style="font-size:11px;opacity:0.84">Privasi aman: tanpa nomor penuh &amp; tanpa CVV.</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  /* ============ TAB 1: RINCIAN (ASLI DESKTOP + APK + OBOLO CARD DECK) ============ */
+  function buildCashflowSvg(totalNow, remainBills, range) {
+    var endBal = totalNow - remainBills;
+    var pts = range === 'w'
+      ? [
+          { lbl: '1 Des', v: totalNow - 600000, future: false },
+          { lbl: '3 Des', v: totalNow + 250000, future: false },
+          { lbl: '6 Des', v: totalNow, future: false },
+          { lbl: '10 Des', v: totalNow - Math.round(remainBills * 0.45), future: true },
+          { lbl: '18 Des', v: endBal, future: true }
+        ]
+      : range === 'y'
+      ? [
+          { lbl: 'Jan', v: Math.round(totalNow * 0.72), future: false },
+          { lbl: 'Apr', v: Math.round(totalNow * 0.80), future: false },
+          { lbl: 'Jul', v: Math.round(totalNow * 0.88), future: false },
+          { lbl: 'Okt', v: Math.round(totalNow * 0.94), future: false },
+          { lbl: 'Des', v: totalNow, future: false },
+          { lbl: 'Jan 27', v: endBal + 6200000, future: true }
+        ]
+      : [
+          { lbl: '1 Des', v: totalNow - 1800000, future: false },
+          { lbl: '3 Des', v: totalNow + 900000, future: false },
+          { lbl: '6 Des', v: totalNow, future: false },
+          { lbl: '10 Des', v: totalNow - Math.round(remainBills * 0.48), future: true },
+          { lbl: '20 Des', v: endBal + 450000, future: true },
+          { lbl: '31 Des', v: endBal, future: true }
+        ];
+
+    var W = 680, H = 188, padL = 18, padR = 18, padT = 18, padB = 28;
+    var minV = Math.min.apply(null, pts.map(function (p) { return p.v; }).concat([0])) * 0.95;
+    var maxV = Math.max.apply(null, pts.map(function (p) { return p.v; })) * 1.04;
+    if (maxV <= minV) maxV = minV + 1000000;
+
+    function xAt(i) { return padL + (i / (pts.length - 1)) * (W - padL - padR); }
+    function yAt(v) { return padT + (1 - (v - minV) / (maxV - minV)) * (H - padT - padB); }
+
+    var todayIdx = pts.findIndex(function (p) { return p.future; });
+    if (todayIdx <= 0) todayIdx = pts.length - 1;
+    else todayIdx -= 1;
+
+    var pastD = pts.slice(0, todayIdx + 1).map(function (p, i) { return (i === 0 ? 'M' : 'L') + xAt(i).toFixed(1) + ' ' + yAt(p.v).toFixed(1); }).join(' ');
+    var futD = pts.slice(todayIdx).map(function (p, i) { return (i === 0 ? 'M' : 'L') + xAt(todayIdx + i).toFixed(1) + ' ' + yAt(p.v).toFixed(1); }).join(' ');
+    var futStroke = endBal < 0 ? 'var(--crimson)' : 'var(--emerald)';
+    var areaD = pastD + ' L' + xAt(todayIdx).toFixed(1) + ' ' + (H - padB) + ' L' + xAt(0).toFixed(1) + ' ' + (H - padB) + ' Z';
+
+    var gridHtml = [0.25, 0.5, 0.75].map(function (f) {
+      var gy = (padT + f * (H - padT - padB)).toFixed(1);
+      return '<line x1="' + padL + '" y1="' + gy + '" x2="' + (W - padR) + '" y2="' + gy + '" stroke="var(--border-subtle)" stroke-dasharray="3 4"/>';
+    }).join('');
+
+    var dotsHtml = pts.map(function (p, i) {
+      var fill = i <= todayIdx ? 'var(--accent)' : futStroke;
+      return '<circle cx="' + xAt(i).toFixed(1) + '" cy="' + yAt(p.v).toFixed(1) + '" r="' + (i === todayIdx ? 4.5 : 3.2) + '" fill="' + fill + '"/>' +
+             '<text x="' + xAt(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text-muted)">' + esc(p.lbl) + '</text>';
+    }).join('');
+
+    return (
+      '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block" aria-label="Kurva proyeksi arus kas">' +
+        gridHtml +
+        '<path d="' + areaD + '" fill="var(--accent-soft)" opacity="0.55"/>' +
+        '<path d="' + pastD + '" fill="none" stroke="var(--accent)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>' +
+        (todayIdx < pts.length - 1 ? '<path d="' + futD + '" fill="none" stroke="' + futStroke + '" stroke-width="2.6" stroke-dasharray="5 5" stroke-linecap="round" stroke-linejoin="round"/>' : '') +
+        dotsHtml +
+      '</svg>'
+    );
+  }
+
+  function renderOboloDebitWidget() {
+    var total = state.accounts.length;
+    if (total === 0) return '';
+    var idx = ((state.rincianCardIdx % total) + total) % total;
+    state.rincianCardIdx = idx;
+
+    var cardsFanHtml = '';
+    for (var offset = 0; offset < total; offset++) {
+      var aIdx = (idx + offset) % total;
+      var acct = state.accounts[aIdx];
+      var st = getCardStyle(acct);
+      var slotCls = offset === 0 ? 'is-slot-0' : (offset === 1 ? 'is-slot-1' : (offset === 2 ? 'is-slot-2' : 'is-slot-hidden'));
+      cardsFanHtml += (
+        '<button type="button" class="obolo-card ' + slotCls + '" style="background-color:' + (st.swatch || '#1E3A8A') + ';background-image:' + st.grad + ';color:' + st.ink + '" ' + (offset === 0 ? 'id="btn-obolo-front-card"' : 'tabindex="-1"') + ' aria-label="Kartu ' + esc(acct.bank + ' ' + acct.name) + '">' +
+          '<div class="card-top-row" style="width:100%">' +
+            '<span style="font-size:14.5px;font-weight:800">' + esc(acct.bank) + '</span>' +
+            '<span class="obolo-type-pill">DEBIT</span>' +
+          '</div>' +
+          '<div class="card-mid-row" style="width:100%">' +
+            emvChipSvg(st.chip) +
+            '<span class="num sensitive-val" style="font-size:12.5px;font-weight:700;letter-spacing:0.06em">•••• ' + esc(acct.last4) + '</span>' +
+          '</div>' +
+          '<div class="card-bottom-row" style="width:100%;align-items:flex-end">' +
+            '<div>' +
+              '<div style="font-size:12.5px;font-weight:700">' + esc(acct.name) + '</div>' +
+              '<div style="font-size:11px;opacity:0.84">Daffa</div>' +
+            '</div>' +
+            '<span class="num" style="font-size:11.5px;font-weight:700;opacity:0.9">Exp ' + esc(acct.exp) + '</span>' +
+          '</div>' +
+        '</button>'
+      );
+    }
+
+    var activeAcct = state.accounts[idx];
+    var activeStyle = getCardStyle(activeAcct);
+    var activeStats = getCardStats(activeAcct.id, '2026-12');
+    var availBudget = Math.max(activeStats.openBal + activeStats.masuk, 1);
+    var pct = Math.min(100, Math.round((activeStats.keluar / availBudget) * 100));
+    var circ = 2 * Math.PI * 20.5; // 128.805
+    var dashFill = ((pct / 100) * circ).toFixed(2);
+    var initials = activeAcct.bank.split(/\s+/).map(function (w) { return w[0] || ''; }).join('').slice(0, 2).toUpperCase();
+
+    var dotsHtml = state.accounts.map(function (a, i) {
+      return '<button type="button" class="obolo-dot' + (i === idx ? ' is-on' : '') + '" data-obolo-dot="' + i + '" aria-label="Pilih ' + esc(a.bank) + '"></button>';
+    }).join('');
+
+    return (
+      '<aside class="panel obolo-card-panel" id="obolo-debit-widget" aria-label="Widget Kartu Debit">' +
+        '<div class="obolo-head">' +
+          '<div>' +
+            '<h2 class="obolo-title">Kartu Debit</h2>' +
+            '<div class="obolo-sub num" id="obolo-count-sub">' + total + ' aktif</div>' +
+          '</div>' +
+          '<div class="obolo-arrows">' +
+            '<button type="button" class="obolo-arrow-btn" id="btn-obolo-prev" aria-label="Kartu sebelumnya">&lsaquo;</button>' +
+            '<button type="button" class="obolo-arrow-btn" id="btn-obolo-next" aria-label="Kartu berikutnya">&rsaquo;</button>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="obolo-fan"><div class="obolo-fan-deck">' + cardsFanHtml + '</div></div>' +
+
+        '<div class="obolo-id-row">' +
+          '<div style="display:flex;align-items:center;gap:10px;min-width:0">' +
+            '<div class="obolo-avatar" style="background-color:' + (activeStyle.swatch || '#1E3A8A') + ';color:' + activeStyle.ink + '">' + esc(initials) + '</div>' +
+            '<div style="min-width:0">' +
+              '<div style="font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="obolo-active-alias">' + esc(activeAcct.name) + '</div>' +
+              '<div style="font-size:11.5px;color:var(--text-muted)" id="obolo-active-bank">' + esc(activeAcct.bank) + ' &middot; debit</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="obolo-dots" id="obolo-dots">' + dotsHtml + '</div>' +
+        '</div>' +
+
+        '<div class="obolo-ring-box">' +
+          '<svg width="46" height="46" viewBox="0 0 46 46" style="flex-shrink:0" aria-hidden="true">' +
+            '<circle class="obolo-ring-track" cx="23" cy="23" r="20.5" stroke-width="5"/>' +
+            '<circle class="obolo-ring-prog" id="obolo-ring-arc" cx="23" cy="23" r="20.5" stroke-width="5" transform="rotate(-90 23 23)" stroke-dasharray="' + dashFill + ' ' + circ.toFixed(2) + '"/>' +
+          '</svg>' +
+          '<div style="min-width:0">' +
+            '<div class="num sensitive-val" style="font-size:14.5px;font-weight:800" id="obolo-spent-val">' + esc(rp(activeStats.keluar)) + '</div>' +
+            '<div class="num sensitive-val" style="font-size:11.5px;color:var(--text-muted)" id="obolo-limit-val">dari ' + esc(rp(availBudget)) + ' bulan ini</div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="obolo-actions">' +
+          '<button type="button" class="btn" id="btn-obolo-transfer">Transfer</button>' +
+          '<button type="button" class="btn btn-soft-accent" id="btn-obolo-detail">Detail &rsaquo;</button>' +
+        '</div>' +
+      '</aside>'
+    );
+  }
+
+  function renderTabRincian() {
+    var combined = getCombinedDebitStats('2026-12');
+    var bStats = getBillsStats('2026-12');
+    var endDes = combined.totalBalance - bStats.remaining;
+    var dailyAllowance = Math.max(0, Math.round(endDes / 25));
+    var yearTotal = state.items.reduce(function (sum, it) {
+      return sum + buildItemOccurrencesForYear(it, 2026).length * it.price;
+    }, 0);
+    var avgPerMonth = Math.round(yearTotal / 12);
+
+    var rangeButtonsHtml =
+      '<div class="seg-group" role="group" aria-label="Rentang Grafik Kas">' +
+        '<button type="button" class="seg-btn' + (state.cfRange === 'w' ? ' is-active' : '') + '" data-cf-range="w" aria-pressed="' + (state.cfRange === 'w' ? 'true' : 'false') + '">Minggu</button>' +
+        '<button type="button" class="seg-btn' + (state.cfRange === 'm' ? ' is-active' : '') + '" data-cf-range="m" aria-pressed="' + (state.cfRange === 'm' ? 'true' : 'false') + '">Bulan</button>' +
+        '<button type="button" class="seg-btn' + (state.cfRange === 'y' ? ' is-active' : '') + '" data-cf-range="y" aria-pressed="' + (state.cfRange === 'y' ? 'true' : 'false') + '">Tahun</button>' +
+      '</div>';
+
+    return (
+      '<section aria-label="Rincian Transaksi">' +
+        '<div class="rincian-main-grid">' +
+          '<div class="rincian-hero-col">' +
+            '<div class="panel" id="rincian-hero-card">' +
+              '<div class="hero-balance-row rincian-desk-hero-hd">' +
+                '<div>' +
+                  '<div class="hero-kicker">Kondisi Kas Realtime &middot; Tahun 2026</div>' +
+                  '<div class="hero-amt num sensitive-val" id="rincian-total-saldo">' + esc(rp(combined.totalBalance)) + '</div>' +
+                '</div>' +
+                '<div class="hero-right-actions">' +
+                  '<button type="button" class="btn btn-sm btn-soft-accent" id="btn-desk-kelola-debit">Kelola Debit</button>' +
+                  rangeButtonsHtml +
+                '</div>' +
+              '</div>' +
+
+              '<div class="apk-cf-head">' +
+                '<h2 style="margin:0;font-size:15.5px;font-weight:800">Proyeksi Arus Kas</h2>' +
+                rangeButtonsHtml +
+              '</div>' +
+
+              '<div class="cf-chart-stage">' +
+                '<div class="cf-legend">' +
+                  '<span><span class="cf-dot" style="background:var(--accent)"></span>Saldo Hari Ini</span>' +
+                  '<span><span class="cf-dot" style="background:var(--emerald)"></span>Masa Depan</span>' +
+                  '<span><span class="cf-dot" style="background:var(--crimson)"></span>&lt; Rp 0</span>' +
+                '</div>' +
+                buildCashflowSvg(combined.totalBalance, bStats.remaining, state.cfRange) +
+              '</div>' +
+
+              '<div class="kpi-grid-4">' +
+                '<div class="metric-tile">' +
+                  '<div class="metric-tile-lbl">Sisa saldo akhir Des (inc jadwal tagihan)</div>' +
+                  '<div class="metric-tile-val num sensitive-val">' + esc(rp(endDes)) + '</div>' +
+                  '<div class="metric-tile-hint">' + (endDes >= 0 ? 'Aman sampai akhir tahun' : 'Perlu atur ulang jadwal') + '</div>' +
+                '</div>' +
+                '<div class="metric-tile">' +
+                  '<div class="metric-tile-lbl">Jatah jajan harian</div>' +
+                  '<div class="metric-tile-val num sensitive-val pos">' + esc(rp(dailyAllowance)) + ' / hr</div>' +
+                  '<div class="metric-tile-hint">s/d 31 Des (25 hari)</div>' +
+                '</div>' +
+                '<div class="metric-tile">' +
+                  '<div class="metric-tile-lbl">Rata-rata beban rutin</div>' +
+                  '<div class="metric-tile-val num sensitive-val">' + esc(rp(avgPerMonth)) + ' / bln</div>' +
+                  '<div class="metric-tile-hint num sensitive-val">Total tahun: ' + esc(rpShort(yearTotal)) + '</div>' +
+                '</div>' +
+                '<div class="metric-tile">' +
+                  '<div class="metric-tile-lbl">Progres pelunasan</div>' +
+                  '<div class="metric-tile-val num">' + bStats.paidCount + ' / ' + bStats.list.length + ' tagihan</div>' +
+                  '<div class="metric-tile-hint num sensitive-val">Sudah dibayar: ' + esc(rp(bStats.paidTotal)) + '</div>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="rincian-obolo-col">' +
+            renderOboloDebitWidget() +
+          '</div>' +
+        '</div>' +
+      '</section>'
+    );
+  }
+
+  /* ============ TAB 2: TRANSAKSI (DEBIT + KAS & UTANG) ============ */
+  function renderTabTransaksi() {
+    var subTabsHtml = (
+      '<div class="subtab-row">' +
+        '<div class="seg-group" role="tablist" aria-label="Sub-halaman Transaksi">' +
+          '<button type="button" class="seg-btn' + (state.txSubTab === 'debit' ? ' is-active' : '') + '" id="subtab-btn-debit" data-tx-sub="debit" aria-selected="' + (state.txSubTab === 'debit' ? 'true' : 'false') + '">Kartu Debit</button>' +
+          '<button type="button" class="seg-btn' + (state.txSubTab === 'kas' ? ' is-active' : '') + '" id="subtab-btn-kas" data-tx-sub="kas" aria-selected="' + (state.txSubTab === 'kas' ? 'true' : 'false') + '">Catatan Kas &amp; Utang</button>' +
+        '</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+          '<button type="button" class="btn btn-sm" id="btn-style-card">+ Tambah / Ubah Gaya Kartu</button>' +
+          '<button type="button" class="btn btn-primary btn-sm" id="btn-tx-transfer">Transfer &rsaquo;</button>' +
+        '</div>' +
+      '</div>'
+    );
+
+    if (state.txSubTab === 'kas') {
+      return renderKasLedgerView(subTabsHtml);
+    }
+
+    var combined = getCombinedDebitStats(state.debitMonth);
+    var activeStats = getCardStats(state.activeCardId, state.debitMonth);
+    var acct = activeStats.acct;
+    var mIdx = MONTHS.indexOf(state.debitMonth);
+    var q = state.txSearch.trim().toLowerCase();
+
+    var filteredTxs = activeStats.txs.filter(function (tx) {
+      return !q || (tx.cat + ' ' + tx.note + ' ' + tx.d).toLowerCase().indexOf(q) !== -1;
+    });
+
+    var groups = [], gMap = {};
+    filteredTxs.forEach(function (tx) {
+      if (!gMap[tx.d]) { gMap[tx.d] = []; groups.push({ date: tx.d, items: gMap[tx.d] }); }
+      gMap[tx.d].push(tx);
+    });
+
+    var txListHtml = groups.length
+      ? groups.map(function (g) {
+          return (
+            '<div style="margin-top:12px">' +
+              '<div style="font-size:11.5px;font-weight:700;color:var(--text-muted);margin-bottom:6px">' + esc(formatDateShort(g.date)) + '</div>' +
+              '<div style="display:flex;flex-direction:column;gap:7px">' +
+                g.items.map(function (tx) {
+                  var dCls = tx.xferId ? 'is-xfer' : (tx.billKey ? 'is-bill' : (tx.t === '+' ? 'is-in' : ''));
+                  var icoChar = tx.xferId ? '⇄' : (tx.billKey ? '★' : (tx.t === '+' ? '+' : '–'));
+                  return (
+                    '<div class="tx-row">' +
+                      '<div style="display:flex;align-items:center;gap:10px;min-width:0">' +
+                        '<div class="tx-dot ' + dCls + '">' + icoChar + '</div>' +
+                        '<div style="min-width:0">' +
+                          '<div style="font-size:13px;font-weight:700">' + esc(tx.cat) + '</div>' +
+                          '<div style="font-size:11px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(tx.note) + '</div>' +
+                        '</div>' +
+                      '</div>' +
+                      '<div class="num sensitive-val ' + (tx.t === '+' ? 'pos' : '') + '" style="font-size:13.5px;font-weight:800;flex-shrink:0">' + (tx.t === '+' ? '+' : '-') + esc(rp(tx.amt)) + '</div>' +
+                    '</div>'
+                  );
+                }).join('') +
+              '</div>' +
+            '</div>'
+          );
+        }).join('')
+      : '<div class="empty-state">Tidak ada transaksi cocok di bulan ini.</div>';
+
+    var stackHtml = state.accounts.map(function (a) {
+      var st = getCardStats(a.id, state.debitMonth);
+      return renderWalletCardHtml(a, st.balance, a.id === state.activeCardId, state.flippedCardId === a.id && state.preview === 'desktop', 'stack');
+    }).join('');
+
+    var apkFeaturedCard = renderWalletCardHtml(acct, activeStats.balance, true, state.flippedCardId === acct.id, 'apk-detail');
+
+    return (
+      '<section aria-label="Transaksi Kartu Debit">' +
+        '<div class="page-head"><h1 class="page-title">Transaksi</h1></div>' +
+        subTabsHtml +
+        '<div class="debit-split">' +
+          '<div class="debit-stack-col">' +
+            '<div class="sum-acc">' +
+              '<button type="button" class="sum-acc-btn" id="btn-toggle-debit-sum" aria-expanded="' + (state.debitSummaryOpen ? 'true' : 'false') + '">' +
+                '<span>Tampilkan ringkasan</span>' +
+                '<span class="num sensitive-val" style="color:var(--text-secondary)">' + esc(rp(combined.totalBalance)) + ' &#9662;</span>' +
+              '</button>' +
+              (state.debitSummaryOpen ? (
+                '<div class="sum-acc-body">' +
+                  '<div class="metric-box"><div class="metric-box-lbl">Total Gabungan</div><div class="metric-box-val num sensitive-val" id="debit-sum-total">' + esc(rp(combined.totalBalance)) + '</div></div>' +
+                  '<div class="metric-box"><div class="metric-box-lbl">Uang Masuk</div><div class="metric-box-val num sensitive-val pos">+' + esc(rpShort(combined.externalIn)) + '</div></div>' +
+                  '<div class="metric-box"><div class="metric-box-lbl">Terpakai</div><div class="metric-box-val num sensitive-val neg">-' + esc(rpShort(combined.externalOut)) + '</div></div>' +
+                '</div>'
+              ) : '') +
+            '</div>' +
+            '<div class="wallet-stack" id="wallet-stack">' + stackHtml + '</div>' +
+          '</div>' +
+
+          '<div class="debit-detail-col">' +
+            '<div class="apk-back-bar">' +
+              '<button type="button" class="btn btn-sm" id="btn-apk-back">&larr; Kembali</button>' +
+              '<button type="button" class="btn btn-sm" id="btn-edit-style-mobile">Ubah Gaya Kartu</button>' +
+            '</div>' +
+            '<div class="apk-detail-card-wrap">' + apkFeaturedCard + '</div>' +
+            '<div class="panel" style="margin-bottom:14px">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">' +
+                '<div>' +
+                  '<div style="font-size:16px;font-weight:800" id="active-card-heading">' + esc(acct.bank + ' — ' + acct.name) + '</div>' +
+                  '<div style="font-size:12px;color:var(--text-muted)" class="num">Kartu <span class="sensitive-val">•••• ' + esc(acct.last4) + '</span> &middot; Berlaku ' + esc(acct.exp) + '</div>' +
+                '</div>' +
+                '<div class="month-switcher">' +
+                  '<button type="button" class="month-nav-btn" id="btn-debit-prev-m"' + (mIdx <= 0 ? ' disabled' : '') + '>&lsaquo;</button>' +
+                  '<span class="month-label num">' + esc(MONTH_LABELS[state.debitMonth]) + '</span>' +
+                  '<button type="button" class="month-nav-btn" id="btn-debit-next-m"' + (mIdx >= MONTHS.length - 1 ? ' disabled' : '') + '>&rsaquo;</button>' +
+                '</div>' +
+              '</div>' +
+              '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap">' +
+                '<div>' +
+                  '<div style="font-size:11.5px;color:var(--text-muted);font-weight:600">Saldo Kartu Bulan Ini</div>' +
+                  '<div class="hero-amt num sensitive-val" id="active-card-bal">' + esc(rp(activeStats.balance)) + '</div>' +
+                '</div>' +
+                '<button type="button" class="btn btn-sm" id="btn-edit-open-bal">Edit Saldo Awal</button>' +
+              '</div>' +
+              '<div class="usage-track"><div class="usage-fill" style="width:' + activeStats.usagePct + '%"></div></div>' +
+              '<div class="metric-3">' +
+                '<div class="metric-box"><div class="metric-box-lbl">Awal bulan</div><div class="metric-box-val num sensitive-val">' + esc(rp(activeStats.openBal)) + '</div></div>' +
+                '<div class="metric-box"><div class="metric-box-lbl">Uang masuk</div><div class="metric-box-val num sensitive-val pos">+' + esc(rp(activeStats.masuk)) + '</div></div>' +
+                '<div class="metric-box"><div class="metric-box-lbl">Terpakai bulan ini</div><div class="metric-box-val num sensitive-val neg">-' + esc(rp(activeStats.keluar)) + '</div></div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="panel">' +
+              '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">' +
+                '<input type="search" class="input" style="flex:1 1 160px" id="input-tx-search" value="' + esc(state.txSearch) + '" placeholder="Cari transaksi kartu...">' +
+                '<button type="button" class="btn btn-sm" id="btn-card-transfer">&rarr; Transfer</button>' +
+                '<button type="button" class="btn btn-primary btn-sm" id="btn-add-tx">+ Transaksi</button>' +
+              '</div>' +
+              '<div id="tx-history-list">' + txListHtml + '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</section>'
+    );
+  }
+
+  function renderKasLedgerView(subTabsHtml) {
+    var combined = getCombinedDebitStats(state.debitMonth);
+    var allTxs = state.transactions
+      .filter(function (tx) {
+        if (state.txFilterAcct !== 'all' && tx.acctId !== state.txFilterAcct) return false;
+        if (state.txHistDir !== 'all' && tx.t !== state.txHistDir) return false;
+        return true;
+      })
+      .sort(function (a, b) { return b.d > a.d ? 1 : -1; });
+
+    var debtHtml = state.debts.map(function (d) {
+      var acct = getAccount(d.acctId);
+      return (
+        '<div class="tx-row">' +
+          '<div style="min-width:0">' +
+            '<div style="font-size:13px;font-weight:700">' + esc(d.person) + ' <span class="proto-chip" style="font-size:10px;padding:1px 6px">' + (d.kind === 'piutang' ? 'Piutang' : 'Utang') + '</span></div>' +
+            '<div style="font-size:11px;color:var(--text-muted)">' + esc(d.note) + ' &middot; via ' + esc(acct.bank) + '</div>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:8px">' +
+            '<span class="num sensitive-val" style="font-size:13px;font-weight:800">' + esc(rp(d.amt)) + '</span>' +
+            (d.settled
+              ? '<span class="pill-lunas">Lunas</span>'
+              : '<button type="button" class="btn btn-emerald btn-sm" data-action="settle-debt" data-debt-id="' + esc(d.id) + '">Lunas</button>') +
+          '</div>' +
+        '</div>'
+      );
+    }).join('');
+
+    return (
+      '<section aria-label="Catatan Kas dan Utang">' +
+        '<div class="page-head"><h1 class="page-title">Transaksi</h1></div>' +
+        subTabsHtml +
+        '<div class="panel" style="margin-bottom:14px">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
+            '<div>' +
+              '<div style="font-size:12px;color:var(--text-muted);font-weight:700">Ringkasan Catatan Kas Gabungan (' + esc(MONTH_LABELS[state.debitMonth]) + ')</div>' +
+              '<div class="hero-amt num sensitive-val" style="margin-top:4px">' + esc(rp(combined.totalBalance)) + '</div>' +
+            '</div>' +
+            '<button type="button" class="btn btn-primary btn-sm" id="btn-kas-add-tx">+ Catat Transaksi</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="grid-2">' +
+          '<div class="panel">' +
+            '<h2 style="margin:0 0 10px;font-size:15.5px;font-weight:800">Utang &amp; Piutang Aktif</h2>' +
+            '<div style="display:flex;flex-direction:column;gap:8px">' + debtHtml + '</div>' +
+          '</div>' +
+          '<div class="panel">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">' +
+              '<h2 style="margin:0;font-size:15.5px;font-weight:800">Riwayat Lintas Kartu</h2>' +
+              '<div class="seg-group">' +
+                '<button type="button" class="seg-btn' + (state.txHistDir === 'all' ? ' is-active' : '') + '" data-kas-dir="all">Semua</button>' +
+                '<button type="button" class="seg-btn' + (state.txHistDir === '+' ? ' is-active' : '') + '" data-kas-dir="+">+ Masuk</button>' +
+                '<button type="button" class="seg-btn' + (state.txHistDir === '-' ? ' is-active' : '') + '" data-kas-dir="-">- Keluar</button>' +
+              '</div>' +
+            '</div>' +
+            '<div style="display:flex;flex-direction:column;gap:7px">' +
+              allTxs.slice(0, 8).map(function (tx) {
+                var a = getAccount(tx.acctId);
+                return (
+                  '<div class="tx-row">' +
+                    '<div style="min-width:0">' +
+                      '<div style="font-size:13px;font-weight:700">' + esc(tx.note) + '</div>' +
+                      '<div style="font-size:11px;color:var(--text-muted)">' + esc(formatDateShort(tx.d)) + ' &middot; ' + esc(a.bank) + ' &middot; ' + esc(tx.cat) + '</div>' +
+                    '</div>' +
+                    '<div class="num sensitive-val ' + (tx.t === '+' ? 'pos' : '') + '" style="font-size:13px;font-weight:800">' + (tx.t === '+' ? '+' : '-') + esc(rp(tx.amt)) + '</div>' +
+                  '</div>'
+                );
+              }).join('') +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</section>'
+    );
+  }
+
+  /* ============ TAB 3: JADWAL TAGIHAN (BILLS: STACK + KALENDER + TABEL) ============ */
+  function renderBillBrandCardHtml(bill) {
+    var ico = resolveItemIcon(bill.name, bill.cat, bill.iconKey, bill.brandColor);
+    var status = getBillStatusMeta(bill);
+    var acct = getAccount(bill.paidCardId || bill.payAcct);
+    var effAmt = bill.paid && bill.paidAmt != null ? bill.paidAmt : bill.amount;
+    var isExp = state.expandedBillId === bill.key || state.expandedBillId === bill.itemId;
+
+    return (
+      '<article class="bill-brand-card" style="background:' + esc(ico.color) + '" data-bill-key="' + esc(bill.key) + '">' +
+        '<button type="button" class="bill-card-head" data-action="toggle-bill" data-bill-key="' + esc(bill.key) + '" aria-expanded="' + (isExp ? 'true' : 'false') + '">' +
+          '<div style="display:flex;align-items:center;gap:11px;min-width:0">' +
+            '<div class="bill-icon-tile"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">' + ico.svg + '</svg></div>' +
+            '<div style="min-width:0">' +
+              '<div style="font-size:14.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(bill.name) + '</div>' +
+              '<div style="font-size:11.5px;opacity:0.88">' + esc(bill.cat) + ' &middot; ' + esc(ico.sourceLabel) + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div style="text-align:right;flex-shrink:0">' +
+            '<div class="num sensitive-val" style="font-size:15.5px;font-weight:800">' + esc(rp(effAmt)) + '</div>' +
+            '<span class="bill-status-pill ' + status.cls + '">' + esc(status.label) + '</span>' +
+          '</div>' +
+        '</button>' +
+        (isExp ? (
+          '<div class="bill-expand-area">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px">' +
+              '<span>Tempo: <strong>' + esc(formatDateShort(bill.dueDate)) + '</strong></span>' +
+              '<span style="background:rgba(15,23,42,0.26);padding:3px 10px;border-radius:99px;font-weight:600">' + (bill.paid ? 'Dibayar via ' : 'Sumber: ') + esc(acct.bank + ' ' + acct.name) + '</span>' +
+            '</div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+              (bill.paid
+                ? '<button type="button" class="bill-act-btn is-primary" data-action="unpay-bill" data-bill-key="' + esc(bill.key) + '">Batalkan Lunas</button>'
+                : '<button type="button" class="bill-act-btn is-primary" data-action="mark-paid" data-bill-key="' + esc(bill.key) + '">Tandai Lunas</button>'
+              ) +
+              '<button type="button" class="bill-act-btn" data-action="edit-bill" data-item-id="' + esc(bill.itemId) + '">Ubah</button>' +
+              '<button type="button" class="bill-act-btn" data-action="delete-bill" data-bill-key="' + esc(bill.key) + '">Hapus</button>' +
+            '</div>' +
+          '</div>'
+        ) : '') +
+      '</article>'
+    );
+  }
+
+  function renderBillsCalendarHtml(monthBills) {
+    var parts = state.billsMonth.split('-').map(Number);
+    var year = parts[0], mIdx = parts[1] - 1;
+    var offset = (new Date(year, mIdx, 1).getDay() + 6) % 7;
+    var days = new Date(year, mIdx + 1, 0).getDate();
+    var byDate = {};
+    monthBills.forEach(function (b) { if (!byDate[b.dueDate]) byDate[b.dueDate] = []; byDate[b.dueDate].push(b); });
+    if (state.selectedCalIso.slice(0, 7) !== state.billsMonth) {
+      state.selectedCalIso = monthBills[0] ? monthBills[0].dueDate : (state.billsMonth + '-01');
+    }
+    var cells = [];
+    for (var i = 0; i < offset; i++) cells.push('<div class="cal-cell is-empty" aria-hidden="true"></div>');
+    for (var d = 1; d <= days; d++) {
+      var iso = state.billsMonth + '-' + String(d).padStart(2, '0');
+      var list = byDate[iso] || [];
+      var badges = '';
+      if (list.length) {
+        var first = list[0];
+        var ico = resolveItemIcon(first.name, first.cat, first.iconKey, first.brandColor);
+        badges = '<div style="display:inline-flex;align-items:center;gap:2px"><span class="cal-bill-dot" style="background:' + esc(ico.color) + '"><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">' + ico.svg + '</svg></span>' + (list.length > 1 ? '<span class="cal-more-pill num">+' + (list.length - 1) + '</span>' : '') + '</div>';
+      }
+      cells.push('<button type="button" class="cal-cell' + (state.selectedCalIso === iso ? ' is-selected' : '') + (iso === TODAY_ISO ? ' is-today' : '') + '" data-action="select-cal-day" data-iso="' + esc(iso) + '"><span class="cal-day-num num">' + d + '</span>' + badges + '</button>');
+    }
+    return '<div class="panel"><div class="cal-weekdays"><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span></div><div class="cal-grid">' + cells.join('') + '</div></div>';
+  }
+
+  function renderAnnualSchedTableHtml() {
+    var colTotals = new Array(12).fill(0);
+    var rowsHtml = state.items.map(function (it) {
+      var occs = buildItemOccurrencesForYear(it, 2026);
+      var byMonth = {};
+      var rowSum = 0;
+      occs.forEach(function (o) { byMonth[o.monthIdx] = o; });
+
+      var cells = [];
+      for (var m = 0; m < 12; m++) {
+        var occ = byMonth[m];
+        if (!occ) {
+          cells.push('<td style="color:var(--text-muted)">&mdash;</td>');
+        } else {
+          var key = it.id + '|' + occ.iso;
+          var paidInfo = state.paidReal[key];
+          var amt = paidInfo ? paidInfo.paidAmt : it.price;
+          rowSum += amt;
+          colTotals[m] += amt;
+          var cls = paidInfo ? 'is-paid' : (occ.iso < TODAY_ISO && m === 11 ? 'is-overdue' : '');
+          var txt = (paidInfo ? '✓ ' : '') + occ.day;
+          cells.push('<td><button type="button" class="dt-chip ' + cls + '" data-action="' + (paidInfo ? 'unpay-bill' : 'mark-paid') + '" data-bill-key="' + esc(key) + '" title="' + esc(formatDateShort(occ.iso) + ' · ' + rp(amt)) + '">' + esc(txt) + '</button></td>');
+        }
+      }
+      var ico = resolveItemIcon(it.name, it.cat, it.iconKey, it.brandColor);
+      return (
+        '<tr>' +
+          '<td>' +
+            '<div style="display:flex;align-items:center;gap:8px">' +
+              '<span class="item-icon-badge" style="width:26px;height:26px;border-radius:7px;background:' + esc(ico.color) + '"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">' + ico.svg + '</svg></span>' +
+              '<div><div style="font-weight:700">' + esc(it.name) + '</div><div style="font-size:10.5px;color:var(--text-muted)">' + esc(it.n > 1 ? 'tiap ' + it.n + ' ' + it.unit : 'tiap ' + it.unit) + '</div></div>' +
+            '</div>' +
+          '</td>' +
+          '<td class="num sensitive-val" style="font-weight:700">' + esc(rp(it.price)) + '</td>' +
+          cells.join('') +
+          '<td class="num sensitive-val" style="font-weight:800">' + esc(rpShort(rowSum)) + '</td>' +
+        '</tr>'
+      );
+    }).join('');
+
+    var grandTotal = colTotals.reduce(function (s, v) { return s + v; }, 0);
+    return (
+      '<div class="panel">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">' +
+          '<div style="font-size:14px;font-weight:800">Matriks Jadwal Pembayaran 2026</div>' +
+          '<div style="font-size:11.5px;color:var(--text-muted)">Klik chip tanggal untuk menandai lunas / membatalkan lunas langsung.</div>' +
+        '</div>' +
+        '<div class="table-scroll-wrap">' +
+          '<table class="sched-table">' +
+            '<thead><tr><th>Item</th><th>Biaya</th>' + MONTH_NAMES_SHORT.map(function (mn) { return '<th>' + mn + '</th>'; }).join('') + '<th>Total</th></tr></thead>' +
+            '<tbody>' + rowsHtml + '</tbody>' +
+            '<tfoot><tr><td>Total Beban Bulanan</td><td>&mdash;</td>' + colTotals.map(function (v) { return '<td class="num sensitive-val">' + esc(rpShort(v)) + '</td>'; }).join('') + '<td class="num sensitive-val">' + esc(rpShort(grandTotal)) + '</td></tr></tfoot>' +
+          '</table>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function renderTabJadwal() {
+    var bStats = getBillsStats(state.billsMonth);
+    var mIdx = MONTHS.indexOf(state.billsMonth);
+    var sorted = sortBills(bStats.list, state.billsSort);
+    var deltaStr = (bStats.deltaPct <= 0 ? '↓ ' : '↑ ') + Math.abs(bStats.deltaPct).toFixed(1).replace('.', ',') + '%';
+
+    var summaryCard = (
+      '<div class="panel" style="margin-bottom:14px">' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">' +
+          '<div><div style="font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:3px">Sisa bayar &middot; ' + esc(MONTH_LABELS[state.billsMonth]) + '</div><div class="bills-sisa-val num sensitive-val" id="bills-sisa-val">' + esc(rp(bStats.remaining)) + '</div></div>' +
+          '<span class="pill-lunas num" id="bills-pct-badge">' + bStats.pctPaid + '% lunas</span>' +
+        '</div>' +
+        '<div class="usage-track"><div class="usage-fill" style="width:' + bStats.pctPaid + '%;background:var(--emerald)"></div></div>' +
+        '<div class="metric-3">' +
+          '<div class="metric-box"><div class="metric-box-lbl">Total</div><div class="metric-box-val num sensitive-val">' + esc(rp(bStats.total)) + '</div></div>' +
+          '<div class="metric-box"><div class="metric-box-lbl">Sudah dibayar</div><div class="metric-box-val num sensitive-val pos" id="bills-paid-val">' + esc(rp(bStats.paidTotal)) + '</div></div>' +
+          '<div class="metric-box"><div class="metric-box-lbl">vs bulan lalu</div><div class="metric-box-val num ' + (bStats.deltaPct <= 0 ? 'pos' : 'neg') + '">' + esc(deltaStr) + '</div></div>' +
+        '</div>' +
+      '</div>'
+    );
+
+    var bodyHtml = '';
+    if (state.billsView === 'table') {
+      bodyHtml = '<div class="bills-grid is-table">' + summaryCard + renderAnnualSchedTableHtml() + '</div>';
+    } else if (state.billsView === 'calendar') {
+      var dayList = sorted.filter(function (b) { return b.dueDate === state.selectedCalIso; });
+      bodyHtml =
+        '<div class="bills-grid is-calendar">' +
+          '<div>' + summaryCard + renderBillsCalendarHtml(bStats.list) + '</div>' +
+          '<div class="panel">' +
+            '<h2 style="margin:0 0 10px;font-size:14.5px;font-weight:800">' + esc(formatDateFull(state.selectedCalIso)) + ' (' + dayList.length + ' tagihan)</h2>' +
+            (dayList.length ? '<div style="display:flex;flex-direction:column;gap:9px">' + dayList.map(renderBillBrandCardHtml).join('') + '</div>' : '<div class="empty-state">Tidak ada tagihan jatuh tempo pada tanggal ini.</div>') +
+          '</div>' +
+        '</div>';
+    } else {
+      bodyHtml =
+        '<div class="bills-grid">' +
+          '<div>' + summaryCard + '</div>' +
+          '<div style="display:flex;flex-direction:column;gap:9px" id="bills-stack-list">' +
+            (sorted.length ? sorted.map(renderBillBrandCardHtml).join('') : '<div class="empty-state">Belum ada tagihan di bulan ini.</div>') +
+          '</div>' +
+        '</div>';
+    }
+
+    return (
+      '<section aria-label="Jadwal Tagihan">' +
+        '<div class="page-head">' +
+          '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
+            '<h1 class="page-title">Jadwal Tagihan</h1>' +
+            '<div class="month-switcher">' +
+              '<button type="button" class="month-nav-btn" id="btn-bills-prev-m"' + (mIdx <= 0 ? ' disabled' : '') + '>&lsaquo;</button>' +
+              '<span class="month-label num">' + esc(MONTH_LABELS[state.billsMonth]) + '</span>' +
+              '<button type="button" class="month-nav-btn" id="btn-bills-next-m"' + (mIdx >= MONTHS.length - 1 ? ' disabled' : '') + '>&rsaquo;</button>' +
+            '</div>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
+            '<select class="select-compact" id="select-bills-sort" aria-label="Urutkan tagihan">' +
+              '<option value="due"' + (state.billsSort === 'due' ? ' selected' : '') + '>Jatuh tempo terdekat</option>' +
+              '<option value="amount"' + (state.billsSort === 'amount' ? ' selected' : '') + '>Nominal terbesar</option>' +
+              '<option value="status"' + (state.billsSort === 'status' ? ' selected' : '') + '>Status</option>' +
+            '</select>' +
+            '<div class="seg-group" role="group" aria-label="Mode Tampilan Jadwal">' +
+              '<button type="button" class="seg-btn' + (state.billsView === 'stack' ? ' is-active' : '') + '" data-bview="stack">Kartu</button>' +
+              '<button type="button" class="seg-btn' + (state.billsView === 'calendar' ? ' is-active' : '') + '" data-bview="calendar">Kalender</button>' +
+              '<button type="button" class="seg-btn' + (state.billsView === 'table' ? ' is-active' : '') + '" data-bview="table">Tabel Tahunan</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        bodyHtml +
+      '</section>'
+    );
+  }
+
+  /* ============ TAB 4: KELOLA ITEM (FORM + LIVE LOGO PREVIEW + PAYACCT) ============ */
+  function renderTabItem() {
+    var acctOpts = state.accounts.map(function (a) {
+      return '<option value="' + esc(a.id) + '">' + esc(a.bank + ' — ' + a.name) + '</option>';
+    }).join('');
+
+    var itemsListHtml = state.items.map(function (it) {
+      var ico = resolveItemIcon(it.name, it.cat, it.iconKey, it.brandColor);
+      var acct = getAccount(it.payAcct);
+      return (
+        '<div class="tx-row">' +
+          '<div style="display:flex;align-items:center;gap:10px;min-width:0">' +
+            '<span class="item-icon-badge" style="background:' + esc(ico.color) + '"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">' + ico.svg + '</svg></span>' +
+            '<div style="min-width:0">' +
+              '<div style="font-size:13px;font-weight:700">' + esc(it.name) + '</div>' +
+              '<div style="font-size:11px;color:var(--text-muted)">' + esc(it.n > 1 ? 'tiap ' + it.n + ' ' + it.unit : 'tiap ' + it.unit) + ' &middot; Default: ' + esc(acct.bank) + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0">' +
+            '<span class="num sensitive-val" style="font-size:13px;font-weight:800">' + esc(rp(it.price)) + '</span>' +
+            '<button type="button" class="btn btn-sm" data-action="remove-item-template" data-item-id="' + esc(it.id) + '">Hapus</button>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join('');
+
+    return (
+      '<section aria-label="Kelola Item Tagihan">' +
+        '<div class="page-head"><h1 class="page-title">Kelola Item Tagihan</h1></div>' +
+        '<div class="grid-2">' +
+          '<div class="panel">' +
+            '<h2 style="margin:0 0 10px;font-size:16px;font-weight:800">Tambah Item Baru</h2>' +
+            '<div id="item-live-preview" style="margin-bottom:12px"></div>' +
+            '<form class="form-stack" id="form-new-item" novalidate>' +
+              '<div class="field-group">' +
+                '<label class="field-label" for="ni-name">Nama Tagihan / Langganan</label>' +
+                '<input type="text" class="input" id="ni-name" placeholder="Mis. Netflix, PLN, atau Vitamin D">' +
+              '</div>' +
+              '<div class="grid-2">' +
+                '<div class="field-group">' +
+                  '<label class="field-label" for="ni-price">Nominal (Rp)</label>' +
+                  '<input type="text" inputmode="numeric" class="input num" id="ni-price" value="250.000">' +
+                '</div>' +
+                '<div class="field-group">' +
+                  '<label class="field-label" for="ni-cat">Kategori (Fallback)</label>' +
+                  '<select class="input" id="ni-cat">' +
+                    '<option value="Tagihan rutin">Tagihan rutin</option>' +
+                    '<option value="Hiburan">Hiburan</option>' +
+                    '<option value="Kesehatan">Kesehatan</option>' +
+                    '<option value="Utilitas">Utilitas</option>' +
+                    '<option value="Transport">Transport</option>' +
+                    '<option value="Makanan">Makanan</option>' +
+                    '<option value="Investasi">Investasi</option>' +
+                  '</select>' +
+                '</div>' +
+              '</div>' +
+              '<div class="grid-2">' +
+                '<div class="field-group">' +
+                  '<label class="field-label" for="ni-cycle">Siklus Pembayaran</label>' +
+                  '<select class="input" id="ni-cycle">' +
+                    '<option value="bulan">Tiap 1 bulan</option>' +
+                    '<option value="28hari">Tiap 28 hari</option>' +
+                    '<option value="tahun">Tiap 1 tahun</option>' +
+                    '<option value="sekali">Sekali saja</option>' +
+                    '<option value="custom">Custom</option>' +
+                  '</select>' +
+                '</div>' +
+                '<div class="field-group">' +
+                  '<label class="field-label" for="ni-start">Tanggal Mulai</label>' +
+                  '<input type="date" class="input" id="ni-start" value="2026-06-15">' +
+                '</div>' +
+              '</div>' +
+              '<div class="field-group hidden" id="ni-custom-wrap">' +
+                '<label class="field-label" for="ni-custom-n">Interval Siklus Custom</label>' +
+                '<div class="custom-cycle-row">' +
+                  '<span class="custom-cycle-prefix">Tiap</span>' +
+                  '<input type="number" inputmode="numeric" min="1" max="1000" class="input num custom-cycle-num" id="ni-custom-n" value="3">' +
+                  '<select class="input" id="ni-custom-unit" style="flex:1">' +
+                    '<option value="hari">Hari</option><option value="minggu">Minggu</option><option value="bulan" selected>Bulan</option><option value="tahun">Tahun</option>' +
+                  '</select>' +
+                '</div>' +
+              '</div>' +
+              '<div class="field-group">' +
+                '<label class="field-label" for="ni-pay-acct">Kartu Pembayar Default (Modul Debit)</label>' +
+                '<select class="input" id="ni-pay-acct">' + acctOpts + '</select>' +
+              '</div>' +
+              '<div class="form-error" id="ni-err" role="alert"></div>' +
+              '<button type="submit" class="btn btn-primary" id="btn-ni-submit">Simpan &amp; Tambah ke Jadwal</button>' +
+            '</form>' +
+          '</div>' +
+
+          '<div class="panel">' +
+            '<h2 style="margin:0 0 10px;font-size:16px;font-weight:800">Daftar Item Aktif (' + state.items.length + ')</h2>' +
+            '<div style="display:flex;flex-direction:column;gap:8px;max-height:540px;overflow-y:auto" id="manage-items-list">' + itemsListHtml + '</div>' +
+          '</div>' +
+        '</div>' +
+      '</section>'
+    );
+  }
+
+  /* ============ TAB 5: SIMULASI ============ */
+  function renderTabSimulasi() {
+    var combined = getCombinedDebitStats('2026-12');
+    var bStats = getBillsStats('2026-12');
+    var baselineEnd = combined.totalBalance - bStats.remaining;
+    var delta = 0;
+    if (state.simFlags.trimSubs) delta += 250000;
+    if (state.simFlags.addLoan) delta -= 750000;
+    var simEnd = baselineEnd + delta;
+
+    return (
+      '<section aria-label="Simulasi Arus Kas">' +
+        '<div class="page-head"><h1 class="page-title">Simulasi Skenario &ldquo;Bagaimana Jika&rdquo;</h1></div>' +
+        '<div class="metric-3" style="margin-bottom:16px">' +
+          '<div class="panel"><div class="metric-box-lbl">Proyeksi Asli Akhir Des</div><div class="metric-box-val num sensitive-val" style="font-size:20px">' + esc(rp(baselineEnd)) + '</div></div>' +
+          '<div class="panel" style="border-color:var(--emerald-border);background:var(--emerald-soft)"><div class="metric-box-lbl" style="color:var(--emerald)">Hasil Simulasi</div><div class="metric-box-val num sensitive-val" style="font-size:20px;color:var(--emerald)">' + esc(rp(simEnd)) + '</div></div>' +
+          '<div class="panel"><div class="metric-box-lbl">Selisih Dampak</div><div class="metric-box-val num sensitive-val ' + (delta >= 0 ? 'pos' : 'neg') + '" style="font-size:20px">' + (delta >= 0 ? '+' : '') + esc(rp(delta)) + '</div></div>' +
+        '</div>' +
+        '<div class="panel">' +
+          '<h2 style="margin:0 0 10px;font-size:16px;font-weight:800">Uji Pengaruh ke Saldo Gabungan</h2>' +
+          '<div style="display:flex;flex-direction:column;gap:10px">' +
+            '<label class="tx-row" style="cursor:pointer"><span><strong>Hemat Langganan Hiburan</strong> (+Rp 250.000/bln)</span><input type="checkbox" id="sim-chk-trim"' + (state.simFlags.trimSubs ? ' checked' : '') + ' style="width:18px;height:18px"></label>' +
+            '<label class="tx-row" style="cursor:pointer"><span><strong>Tambah Cicilan Baru</strong> (&minus;Rp 750.000/bln)</span><input type="checkbox" id="sim-chk-loan"' + (state.simFlags.addLoan ? ' checked' : '') + ' style="width:18px;height:18px"></label>' +
+          '</div>' +
+        '</div>' +
+      '</section>'
+    );
+  }
+
+  /* ============ MODALS: ADD/STYLE CARD, TRANSFER, MARK PAID ============ */
+  function openModal(title, html) {
+    document.getElementById('modal-title').textContent = title;
+    document.getElementById('modal-body').innerHTML = html;
+    document.getElementById('modal-backdrop').classList.add('is-open');
+  }
+
+  function closeModal() {
+    document.getElementById('modal-backdrop').classList.remove('is-open');
+    document.getElementById('modal-body').innerHTML = '';
+  }
+
+  function showToast(msg, undoFn) {
+    var pill = document.getElementById('toast-pill');
+    document.getElementById('toast-msg').textContent = msg;
+    activeUndoFn = typeof undoFn === 'function' ? undoFn : null;
+    document.getElementById('toast-undo-btn').classList.toggle('hidden', !activeUndoFn);
+    pill.classList.add('is-visible');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { pill.classList.remove('is-visible'); activeUndoFn = null; }, 5200);
+  }
+
+  function openCardStyleModal(initialMode) {
+    var mode = initialMode || 'edit';
+    var cur = getAccount(state.activeCardId);
+    var draft = {
+      preset: mode === 'new' ? 'seabank' : cur.preset,
+      bank: mode === 'new' ? 'SeaBank' : cur.bank,
+      name: mode === 'new' ? 'Tabungan Harian' : cur.name,
+      last4: mode === 'new' ? '7721' : cur.last4,
+      exp: mode === 'new' ? '08/30' : cur.exp,
+      network: mode === 'new' ? 'GPN' : cur.network,
+      customColor: mode === 'new' ? CUSTOM_CARD_SWATCHES[0].hex : (cur.customColor || CUSTOM_CARD_SWATCHES[0].hex),
+      openBal: mode === 'new' ? 3500000 : cur.openBalByMonth['2026-12']
+    };
+
+    var presetBtns = Object.keys(CARD_PRESETS).map(function (k) {
+      var p = CARD_PRESETS[k];
+      return '<button type="button" class="preset-chip' + (draft.preset === k ? ' is-active' : '') + '" data-pick-preset="' + k + '"><span class="swatch-dot" style="background:' + p.swatch + '"></span><span>' + esc(p.label) + '</span></button>';
+    }).join('');
+
+    var customSwatchHtml = CUSTOM_CARD_SWATCHES.map(function (s) {
+      return '<button type="button" class="preset-chip' + (draft.customColor === s.hex ? ' is-active' : '') + '" data-pick-swatch="' + s.hex + '"><span class="swatch-dot" style="background:' + s.hex + '"></span><span>' + esc(s.name) + '</span></button>';
+    }).join('');
+
+    openModal('Gaya & Kelola Kartu Debit',
+      '<div class="seg-group" style="width:100%;justify-content:center;margin-bottom:12px">' +
+        '<button type="button" class="seg-btn' + (mode === 'edit' ? ' is-active' : '') + '" id="cs-mode-edit" style="flex:1">Ubah Kartu Aktif</button>' +
+        '<button type="button" class="seg-btn' + (mode === 'new' ? ' is-active' : '') + '" id="cs-mode-new" style="flex:1">+ Tambah Kartu Baru</button>' +
+      '</div>' +
+      '<div id="cs-live-card" style="margin-bottom:12px"></div>' +
+      '<form class="form-stack" id="form-card-style" novalidate>' +
+        '<div class="field-group"><span class="field-label">Pilih Preset Bank Indonesia</span><div class="preset-grid" id="cs-preset-grid">' + presetBtns + '</div></div>' +
+        '<div class="field-group' + (draft.preset === 'custom' ? '' : ' hidden') + '" id="cs-custom-swatches"><span class="field-label">Warna Kustom</span><div class="preset-grid">' + customSwatchHtml + '</div></div>' +
+        '<div class="grid-2">' +
+          '<div class="field-group"><label class="field-label" for="cs-bank">Nama Bank</label><input class="input" id="cs-bank" value="' + esc(draft.bank) + '"></div>' +
+          '<div class="field-group"><label class="field-label" for="cs-alias">Nama Kantong / Alias</label><input class="input" id="cs-alias" value="' + esc(draft.name) + '"></div>' +
+        '</div>' +
+        '<div class="grid-2">' +
+          '<div class="field-group"><label class="field-label" for="cs-last4">4 Digit Terakhir</label><input class="input num" id="cs-last4" maxlength="4" value="' + esc(draft.last4) + '"></div>' +
+          '<div class="field-group"><label class="field-label" for="cs-net">Jaringan</label><select class="input" id="cs-net"><option value="VISA"' + (draft.network === 'VISA' ? ' selected' : '') + '>VISA</option><option value="MASTERCARD"' + (draft.network === 'MASTERCARD' ? ' selected' : '') + '>MASTERCARD</option><option value="GPN"' + (draft.network === 'GPN' ? ' selected' : '') + '>GPN</option></select></div>' +
+        '</div>' +
+        '<div class="field-group' + (mode === 'new' ? '' : ' hidden') + '" id="cs-open-wrap"><label class="field-label" for="cs-open">Saldo Awal Des 2026 (Rp)</label><input type="text" inputmode="numeric" class="input num" id="cs-open" value="' + draft.openBal.toLocaleString('id-ID') + '"></div>' +
+        '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px"><button type="button" class="btn" id="cs-cancel">Batal</button><button type="submit" class="btn btn-primary" id="cs-save">' + (mode === 'new' ? 'Tambah Kartu' : 'Simpan Gaya') + '</button></div>' +
+      '</form>'
+    );
+
+    function syncPreview() {
+      var tmp = Object.assign({}, draft);
+      document.getElementById('cs-live-card').innerHTML = renderWalletCardHtml(tmp, mode === 'new' ? draft.openBal : getCardStats(cur.id, state.debitMonth).balance, false, false, 'modal');
+      document.getElementById('cs-custom-swatches').classList.toggle('hidden', draft.preset !== 'custom');
+    }
+    syncPreview();
+
+    document.getElementById('cs-mode-edit').onclick = function () { openCardStyleModal('edit'); };
+    document.getElementById('cs-mode-new').onclick = function () { openCardStyleModal('new'); };
+
+    document.querySelectorAll('[data-pick-preset]').forEach(function (btn) {
+      btn.onclick = function () {
+        var k = btn.dataset.pickPreset;
+        draft.preset = k;
+        if (k !== 'custom') {
+          draft.bank = CARD_PRESETS[k].bank;
+          draft.network = CARD_PRESETS[k].network;
+          document.getElementById('cs-bank').value = draft.bank;
+          document.getElementById('cs-net').value = draft.network;
+        }
+        document.querySelectorAll('[data-pick-preset]').forEach(function (b) { b.classList.toggle('is-active', b === btn); });
+        syncPreview();
+      };
+    });
+
+    document.querySelectorAll('[data-pick-swatch]').forEach(function (btn) {
+      btn.onclick = function () {
+        draft.customColor = btn.dataset.pickSwatch;
+        document.querySelectorAll('[data-pick-swatch]').forEach(function (b) { b.classList.toggle('is-active', b === btn); });
+        syncPreview();
+      };
+    });
+
+    ['cs-bank', 'cs-alias', 'cs-last4', 'cs-net'].forEach(function (id) {
+      document.getElementById(id).oninput = function () {
+        draft.bank = document.getElementById('cs-bank').value.trim() || 'Bank';
+        draft.name = document.getElementById('cs-alias').value.trim() || 'Debit';
+        draft.last4 = document.getElementById('cs-last4').value.replace(/[^\d]/g, '').slice(0, 4) || '0000';
+        draft.network = document.getElementById('cs-net').value;
+        syncPreview();
+      };
+    });
+
+    document.getElementById('cs-cancel').onclick = closeModal;
+    document.getElementById('form-card-style').onsubmit = function (e) {
+      e.preventDefault();
+      if (mode === 'edit') {
+        cur.preset = draft.preset;
+        cur.bank = draft.bank;
+        cur.name = draft.name;
+        cur.last4 = draft.last4;
+        cur.network = draft.network;
+        cur.customColor = draft.customColor;
+      } else {
+        var newOpen = parseRpInput(document.getElementById('cs-open').value);
+        var newId = 'acct-' + Date.now();
+        state.accounts.push({
+          id: newId, preset: draft.preset, bank: draft.bank, name: draft.name, network: draft.network, last4: draft.last4, exp: '08/30', customColor: draft.customColor,
+          openBalByMonth: { '2026-11': newOpen, '2026-12': newOpen, '2027-01': newOpen }
+        });
+        state.activeCardId = newId;
+      }
+      saveState();
+      closeModal();
+      render();
+      showToast(mode === 'new' ? 'Kartu ' + draft.bank + ' ditambahkan.' : 'Gaya kartu ' + draft.bank + ' diperbarui.');
+    };
+  }
+
+  function openTransferModal(defaultFromId) {
+    var fromId = defaultFromId || state.activeCardId;
+    var toId = (state.accounts.find(function (a) { return a.id !== fromId; }) || state.accounts[0]).id;
+    var opts = function (sel) {
+      return state.accounts.map(function (a) {
+        return '<option value="' + esc(a.id) + '"' + (a.id === sel ? ' selected' : '') + '>' + esc(a.bank + ' — ' + a.name + ' (' + rp(getCardStats(a.id, state.debitMonth).balance) + ')') + '</option>';
+      }).join('');
+    };
+    openModal('Transfer Antar Kartu',
+      '<form class="form-stack" id="form-transfer" novalidate>' +
+        '<div class="field-group"><label class="field-label" for="xfer-from">Dari Kartu</label><select class="input" id="xfer-from">' + opts(fromId) + '</select></div>' +
+        '<div class="field-group"><label class="field-label" for="xfer-to">Ke Kartu</label><select class="input" id="xfer-to">' + opts(toId) + '</select></div>' +
+        '<div class="field-group"><label class="field-label" for="xfer-amt">Nominal (Rp)</label><input type="text" inputmode="numeric" class="input input-hero-rp num" id="xfer-amt" value="500.000"></div>' +
+        '<div class="field-group"><label class="field-label" for="xfer-note">Catatan opsional</label><input class="input" id="xfer-note" placeholder="Contoh: Top up kantong belanja"></div>' +
+        '<div class="form-error" id="xfer-err" role="alert"></div>' +
+        '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px"><button type="button" class="btn" id="xfer-cancel">Batal</button><button type="submit" class="btn btn-primary" id="xfer-submit">Kirim Transfer</button></div>' +
+      '</form>'
+    );
+    var amtEl = document.getElementById('xfer-amt');
+    amtEl.oninput = function () { var v = parseRpInput(amtEl.value); amtEl.value = v ? v.toLocaleString('id-ID') : ''; };
+    document.getElementById('xfer-cancel').onclick = closeModal;
+    document.getElementById('form-transfer').onsubmit = function (e) {
+      e.preventDefault();
+      var fId = document.getElementById('xfer-from').value;
+      var tId = document.getElementById('xfer-to').value;
+      var amt = parseRpInput(amtEl.value);
+      var note = document.getElementById('xfer-note').value.trim();
+      var err = document.getElementById('xfer-err');
+      if (fId === tId) { err.textContent = 'Kartu asal dan tujuan harus berbeda.'; err.classList.add('is-visible'); return; }
+      if (amt <= 0) { err.textContent = 'Masukkan nominal transfer lebih dari Rp 0.'; err.classList.add('is-visible'); return; }
+      var bal = getCardStats(fId, state.debitMonth).balance;
+      if (amt > bal) { err.textContent = 'Saldo kartu asal tidak mencukupi.'; err.classList.add('is-visible'); return; }
+      var fa = getAccount(fId), ta = getAccount(tId), xferId = 'xf-' + Date.now();
+      var date = state.debitMonth + '-06';
+      state.transactions.push(
+        { id: 'tx-' + Date.now() + 'a', acctId: fId, xferId: xferId, d: date, t: '-', amt: amt, cat: 'Transfer', note: note || ('Ke ' + ta.bank + ' ' + ta.name) },
+        { id: 'tx-' + Date.now() + 'b', acctId: tId, xferId: xferId, d: date, t: '+', amt: amt, cat: 'Transfer', note: note || ('Dari ' + fa.bank + ' ' + fa.name) }
+      );
+      saveState(); closeModal(); render();
+      showToast('Transfer ' + rp(amt) + ' ke ' + ta.bank + ' berhasil.');
+    };
+  }
+
+  function openAddTxModal() {
+    var acct = getAccount(state.activeCardId);
+    openModal('Catat Transaksi (' + acct.bank + ')',
+      '<form class="form-stack" id="form-add-tx" novalidate>' +
+        '<div class="seg-group" style="width:100%"><button type="button" class="seg-btn is-active" data-tt="-" style="flex:1">Pengeluaran (-)</button><button type="button" class="seg-btn" data-tt="+" style="flex:1">Pemasukan (+)</button></div>' +
+        '<div class="field-group"><label class="field-label" for="tx-amt">Nominal (Rp)</label><input type="text" inputmode="numeric" class="input input-hero-rp num" id="tx-amt" value="75.000"></div>' +
+        '<div class="field-group"><label class="field-label" for="tx-note">Catatan</label><input class="input" id="tx-note" value="Kopi & makan siang"></div>' +
+        '<div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn" id="tx-cancel">Batal</button><button type="submit" class="btn btn-primary" id="tx-save">Simpan</button></div>' +
+      '</form>'
+    );
+    var tType = '-';
+    document.querySelectorAll('[data-tt]').forEach(function (b) {
+      b.onclick = function () { tType = b.dataset.tt; document.querySelectorAll('[data-tt]').forEach(function (x) { x.classList.toggle('is-active', x === b); }); };
+    });
+    document.getElementById('tx-cancel').onclick = closeModal;
+    document.getElementById('form-add-tx').onsubmit = function (e) {
+      e.preventDefault();
+      var amt = parseRpInput(document.getElementById('tx-amt').value);
+      var note = document.getElementById('tx-note').value.trim() || 'Transaksi';
+      if (amt <= 0) return;
+      state.transactions.push({ id: 'tx-' + Date.now(), acctId: acct.id, d: state.debitMonth + '-06', t: tType, amt: amt, cat: tType === '+' ? 'Pemasukan' : 'Pengeluaran', note: note });
+      saveState(); closeModal(); render();
+      showToast('Transaksi ' + rp(amt) + ' dicatat di ' + acct.bank + '.');
+    };
+  }
+
+  function openMarkPaidModal(billKey) {
+    var parts = billKey.split('|');
+    var item = state.items.find(function (i) { return i.id === parts[0]; });
+    var dueDate = parts[1];
+    if (!item || !dueDate) return;
+    var ico = resolveItemIcon(item.name, item.cat, item.iconKey, item.brandColor);
+    var month = dueDate.slice(0, 7);
+    var acctOpts = state.accounts.map(function (a) {
+      return '<option value="' + esc(a.id) + '"' + (a.id === item.payAcct ? ' selected' : '') + '>' + esc(a.bank + ' — ' + a.name + ' (Saldo ' + rp(getCardStats(a.id, month).balance) + ')') + '</option>';
+    }).join('');
+
+    openModal('Tandai Lunas',
+      '<form class="form-stack" id="form-mark-paid" novalidate>' +
+        '<div style="display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;background:var(--bg-muted-row);border:1px solid var(--border-subtle)">' +
+          '<span class="item-icon-badge" style="background:' + esc(ico.color) + '"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">' + ico.svg + '</svg></span>' +
+          '<div><div style="font-size:15px;font-weight:800">' + esc(item.name) + '</div><div style="font-size:12px;color:var(--text-muted)">Tempo ' + esc(formatDateFull(dueDate)) + '</div></div>' +
+        '</div>' +
+        '<div class="field-group"><label class="field-label" for="mp-amt">Nominal Aktual (Rp)</label><input type="text" inputmode="numeric" class="input input-hero-rp num" id="mp-amt" value="' + item.price.toLocaleString('id-ID') + '"><span class="field-hint">Ubah jika nominal bulan ini berbeda.</span></div>' +
+        '<div class="field-group"><label class="field-label" for="mp-acct">Bayar dari Kartu Debit</label><select class="input" id="mp-acct">' + acctOpts + '</select><span class="field-hint">Langsung memotong saldo kartu terpilih &amp; sinkron ke semua tab.</span></div>' +
+        '<div class="form-error" id="mp-err" role="alert"></div>' +
+        '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px"><button type="button" class="btn" id="mp-cancel">Batal</button><button type="submit" class="btn btn-emerald" id="mp-confirm">Konfirmasi Lunas ✓</button></div>' +
+      '</form>'
+    );
+
+    var amtEl = document.getElementById('mp-amt');
+    amtEl.oninput = function () { var v = parseRpInput(amtEl.value); amtEl.value = v ? v.toLocaleString('id-ID') : ''; };
+    document.getElementById('mp-cancel').onclick = closeModal;
+    document.getElementById('form-mark-paid').onsubmit = function (e) {
+      e.preventDefault();
+      var paidAmt = parseRpInput(amtEl.value);
+      var cardId = document.getElementById('mp-acct').value;
+      var err = document.getElementById('mp-err');
+      if (paidAmt <= 0) { err.textContent = 'Nominal harus > Rp 0.'; err.classList.add('is-visible'); return; }
+      if (paidAmt > getCardStats(cardId, month).balance) { err.textContent = 'Saldo kartu tidak mencukupi.'; err.classList.add('is-visible'); return; }
+
+      var txId = 'tx-bill-' + Date.now();
+      var payDate = month === TODAY_ISO.slice(0, 7) ? TODAY_ISO : dueDate;
+      state.paidReal[billKey] = { paidAmt: paidAmt, cardId: cardId, paidDate: payDate, txId: txId };
+      state.transactions.push({ id: txId, acctId: cardId, billKey: billKey, d: payDate, t: '-', amt: paidAmt, cat: 'Tagihan', note: 'Pembayaran ' + item.name });
+      saveState(); closeModal(); render();
+      showToast(item.name + ' (' + rp(paidAmt) + ') dilunasi via ' + getAccount(cardId).bank + '.', function () {
+        delete state.paidReal[billKey];
+        state.transactions = state.transactions.filter(function (t) { return t.id !== txId; });
+        saveState(); render();
+      });
+    };
+  }
+
+  function unpayBill(billKey) {
+    var prev = state.paidReal[billKey];
+    if (!prev) return;
+    var removedTx = prev.txId ? state.transactions.find(function (t) { return t.id === prev.txId; }) : null;
+    delete state.paidReal[billKey];
+    if (prev.txId) state.transactions = state.transactions.filter(function (t) { return t.id !== prev.txId; });
+    saveState(); render();
+    showToast('Status lunas dibatalkan.', function () {
+      state.paidReal[billKey] = prev;
+      if (removedTx) state.transactions.push(removedTx);
+      saveState(); render();
+    });
+  }
+
+  function openApkQuickFabSheet() {
+    openModal('Aksi Cepat',
+      '<div class="form-stack">' +
+        '<button type="button" class="btn btn-primary" id="fab-act-tx">+ Catat Transaksi Debit</button>' +
+        '<button type="button" class="btn" id="fab-act-xfer">&rightleftarrows; Transfer Antar Kartu</button>' +
+        '<button type="button" class="btn" id="fab-act-item">+ Tambah Item Tagihan Baru</button>' +
+        '<button type="button" class="btn" id="fab-act-card">+ Tambah / Ubah Gaya Kartu</button>' +
+      '</div>'
+    );
+    document.getElementById('fab-act-tx').onclick = function () { openAddTxModal(); };
+    document.getElementById('fab-act-xfer').onclick = function () { openTransferModal(); };
+    document.getElementById('fab-act-item').onclick = function () { closeModal(); state.tab = 'item'; saveState(); render(); };
+    document.getElementById('fab-act-card').onclick = function () { openCardStyleModal('new'); };
+  }
+
+  function openApkMoreSheet() {
+    openModal('Menu Lainnya',
+      '<div class="form-stack">' +
+        '<button type="button" class="btn" id="more-go-item">Kelola Item Tagihan &amp; Siklus</button>' +
+        '<button type="button" class="btn" id="more-go-sim">Simulasi Arus Kas</button>' +
+        '<button type="button" class="btn" id="more-toggle-theme">Ganti Tema (' + (state.theme === 'dark' ? 'Gelap → Terang' : 'Terang → Gelap') + ')</button>' +
+        '<button type="button" class="btn" id="more-info-trip">Perjalanan &amp; Pengaturan (Utuh)</button>' +
+      '</div>'
+    );
+    document.getElementById('more-go-item').onclick = function () { closeModal(); state.tab = 'item'; saveState(); render(); };
+    document.getElementById('more-go-sim').onclick = function () { closeModal(); state.tab = 'simulasi'; saveState(); render(); };
+    document.getElementById('more-toggle-theme').onclick = function () { closeModal(); state.theme = state.theme === 'dark' ? 'light' : 'dark'; saveState(); render(); };
+    document.getElementById('more-info-trip').onclick = function () { closeModal(); showToast('Fitur Perjalanan & Pengaturan tetap utuh seperti aplikasi existing.'); };
+  }
+
+  /* ============ SYNC & WIRING ============ */
+  function syncChrome() {
+    document.documentElement.setAttribute('data-theme', state.theme);
+    document.body.setAttribute('data-preview', state.preview);
+    document.body.setAttribute('data-tab', state.tab);
+    document.body.setAttribute('data-apk-detail', state.apkCardDetailOpen ? '1' : '0');
+    document.body.setAttribute('data-privacy', state.privacy ? 'on' : 'off');
+
+    document.getElementById('btn-mode-desk').classList.toggle('is-active', state.preview === 'desktop');
+    document.getElementById('btn-mode-desk').setAttribute('aria-pressed', state.preview === 'desktop' ? 'true' : 'false');
+    document.getElementById('btn-mode-apk').classList.toggle('is-active', state.preview === 'apk');
+    document.getElementById('btn-mode-apk').setAttribute('aria-pressed', state.preview === 'apk' ? 'true' : 'false');
+
+    var thBtn = document.getElementById('btn-theme-toggle');
+    thBtn.textContent = 'Tema: ' + (state.theme === 'dark' ? 'Gelap' : 'Terang');
+
+    var ctxMap = {
+      rincian: 'Ringkasan Arus Kas & Kartu Debit',
+      transaksi: state.txSubTab === 'kas' ? 'Catatan Kas & Utang Aktif' : 'Dompet Multi-Kartu Debit & Transfer',
+      jadwal: 'Jadwal Tagihan (Kartu, Kalender & Tabel Tahunan)',
+      item: 'Kelola Item Tagihan, Siklus Custom & Gaya Ikon',
+      simulasi: 'Simulasi Dampak Saldo Akhir Bulan'
+    };
+    var ctxEl = document.getElementById('desk-top-context');
+    if (ctxEl) ctxEl.textContent = ctxMap[state.tab] || ctxMap.rincian;
+
+    var combined = getCombinedDebitStats('2026-12');
+    var bStats = getBillsStats('2026-12');
+    var unpaidCnt = bStats.list.length - bStats.paidCount;
+    var simCnt = (state.simFlags.trimSubs ? 1 : 0) + (state.simFlags.addLoan ? 1 : 0);
+
+    document.getElementById('sb-badge-cards').textContent = state.accounts.length + ' kartu';
+    document.getElementById('sb-badge-unpaid').textContent = unpaidCnt + ' belum';
+    document.getElementById('sb-badge-items').textContent = String(state.items.length);
+    document.getElementById('sb-badge-sim').textContent = simCnt + ' aktif';
+
+    document.getElementById('desk-top-total-bal').textContent = 'Saldo Debit: ' + rp(combined.totalBalance);
+    document.getElementById('mob-hdr-bal').textContent = rp(combined.totalBalance);
+    var mobIn = document.getElementById('mob-hdr-in');
+    var mobOut = document.getElementById('mob-hdr-out');
+    if (mobIn) mobIn.textContent = '+' + rp(combined.externalIn);
+    if (mobOut) mobOut.textContent = '-' + rp(combined.externalOut);
+
+    var deskPriv = document.getElementById('btn-desk-privacy');
+    var mobPriv = document.getElementById('btn-mob-privacy');
+    deskPriv.innerHTML = eyeIconSvg(state.privacy);
+    mobPriv.innerHTML = eyeIconSvg(state.privacy);
+
+    document.querySelectorAll('[data-nav-tab]').forEach(function (btn) {
+      var active = btn.dataset.navTab === state.tab;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+  }
+
+  function openDebitCardsModule(targetCardId, openDetailOnMobile) {
+    state.tab = 'transaksi';
+    state.txSubTab = 'debit';
+    if (targetCardId) state.activeCardId = targetCardId;
+    state.apkCardDetailOpen = Boolean(openDetailOnMobile && state.preview === 'apk');
+    saveState();
+    render();
+  }
+
+  function wireWorkspaceEvents() {
+    var ws = document.getElementById('workspace');
+
+    var deskKelola = document.getElementById('btn-desk-kelola-debit');
+    if (deskKelola) deskKelola.onclick = function () { openDebitCardsModule(null, false); };
+
+    document.querySelectorAll('[data-cf-range]').forEach(function (b) {
+      b.onclick = function () { state.cfRange = b.dataset.cfRange; saveState(); render(); };
+    });
+
+    var obPrev = document.getElementById('btn-obolo-prev');
+    if (obPrev) obPrev.onclick = function () {
+      var n = state.accounts.length;
+      state.rincianCardIdx = (state.rincianCardIdx - 1 + n) % n;
+      saveState(); render();
+    };
+    var obNext = document.getElementById('btn-obolo-next');
+    if (obNext) obNext.onclick = function () {
+      state.rincianCardIdx = (state.rincianCardIdx + 1) % state.accounts.length;
+      saveState(); render();
+    };
+    var obFront = document.getElementById('btn-obolo-front-card');
+    if (obFront) obFront.onclick = function () {
+      state.rincianCardIdx = (state.rincianCardIdx + 1) % state.accounts.length;
+      saveState(); render();
+    };
+    document.querySelectorAll('[data-obolo-dot]').forEach(function (d) {
+      d.onclick = function () { state.rincianCardIdx = parseInt(d.dataset.oboloDot, 10) || 0; saveState(); render(); };
+    });
+    var obXfer = document.getElementById('btn-obolo-transfer');
+    if (obXfer) obXfer.onclick = function () {
+      var activeAcct = state.accounts[((state.rincianCardIdx % state.accounts.length) + state.accounts.length) % state.accounts.length];
+      openTransferModal(activeAcct ? activeAcct.id : state.activeCardId);
+    };
+    var obDetail = document.getElementById('btn-obolo-detail');
+    if (obDetail) obDetail.onclick = function () {
+      var activeAcct = state.accounts[((state.rincianCardIdx % state.accounts.length) + state.accounts.length) % state.accounts.length];
+      openDebitCardsModule(activeAcct ? activeAcct.id : null, true);
+    };
+
+    var btnStyle = document.getElementById('btn-style-card');
+    if (btnStyle) btnStyle.onclick = function () { openCardStyleModal('edit'); };
+
+    var btnStyleMob = document.getElementById('btn-edit-style-mobile');
+    if (btnStyleMob) btnStyleMob.onclick = function () { openCardStyleModal('edit'); };
+
+    var btnTxXfer = document.getElementById('btn-tx-transfer');
+    if (btnTxXfer) btnTxXfer.onclick = function () { openTransferModal(); };
+
+    var btnCardXfer = document.getElementById('btn-card-transfer');
+    if (btnCardXfer) btnCardXfer.onclick = function () { openTransferModal(state.activeCardId); };
+
+    var btnSum = document.getElementById('btn-toggle-debit-sum');
+    if (btnSum) btnSum.onclick = function () { state.debitSummaryOpen = !state.debitSummaryOpen; saveState(); render(); };
+
+    var btnBack = document.getElementById('btn-apk-back');
+    if (btnBack) btnBack.onclick = function () { state.apkCardDetailOpen = false; state.flippedCardId = null; saveState(); render(); };
+
+    var btnAddTx = document.getElementById('btn-add-tx') || document.getElementById('btn-kas-add-tx');
+    if (btnAddTx) btnAddTx.onclick = openAddTxModal;
+
+    var btnOpenBal = document.getElementById('btn-edit-open-bal');
+    if (btnOpenBal) btnOpenBal.onclick = function () {
+      var cur = getAccount(state.activeCardId);
+      openModal('Edit Saldo Awal — ' + cur.bank,
+        '<form class="form-stack" id="form-ob"><input type="text" inputmode="numeric" class="input input-hero-rp num" id="ob-val" value="' + (cur.openBalByMonth[state.debitMonth] || 0).toLocaleString('id-ID') + '"><button type="submit" class="btn btn-primary">Simpan</button></form>'
+      );
+      document.getElementById('form-ob').onsubmit = function (e) {
+        e.preventDefault();
+        cur.openBalByMonth[state.debitMonth] = parseRpInput(document.getElementById('ob-val').value);
+        saveState(); closeModal(); render();
+      };
+    };
+
+    var srch = document.getElementById('input-tx-search');
+    if (srch) {
+      srch.oninput = function () {
+        var pos = srch.selectionStart;
+        state.txSearch = srch.value;
+        saveState(); render();
+        var next = document.getElementById('input-tx-search');
+        if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch (_) {} }
+      };
+    }
+
+    var dPrev = document.getElementById('btn-debit-prev-m');
+    if (dPrev) dPrev.onclick = function () { var i = MONTHS.indexOf(state.debitMonth); if (i > 0) { state.debitMonth = MONTHS[i - 1]; saveState(); render(); } };
+    var dNext = document.getElementById('btn-debit-next-m');
+    if (dNext) dNext.onclick = function () { var i = MONTHS.indexOf(state.debitMonth); if (i < MONTHS.length - 1) { state.debitMonth = MONTHS[i + 1]; saveState(); render(); } };
+
+    var bPrev = document.getElementById('btn-bills-prev-m');
+    if (bPrev) bPrev.onclick = function () { var i = MONTHS.indexOf(state.billsMonth); if (i > 0) { state.billsMonth = MONTHS[i - 1]; saveState(); render(); } };
+    var bNext = document.getElementById('btn-bills-next-m');
+    if (bNext) bNext.onclick = function () { var i = MONTHS.indexOf(state.billsMonth); if (i < MONTHS.length - 1) { state.billsMonth = MONTHS[i + 1]; saveState(); render(); } };
+
+    var sortSel = document.getElementById('select-bills-sort');
+    if (sortSel) sortSel.onchange = function () { state.billsSort = sortSel.value; saveState(); render(); };
+
+    document.querySelectorAll('[data-tx-sub]').forEach(function (b) {
+      b.onclick = function () { state.txSubTab = b.dataset.txSub; saveState(); render(); };
+    });
+    document.querySelectorAll('[data-kas-dir]').forEach(function (b) {
+      b.onclick = function () { state.txHistDir = b.dataset.kasDir; saveState(); render(); };
+    });
+    document.querySelectorAll('[data-bview]').forEach(function (b) {
+      b.onclick = function () { state.billsView = b.dataset.bview; saveState(); render(); };
+    });
+
+    // Tab 4 Kelola Item Live Preview & Custom Cycle
+    var niForm = document.getElementById('form-new-item');
+    if (niForm) {
+      var niName = document.getElementById('ni-name');
+      var niCat = document.getElementById('ni-cat');
+      var niCycle = document.getElementById('ni-cycle');
+      var niCustomWrap = document.getElementById('ni-custom-wrap');
+
+      function updateItemPreview() {
+        var n = niName.value.trim() || 'Item Baru';
+        var c = niCat.value;
+        var ico = resolveItemIcon(n, c, 'auto', null);
+        document.getElementById('item-live-preview').innerHTML =
+          '<div class="bill-brand-card" style="background:' + esc(ico.color) + ';padding:12px 14px">' +
+            '<div style="display:flex;align-items:center;gap:10px">' +
+              '<div class="bill-icon-tile" style="width:36px;height:36px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">' + ico.svg + '</svg></div>' +
+              '<div><div style="font-weight:800;font-size:14px">' + esc(n) + '</div><div style="font-size:11px;opacity:0.9">Pratinjau: ' + esc(ico.sourceLabel) + '</div></div>' +
+            '</div>' +
+          '</div>';
+      }
+      updateItemPreview();
+      niName.oninput = updateItemPreview;
+      niCat.onchange = updateItemPreview;
+      niCycle.onchange = function () { niCustomWrap.classList.toggle('hidden', niCycle.value !== 'custom'); };
+
+      niForm.onsubmit = function (e) {
+        e.preventDefault();
+        var name = niName.value.trim();
+        var price = parseRpInput(document.getElementById('ni-price').value);
+        var err = document.getElementById('ni-err');
+        if (!name || price <= 0) { err.textContent = 'Nama dan nominal (> Rp 0) wajib diisi.'; err.classList.add('is-visible'); return; }
+
+        var cycVal = niCycle.value;
+        var n = 1, unit = 'bulan';
+        if (cycVal === '28hari') { n = 28; unit = 'hari'; }
+        else if (cycVal === 'tahun') { n = 1; unit = 'tahun'; }
+        else if (cycVal === 'sekali') { n = 1; unit = 'sekali'; }
+        else if (cycVal === 'custom') {
+          n = parseInt(document.getElementById('ni-custom-n').value, 10);
+          unit = document.getElementById('ni-custom-unit').value;
+          if (!n || n < 1 || n > 1000) { err.textContent = 'Interval custom harus bilangan bulat 1–1000.'; err.classList.add('is-visible'); return; }
+        }
+
+        var id = 'item-' + Date.now();
+        state.items.push({
+          id: id,
+          name: name,
+          cat: niCat.value,
+          price: price,
+          n: n,
+          unit: unit,
+          start: document.getElementById('ni-start').value || '2026-06-15',
+          payAcct: document.getElementById('ni-pay-acct').value,
+          iconKey: 'auto',
+          brandColor: null
+        });
+        saveState();
+        render();
+        showToast('Item "' + name + '" ditambahkan ke Jadwal Tagihan & Tabel.');
+      };
+    }
+
+    // Tab 5 Simulasi toggles
+    var simTrim = document.getElementById('sim-chk-trim');
+    if (simTrim) simTrim.onchange = function () { state.simFlags.trimSubs = simTrim.checked; saveState(); render(); };
+    var simLoan = document.getElementById('sim-chk-loan');
+    if (simLoan) simLoan.onchange = function () { state.simFlags.addLoan = simLoan.checked; saveState(); render(); };
+
+    ws.onclick = function (e) {
+      var flipBtn = e.target.closest('[data-action="flip-card"]');
+      if (flipBtn) {
+        e.stopPropagation();
+        var fId = flipBtn.dataset.cardId;
+        state.activeCardId = fId;
+        state.flippedCardId = state.flippedCardId === fId ? null : fId;
+        saveState(); render(); return;
+      }
+
+      var cardEl = e.target.closest('[data-action="card-tap"]');
+      if (cardEl) {
+        var cId = cardEl.dataset.cardId;
+        var ctx = cardEl.dataset.ctx;
+        if (state.preview === 'apk' && ctx === 'stack') {
+          state.activeCardId = cId;
+          state.apkCardDetailOpen = true;
+          state.flippedCardId = null;
+        } else if (state.activeCardId === cId) {
+          state.flippedCardId = state.flippedCardId === cId ? null : cId;
+        } else {
+          state.activeCardId = cId;
+          state.flippedCardId = null;
+        }
+        saveState(); render(); return;
+      }
+
+      var actEl = e.target.closest('[data-action]');
+      if (!actEl) return;
+      var act = actEl.dataset.action;
+
+      if (act === 'jump-card') {
+        state.tab = 'transaksi';
+        state.txSubTab = 'debit';
+        state.activeCardId = actEl.dataset.cardId;
+        if (state.preview === 'apk') state.apkCardDetailOpen = true;
+        saveState(); render();
+      } else if (act === 'jump-bill') {
+        state.tab = 'jadwal';
+        state.billsView = 'stack';
+        state.expandedBillId = actEl.dataset.billId;
+        saveState(); render();
+      } else if (act === 'toggle-bill') {
+        var bKey = actEl.dataset.billKey;
+        state.expandedBillId = state.expandedBillId === bKey ? null : bKey;
+        saveState(); render();
+      } else if (act === 'mark-paid') {
+        openMarkPaidModal(actEl.dataset.billKey);
+      } else if (act === 'unpay-bill') {
+        unpayBill(actEl.dataset.billKey);
+      } else if (act === 'edit-bill') {
+        state.tab = 'item'; saveState(); render();
+      } else if (act === 'delete-bill') {
+        state.skippedKeys[actEl.dataset.billKey] = true;
+        saveState(); render();
+        showToast('Tagihan bulan ini dilewati.');
+      } else if (act === 'select-cal-day') {
+        state.selectedCalIso = actEl.dataset.iso;
+        saveState(); render();
+      } else if (act === 'settle-debt') {
+        var dObj = state.debts.find(function (d) { return d.id === actEl.dataset.debtId; });
+        if (dObj && !dObj.settled) {
+          dObj.settled = true;
+          state.transactions.push({ id: 'tx-debt-' + Date.now(), acctId: dObj.acctId, d: TODAY_ISO, t: dObj.kind === 'piutang' ? '+' : '-', amt: dObj.amt, cat: 'Utang/Piutang', note: 'Pelunasan ' + dObj.person });
+          saveState(); render();
+          showToast('Pelunasan "' + dObj.person + '" dicatat ke ' + getAccount(dObj.acctId).bank + '.');
+        }
+      } else if (act === 'remove-item-template') {
+        state.items = state.items.filter(function (it) { return it.id !== actEl.dataset.itemId; });
+        saveState(); render();
+        showToast('Template item dihapus.');
+      }
+    };
+  }
+
+  function render() {
+    syncChrome();
+    var ws = document.getElementById('workspace');
+    if (state.tab === 'transaksi') ws.innerHTML = renderTabTransaksi();
+    else if (state.tab === 'jadwal') ws.innerHTML = renderTabJadwal();
+    else if (state.tab === 'item') ws.innerHTML = renderTabItem();
+    else if (state.tab === 'simulasi') ws.innerHTML = renderTabSimulasi();
+    else ws.innerHTML = renderTabRincian();
+    wireWorkspaceEvents();
+  }
+
+  // Global Chrome Bindings
+  document.querySelectorAll('[data-preview-btn]').forEach(function (b) {
+    b.onclick = function () {
+      state.preview = b.dataset.previewBtn;
+      if (state.preview === 'desktop') state.apkCardDetailOpen = false;
+      saveState(); render();
+    };
+  });
+
+  document.getElementById('btn-theme-toggle').onclick = function () {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    saveState(); render();
+  };
+
+  document.getElementById('btn-reset-demo').onclick = function () {
+    var kPrev = state.preview, kTheme = state.theme;
+    state = makeInitialState();
+    state.preview = kPrev; state.theme = kTheme;
+    saveState(); render();
+    showToast('Data demo v2 dikembalikan ke kondisi awal.');
+  };
+
+  document.querySelectorAll('[data-nav-tab]').forEach(function (b) {
+    b.onclick = function () {
+      state.tab = b.dataset.navTab;
+      if (state.preview === 'apk') state.apkCardDetailOpen = false;
+      saveState(); render();
+    };
+  });
+
+  document.getElementById('btn-desk-privacy').onclick = function () { state.privacy = !state.privacy; saveState(); render(); };
+  document.getElementById('btn-mob-privacy').onclick = function () { state.privacy = !state.privacy; saveState(); render(); };
+  var btnApkKelola = document.getElementById('btn-apk-kelola-debit');
+  if (btnApkKelola) btnApkKelola.onclick = function () { openDebitCardsModule(null, false); };
+  var btnMobNotif = document.getElementById('btn-mob-notif');
+  if (btnMobNotif) btnMobNotif.onclick = function () {
+    var bStats = getBillsStats('2026-12');
+    var remCnt = bStats.list.length - bStats.paidCount;
+    showToast(remCnt > 0 ? (remCnt + ' tagihan Desember masih belum dibayar.') : 'Semua tagihan Desember sudah lunas.');
+  };
+  document.getElementById('btn-desk-quick-xfer').onclick = function () { openTransferModal(); };
+  document.getElementById('btn-apk-fab').onclick = openApkQuickFabSheet;
+  document.getElementById('btn-apk-more').onclick = openApkMoreSheet;
+  document.getElementById('btn-mob-more-hdr').onclick = openApkMoreSheet;
+  document.getElementById('btn-desk-trip').onclick = function () { showToast('Tab Perjalanan tetap tersedia utuh di build produksi.'); };
+  document.getElementById('btn-desk-settings').onclick = function () { showToast('Menu Pengaturan & Alat tetap tersedia utuh di build produksi.'); };
+
+  document.getElementById('modal-close-btn').onclick = closeModal;
+  document.getElementById('modal-backdrop').onclick = function (e) { if (e.target === this) closeModal(); };
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
+  document.getElementById('toast-undo-btn').onclick = function () {
+    if (typeof activeUndoFn === 'function') {
+      var fn = activeUndoFn; activeUndoFn = null;
+      document.getElementById('toast-pill').classList.remove('is-visible');
+      fn();
+    }
+  };
+
+  if (!new URLSearchParams(window.location.search).get('mode') && window.innerWidth <= 600) {
+    state.preview = 'apk';
+  }
+  render();
+})();
+</script>
+</body>
+</html>
