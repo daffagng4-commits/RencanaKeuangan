@@ -2706,7 +2706,7 @@ function renderJadwal() {
         return '<button type="button" class="' + cls.join(' ') + '" title="' + esc(ttl) + '" data-chip-it="' + esc(it.id) + '" data-chip-iso="' + ds + '" data-chip-pr="' + pr + '"><span>' + (isPaid ? '✓ ' : '') + dayNum + (spike ? ' ↑' : '') + '</span>' + ((changed || spike) ? '<span class="dt-chip-amt pv">' + brFmtShort(pr) + '</span>' : '') + '</button>';
       }).join('') + '</div></td>';
     }
-    var subText = (typeof pdesc === 'function' ? pdesc(it) : every(it.unit ? it : { n: it.n || 1, unit: (it.every && it.every.unit) || 'bulan' })) + (it.cat ? ' · ' + it.cat : '');
+    var subText = every(effectiveCycle(it)) + (it.cat ? ' · ' + it.cat : '');
     var rowStyle = st.allPaid ? ' style="--i:' + (doneIdx++) + ';"' : '';
     var doneIcon = st.allPaid ? '<span class="st ok" aria-label="Lunas semua">✓</span> ' : '';
     var flashCls = window._rkPaidFlashItem && String(window._rkPaidFlashItem) === String(it.id) ? ' is-paid-flash' : '';
@@ -2850,7 +2850,7 @@ function renderList() {
   listEl.innerHTML = items.length ? items.map(function (it) {
     var cat = it.cat || 'Tagihan rutin';
     return '<div class="upcoming-item"><div style="display:flex;align-items:center;gap:10px;min-width:0;">' + brCatLogo(cat, 30) +
-      '<div style="min-width:0;"><div class="upcoming-name">' + esc(it.name) + '</div><div class="upcoming-meta">' + esc(every(it.unit ? it : { n: it.n || 1, unit: (it.every && it.every.unit) || 'bulan' })) + ' · Mulai ' + fmtD(it.start) + ' · <span class="badge badge-neutral">' + esc(cat) + '</span></div></div></div>' +
+      '<div style="min-width:0;"><div class="upcoming-name">' + esc(it.name) + '</div><div class="upcoming-meta">' + esc(every(effectiveCycle(it))) + ' · Mulai ' + fmtD(it.start) + ' · <span class="badge badge-neutral">' + esc(cat) + '</span></div></div></div>' +
       '<div class="upcoming-right"><strong class="mono pv">' + rp(it.price) + '</strong>' +
       '<button type="button" class="btn btn-secondary btn-sm" data-it-edit="' + esc(it.id) + '">Ubah</button>' +
       '<button type="button" class="btn btn-secondary btn-sm" style="color:var(--crimson);" data-it-del="' + esc(it.id) + '">Hapus</button></div></div>';
@@ -3538,9 +3538,8 @@ function rkScenarioPreviewHtml(it, scen, params) {
         '<div class="scen-prev-sec"><div class="scen-prev-title">Jadwal selanjutnya</div><div class="scen-prev-chips"><span class="scen-prev-empty">Menunggu angka interval yang valid (1–1000).</span></div></div>'
       );
     }
-    var beforeDesc = every(it);
-    clone.n = cycRes.n;
-    clone.unit = cycRes.unit;
+    var beforeDesc = every(effectiveCycle(it));
+    applyCycleChange(clone, cycRes.n, cycRes.unit);
     var afterDesc = every(clone);
     if (beforeDesc !== afterDesc) {
       changes.push({ label: 'Siklus tagihan', before: beforeDesc, after: afterDesc });
@@ -3647,8 +3646,9 @@ function brRenderScenarioFields(scen, it) {
       '<div class="field"><label class="field-label" for="scen-month">Dari Bulan</label><select class="input" id="scen-month">' + mOptsHtml + '</select></div>' +
       '<div class="field"><label class="field-label" for="scen-month-end">Sampai Bulan</label><select class="input" id="scen-month-end">' + mEndOptsHtml + '</select></div></div>';
   } else if (scen === 'cycle') {
-    var curCyc = brCoreToCycle(it);
-    var cDef = brCustomCycleDefaults(it, curCyc !== 'custom');
+    var effBr = effectiveCycle(it);
+    var curCyc = brCoreToCycle(effBr);
+    var cDef = brCustomCycleDefaults(effBr, curCyc !== 'custom');
     box.innerHTML =
       '<div class="field"><label class="field-label" for="scen-cycle-val">Siklus Baru</label><select class="input" id="scen-cycle-val">' +
       '<option value="tiap bulan"' + (curCyc === 'tiap bulan' ? ' selected' : '') + '>Tiap 1 bulan</option>' +
@@ -3788,8 +3788,7 @@ function brSaveScenario() {
       rkShakeInvalid(brCycleErrTarget(cycRes.field, cycRes.nEl, cycRes.uEl));
       return setErr(cycRes.error);
     }
-    it.n = cycRes.n;
-    it.unit = cycRes.unit;
+    applyCycleChange(it, cycRes.n, cycRes.unit);
   } else if (scen === 'shift') {
     if (mEl && mEl.value === '') return setErr('Tidak ada bulan tagihan aktif tersisa.');
     var targetDay = Math.min(31, Math.max(1, parseInt($('scen-shift-day') && $('scen-shift-day').value, 10) || 15));
@@ -4698,8 +4697,9 @@ function brBindEvents() {
         if ($('item-cancel-btn')) $('item-cancel-btn').hidden = false;
         if ($('item-name')) $('item-name').value = it0.name;
         setRpVal('item-price', it0.price);
-        var cycKey = brCoreToCycle(it0);
-        var cycDef = brCustomCycleDefaults(it0, cycKey !== 'custom');
+        var effDeskEdit = effectiveCycle(it0);
+        var cycKey = brCoreToCycle(effDeskEdit);
+        var cycDef = brCustomCycleDefaults(effDeskEdit, cycKey !== 'custom');
         if ($('item-cycle')) { $('item-cycle').value = cycKey; syncModernSelect('item-cycle'); }
         if ($('item-cycle-custom-n')) $('item-cycle-custom-n').value = String(cycDef.n);
         if ($('item-cycle-custom-unit')) {

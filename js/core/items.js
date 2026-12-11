@@ -5,8 +5,10 @@
 
 /** Cari item (di tahun aktif) berdasarkan id. */
 function item(id) {
+  if (id == null || id === '') return undefined;
+  var key = String(id);
   return S.items.filter(function (x) {
-    return x.id == id;
+    return x && x.id != null && String(x.id) === key;
   })[0];
 }
 

@@ -348,6 +348,61 @@ function applyDateShift(it, curIso, newIso) {
   it.ch = next.sort(cmpFrom);
 }
 
+/** Kembalikan siklus efektif { n, unit } dengan mempertimbangkan segmen aktif di ch[]. */
+function effectiveCycle(it, refIso) {
+  if (!it) return { n: 1, unit: 'bulan' };
+  var g = refIso ? schedSegAt(it, refIso) : null;
+  if (!g && it.ch && it.ch.length) {
+    for (var i = it.ch.length - 1; i >= 0; i--) {
+      var c = it.ch[i];
+      if (c && !c.mv && !c.dates && !c.to && (c.n || c.unit)) { g = c; break; }
+    }
+  }
+  return { n: (g && g.n) || it.n || 1, unit: (g && g.unit) || it.unit || (it.every && it.every.unit) || 'bulan' };
+}
+
+/**
+ * Terapkan siklus tagihan baru pada item dan bersihkan segmen siklus/cut/anchor lama di ch[],
+ * sambil tetap menjaga segmen perubahan harga murni, promo (dates), dan geser tanggal (mv).
+ */
+function applyCycleChange(it, n, unit) {
+  if (!it) return;
+  var eff = effectiveCycle(it);
+  var nu = unit || 'bulan';
+  var nn = nu === 'sekali' ? 1 : Math.min(1000, Math.max(1, parseInt(n, 10) || 1));
+  if ((it.unit === 'sekali' || eff.unit === 'sekali') && nu !== 'sekali' && +it.cnt === 1) {
+    it.cnt = 0;
+  }
+  it.n = nn;
+  it.unit = nu;
+  if (!it.ch || !it.ch.length) return;
+  var next = [];
+  for (var i = 0; i < it.ch.length; i++) {
+    var c = it.ch[i];
+    if (!c) continue;
+    if (c.mv || c.dates) {
+      next.push(c);
+      continue;
+    }
+    if (c.n || c.unit || c.anchor || c.cut) {
+      if (c.price != null && +c.price > 0) {
+        var nf = segStart(c);
+        next.push({
+          from: nf,
+          to: c.to && c.to >= nf ? c.to : '',
+          price: +c.price,
+          n: null,
+          unit: null,
+          cut: false,
+        });
+      }
+      continue;
+    }
+    next.push(c);
+  }
+  it.ch = next.sort(cmpFrom);
+}
+
 /** Daftar bulan (0-11) yang masih punya tagihan aktif belum lunas/dilewati mulai smEff() di tahun y. */
 function rkEligibleBillMonths(it, y) {
   if (!it) return [];

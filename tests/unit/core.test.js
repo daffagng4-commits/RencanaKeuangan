@@ -397,3 +397,54 @@ test('jadwal siklus custom: hari, minggu, bulan, tahun & jepitan akhir bulan 31 
   assert.equal(c.every(item({ unit: 'bulan', n: 5 })), 'tiap 5 bulan');
   assert.equal(c.every(item({ unit: 'tahun', n: 2 })), 'tiap 2 tahun');
 });
+
+test('effectiveCycle & applyCycleChange: item lama dengan segmen ch[], anchor/cut, mv/dates, dan bekas sekali', () => {
+  const segItem = item({
+    id: 'old-cut',
+    price: 250000,
+    n: 1,
+    unit: 'tahun',
+    start: '2026-01-01',
+    ch: [{ from: '2026-03-16', to: '', price: 337000, n: 6, unit: 'bulan', cut: true }],
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(c.effectiveCycle(segItem, '2026-04-01'))), { n: 6, unit: 'bulan' });
+  assert.deepEqual(JSON.parse(JSON.stringify(c.effectiveCycle(segItem))), { n: 6, unit: 'bulan' });
+
+  c.applyCycleChange(segItem, 5, 'bulan');
+  assert.equal(segItem.n, 5);
+  assert.equal(segItem.unit, 'bulan');
+  assert.deepEqual(dates(c.occ(segItem, 2026)), ['2026-01-01', '2026-06-01', '2026-11-01']);
+  assert.equal(c.priceAt(segItem, Date.UTC(2026, 0, 1)), 250000);
+  assert.equal(c.priceAt(segItem, Date.UTC(2026, 5, 1)), 337000);
+  const normSeg = c.normItem(segItem);
+  assert.equal(normSeg.ch.length, 1);
+  assert.equal(normSeg.ch[0].price, 337000);
+  assert.equal(normSeg.ch[0].n, null);
+  assert.equal(normSeg.ch[0].unit, null);
+  assert.equal(normSeg.ch[0].cut, false);
+
+  const complexItem = item({
+    id: 'old-complex',
+    price: 100000,
+    n: 1,
+    unit: 'bulan',
+    start: '2026-02-01',
+    ch: [
+      { from: '2026-02-01', to: '', price: null, n: 3, unit: 'bulan', cut: true, anchor: '2026-02-10' },
+      { from: '2026-04-01', to: '2026-06-30', price: 99000, n: null, unit: null, cut: false, dates: ['2026-04-01'] },
+      { from: '2026-06-01', to: '2026-06-05', price: null, n: null, unit: null, cut: false, mv: { '2026-06-01': '2026-06-05' } },
+    ],
+  });
+  c.applyCycleChange(complexItem, 2, 'bulan');
+  const complexDates = dates(c.occ(complexItem, 2026));
+  assert.deepEqual(complexDates, ['2026-02-01', '2026-04-01', '2026-06-05', '2026-08-01', '2026-10-01', '2026-12-01']);
+  assert.equal(c.priceAt(complexItem, Date.UTC(2026, 3, 1)), 99000);
+  assert.equal(c.priceAt(complexItem, Date.UTC(2026, 5, 5)), 100000);
+
+  const exOnce = item({ id: 'old-once', price: 500000, n: 1, unit: 'sekali', start: '2026-01-15', cnt: 1 });
+  c.applyCycleChange(exOnce, 3, 'bulan');
+  assert.equal(exOnce.n, 3);
+  assert.equal(exOnce.unit, 'bulan');
+  assert.equal(exOnce.cnt, 0);
+  assert.deepEqual(dates(c.occ(exOnce, 2026)), ['2026-01-15', '2026-04-15', '2026-07-15', '2026-10-15']);
+});
