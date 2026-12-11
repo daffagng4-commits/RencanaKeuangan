@@ -2204,6 +2204,15 @@ body[data-shell="mobile-app"] #mobile-app-shell .item-edit-lock-note { padding: 
 body[data-shell="mobile-app"] #mobile-app-shell #m-item-form .input:disabled,
 body[data-shell="mobile-app"] #mobile-app-shell #m-item-form .cal-trigger:disabled { opacity: 0.56; cursor: not-allowed; background: var(--bg-subtle); color: var(--text-muted); }
 body[data-shell="mobile-app"] #mobile-app-shell #m-item-form .slider-wrap.is-disabled { opacity: 0.5; pointer-events: none; }
+body[data-shell="mobile-app"] #mobile-app-shell .custom-cycle-box[hidden] { display: none; }
+body[data-shell="mobile-app"] #mobile-app-shell .custom-cycle-row { display: grid; grid-template-columns: auto minmax(64px, 88px) minmax(0, 1fr); align-items: center; gap: 8px; width: 100%; min-width: 0; }
+body[data-shell="mobile-app"] #mobile-app-shell .custom-cycle-prefix { font-size: 0.8rem; font-weight: 700; color: var(--text-secondary); white-space: nowrap; }
+body[data-shell="mobile-app"] #mobile-app-shell .custom-cycle-num,
+body[data-shell="mobile-app"] #mobile-app-shell .custom-cycle-unit { min-width: 0; width: 100%; min-height: var(--tap); font-size: 16px; touch-action: manipulation; }
+body[data-shell="mobile-app"] #mobile-app-shell .custom-cycle-num { text-align: center; }
+@media (max-width: 360px) {
+  body[data-shell="mobile-app"] #mobile-app-shell .custom-cycle-row { grid-template-columns: auto minmax(56px, 76px) minmax(0, 1fr); gap: 6px; }
+}
 
 body[data-shell="mobile-app"] #mobile-app-shell .m-notif-activate-btn {
   width: 100%;

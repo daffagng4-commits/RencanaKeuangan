@@ -383,3 +383,17 @@ test('norm: S.real dibersihkan dan profil kas membawa auto + nm', () => {
   assert.equal(n.kas.pr.u.auto, true);
   assert.deepEqual(Array.from(n.kas.pr.u.nm), ['q', '5']);
 });
+
+test('jadwal siklus custom: hari, minggu, bulan, tahun & jepitan akhir bulan 31 Jan + 5 bulan', () => {
+  assert.deepEqual(dates(c.occ(item({ unit: 'hari', n: 10, start: '2035-01-01' }), 2035)).slice(0, 3), ['2035-01-01', '2035-01-11', '2035-01-21']);
+  assert.deepEqual(dates(c.occ(item({ unit: 'minggu', n: 2, start: '2035-01-04' }), 2035)).slice(0, 3), ['2035-01-04', '2035-01-18', '2035-02-01']);
+  assert.deepEqual(dates(c.occ(item({ unit: 'bulan', n: 3, start: '2035-01-15' }), 2035)), ['2035-01-15', '2035-04-15', '2035-07-15', '2035-10-15']);
+  assert.deepEqual(dates(c.occ(item({ unit: 'bulan', n: 5, start: '2035-01-31' }), 2035)), ['2035-01-31', '2035-06-30', '2035-11-30']);
+  assert.deepEqual(dates(c.occ(item({ unit: 'tahun', n: 2, start: '2035-02-10' }), 2035)), ['2035-02-10']);
+  assert.equal(c.occ(item({ unit: 'tahun', n: 2, start: '2035-02-10' }), 2036).length, 0);
+  assert.deepEqual(dates(c.occ(item({ unit: 'tahun', n: 2, start: '2035-02-10' }), 2037)), ['2037-02-10']);
+  assert.equal(c.every(item({ unit: 'hari', n: 10 })), 'tiap 10 hari');
+  assert.equal(c.every(item({ unit: 'minggu', n: 2 })), 'tiap 2 minggu');
+  assert.equal(c.every(item({ unit: 'bulan', n: 5 })), 'tiap 5 bulan');
+  assert.equal(c.every(item({ unit: 'tahun', n: 2 })), 'tiap 2 tahun');
+});

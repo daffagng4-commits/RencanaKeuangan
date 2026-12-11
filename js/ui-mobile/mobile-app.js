@@ -1118,10 +1118,15 @@ function mobShellTemplate() {
     '<div class="field"><label class="field-label" for="m-item-price">Nominal (Rp)</label><input class="input mono" id="m-item-price" type="text" inputmode="numeric" data-num-fmt="rp" data-slider-sync="m-item-price-slider" placeholder="375.000" /></div></div>' +
     '<div class="slider-wrap"><div class="slider-hd"><span style="font-weight:700">Atur Cepat Harga</span><span class="slider-val-pill pv" id="m-item-price-ro">Rp 0</span></div>' +
     '<input type="range" class="modern-slider" id="m-item-price-slider" min="25000" max="5000000" step="25000" value="375000" data-num-target="m-item-price" data-haptic="slider" /></div>' +
-    '<div class="bento-2"><div class="field"><label class="field-label" for="m-item-unit">Siklus</label><select class="input" id="m-item-unit"><option value="bulan">Tiap 1 bulan</option><option value="28hari">Tiap 28 hari</option><option value="minggu">Tiap minggu</option><option value="hari">Tiap hari</option><option value="tahun">Tiap 1 tahun</option><option value="sekali">Sekali saja</option></select></div>' +
+    '<div class="bento-2"><div class="field"><label class="field-label" for="m-item-unit">Siklus</label><select class="input" id="m-item-unit"><option value="bulan">Tiap 1 bulan</option><option value="28hari">Tiap 28 hari</option><option value="minggu">Tiap minggu</option><option value="hari">Tiap hari</option><option value="tahun">Tiap 1 tahun</option><option value="sekali">Sekali saja</option><option value="custom">Custom</option></select></div>' +
     '<div class="field"><span class="field-label">Tanggal</span>' + mobDateFieldHtml('m-item-start', '', true) + '</div></div>' +
+    '<div class="field custom-cycle-box" id="m-item-cycle-custom-row" hidden><label class="field-label" for="m-item-cycle-custom-n">Interval Siklus Custom</label>' +
+    '<div class="custom-cycle-row"><span class="custom-cycle-prefix" aria-hidden="true">Tiap</span>' +
+    '<input class="input mono custom-cycle-num" id="m-item-cycle-custom-n" type="number" inputmode="numeric" enterkeyhint="done" min="1" max="1000" step="1" placeholder="5" value="2" aria-label="Jumlah interval siklus" />' +
+    '<select class="input custom-cycle-unit" id="m-item-cycle-custom-unit" aria-label="Satuan siklus"><option value="hari">Hari</option><option value="minggu">Minggu</option><option value="bulan" selected>Bulan</option><option value="tahun">Tahun</option></select></div></div>' +
     '<div class="bento-2" id="m-item-cat-pills"></div>' +
     '<div class="item-edit-lock-note" id="m-item-edit-lock-note" hidden>Nominal, siklus pembayaran, dan tanggal terkunci saat ubah item. Silahkan ganti lewat tab <strong>Jadwal Tagihan</strong>, klik tanggal tertentu -&gt; lalu pilih <strong>&quot;Ubah harga&quot;</strong>.</div>' +
+    '<div id="m-item-form-err" style="color:var(--crimson);font-size:0.74rem;font-weight:600"></div>' +
     '<button type="submit" class="btn btn-primary" id="m-item-save-btn">Simpan Item</button></form></div>' +
     '</div>' +
     '<div id="m-jad-pane-manage" class="stack sec-hidden">' +
@@ -2600,6 +2605,17 @@ function mobDefaultItemStart() {
   return +S.year + '-' + pad2(m + 1) + '-' + pad2(Math.min(dim, 20));
 }
 
+function mobSyncItemCycleCustomRow() {
+  if (typeof brSyncCustomCycleVisibility === 'function') {
+    brSyncCustomCycleVisibility({
+      sel: $('m-item-unit'),
+      row: $('m-item-cycle-custom-row'),
+      nEl: $('m-item-cycle-custom-n'),
+      errEl: $('m-item-form-err')
+    });
+  }
+}
+
 function mobSetItemEditLock(locked) {
   var on = !!locked;
   if ($('m-item-price')) $('m-item-price').disabled = on;
@@ -2609,6 +2625,8 @@ function mobSetItemEditLock(locked) {
     if (sw) sw.classList.toggle('is-disabled', on);
   }
   if ($('m-item-unit')) $('m-item-unit').disabled = on;
+  if ($('m-item-cycle-custom-n')) $('m-item-cycle-custom-n').disabled = on;
+  if ($('m-item-cycle-custom-unit')) $('m-item-cycle-custom-unit').disabled = on;
   if ($('m-item-start-trig')) $('m-item-start-trig').disabled = on;
   if (on && $('m-item-start-cal')) $('m-item-start-cal').classList.remove('open');
   if ($('m-item-edit-lock-note')) $('m-item-edit-lock-note').hidden = !on;
@@ -2625,6 +2643,12 @@ function resetMobItemForm() {
   if ($('m-item-price-slider')) { $('m-item-price-slider').value = '375000'; mobPaintSlider($('m-item-price-slider')); }
   if ($('m-item-price-ro')) $('m-item-price-ro').textContent = 'Rp 0';
   if ($('m-item-unit')) $('m-item-unit').value = 'bulan';
+  if ($('m-item-cycle-custom-n')) {
+    $('m-item-cycle-custom-n').value = '2';
+    $('m-item-cycle-custom-n').classList.remove('rk-input-error', 'rk-error-shake');
+  }
+  if ($('m-item-cycle-custom-unit')) $('m-item-cycle-custom-unit').value = 'bulan';
+  mobSyncItemCycleCustomRow();
   mobSetDateVal('m-item-start', mobDefaultItemStart());
 }
 
@@ -4286,13 +4310,16 @@ function mobUpdateScenarioPreview(it) {
   if (!prevEl || !it) return;
   if (typeof rkScenarioPreviewHtml !== 'function') { prevEl.innerHTML = ''; return; }
   var scen = MOB_STATE.scenMode || 'change_price';
-  var mEl = $('m-sc-month'), mEndEl = $('m-sc-month-end'), pEl = $('m-sc-price'), cyEl = $('m-sc-cycle'), sdEl = $('m-sc-shift-day');
+  if (scen === 'cycle' && $('m-ms-err')) $('m-ms-err').textContent = '';
+  var mEl = $('m-sc-month'), mEndEl = $('m-sc-month-end'), pEl = $('m-sc-price'), cyEl = $('m-sc-cycle'), cnEl = $('m-sc-cycle-custom-n'), cuEl = $('m-sc-cycle-custom-unit'), sdEl = $('m-sc-shift-day');
   prevEl.innerHTML = rkScenarioPreviewHtml(it, scen, {
     y: +S.year,
     m: mEl && mEl.value !== '' ? +mEl.value : smEff(),
     mEnd: mEndEl && mEndEl.value !== '' ? +mEndEl.value : (mEl && mEl.value !== '' ? +mEl.value : smEff()),
     np: pEl ? getRpVal(pEl) : 0,
     cycleVal: cyEl ? cyEl.value : 'tiap bulan',
+    customN: cnEl ? cnEl.value : '',
+    customUnit: cuEl ? cuEl.value : 'bulan',
     shiftDay: sdEl ? sdEl.value : 15,
   });
 }
@@ -4330,12 +4357,22 @@ function renderMobScenFields(scen, it) {
     setRpVal('m-sc-price', priceAt(it, Date.UTC(+S.year, mDef, 15)));
   } else if (MOB_STATE.scenMode === 'cycle') {
     var curCyc = typeof brCoreToCycle === 'function' ? brCoreToCycle(it) : 'tiap bulan';
+    var mDef = typeof brCustomCycleDefaults === 'function' ? brCustomCycleDefaults(it, curCyc !== 'custom') : { n: 2, unit: 'bulan' };
+    var uOptsHtml = typeof brCustomUnitOptionsHtml === 'function'
+      ? brCustomUnitOptionsHtml(mDef.unit)
+      : '<option value="hari">Hari</option><option value="minggu">Minggu</option><option value="bulan" selected>Bulan</option><option value="tahun">Tahun</option>';
     box.innerHTML =
       '<div class="field"><label class="field-label" for="m-sc-cycle">Siklus Baru</label><select class="input" id="m-sc-cycle">' +
       '<option value="tiap bulan"' + (curCyc === 'tiap bulan' ? ' selected' : '') + '>Tiap 1 bulan</option>' +
       '<option value="tiap 28 hari"' + (curCyc === 'tiap 28 hari' ? ' selected' : '') + '>Tiap 28 hari</option>' +
       '<option value="sekali saja"' + (curCyc === 'sekali saja' ? ' selected' : '') + '>Sekali saja</option>' +
-      '<option value="tiap tahun"' + (curCyc === 'tiap tahun' ? ' selected' : '') + '>Tiap 1 tahun</option></select></div>';
+      '<option value="tiap tahun"' + (curCyc === 'tiap tahun' ? ' selected' : '') + '>Tiap 1 tahun</option>' +
+      '<option value="custom"' + (curCyc === 'custom' ? ' selected' : '') + '>Custom</option></select></div>' +
+      '<div class="field custom-cycle-box" id="m-sc-cycle-custom-row"' + (curCyc === 'custom' ? '' : ' hidden') + '>' +
+      '<label class="field-label" for="m-sc-cycle-custom-n">Interval Siklus Custom</label>' +
+      '<div class="custom-cycle-row"><span class="custom-cycle-prefix" aria-hidden="true">Tiap</span>' +
+      '<input class="input mono custom-cycle-num" id="m-sc-cycle-custom-n" type="number" inputmode="numeric" enterkeyhint="done" min="1" max="1000" step="1" placeholder="5" value="' + esc(mDef.n) + '" aria-label="Jumlah interval siklus" />' +
+      '<select class="input custom-cycle-unit" id="m-sc-cycle-custom-unit" aria-label="Satuan siklus">' + uOptsHtml + '</select></div></div>';
   } else if (MOB_STATE.scenMode === 'shift') {
     var occM = occ(it, +S.year).filter(function (t) {
       return new Date(t).getUTCMonth() === mDef && !S.paid[it.id + '|' + isoD(t)] && !S.skip[it.id + '|' + isoD(t)];
@@ -4374,6 +4411,19 @@ function renderMobScenFields(scen, it) {
           return new Date(t).getUTCMonth() === mv && !S.paid[it.id + '|' + isoD(t)] && !S.skip[it.id + '|' + isoD(t)];
         })[0];
         if (oM) msInp.value = String(new Date(oM).getUTCDate());
+      });
+    }
+  }
+  if (rule.allowed && MOB_STATE.scenMode === 'cycle') {
+    var mScSel = $('m-sc-cycle');
+    if (mScSel && typeof brSyncCustomCycleVisibility === 'function') {
+      mScSel.addEventListener('change', function () {
+        brSyncCustomCycleVisibility({
+          sel: mScSel,
+          row: $('m-sc-cycle-custom-row'),
+          nEl: $('m-sc-cycle-custom-n'),
+          errEl: $('m-ms-err')
+        });
       });
     }
   }
@@ -6223,10 +6273,16 @@ function bindMobileShellEvents(root) {
           }
           applyPriceChange(itU, fromIso, toIso, np);
         } else if (scen === 'cycle') {
-          var cVal = $('m-sc-cycle') ? $('m-sc-cycle').value : 'tiap bulan';
-          var cyc = typeof brCycleToCore === 'function' ? brCycleToCore(cVal) : { n: 1, unit: 'bulan' };
-          itU.n = cyc.n;
-          itU.unit = cyc.unit;
+          var cycResM = typeof brResolveCycleEl === 'function'
+            ? brResolveCycleEl('m-sc-cycle', 'm-sc-cycle-custom-n', 'm-sc-cycle-custom-unit', 'tiap bulan')
+            : { n: 1, unit: 'bulan', error: '' };
+          if (cycResM.error) {
+            setMErr(cycResM.error);
+            if (typeof rkShakeInvalid === 'function') rkShakeInvalid(cycResM.field === 'unit' ? cycResM.uEl : cycResM.nEl);
+            return;
+          }
+          itU.n = cycResM.n;
+          itU.unit = cycResM.unit;
         } else if (scen === 'shift') {
           if (mEl && mEl.value === '') { setMErr('Tidak ada bulan tagihan aktif tersisa.'); return; }
           var targetDay = Math.min(31, Math.max(1, parseInt($('m-sc-shift-day') && $('m-sc-shift-day').value, 10) || 15));
@@ -6293,7 +6349,12 @@ function bindMobileShellEvents(root) {
         else if ($('m-item-price')) $('m-item-price').value = (+itEdit0.price || 0).toLocaleString('id-ID');
         if ($('m-item-price-ro')) $('m-item-price-ro').textContent = rp(itEdit0.price);
         if ($('m-item-price-slider')) { $('m-item-price-slider').value = String(Math.min(5000000, +itEdit0.price || 0)); mobPaintSlider($('m-item-price-slider')); }
-        if ($('m-item-unit')) $('m-item-unit').value = itEdit0.unit === 'hari' && +itEdit0.n === 28 ? '28hari' : (itEdit0.unit || 'bulan');
+        var mCycKey = typeof brCoreToMobItemCycle === 'function' ? brCoreToMobItemCycle(itEdit0) : (itEdit0.unit === 'hari' && +itEdit0.n === 28 ? '28hari' : (itEdit0.unit || 'bulan'));
+        var mCycDef = typeof brCustomCycleDefaults === 'function' ? brCustomCycleDefaults(itEdit0, mCycKey !== 'custom') : { n: 2, unit: 'bulan' };
+        if ($('m-item-unit')) $('m-item-unit').value = mCycKey;
+        if ($('m-item-cycle-custom-n')) $('m-item-cycle-custom-n').value = String(mCycDef.n);
+        if ($('m-item-cycle-custom-unit')) $('m-item-cycle-custom-unit').value = mCycDef.unit;
+        mobSyncItemCycleCustomRow();
         mobSetDateVal('m-item-start', itEdit0.start || mobDefaultItemStart());
         MOB_STATE.itemCat = itEdit0.cat || 'Tagihan rutin';
         MOB_STATE.jadwalSub = 'add';
@@ -6841,6 +6902,8 @@ function bindMobileShellEvents(root) {
       if ($('m-sim-slider')) mobPaintSlider($('m-sim-slider'));
     } else if (t.id === 'm-kas-search') {
       renderMobKas();
+    } else if (t.id === 'm-item-cycle-custom-n') {
+      if ($('m-item-form-err')) $('m-item-form-err').textContent = '';
     } else if (t.id === 'm-qp-input') {
       var res = parseQuickItem(t.value, S.year);
       if ($('m-qp-prev')) {
@@ -6909,6 +6972,10 @@ function bindMobileShellEvents(root) {
     } else if (t.id === 'm-kas-debt-kind') {
       MOB_STATE.kasDebtKind = t.value || 'utang';
       renderMobKas();
+    } else if (t.id === 'm-item-unit') {
+      mobSyncItemCycleCustomRow();
+    } else if (t.id === 'm-item-cycle-custom-unit') {
+      if ($('m-item-form-err')) $('m-item-form-err').textContent = '';
     } else if (t.id === 'm-kas-flt-cat') {
       renderMobKas();
     } else if (t.id === 'm-kp-multi-cur' && typeof tripHandleFxsToggleChange === 'function') {
@@ -7051,9 +7118,11 @@ function bindMobileShellEvents(root) {
       syncUI();
       showMobToast('Transaksi disimpan');
     } else if (f.id === 'm-item-form') {
+      if ($('m-item-form-err')) $('m-item-form-err').textContent = '';
       var nm = ($('m-item-name') && $('m-item-name').value || '').trim();
       if (MOB_STATE.itemEditId) {
         if (!nm) {
+          if ($('m-item-form-err')) $('m-item-form-err').textContent = 'Nama item belum diisi.';
           if (typeof rkShakeInvalid === 'function') rkShakeInvalid($('m-item-name'));
           showMobToast('Lengkapi nama item');
           return;
@@ -7069,16 +7138,19 @@ function bindMobileShellEvents(root) {
         return;
       }
       var pr = getRpVal('m-item-price'),
-        rawU = $('m-item-unit') ? $('m-item-unit').value : 'bulan',
-        nVal = rawU === '28hari' ? 28 : 1,
-        un = rawU === '28hari' ? 'hari' : rawU,
+        cycResM = typeof brResolveCycleEl === 'function'
+          ? brResolveCycleEl('m-item-unit', 'm-item-cycle-custom-n', 'm-item-cycle-custom-unit', 'bulan')
+          : { n: 1, unit: 'bulan', error: '' },
         st = $('m-item-start') && ISO_RE.test($('m-item-start').value) ? $('m-item-start').value : mobDefaultItemStart();
-      if (!nm || !(pr > 0)) {
-        if (typeof rkShakeInvalid === 'function') rkShakeInvalid(!nm ? $('m-item-name') : $('m-item-price'));
-        showMobToast('Lengkapi nama & nominal');
+      if (!nm || !(pr > 0) || cycResM.error) {
+        var mErr = !nm ? 'Nama item belum diisi.' : !(pr > 0) ? 'Nominal harus lebih dari Rp 0.' : cycResM.error;
+        var mTarget = !nm ? $('m-item-name') : !(pr > 0) ? $('m-item-price') : (cycResM.field === 'unit' ? cycResM.uEl : cycResM.nEl);
+        if ($('m-item-form-err')) $('m-item-form-err').textContent = mErr;
+        if (typeof rkShakeInvalid === 'function') rkShakeInvalid(mTarget);
+        showMobToast(cycResM.error && nm && pr > 0 ? cycResM.error : 'Lengkapi nama & nominal');
         return;
       }
-      S.items.push({ id: Date.now() + Math.floor(Math.random() * 1000), name: nm, price: pr, n: nVal, unit: un, start: st, end: '', cnt: 0, cat: MOB_STATE.itemCat || 'Tagihan rutin', ch: [] });
+      S.items.push({ id: Date.now() + Math.floor(Math.random() * 1000), name: nm, price: pr, n: cycResM.n, unit: cycResM.unit, start: st, end: '', cnt: 0, cat: MOB_STATE.itemCat || 'Tagihan rutin', ch: [] });
       resetMobItemForm();
       save();
       syncUI();

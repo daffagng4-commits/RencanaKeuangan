@@ -138,7 +138,7 @@ const { boot } = require('./ui.js');
   // 4. Tab Kelola Item: 4 opsi mockup, kalender modern #item-date-trigger (tanpa #item-day & tanpa .pk-in), auto-format ribuan
   w.tab('item');
   const cycOpts = [...$('item-cycle').options].map((o) => o.value);
-  assert.deepStrictEqual(cycOpts, ['tiap bulan', 'tiap 28 hari', 'sekali saja', 'tiap tahun'], 'opsi siklus sesuai mockup');
+  assert.deepStrictEqual(cycOpts, ['tiap bulan', 'tiap 28 hari', 'sekali saja', 'tiap tahun', 'custom'], 'opsi siklus sesuai mockup + custom');
   assert(!$('item-day'), 'kotak #item-day (Tanggal Bulanan 1-31) sudah dihapus sesuai revisi');
   assert($('item-date-trigger') && $('item-date-cal') && $('item-date'), 'kalender modern #item-date-trigger & #item-date-cal tersedia');
   assert.strictEqual(shell.querySelectorAll('.pk-in, .pk-field, input[type="date"]').length, 0, 'tidak ada input date native atau .pk-in lama di #browser-shell');

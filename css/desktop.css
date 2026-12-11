@@ -2686,6 +2686,11 @@
     #browser-shell #item-form .mselect.is-disabled .mselect-trigger { opacity: 0.56; cursor: not-allowed; background: var(--bg-subtle); color: var(--text-muted); box-shadow: none; }
     #browser-shell #item-form .cal-trigger-btn:disabled:hover,
     #browser-shell #item-form .mselect.is-disabled .mselect-trigger:hover { border-color: var(--border-strong); background: var(--bg-subtle); }
+    #browser-shell .custom-cycle-box[hidden] { display: none; }
+    #browser-shell .custom-cycle-row { display: grid; grid-template-columns: auto minmax(76px, 110px) minmax(0, 1fr); align-items: center; gap: 8px; }
+    #browser-shell .custom-cycle-prefix { font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
+    #browser-shell .custom-cycle-num { min-width: 0; text-align: center; }
+    #browser-shell .custom-cycle-row .mselect { min-width: 0; width: 100%; }
 
     #browser-shell .mobile-bottom-nav { display: none; }
     #browser-shell .mobile-sheet-backdrop { position: fixed; inset: 0; background: rgba(9, 13, 20, 0.5); z-index: 95; display: none; align-items: flex-end; }

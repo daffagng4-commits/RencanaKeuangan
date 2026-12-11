@@ -642,6 +642,7 @@
                     <option value="tiap 28 hari">Tiap 28 hari</option>
                     <option value="sekali saja">Sekali saja</option>
                     <option value="tiap tahun">Tiap 1 tahun</option>
+                    <option value="custom">Custom</option>
                   </select>
                 </div>
                 <div class="field">
@@ -654,6 +655,19 @@
                     </button>
                     <div class="picker-popover" id="item-date-cal"></div>
                   </div>
+                </div>
+              </div>
+              <div class="field custom-cycle-box" id="item-cycle-custom-row" hidden>
+                <label class="field-label" for="item-cycle-custom-n">Interval Siklus Custom</label>
+                <div class="custom-cycle-row">
+                  <span class="custom-cycle-prefix" aria-hidden="true">Tiap</span>
+                  <input class="input mono custom-cycle-num" id="item-cycle-custom-n" type="number" inputmode="numeric" min="1" max="1000" step="1" placeholder="5" value="2" aria-label="Jumlah interval siklus" />
+                  <select class="input custom-cycle-unit" id="item-cycle-custom-unit" aria-label="Satuan siklus">
+                    <option value="hari">Hari</option>
+                    <option value="minggu">Minggu</option>
+                    <option value="bulan" selected>Bulan</option>
+                    <option value="tahun">Tahun</option>
+                  </select>
                 </div>
               </div>
               <div class="field">
