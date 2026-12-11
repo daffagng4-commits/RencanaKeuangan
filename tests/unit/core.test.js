@@ -448,3 +448,80 @@ test('effectiveCycle & applyCycleChange: item lama dengan segmen ch[], anchor/cu
   assert.equal(exOnce.cnt, 0);
   assert.deepEqual(dates(c.occ(exOnce, 2026)), ['2026-01-15', '2026-04-15', '2026-07-15', '2026-10-15']);
 });
+
+test('applyScheduleShift: geser lintas bulan tunggal, ikut geser seterusnya (anchor), clamping Feb, bentrok, & riwayat lunas', () => {
+  const Y = newYear(c, 2027, { startMonth: 0, smManual: true });
+
+  // 1. Item tahunan mulai 2026-01-15 -> geser 1 tagihan 2027-01-15 ke 2027-05-15 (2028 tetap 15 Jan)
+  const annualSingle = item({ id: 'ann-1', price: 1200000, n: 1, unit: 'tahun', start: '2026-01-15' });
+  Y.items.push(annualSingle);
+  assert.deepEqual(Array.from(c.rkEligibleBillDates(annualSingle, 2027)), ['2027-01-15']);
+  const rSingle = c.applyScheduleShift(annualSingle, { origIso: '2027-01-15', targetMonth: 4, targetDay: '15', year: 2027, cascade: false });
+  assert.equal(rSingle.error, '');
+  assert.equal(rSingle.newIso, '2027-05-15');
+  assert.equal(rSingle.cascade, false);
+  assert.deepEqual(dates(c.occ(annualSingle, 2026)), ['2026-01-15']);
+  assert.deepEqual(dates(c.occ(annualSingle, 2027)), ['2027-05-15']);
+  assert.deepEqual(dates(c.occ(annualSingle, 2028)), ['2028-01-15']);
+
+  // 2. Item tahunan + ikut geser jadwal seterusnya (cascade) + lestarikan perubahan harga
+  const annualCas = item({
+    id: 'ann-cas',
+    price: 1000000,
+    n: 1,
+    unit: 'tahun',
+    start: '2026-01-15',
+    ch: [{ from: '2027-01-01', to: '', price: 1400000, n: null, unit: null, cut: false }],
+  });
+  const rCas1 = c.applyScheduleShift(annualCas, { origIso: '2027-01-15', targetMonth: 4, targetDay: 15, year: 2027, cascade: true });
+  assert.equal(rCas1.error, '');
+  assert.equal(rCas1.cascade, true);
+  assert.deepEqual(dates(c.occ(annualCas, 2026)), ['2026-01-15']);
+  assert.deepEqual(dates(c.occ(annualCas, 2027)), ['2027-05-15']);
+  assert.deepEqual(dates(c.occ(annualCas, 2028)), ['2028-05-15']);
+  assert.equal(c.priceAt(annualCas, Date.UTC(2027, 4, 15)), 1400000);
+  const normCas = c.normItem(annualCas);
+  assert.deepEqual(dates(c.occ(normCas, 2027)), ['2027-05-15']);
+  assert.deepEqual(dates(c.occ(normCas, 2028)), ['2028-05-15']);
+
+  // Re-cascade mundur dari 2027-05-15 -> 2027-02-10 tidak memunculkan duplikat 2027-01-15
+  const rCas2 = c.applyScheduleShift(normCas, { origIso: '2027-05-15', targetMonth: 1, targetDay: 10, year: 2027, cascade: true });
+  assert.equal(rCas2.error, '');
+  assert.deepEqual(dates(c.occ(normCas, 2026)), ['2026-01-15']);
+  assert.deepEqual(dates(c.occ(normCas, 2027)), ['2027-02-10']);
+  assert.deepEqual(dates(c.occ(normCas, 2028)), ['2028-02-10']);
+
+  // 3. Clamping tanggal akhir bulan & penolakan angka invalid
+  const cl27 = c.rkShiftTargetIso(2027, 1, '31');
+  assert.equal(cl27.iso, '2027-02-28');
+  assert.equal(cl27.clamped, true);
+  assert.equal(c.rkShiftTargetIso(2028, 1, '31').iso, '2028-02-29');
+  ['', '0', '32', '2.5', 'abc'].forEach((bad) => assert.ok(c.rkShiftTargetIso(2027, 1, bad).error, bad));
+  [-1, 12].forEach((badM) => assert.ok(c.rkShiftTargetIso(2027, badM, 15).error, String(badM)));
+
+  // 4. Deteksi bentrok pada item bulanan (geser 1 tagihan ke tanggal tagihan lain yang sudah ada)
+  const monthly = item({ id: 'mon-1', price: 200000, n: 1, unit: 'bulan', start: '2027-01-15' });
+  const rDup = c.applyScheduleShift(monthly, { origIso: '2027-01-15', targetMonth: 1, targetDay: 15, year: 2027, cascade: false });
+  assert.ok(rDup.error && rDup.field === 'day');
+  assert.equal(monthly.ch.length, 0);
+
+  // 5. Cascade mundur melewati tagihan lunas ditolak
+  const rPaidBack = c.applyScheduleShift(monthly, {
+    origIso: '2027-04-15',
+    targetMonth: 1,
+    targetDay: 10,
+    year: 2027,
+    cascade: true,
+    paidMap: { 'mon-1|2027-02-15': 1 },
+  });
+  assert.ok(rPaidBack.error && rPaidBack.field === 'month');
+
+  // 6. No-op tidak mengotori ch[] & sekali menolak cascade
+  const rNoop = c.applyScheduleShift(monthly, { origIso: '2027-03-15', targetMonth: 2, targetDay: 15, year: 2027, cascade: true });
+  assert.equal(rNoop.noop, true);
+  assert.equal(monthly.ch.length, 0);
+  const onceIt = item({ id: 'onc-1', price: 500000, n: 1, unit: 'sekali', start: '2027-01-15' });
+  const rOnce = c.applyScheduleShift(onceIt, { origIso: '2027-01-15', targetMonth: 4, targetDay: 20, year: 2027, cascade: true });
+  assert.equal(rOnce.cascade, false);
+  assert.deepEqual(dates(c.occ(onceIt, 2027)), ['2027-05-20']);
+});

@@ -2691,6 +2691,17 @@
     #browser-shell .custom-cycle-prefix { font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
     #browser-shell .custom-cycle-num { min-width: 0; text-align: center; }
     #browser-shell .custom-cycle-row .mselect { min-width: 0; width: 100%; }
+    #browser-shell .scen-shift-cascade-row {
+      display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px;
+      border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);
+      background: var(--bg-subtle); cursor: pointer; user-select: none;
+    }
+    #browser-shell .scen-shift-cascade-row input[type="checkbox"] {
+      width: 16px; height: 16px; margin-top: 2px; flex-shrink: 0; accent-color: var(--accent); cursor: pointer;
+    }
+    #browser-shell .scen-shift-cascade-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    #browser-shell .scen-shift-cascade-txt strong { font-size: 0.82rem; color: var(--text-primary); }
+    #browser-shell .scen-shift-cascade-txt small { font-size: 0.74rem; color: var(--text-muted); line-height: 1.35; }
 
     #browser-shell .mobile-bottom-nav { display: none; }
     #browser-shell .mobile-sheet-backdrop { position: fixed; inset: 0; background: rgba(9, 13, 20, 0.5); z-index: 95; display: none; align-items: flex-end; }

@@ -32,6 +32,7 @@ var MOB_STATE = {
   jadwalFilter: 'all',
   chipCtx: null,
   scenItemId: null,
+  scenIso: '',
   scenMode: 'change_price',
   scenMonth: null,
   dismissedNotifs: null,
@@ -4310,8 +4311,11 @@ function mobUpdateScenarioPreview(it) {
   if (!prevEl || !it) return;
   if (typeof rkScenarioPreviewHtml !== 'function') { prevEl.innerHTML = ''; return; }
   var scen = MOB_STATE.scenMode || 'change_price';
-  if (scen === 'cycle' && $('m-ms-err')) $('m-ms-err').textContent = '';
-  var mEl = $('m-sc-month'), mEndEl = $('m-sc-month-end'), pEl = $('m-sc-price'), cyEl = $('m-sc-cycle'), cnEl = $('m-sc-cycle-custom-n'), cuEl = $('m-sc-cycle-custom-unit'), sdEl = $('m-sc-shift-day');
+  if ((scen === 'cycle' || scen === 'shift') && $('m-ms-err')) $('m-ms-err').textContent = '';
+  var mEl = $('m-sc-month'), mEndEl = $('m-sc-month-end'), pEl = $('m-sc-price'), cyEl = $('m-sc-cycle'), cnEl = $('m-sc-cycle-custom-n'), cuEl = $('m-sc-cycle-custom-unit'), sdEl = $('m-sc-shift-day'), soEl = $('m-sc-shift-orig'), scEl = $('m-sc-shift-cascade');
+  if (scen === 'shift') {
+    [soEl, sdEl, mEl].forEach(function (el) { if (el) el.classList.remove('rk-input-error', 'rk-error-shake'); });
+  }
   prevEl.innerHTML = rkScenarioPreviewHtml(it, scen, {
     y: +S.year,
     m: mEl && mEl.value !== '' ? +mEl.value : smEff(),
@@ -4320,7 +4324,9 @@ function mobUpdateScenarioPreview(it) {
     cycleVal: cyEl ? cyEl.value : 'tiap bulan',
     customN: cnEl ? cnEl.value : '',
     customUnit: cuEl ? cuEl.value : 'bulan',
+    shiftOrig: soEl ? soEl.value : '',
     shiftDay: sdEl ? sdEl.value : 15,
+    shiftCascade: !!(scEl && scEl.checked),
   });
 }
 
@@ -4375,13 +4381,20 @@ function renderMobScenFields(scen, it) {
       '<input class="input mono custom-cycle-num" id="m-sc-cycle-custom-n" type="number" inputmode="numeric" enterkeyhint="done" min="1" max="1000" step="1" placeholder="5" value="' + esc(mDef.n) + '" aria-label="Jumlah interval siklus" />' +
       '<select class="input custom-cycle-unit" id="m-sc-cycle-custom-unit" aria-label="Satuan siklus">' + uOptsHtml + '</select></div></div>';
   } else if (MOB_STATE.scenMode === 'shift') {
-    var occM = occ(it, +S.year).filter(function (t) {
-      return new Date(t).getUTCMonth() === mDef && !S.paid[it.id + '|' + isoD(t)] && !S.skip[it.id + '|' + isoD(t)];
-    })[0];
-    var defD = occM ? new Date(occM).getUTCDate() : Math.min(28, +String(it.start || '').slice(8, 10) || 15);
+    var shDefM = typeof brShiftFormDefaults === 'function' ? brShiftFormDefaults(it, MOB_STATE.scenIso, mDef) : { dates: [], origDef: '', targetMonths: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], targetMDef: mDef, defD: 15, showCascade: it.unit !== 'sekali' };
+    var mOrigOptsHtml = typeof brShiftOrigOptsHtml === 'function' ? brShiftOrigOptsHtml(shDefM.dates, shDefM.origDef) : '';
+    var mTargetOptsHtml = typeof brMonthOptsFromList === 'function' ? brMonthOptsFromList(shDefM.targetMonths, shDefM.targetMDef) : mobMonthOptsHtml(shDefM.targetMDef);
     box.innerHTML =
-      '<div class="bento-2"><div class="field"><label class="field-label" for="m-sc-shift-day">Geser ke Tanggal (1–31)</label><input class="input mono" id="m-sc-shift-day" type="number" min="1" max="31" value="' + defD + '" /></div>' +
-      '<div class="field"><label class="field-label" for="m-sc-month">Bulan</label><select class="input" id="m-sc-month">' + mOptsHtml + '</select></div></div>';
+      '<div class="field"><label class="field-label" for="m-sc-shift-orig">Tagihan yang digeser</label>' +
+      '<select class="input m-shift-select" id="m-sc-shift-orig">' + mOrigOptsHtml + '</select></div>' +
+      '<div class="bento-2 m-shift-dest-grid"><div class="field"><label class="field-label" for="m-sc-shift-day">Geser ke Tanggal (1–31)</label>' +
+      '<input class="input mono m-shift-input" id="m-sc-shift-day" type="number" inputmode="numeric" enterkeyhint="done" min="1" max="31" value="' + shDefM.defD + '" /></div>' +
+      '<div class="field"><label class="field-label" for="m-sc-month">Ke Bulan</label><select class="input m-shift-select" id="m-sc-month">' + mTargetOptsHtml + '</select></div></div>' +
+      (shDefM.showCascade
+        ? '<label class="switch-row m-shift-cascade-row" for="m-sc-shift-cascade">' +
+          '<span class="m-shift-cascade-txt"><strong>Ikut geser jadwal seterusnya</strong><small>Tanggal tujuan jadi acuan siklus berikutnya</small></span>' +
+          '<input type="checkbox" id="m-sc-shift-cascade" class="m-shift-cascade-cb" /></label>'
+        : '');
   } else {
     box.innerHTML = '<div class="field"><label class="field-label" for="m-sc-month">Berhenti bayar mulai</label><select class="input" id="m-sc-month">' + mOptsHtml + '</select></div>';
   }
@@ -4402,17 +4415,8 @@ function renderMobScenFields(scen, it) {
     }
   }
   if (rule.allowed && MOB_STATE.scenMode === 'shift') {
-    var msInp = $('m-sc-shift-day'), mmsSel = $('m-sc-month');
-    if (msInp && mmsSel) {
-      msInp.addEventListener('input', function () { msInp.dataset.userEdited = '1'; });
-      mmsSel.addEventListener('change', function () {
-        if (msInp.dataset.userEdited) return;
-        var mv = +mmsSel.value;
-        var oM = occ(it, +S.year).filter(function (t) {
-          return new Date(t).getUTCMonth() === mv && !S.paid[it.id + '|' + isoD(t)] && !S.skip[it.id + '|' + isoD(t)];
-        })[0];
-        if (oM) msInp.value = String(new Date(oM).getUTCDate());
-      });
+    if (typeof brWireShiftSync === 'function') {
+      brWireShiftSync({ origSel: $('m-sc-shift-orig'), dayInp: $('m-sc-shift-day'), monthSel: $('m-sc-month'), syncMs: false });
     }
   }
   if (rule.allowed && MOB_STATE.scenMode === 'cycle') {
@@ -4438,6 +4442,7 @@ function renderMobScenFields(scen, it) {
 function openMobScenarioSheet(it, iso) {
   if (!it) return;
   MOB_STATE.scenItemId = it.id;
+  MOB_STATE.scenIso = iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : '';
   MOB_STATE.scenMonth = iso && iso.length >= 7 ? (+iso.slice(5, 7) - 1) : Math.max(smEff(), Math.min(11, +todayISO().slice(5, 7) - 1));
   if ($('m-ms-title')) $('m-ms-title').textContent = 'Ubah Harga / Jadwal — ' + it.name;
   var rules = typeof rkScenarioRules === 'function' ? rkScenarioRules(it, +S.year) : {};
@@ -6285,22 +6290,26 @@ function bindMobileShellEvents(root) {
           applyCycleChange(itU, cycResM.n, cycResM.unit);
         } else if (scen === 'shift') {
           if (mEl && mEl.value === '') { setMErr('Tidak ada bulan tagihan aktif tersisa.'); return; }
-          var targetDay = Math.min(31, Math.max(1, parseInt($('m-sc-shift-day') && $('m-sc-shift-day').value, 10) || 15));
-          var listOcc = occ(itU, y), occInM = listOcc.filter(function (t) {
-            return new Date(t).getUTCMonth() === m && !S.paid[itU.id + '|' + isoD(t)] && !S.skip[itU.id + '|' + isoD(t)];
-          })[0] || listOcc.filter(function (t) { return new Date(t).getUTCMonth() === m; })[0];
-          if (!occInM) { setMErr('Tidak ada tagihan di bulan ' + FULL_MON[m] + '.'); return; }
-          var origIso = isoD(occInM);
-          var dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-          var newIso = y + '-' + pad2(m + 1) + '-' + pad2(Math.min(dim, targetDay));
-          if (newIso !== origIso) {
-            if (typeof moveStatusExact === 'function') moveStatusExact(itU.id, [[origIso, newIso]], [S.paid, S.skip], [S.real || {}]);
-            if (typeof applyDateShift === 'function') applyDateShift(itU, origIso, newIso);
-            else {
-              var mvObj = {};
-              mvObj[origIso] = newIso;
-              itU.ch.push({ from: origIso, to: newIso, mv: mvObj });
+          var mOrigEl = $('m-sc-shift-orig'), mDayEl = $('m-sc-shift-day'), mCasEl = $('m-sc-shift-cascade');
+          var shResM = applyScheduleShift(itU, {
+            origIso: mOrigEl ? mOrigEl.value : '',
+            targetMonth: m,
+            targetDay: mDayEl ? mDayEl.value : '',
+            year: y,
+            cascade: !!(mCasEl && mCasEl.checked),
+            paidMap: S.paid || {},
+            skipMap: S.skip || {}
+          });
+          if (shResM.error) {
+            setMErr(shResM.error);
+            if (typeof rkShakeInvalid === 'function') {
+              var mErrEl = shResM.field === 'month' ? mEl : shResM.field === 'orig' ? mOrigEl : mDayEl;
+              rkShakeInvalid(mErrEl);
             }
+            return;
+          }
+          if (!shResM.noop && typeof moveStatusExact === 'function') {
+            moveStatusExact(itU.id, [[shResM.origIso, shResM.newIso]], [S.paid, S.skip], [S.real || {}]);
           }
         } else if (scen === 'stop') {
           if (mEl && mEl.value === '') { setMErr('Tidak ada bulan tagihan aktif tersisa.'); return; }
