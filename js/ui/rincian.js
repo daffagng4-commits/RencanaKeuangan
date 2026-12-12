@@ -73,8 +73,12 @@ function kasFlow(P) {
   allYears.forEach(function (yk) {
     var Y = ALL.data[yk], y = +yk;
     if (!Y || !Y.items || (curY && y !== curY)) return;
+    // Tagihan belum lunas sebelum bulan saldo efektif tidak masuk kalkulasi tahun aktif agar bebas defisit palsu.
+    var smY = typeof smEffYear === 'function' ? smEffYear(y, Y) : (typeof smEff === 'function' ? smEff() : 0);
+    var fromY = Date.UTC(y, smY, 1);
     Y.items.forEach(function (it) {
       occ(it, y).forEach(function (t) {
+        if (t < fromY) return;
         var d = isoD(t),
           k = it.id + '|' + d;
         if (Y.paid && (Y.paid[k] || Y.skip[k])) return;

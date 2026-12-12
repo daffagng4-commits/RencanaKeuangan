@@ -1824,7 +1824,7 @@ function renderMobRincian() {
     totCnt = 0,
     paidSum = 0;
   S.items.forEach(function (it) {
-    occ(it, y).forEach(function (t) {
+    (c.occs[it.id] || occ(it, y)).forEach(function (t) {
       var d = isoD(t),
         k = it.id + '|' + d;
       if (S.skip[k]) return;

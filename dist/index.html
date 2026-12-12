@@ -12564,10 +12564,21 @@ function calc() {
     spend.push(0);
     investM.push(0);
   }
+  var KL = typeof kasLinked === 'function' ? kasLinked() : null;
   var countedLinkedTx = {};
+  var preSmPaidDerived = 0;
   S.items.forEach(function (it) {
-    var list = occ(it, y).filter(function (t) {
-      return t >= from;
+    var list = [];
+    occ(it, y).forEach(function (t) {
+      if (t >= from) {
+        list.push(t);
+        return;
+      }
+      var kPre = it.id + '|' + isoD(t);
+      // Samakan dengan kasDerived() + kasBal(): tagihan lunas < sm tanpa realTx sudah mengurangi saldo realtime.
+      if (KL && S.paid[kPre] && !S.skip[kPre] && !(typeof realTx === 'function' && realTx(kPre))) {
+        preSmPaidDerived += priceAt(it, t);
+      }
     });
     occs[it.id] = list;
     list.forEach(function (t) {
@@ -12591,7 +12602,7 @@ function calc() {
     });
   });
 
-  var adjIn = 0,
+  var adjIn = -preSmPaidDerived,
     adjLate = 0,
     adjM = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   (S.adj || []).forEach(function (a) {
@@ -12605,7 +12616,6 @@ function calc() {
     });
   });
 
-  var KL = kasLinked();
   if (KL)
     KL.tx.forEach(function (x) {
       if (x.id && countedLinkedTx[x.id]) return;
@@ -14784,8 +14794,12 @@ function kasFlow(P) {
   allYears.forEach(function (yk) {
     var Y = ALL.data[yk], y = +yk;
     if (!Y || !Y.items || (curY && y !== curY)) return;
+    // Tagihan belum lunas sebelum bulan saldo efektif tidak masuk kalkulasi tahun aktif agar bebas defisit palsu.
+    var smY = typeof smEffYear === 'function' ? smEffYear(y, Y) : (typeof smEff === 'function' ? smEff() : 0);
+    var fromY = Date.UTC(y, smY, 1);
     Y.items.forEach(function (it) {
       occ(it, y).forEach(function (t) {
+        if (t < fromY) return;
         var d = isoD(t),
           k = it.id + '|' + d;
         if (Y.paid && (Y.paid[k] || Y.skip[k])) return;
@@ -28847,6 +28861,42 @@ function brSanitizeItems() {
   }
 }
 
+function brAddCashflowEntry(map, d, delta, label) {
+  if (!map[d]) map[d] = { delta: 0, labels: [] };
+  map[d].delta += delta;
+  if (label && map[d].labels.indexOf(label) < 0) map[d].labels.push(label);
+}
+
+function brCollectCashflowSeries(P, y, sm, today) {
+  var fromSm = Date.UTC(y, sm, 1), pastByDate = {}, futByDate = {}, overdueUnpaid = 0;
+  kasRows(P).forEach(function (x) {
+    var delta = x.t === '+' ? x.amt : -x.amt, label = x.note || x.cat || 'Transaksi';
+    var xm = +x.d.slice(5, 7) - 1, xy = +x.d.slice(0, 4);
+    if (x.d <= today) brAddCashflowEntry(pastByDate, x.d, delta, label);
+    else if (!(xy === y && xm <= sm)) brAddCashflowEntry(futByDate, x.d, delta, label);
+  });
+  var Y = typeof ALL !== 'undefined' && ALL.data ? ALL.data[y] : null;
+  if (Y && Array.isArray(Y.items)) {
+    Y.items.filter(Boolean).forEach(function (it) {
+      occ(it, y).forEach(function (t) {
+        if (t < fromSm) return;
+        var d = isoD(t), k = it.id + '|' + d;
+        if (Y.paid && (Y.paid[k] || Y.skip[k])) return;
+        var amt = priceAt(it, t);
+        // Tagihan aktif belum lunas <= today (jatuh tempo hari ini/terlambat) belum mengurangi kasBal, jadi wajib kurangi proyeksi masa depan.
+        if (d <= today) overdueUnpaid += amt;
+        else brAddCashflowEntry(futByDate, d, -amt, it.name);
+      });
+    });
+  }
+  return { pastByDate: pastByDate, futByDate: futByDate, overdueUnpaid: overdueUnpaid };
+}
+
+function brFormatPointNames(labels, fallback) {
+  if (!labels || !labels.length) return fallback;
+  return labels.slice(0, 3).join(' + ') + (labels.length > 3 ? ' (+' + (labels.length - 3) + ')' : '');
+}
+
 function brBuildCashflowPoints(range) {
   brSanitizeItems();
   var P = kasLinked(),
@@ -28854,7 +28904,7 @@ function brBuildCashflowPoints(range) {
     y = +S.year,
     sm = typeof smEff === 'function' ? smEff() : 0,
     balNow = P ? kasBal(P).bal : (+S.saldo || 0),
-    F = P ? kasFlow(P) : null;
+    baseBal = P ? kasBase(P) : (+S.saldo || 0);
   var fromD, toD, todayYr = +today.slice(0, 4);
   if (range === 'w') {
     if (y === todayYr) {
@@ -28875,7 +28925,11 @@ function brBuildCashflowPoints(range) {
   }
   if (fromD > toD) fromD = y + '-01-01';
   var hasTodayInRange = fromD <= today && today <= toD;
-  if (!F || !F.allDates.length) {
+  var series = P ? brCollectCashflowSeries(P, y, sm, today) : null;
+  var pastKeys = series ? Object.keys(series.pastByDate).filter(function (d) { return d < today; }) : [];
+  var futKeys = series ? Object.keys(series.futByDate) : [];
+  var hasEvents = series && (pastKeys.length || futKeys.length || series.overdueUnpaid > 0 || series.pastByDate[today]);
+  if (!hasEvents) {
     var emptyPts = [{ d: fromD, lbl: brFmtShortIndo(fromD), val: balNow, delta: 0, bill: 'Saldo awal', actual: fromD <= today }];
     if (hasTodayInRange && fromD !== today && toD !== today) {
       emptyPts.push({ d: today, lbl: 'Hari ini', val: balNow, delta: 0, bill: 'Kondisi kas saat ini', actual: true, today: true });
@@ -28886,56 +28940,47 @@ function brBuildCashflowPoints(range) {
     emptyPts.push({ d: toD, lbl: toD === today ? 'Hari ini' : brFmtShortIndo(toD), val: balNow, delta: 0, bill: 'Proyeksi akhir', actual: toD <= today, today: hasTodayInRange && toD === today });
     return emptyPts;
   }
-  // Delta masa depan (> hari ini) yang BELUM masuk ke dalam kasBal(P).bal
-  var futNetByDate = {};
-  kasRows(P).forEach(function (x) {
-    if (x.d <= today) return;
-    var xm = +x.d.slice(5, 7) - 1, xy = +x.d.slice(0, 4);
-    if (xy === y && xm <= sm) return; // Sudah dihitung oleh kasBal(P)
-    futNetByDate[x.d] = (futNetByDate[x.d] || 0) + (x.t === '+' ? x.amt : -x.amt);
-  });
-  var allYears = (typeof ALL !== 'undefined' && ALL.data) ? Object.keys(ALL.data) : [String(y)];
-  allYears.forEach(function (yk) {
-    var Y = ALL.data[yk], yy = +yk;
-    if (!Y || !Y.items || yy < y) return;
-    Y.items.filter(Boolean).forEach(function (it) {
-      occ(it, yy).forEach(function (t) {
-        var d = isoD(t), k = it.id + '|' + d;
-        if (d <= today || (Y.paid && (Y.paid[k] || Y.skip[k]))) return;
-        futNetByDate[d] = (futNetByDate[d] || 0) - priceAt(it, t);
-      });
-    });
-  });
 
-  var runningPast = F.base,
-    runningFut = balNow,
-    balBeforeFrom = F.base,
+  var dateSet = {};
+  pastKeys.forEach(function (d) { dateSet[d] = 1; });
+  if (series.pastByDate[today]) dateSet[today] = 1;
+  futKeys.forEach(function (d) { dateSet[d] = 1; });
+  var allDates = Object.keys(dateSet).sort();
+
+  var runningPast = baseBal,
+    runningFut = balNow - series.overdueUnpaid,
+    balBeforeFrom = fromD > today ? runningFut : baseBal,
     pts = [],
     addedToday = false;
-  F.allDates.forEach(function (d) {
-    var day = F.byDate[d];
-    var ptVal;
+  allDates.forEach(function (d) {
+    var isToday = d === today, ptVal, delta = 0, labels = [];
     if (d < today) {
-      runningPast += day.delta;
+      var pDay = series.pastByDate[d];
+      delta = pDay.delta;
+      labels = pDay.labels;
+      runningPast += delta;
       ptVal = runningPast;
-    } else if (d === today) {
-      runningPast += day.delta;
+    } else if (isToday) {
+      var tDay = series.pastByDate[today];
+      delta = tDay ? tDay.delta : 0;
+      labels = tDay ? tDay.labels : [];
       ptVal = balNow;
     } else {
-      runningFut += (futNetByDate[d] || 0);
+      var fDay = series.futByDate[d];
+      delta = fDay.delta;
+      labels = fDay.labels;
+      runningFut += delta;
       ptVal = runningFut;
     }
     if (d < fromD) { balBeforeFrom = ptVal; return; }
     if (d > toD) return;
-    var names = day.items.slice(0, 3).map(function (x) { return x.name; }).join(' + ') + (day.items.length > 3 ? ' (+' + (day.items.length - 3) + ')' : '');
-    var isToday = d === today;
     if (isToday) addedToday = true;
     pts.push({
       d: d,
       lbl: isToday ? 'Hari ini' : brFmtShortIndo(d),
       val: ptVal,
-      delta: day.delta,
-      bill: names || 'Mutasi kas',
+      delta: delta,
+      bill: isToday ? brFormatPointNames(labels, 'Saldo realtime hari ini') : brFormatPointNames(labels, 'Mutasi kas'),
       actual: d <= today,
       today: isToday,
     });
@@ -28956,7 +29001,9 @@ function brBuildCashflowPoints(range) {
   }
   var lastPt = pts[pts.length - 1];
   if (lastPt && lastPt.d < toD && toD !== today) {
-    pts.push({ d: toD, lbl: brFmtShortIndo(toD), val: lastPt.val, delta: 0, bill: range === 'w' ? 'Akhir minggu' : range === 'm' ? 'Proyeksi 30 hari' : 'Proyeksi akhir tahun', actual: toD <= today });
+    var endCapVal = toD > today ? runningFut : lastPt.val;
+    var endCapDelta = toD > today && endCapVal !== lastPt.val ? (endCapVal - lastPt.val) : 0;
+    pts.push({ d: toD, lbl: brFmtShortIndo(toD), val: endCapVal, delta: endCapDelta, bill: endCapDelta < 0 ? 'Sisa tagihan belum lunas' : (range === 'w' ? 'Akhir minggu' : range === 'm' ? 'Proyeksi 30 hari' : 'Proyeksi akhir tahun'), actual: toD <= today });
   }
   if (pts.length === 1) {
     var endC = calc().end;
@@ -28973,11 +29020,6 @@ function brBuildCashflowPoints(range) {
 }
 
 function brProjectedYearEndBal(c) {
-  var P = typeof kasLinked === 'function' ? kasLinked() : null;
-  if (P) {
-    var pts = brBuildCashflowPoints('y');
-    if (pts && pts.length) return pts[pts.length - 1].val;
-  }
   return c && typeof c.end === 'number' ? c.end : (typeof calc === 'function' ? calc().end : 0);
 }
 
@@ -35213,7 +35255,7 @@ function renderMobRincian() {
     totCnt = 0,
     paidSum = 0;
   S.items.forEach(function (it) {
-    occ(it, y).forEach(function (t) {
+    (c.occs[it.id] || occ(it, y)).forEach(function (t) {
       var d = isoD(t),
         k = it.id + '|' + d;
       if (S.skip[k]) return;

@@ -37,10 +37,21 @@ function calc() {
     spend.push(0);
     investM.push(0);
   }
+  var KL = typeof kasLinked === 'function' ? kasLinked() : null;
   var countedLinkedTx = {};
+  var preSmPaidDerived = 0;
   S.items.forEach(function (it) {
-    var list = occ(it, y).filter(function (t) {
-      return t >= from;
+    var list = [];
+    occ(it, y).forEach(function (t) {
+      if (t >= from) {
+        list.push(t);
+        return;
+      }
+      var kPre = it.id + '|' + isoD(t);
+      // Samakan dengan kasDerived() + kasBal(): tagihan lunas < sm tanpa realTx sudah mengurangi saldo realtime.
+      if (KL && S.paid[kPre] && !S.skip[kPre] && !(typeof realTx === 'function' && realTx(kPre))) {
+        preSmPaidDerived += priceAt(it, t);
+      }
     });
     occs[it.id] = list;
     list.forEach(function (t) {
@@ -64,7 +75,7 @@ function calc() {
     });
   });
 
-  var adjIn = 0,
+  var adjIn = -preSmPaidDerived,
     adjLate = 0,
     adjM = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   (S.adj || []).forEach(function (a) {
@@ -78,7 +89,6 @@ function calc() {
     });
   });
 
-  var KL = kasLinked();
   if (KL)
     KL.tx.forEach(function (x) {
       if (x.id && countedLinkedTx[x.id]) return;
