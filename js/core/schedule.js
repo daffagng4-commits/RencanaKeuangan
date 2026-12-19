@@ -212,15 +212,29 @@ function curDate(it, iso) {
 function priceSeg(it, iso) {
   var o = origDate(it, iso),
     c = it.ch || [],
+    resetIdx = -1,
     i,
     s;
   for (i = c.length - 1; i >= 0; i--) {
     s = c[i];
-    if (s.mv) continue;
+    if (!s || s.mv || s.n || s.unit || s.anchor || s.dates || s.to || s.price != null) continue;
+    if (segStart(s) <= iso || segStart(s) <= o) {
+      resetIdx = i;
+      break;
+    }
+  }
+  for (i = c.length - 1; i > resetIdx; i--) {
+    s = c[i];
+    if (!s || s.mv || !Array.isArray(s.dates) || s.price == null) continue;
+    if (s.dates.indexOf(o) >= 0 || s.dates.indexOf(iso) >= 0) return s;
+  }
+  for (i = c.length - 1; i >= 0; i--) {
+    s = c[i];
+    if (!s || s.mv || s.dates) continue;
     if ((s.n || s.unit || s.anchor) && s.price == null) continue;
-    if (s.dates) {
-      if (s.dates.indexOf(o) >= 0 || s.dates.indexOf(iso) >= 0) return s;
-    } else if (segStart(s) <= iso && (!s.to || iso <= s.to)) return s;
+    if (s.to) {
+      if ((segStart(s) <= iso && iso <= s.to) || (segStart(s) <= o && o <= s.to)) return s;
+    } else if (segStart(s) <= iso || segStart(s) <= o) return s;
   }
   return null;
 }
@@ -277,7 +291,7 @@ function applyPriceChange(it, fromIso, toIso, newPrice) {
   var next = [];
   it.ch.forEach(function (c) {
     if (!c) return;
-    if (c.mv) { next.push(c); return; }
+    if (c.mv || (isPerm && Array.isArray(c.dates))) { next.push(c); return; }
     var isPurePrice = !c.n && !c.unit && !c.anchor && c.price != null;
     if (isPerm) {
       if (isPurePrice) {
@@ -346,11 +360,27 @@ function stripMvChain(ch, curIso, minStart) {
 /** Geser tanggal satu tagihan (dari curIso ke newIso) dengan menambatkan ke tanggal asli agar pergeseran berulang selalu tersimpan. */
 function applyDateShift(it, curIso, newIso) {
   var res = stripMvChain(it.ch, curIso, ''),
-    next = res.next;
-  if (newIso && newIso !== res.baseOrig) {
+    baseOrig = res.baseOrig,
+    next = res.next.map(function (c) {
+      if (!c || !Array.isArray(c.dates) || c.dates.indexOf(curIso) < 0) return c;
+      var normDates = c.dates
+        .map(function (d) {
+          return d === curIso ? baseOrig : d;
+        })
+        .filter(function (d, i, a) {
+          return a.indexOf(d) === i;
+        })
+        .sort();
+      return Object.assign({}, c, {
+        dates: normDates,
+        from: normDates[0],
+        to: normDates[normDates.length - 1],
+      });
+    });
+  if (newIso && newIso !== baseOrig) {
     var mvObj = {};
-    mvObj[res.baseOrig] = newIso;
-    next.push({ from: res.baseOrig, to: newIso, price: null, n: null, unit: null, cut: false, mv: mvObj });
+    mvObj[baseOrig] = newIso;
+    next.push({ from: baseOrig, to: newIso, price: null, n: null, unit: null, cut: false, mv: mvObj });
   }
   it.ch = next.sort(cmpFrom);
 }
@@ -546,12 +576,12 @@ function rkScenarioRules(it, y) {
   var st = typeof S !== 'undefined' && S ? S : null;
   var paidMap = (st && st.paid) || {};
   var allOccs = occ(it, yr);
-  var unpaidMonths = rkEligibleBillMonths(it, yr);
+  var unpaidDates = rkEligibleBillDates(it, yr);
   var paidCnt = 0;
   allOccs.forEach(function (t) {
     if (paidMap[it.id + '|' + isoD(t)]) paidCnt++;
   });
-  if (!unpaidMonths.length) {
+  if (!unpaidDates.length) {
     var doneReason = 'Semua tagihan tahun ini sudah lunas/selesai';
     return {
       change_price: { allowed: false, reason: doneReason },
@@ -566,8 +596,8 @@ function rkScenarioRules(it, y) {
     change_price: { allowed: true, reason: '' },
     temp_price: it.unit === 'sekali'
       ? { allowed: false, reason: 'Tidak berlaku untuk tagihan sekali saja' }
-      : (it.unit === 'tahun' || unpaidMonths.length < 2)
-        ? { allowed: false, reason: 'Butuh min. 2 bulan tagihan aktif' }
+      : (it.unit === 'tahun' || unpaidDates.length < 2)
+        ? { allowed: false, reason: it.unit === 'bulan' || it.unit === 'tahun' ? 'Butuh min. 2 bulan tagihan aktif' : 'Butuh min. 2 jadwal tagihan aktif' }
         : { allowed: true, reason: '' },
     cycle: (paidCnt > 0 && it.unit !== 'sekali')
       ? { allowed: false, reason: 'Sudah ada tagihan lunas tahun ini' }

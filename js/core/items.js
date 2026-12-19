@@ -38,6 +38,9 @@ function cloneItem(it, id) {
     cnt: +it.cnt || 0,
     pokok: +it.pokok || 0,
     cat: it.cat || '',
+    brandMode: it.brandMode === 'category' ? 'category' : 'auto',
+    brandOnlineDomain:
+      typeof cleanBrandDomain === 'function' ? cleanBrandDomain(it.brandOnlineDomain) : String(it.brandOnlineDomain || ''),
     ch: (it.ch || []).map(function (q) {
       var c = { from: q.from, to: q.to || '', price: q.price, n: q.n, unit: q.unit, cut: !!q.cut };
       if (q.dates) c.dates = q.dates.slice();

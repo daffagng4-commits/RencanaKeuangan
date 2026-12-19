@@ -36,6 +36,7 @@ function kasEl() {
 function kasSum(tx) {
   var r = { i: 0, o: 0, n: 0 };
   tx.forEach(function (x) {
+    if (typeof isTransferTx === 'function' && isTransferTx(x)) return;
     r.n++;
     if (x.t === '+') r.i += x.amt;
     else r.o += x.amt;

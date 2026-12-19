@@ -91,6 +91,7 @@ function calc() {
 
   if (KL)
     KL.tx.forEach(function (x) {
+      if (isTransferTx(x)) return;
       if (x.id && countedLinkedTx[x.id]) return;
       if (+x.d.slice(0, 4) !== y) return;
       var mm = +x.d.slice(5, 7) - 1,
@@ -144,6 +145,7 @@ function incomeYear() {
     sum = 0;
   if (KL)
     KL.tx.forEach(function (x) {
+      if (isTransferTx(x)) return;
       if (x.t === '+' && +x.d.slice(0, 4) === y && +x.d.slice(5, 7) - 1 >= sm) sum += x.amt;
     });
   return sum;

@@ -168,6 +168,8 @@ function rkResetToEmptyState(prevUid) {
       if (prevUid) localStorage.removeItem(KEY + ':' + prevUid);
       localStorage.removeItem('rk-sync');
       localStorage.removeItem('rk-snap');
+      localStorage.removeItem('rk-undo');
+      localStorage.removeItem('rk_brand_online_cache_v1');
       localStorage.removeItem('rk-tool-rebalance');
       localStorage.removeItem('rk-tool-ibkr');
     }

@@ -198,3 +198,64 @@ function netSigned(rows) {
     return s + (x.t === '+' ? +x.amt : -x.amt);
   }, 0);
 }
+
+/** True untuk sisi keluar/masuk Pindah Saldo (bukan biaya admin transfer). */
+function isTransferTx(tx) {
+  if (!tx || tx.isTransferFee === true) return false;
+  return tx.isTransfer === true || tx.cat === 'Pindah Saldo';
+}
+
+/** True bila kartu merupakan Dompet Tunai. */
+function isCashCard(card) {
+  if (!card || typeof card !== 'object') return false;
+  return !!(
+    card.isCash === true ||
+    card.kind === 'cash' ||
+    String(card.bankId || '').toLowerCase() === 'tunai' ||
+    String(card.tierId || '').toLowerCase() === 'tunai-dompet'
+  );
+}
+
+/** True bila kartu berstatus aktif. */
+function isCardActive(card) {
+  return !!(card && card.active !== false);
+}
+
+/** Akumulasi mutasi saldo satu kartu pada tahun tertentu (termasuk out/in/fee Pindah Saldo). */
+function cardTxDelta(cardId, year, P) {
+  if (!cardId || !P || !Array.isArray(P.tx)) return 0;
+  var cid = String(cardId);
+  var yr = +year;
+  var delta = 0;
+  P.tx.forEach(function (x) {
+    if (!x || !(+x.amt > 0) || (x.t !== '+' && x.t !== '-')) return;
+    if (+String(x.d || '').slice(0, 4) !== yr) return;
+    if (String(x.cardId || '') !== cid) return;
+    delta += x.t === '+' ? +x.amt : -x.amt;
+  });
+  return Math.round(delta);
+}
+
+/** Saldo terkini satu kartu (saldo awal + delta transaksi tahun berjalan). */
+function cardCurrentBal(card, year, P) {
+  if (!card) return 0;
+  return Math.round((+card.bal || 0) + cardTxDelta(card.id, year, P));
+}
+
+/** Total saldo awal daftar kartu (default hanya kartu aktif). */
+function totalCardsInitialBal(cards, activeOnly) {
+  var onlyActive = activeOnly !== false;
+  return (Array.isArray(cards) ? cards : []).reduce(function (sum, c) {
+    if (!c || (onlyActive && !isCardActive(c))) return sum;
+    return sum + Math.max(0, Math.round(+c.bal || 0));
+  }, 0);
+}
+
+/** Total saldo terkini daftar kartu pada tahun tertentu (default hanya kartu aktif). */
+function totalCardsCurrentBal(cards, year, P, activeOnly) {
+  var onlyActive = activeOnly !== false;
+  return (Array.isArray(cards) ? cards : []).reduce(function (sum, c) {
+    if (!c || (onlyActive && !isCardActive(c))) return sum;
+    return sum + cardCurrentBal(c, year, P);
+  }, 0);
+}

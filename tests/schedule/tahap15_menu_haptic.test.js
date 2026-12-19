@@ -226,7 +226,7 @@ function extractBraceBlock(src, startIdx) {
 
   // Helper rkHaptic dan sakelar matikan getaran di Pengaturan.
   assert.strictEqual(typeof w.rkHaptic, 'function', 'C2: window.rkHaptic tersedia');
-  assert.strictEqual(w.RK_SCHEMA_VER, 3, 'RK_SCHEMA_VER tetap 3');
+  assert.strictEqual(w.RK_SCHEMA_VER, 4, 'RK_SCHEMA_VER tetap 4');
 
   // Prioritas Capacitor plugin
   clearLogs();
