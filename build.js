@@ -89,6 +89,7 @@ function main() {
   });
   // Kecualikan skrip generator pengembangan agar tidak ikut ke dist/ (webDir APK)
   copyDir(path.join(root, 'tools'), path.join(root, 'dist/tools'), new Set(['gen-wordmark-pacifico.js']));
+  copyDir(path.join(root, 'assets/cards'), path.join(root, 'dist/assets/cards'));
   console.log('index.html + dist/index.html dibuat (' + Math.round(html.length / 1024) + ' KB, ' + files.length + ' file js) beserta file pendukung');
 }
 

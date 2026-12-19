@@ -1,0 +1,404 @@
+{
+  "sv": 3,
+  "year": 2026,
+  "rev": 12,
+  "data": {
+    "2026": {
+      "year": 2026,
+      "saldo": 12500000,
+      "startMonth": 0,
+      "smManual": true,
+      "items": [
+        {
+          "id": 101,
+          "name": "Internet Biznet",
+          "price": 185000,
+          "n": 1,
+          "unit": "bulan",
+          "start": "2026-01-05",
+          "end": "",
+          "cnt": 0,
+          "cat": "Tagihan rutin",
+          "ch": [
+            { "from": "2026-07-01", "price": 215000 }
+          ]
+        },
+        {
+          "id": 102,
+          "name": "Langganan Streaming",
+          "price": 120000,
+          "n": 1,
+          "unit": "bulan",
+          "start": "2026-01-10",
+          "end": "",
+          "cnt": 0,
+          "cat": "Langganan",
+          "ch": [
+            { "from": "2026-06-01", "to": "2026-06-30", "price": 95000 }
+          ]
+        },
+        {
+          "id": 103,
+          "name": "Listrik Rumah",
+          "price": 450000,
+          "n": 1,
+          "unit": "bulan",
+          "start": "2026-01-10",
+          "end": "",
+          "cnt": 0,
+          "cat": "Tagihan rutin",
+          "ch": [
+            { "from": "2026-05-10", "mv": { "2026-05-10": "2026-05-15" } }
+          ]
+        },
+        {
+          "id": 104,
+          "name": "Perawatan AC",
+          "price": 250000,
+          "n": 1,
+          "unit": "bulan",
+          "start": "2026-01-15",
+          "end": "",
+          "cnt": 0,
+          "cat": "Tagihan rutin",
+          "ch": [
+            { "from": "2026-08-01", "n": 2, "unit": "bulan" }
+          ]
+        },
+        {
+          "id": 105,
+          "name": "Makan Mingguan",
+          "price": 300000,
+          "n": 1,
+          "unit": "minggu",
+          "start": "2026-01-05",
+          "end": "",
+          "cnt": 0,
+          "cat": "Makanan",
+          "ch": []
+        },
+        {
+          "id": 106,
+          "name": "Kuota Data",
+          "price": 75000,
+          "n": 28,
+          "unit": "hari",
+          "start": "2025-12-20",
+          "end": "",
+          "cnt": 0,
+          "cat": "Tagihan rutin",
+          "ch": []
+        },
+        {
+          "id": 107,
+          "name": "Pajak STNK",
+          "price": 650000,
+          "n": 1,
+          "unit": "tahun",
+          "start": "2026-09-12",
+          "end": "",
+          "cnt": 0,
+          "cat": "Tagihan rutin",
+          "ch": []
+        },
+        {
+          "id": 108,
+          "name": "Kursus Sertifikasi",
+          "price": 1200000,
+          "n": 1,
+          "unit": "sekali",
+          "start": "2026-04-20",
+          "end": "",
+          "cnt": 0,
+          "cat": "Pendidikan",
+          "ch": []
+        },
+        {
+          "id": 109,
+          "name": "Investasi Reksadana",
+          "price": 500000,
+          "n": 1,
+          "unit": "bulan",
+          "start": "2026-01-25",
+          "end": "",
+          "cnt": 0,
+          "cat": "Investasi",
+          "ch": []
+        }
+      ],
+      "paid": {
+        "101|2026-01-05": true,
+        "102|2026-01-10": true,
+        "103|2026-02-10": true,
+        "108|2026-04-20": true
+      },
+      "skip": {
+        "104|2026-03-15": true,
+        "105|2026-02-02": true
+      },
+      "real": {
+        "102|2026-01-10": { "tx": "tx_real_102_jan" },
+        "103|2026-02-10": { "tx": "tx_real_103_feb" }
+      },
+      "adj": []
+    },
+    "2027": {
+      "year": 2027,
+      "saldo": 18000000,
+      "startMonth": 0,
+      "smManual": true,
+      "items": [
+        {
+          "id": 101,
+          "name": "Internet Biznet",
+          "price": 215000,
+          "n": 1,
+          "unit": "bulan",
+          "start": "2027-01-05",
+          "end": "",
+          "cnt": 0,
+          "cat": "Tagihan rutin",
+          "ch": []
+        },
+        {
+          "id": 102,
+          "name": "Langganan Streaming",
+          "price": 120000,
+          "n": 1,
+          "unit": "bulan",
+          "start": "2027-01-10",
+          "end": "",
+          "cnt": 0,
+          "cat": "Langganan",
+          "ch": []
+        },
+        {
+          "id": 103,
+          "name": "Listrik Rumah",
+          "price": 450000,
+          "n": 1,
+          "unit": "bulan",
+          "start": "2027-01-10",
+          "end": "",
+          "cnt": 0,
+          "cat": "Tagihan rutin",
+          "ch": []
+        },
+        {
+          "id": 104,
+          "name": "Perawatan AC",
+          "price": 250000,
+          "n": 2,
+          "unit": "bulan",
+          "start": "2027-02-15",
+          "end": "",
+          "cnt": 0,
+          "cat": "Tagihan rutin",
+          "ch": []
+        },
+        {
+          "id": 105,
+          "name": "Makan Mingguan",
+          "price": 300000,
+          "n": 1,
+          "unit": "minggu",
+          "start": "2027-01-04",
+          "end": "",
+          "cnt": 0,
+          "cat": "Makanan",
+          "ch": []
+        },
+        {
+          "id": 106,
+          "name": "Kuota Data",
+          "price": 75000,
+          "n": 28,
+          "unit": "hari",
+          "start": "2026-12-20",
+          "end": "",
+          "cnt": 0,
+          "cat": "Tagihan rutin",
+          "ch": []
+        },
+        {
+          "id": 107,
+          "name": "Pajak STNK",
+          "price": 650000,
+          "n": 1,
+          "unit": "tahun",
+          "start": "2027-09-12",
+          "end": "",
+          "cnt": 0,
+          "cat": "Tagihan rutin",
+          "ch": []
+        },
+        {
+          "id": 109,
+          "name": "Investasi Reksadana",
+          "price": 500000,
+          "n": 1,
+          "unit": "bulan",
+          "start": "2027-01-25",
+          "end": "",
+          "cnt": 0,
+          "cat": "Investasi",
+          "ch": []
+        }
+      ],
+      "paid": {
+        "101|2027-01-05": true
+      },
+      "skip": {
+        "107|2027-09-12": true
+      },
+      "real": {},
+      "adj": []
+    }
+  },
+  "kas": {
+    "pr": {
+      "p_main": {
+        "id": "p_main",
+        "name": "Utama",
+        "saldo": 0,
+        "link": true,
+        "auto": true,
+        "nm": [],
+        "tx": [
+          { "id": "tx_in_gaji_jan", "d": "2026-01-25", "t": "+", "amt": 9000000, "cat": "Gaji", "note": "Gaji Januari" },
+          { "id": "tx_in_free_feb", "d": "2026-02-14", "t": "+", "amt": 2500000, "cat": "Freelance", "note": "Proyek UI" },
+          { "id": "tx_in_bonus_jun", "d": "2026-06-20", "t": "+", "amt": 3000000, "cat": "Bonus", "note": "Bonus Semester" },
+          { "id": "tx_out_food_jan", "d": "2026-01-12", "t": "-", "amt": 125000, "cat": "Makanan", "note": "Makan siang tim" },
+          { "id": "tx_out_trp_jan", "d": "2026-01-18", "t": "-", "amt": 85000, "cat": "Transport", "note": "Bensin Pertamax" },
+          { "id": "tx_out_shop_feb", "d": "2026-02-05", "t": "-", "amt": 320000, "cat": "Belanja", "note": "Kebutuhan rumah" },
+          { "id": "tx_real_102_jan", "d": "2026-01-10", "t": "-", "amt": 120000, "cat": "Langganan", "note": "Langganan Streaming Jan" },
+          { "id": "tx_real_103_feb", "d": "2026-02-10", "t": "-", "amt": 465000, "cat": "Tagihan rutin", "note": "Listrik Rumah Feb" },
+          { "id": "tx_debt_u_budi", "d": "2026-03-02", "t": "+", "amt": 2000000, "cat": "Utang", "note": "Pinjam Budi", "debt": true, "debtKind": "utang", "debtName": "Budi", "debtDone": false },
+          { "id": "tx_debt_bu_budi", "d": "2026-04-05", "t": "-", "amt": 750000, "cat": "Utang", "note": "Cicilan 1 Budi", "debt": true, "debtKind": "bayar-utang", "debtName": "Budi", "debtDone": false },
+          { "id": "tx_debt_p_siti", "d": "2026-03-10", "t": "-", "amt": 1500000, "cat": "Piutang", "note": "Pinjamkan Siti", "debt": true, "debtKind": "piutang", "debtName": "Siti", "debtDone": false },
+          { "id": "tx_debt_bp_siti", "d": "2026-05-12", "t": "+", "amt": 500000, "cat": "Piutang", "note": "Cicilan 1 Siti", "debt": true, "debtKind": "bayar-piutang", "debtName": "Siti", "debtDone": false },
+          { "id": "tx_debt_u_andi", "d": "2026-07-08", "t": "+", "amt": 600000, "cat": "Utang", "note": "Pinjam Andi", "debt": true, "debtKind": "utang", "debtName": "Andi", "debtDone": false },
+          { "id": "tx_out_food_aug", "d": "2026-08-19", "t": "-", "amt": 95000, "cat": "Makanan", "note": "Kopi & makan malam" },
+          { "id": "tx_in_gaji_27jan", "d": "2027-01-25", "t": "+", "amt": 9500000, "cat": "Gaji", "note": "Gaji Jan 2027" },
+          { "id": "tx_out_shop_27feb", "d": "2027-02-11", "t": "-", "amt": 410000, "cat": "Belanja", "note": "Belanja bulanan 2027" }
+        ]
+      },
+      "trip_jp_2026": {
+        "id": "trip_jp_2026",
+        "name": "Liburan Jepang 2026",
+        "saldo": 0,
+        "link": false,
+        "start": "2026-11-10",
+        "end": "2026-11-15",
+        "budget": 25000000,
+        "cur": "JPY",
+        "rate": 105,
+        "fxs": [
+          { "c": "USD", "r": 16200 }
+        ],
+        "dt": {
+          "2026-11-10": "Tokyo Arrival"
+        },
+        "it": [
+          {
+            "id": "it_sensoji",
+            "day": "2026-11-11",
+            "time": "09:00",
+            "time2": "11:30",
+            "place": "Senso-ji Asakusa",
+            "cat": "Tiket & Tour",
+            "est": 3500,
+            "fx": true,
+            "pay": "cash",
+            "link": "https://www.senso-ji.jp",
+            "note": "Datang pagi",
+            "done": true,
+            "rec": "",
+            "ax": 3400,
+            "ak": 106
+          },
+          {
+            "id": "it_shibuya",
+            "day": "2026-11-12",
+            "time": "17:00",
+            "time2": "19:00",
+            "place": "Shibuya Sky",
+            "cat": "Tiket & Tour",
+            "est": 2500,
+            "fx": true,
+            "pay": "on",
+            "link": "",
+            "note": "Slot sunset",
+            "done": false,
+            "rec": ""
+          }
+        ],
+        "bk": [
+          {
+            "id": "bk_hotel",
+            "title": "Hotel Shinjuku 5 malam",
+            "cat": "Penginapan",
+            "amt": 65000,
+            "fx": true,
+            "rt": 104,
+            "ra": true,
+            "pay": "ic",
+            "link": "",
+            "a": "2026-11-10",
+            "b": "2026-11-15",
+            "paid": true,
+            "rec": "",
+            "ax": 65000,
+            "ak": 104
+          },
+          {
+            "id": "bk_flight",
+            "title": "Tiket Pesawat CGK-HND",
+            "cat": "Transport",
+            "amt": 420,
+            "fx": true,
+            "c": "USD",
+            "rt": 16200,
+            "pay": "on",
+            "link": "",
+            "a": "2026-11-10",
+            "b": "2026-11-15",
+            "paid": true,
+            "rec": ""
+          }
+        ],
+        "ac": [
+          {
+            "id": "ac_1",
+            "d": "2026-11-11",
+            "amt": 3400,
+            "fx": true,
+            "rt": 106,
+            "cat": "Tiket & Tour",
+            "note": "Jajan & oleh-oleh Asakusa",
+            "rf": "it:it_sensoji"
+          },
+          {
+            "id": "ac_2",
+            "d": "2026-11-10",
+            "amt": 65000,
+            "fx": true,
+            "rt": 104,
+            "cat": "Penginapan",
+            "note": "Pelunasan hotel",
+            "rf": "bk:bk_hotel"
+          }
+        ],
+        "lk": [],
+        "ck": [
+          { "id": "ck_paspor", "text": "Paspor & Visa", "done": true }
+        ],
+        "note": "Fixture perjalanan untuk uji zero-data-loss migrasi v2.",
+        "goal": null,
+        "auto": true,
+        "nm": [],
+        "tx": []
+      }
+    }
+  }
+}
