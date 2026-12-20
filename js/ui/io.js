@@ -231,13 +231,17 @@ function exportFile(name, data, mime) {
     });
 }
 
-/** Ekspor: json (cadangan lengkap) | items | hist | bulan. */
+/** Ekspor: json (cadangan lengkap v2) | tx | items | hist | bulan | ics. */
 function doExport(kind) {
-  var y = S.year,
-    c = calc(),
-    rows,
-    name;
+  var y = S.year;
   if (kind === 'json') {
+    if (typeof rkBuildBackupPayloadV2 === 'function') {
+      return exportFile(
+        'rencana-keuangan-cadangan-' + isoD(Date.now()) + '.json',
+        JSON.stringify(rkBuildBackupPayloadV2(), null, 1),
+        'application/json;charset=utf-8',
+      );
+    }
     ALL.data[S.year] = S;
     ALL.year = S.year;
     return exportFile(
@@ -245,6 +249,19 @@ function doExport(kind) {
       JSON.stringify(ALL, null, 1),
     );
   }
+  if (kind === 'ics') {
+    if (typeof rkBuildExportIcs === 'function') {
+      var icsRes = rkBuildExportIcs(y);
+      return exportFile(icsRes.filename, icsRes.ics, 'text/calendar;charset=utf-8');
+    }
+  }
+  if (typeof rkBuildExportCsv === 'function' && (kind === 'tx' || kind === 'items' || kind === 'hist' || kind === 'bulan')) {
+    var csvRes = rkBuildExportCsv(kind, y);
+    return exportFile(csvRes.filename, csvRes.csv, 'text/csv;charset=utf-8');
+  }
+  var c = calc(),
+    rows,
+    name;
   if (kind === 'ics') {
     var events = [];
     var icsT = function (s) {
@@ -269,7 +286,6 @@ function doExport(kind) {
             'STATUS:' + (isPaid ? 'CONFIRMED' : 'TENTATIVE')
           ];
         if (!isPaid) {
-          // Dua pengingat untuk tagihan belum lunas: H-1 pukul 09.00 dan hari-H pukul 09.00.
           ev.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Besok jatuh tempo: ' + icsT(it.name), 'TRIGGER:-PT15H', 'END:VALARM');
           ev.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Hari ini jatuh tempo: ' + icsT(it.name), 'TRIGGER:PT9H', 'END:VALARM');
         }
@@ -328,7 +344,7 @@ function doExport(kind) {
   exportFile(name + '.csv', toCSV(rows));
 }
 
-/** Impor teks JSON (cadangan) atau CSV (item). Mode gabung/timpa dari pilihan di jendela. */
+/** Impor teks JSON (cadangan v2/v1) atau CSV (item/jadwal). Mode gabung/timpa dari pilihan di jendela. */
 function doImport(text) {
   var mode = $('im') ? $('im').value : 'merge',
     t = String(text || '')
@@ -341,6 +357,29 @@ function doImport(text) {
   try {
     if (t[0] === '{') {
       var d = JSON.parse(t);
+      if (typeof rkInspectBackupJson === 'function' && typeof rkApplyBackupImport === 'function') {
+        var insp = rkInspectBackupJson(d);
+        if (!insp) throw 0;
+        var res = rkApplyBackupImport(insp, mode);
+        if (!res || !res.ok) throw 0;
+        syncUI();
+        if (mode === 'replace') {
+          setX('Semua data diganti dari cadangan.', 1);
+          toast('Data diganti dari cadangan.', function () {
+            if (res.snapTs != null) restoreSnap(res.snapTs);
+          });
+        } else {
+          var r = res.merged || { items: 0, years: 0 };
+          setX(
+            'Digabung: ' + r.items + ' item baru' + (r.years ? ', ' + r.years + ' tahun baru' : '') + '.',
+            1,
+          );
+          toast('Impor digabung.', function () {
+            if (res.snapTs != null) restoreSnap(res.snapTs);
+          });
+        }
+        return;
+      }
       if (!d || !(d.data || Array.isArray(d.items))) throw 0;
       var sn = snap('Sebelum impor data');
       if (mode === 'replace') {
@@ -353,11 +392,11 @@ function doImport(text) {
           restoreSnap(sn.t);
         });
       } else {
-        var r = mergeAll(d);
+        var rOld = mergeAll(d);
         save();
         syncUI();
         setX(
-          'Digabung: ' + r.items + ' item baru' + (r.years ? ', ' + r.years + ' tahun baru' : '') + '.',
+          'Digabung: ' + rOld.items + ' item baru' + (rOld.years ? ', ' + rOld.years + ' tahun baru' : '') + '.',
           1,
         );
         toast('Impor digabung.', function () {
@@ -366,7 +405,44 @@ function doImport(text) {
       }
       return;
     }
-    var cs = csvItems(parseCSV(t));
+    var parsedRows = parseCSV(t);
+    var sched = typeof rkParseScheduleCsv === 'function' ? rkParseScheduleCsv(parsedRows) : null;
+    if (sched && sched.ok && sched.ok.length) {
+      var snSched = snap('Sebelum impor CSV');
+      if (mode === 'replace') {
+        S.items = [];
+        S.paid = {};
+      }
+      var added = 0;
+      var sigToId = {};
+      sched.ok.forEach(function (it, i) {
+        var sig = it.name.toLowerCase() + '|' + it.n + '|' + it.unit + '|' + it.start;
+        var ex = S.items.filter(function (x) { return sameItem(x, it); })[0];
+        if (ex) {
+          sigToId[sig] = ex.id;
+          return;
+        }
+        it.id = Date.now() + i;
+        S.items.push(it);
+        sigToId[sig] = it.id;
+        added++;
+      });
+      (sched.marks || []).forEach(function (mk) {
+        var id = sigToId[mk.sig];
+        if (id == null) return;
+        var kk = id + '|' + mk.dueIso;
+        if (mk.st === 'lunas') S.paid[kk] = 1;
+        else if (mk.st === 'dilewati') S.skip[kk] = 1;
+      });
+      save();
+      syncUI();
+      setX(added + ' item ditambahkan ke tahun ' + S.year + '.', 1);
+      toast('Impor CSV selesai.', function () {
+        restoreSnap(snSched.t);
+      });
+      return;
+    }
+    var cs = csvItems(parsedRows);
     if (!cs.ok.length) throw 1;
     var sn2 = snap('Sebelum impor CSV');
     if (mode === 'replace') {

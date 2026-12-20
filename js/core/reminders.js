@@ -87,3 +87,58 @@ function markPastPaid() {
   });
   return n;
 }
+
+/** Urai tanggal ISO 'YYYY-MM-DD' ke ms UTC murni; validasi batas bulan & tanggal kalender asli. */
+function rkParseIsoUtcMs(iso) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso == null ? '' : iso).trim());
+  if (!m) return NaN;
+  var y = +m[1];
+  var mo = +m[2];
+  var d = +m[3];
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return NaN;
+  var dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return NaN;
+  return dt.getTime();
+}
+
+/** Standar tunggal 3-tingkat status jatuh tempo tagihan (berbasis kalender UTC murni). */
+function rkBillDueStatus(dueIsoOrDiff, todayIsoStr) {
+  var diff;
+  if (typeof dueIsoOrDiff === 'number' && isFinite(dueIsoOrDiff)) {
+    diff = Math.round(dueIsoOrDiff);
+  } else {
+    var dueMs = rkParseIsoUtcMs(dueIsoOrDiff);
+    var tIso = todayIsoStr || (typeof todayISO === 'function' ? todayISO() : '');
+    var todayMs = rkParseIsoUtcMs(tIso);
+    if (!isFinite(todayMs)) {
+      var now = new Date();
+      todayMs = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    }
+    diff = isFinite(dueMs) ? Math.round((dueMs - todayMs) / 86400000) : 99;
+  }
+  var isOverdue = diff < 0;
+  var isToday = diff === 0;
+  var isUpcoming = diff > 0;
+  return {
+    diff: diff,
+    state: isOverdue ? 'overdue' : (isToday ? 'today' : 'upcoming'),
+    isOverdue: isOverdue,
+    isToday: isToday,
+    isUpcoming: isUpcoming,
+    relLabel: isOverdue
+      ? ('Terlambat ' + Math.abs(diff) + ' hari')
+      : (isToday ? 'Hari ini' : (diff === 1 ? 'Besok' : (diff + ' hari lagi'))),
+    actionSheetPrefix: isOverdue
+      ? ('Terlambat ' + Math.abs(diff) + ' hari')
+      : (isToday ? 'Jatuh tempo hari ini' : (diff === 1 ? 'Besok' : (diff + ' hari lagi'))),
+    apkDateCls: isOverdue ? 'is-urgent' : (isToday ? 'is-today' : ''),
+    apkActionCls: isOverdue ? 'is-overdue' : (isToday ? 'is-today' : ''),
+    deskCls: isOverdue ? 'is-overdue' : (isToday ? 'is-today' : ''),
+    apkDotCls: isOverdue ? 'is-late' : (isToday ? 'is-today' : 'is-soon'),
+  };
+}
+
+if (typeof window !== 'undefined') {
+  window.rkParseIsoUtcMs = rkParseIsoUtcMs;
+  window.rkBillDueStatus = rkBillDueStatus;
+}

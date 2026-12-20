@@ -28,6 +28,8 @@ const FORBIDDEN_PROTO_TOKENS = [
   'SIMULASI TAP NFC (MODE PROTO BROWSER)',
   'rk-proto-cards-v2',
   'rk-proto-tx-meta-v1',
+  'rk_proto_brand_online_cache_v1',
+  'rk-proto-qpay-times-v1',
 ];
 
 const prodTargets = ['index.html', 'dist/index.html'];

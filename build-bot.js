@@ -27,7 +27,7 @@ const parts = [
   read('js/core/items.js'),
   read('js/core/match.js'),
   pick('js/core/state.js', ['smEffYear', 'smEff']),
-  pick('js/core/reminders.js', ['todayISO']),
+  pick('js/core/reminders.js', ['todayISO', 'rkParseIsoUtcMs', 'rkBillDueStatus']),
   pick('js/ui/items.js', ['parseQuickItem']),
   pick('js/ui/kas.js', ['kasLinked', 'kasBase', 'kasDerived', 'kasRows', 'kasSum']),
   pick('js/ui/trip.js', ['kasGoals', 'monthList', 'goalMonths', 'goalMonthsIn']),
@@ -40,7 +40,7 @@ export { setS, state, MON, FULL_MON, esc, rp, parseRp, fd, isoD, fmtD, shortP, p
   isTransferTx, isCashCard, isCardActive, cardTxDelta, cardCurrentBal, totalCardsInitialBal, totalCardsCurrentBal,
   at, series, occ, nextDates, every, priceAt, priceSeg, sumP, lastOcc,
   calc, incomeYear, adjMonths, parseQuickItem, kasLinked, kasBase, kasRows, kasSum, kasDerived,
-  kasGoals, goalMonths, goalMonthsIn, monthList, todayISO, isInvestCat, INVEST_RE, mNorm, realTx,
+  kasGoals, goalMonths, goalMonthsIn, monthList, todayISO, rkParseIsoUtcMs, rkBillDueStatus, isInvestCat, INVEST_RE, mNorm, realTx,
   smEffYear, smEff };`,
 ];
 
