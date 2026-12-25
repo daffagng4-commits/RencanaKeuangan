@@ -13,9 +13,12 @@ const { boot } = require('./ui.js');
   // =========================================================================
   w.setShellMode('browser');
   const itemTabBtn = doc.querySelector('#browser-shell .nav-btn[data-tab="item"]');
-  assert(itemTabBtn, 'Tab item Desktop harus ada');
-  assert.strictEqual(itemTabBtn.querySelector('.nav-label').textContent.trim(), 'Kelola Item Tagihan', 'Label tab item Desktop harus "Kelola Item Tagihan"');
-  assert.strictEqual(itemTabBtn.getAttribute('title'), 'Kelola Item Tagihan', 'Title tab item Desktop harus "Kelola Item Tagihan"');
+  assert.strictEqual(itemTabBtn, null, 'Tab item standalone Desktop sudah dilebur ke Tagihan');
+  const jadwalTabBtn = doc.querySelector('#browser-shell .nav-btn[data-tab="jadwal"]');
+  assert(jadwalTabBtn, 'Tab Tagihan Desktop harus ada');
+  assert.strictEqual(jadwalTabBtn.querySelector('.nav-label').textContent.trim(), 'Tagihan', 'Label tab jadwal Desktop harus "Tagihan"');
+  const kelolaSubBtn = doc.querySelector('#p6-tagihan-bar [data-p6-sub="kelola"]');
+  assert(kelolaSubBtn && kelolaSubBtn.textContent.trim() === 'Kelola Item Tagihan', 'Sub-tab kelola di Tagihan harus bernama "Kelola Item Tagihan"');
 
   // =========================================================================
   // Setup skenario waktu: today = 2026-12-01 (smEff = 11 / Des), item punya histori Nov lunas + Des aktif
@@ -111,9 +114,10 @@ const { boot } = require('./ui.js');
 
   // Item sudah semua lunas: mode harga/siklus/geser/berhenti disabled, otomatis fallback ke Atur manual
   w.openPm(702);
-  for (const sc of ['change_price', 'temp_price', 'cycle', 'shift', 'stop']) {
+  for (const sc of ['change_price', 'temp_price', 'cycle', 'shift']) {
     assert.strictEqual(doc.querySelector(`#scenario-cards-grid [data-scen="${sc}"]`).disabled, true, `Desktop 3: mode ${sc} disabled saat semua tagihan lunas`);
   }
+  assert.strictEqual(doc.querySelector('#scenario-cards-grid [data-scen="stop"]'), null, 'Desktop v2: mode stop dihapus');
   assert.strictEqual(w.BR_STATE.scenType, 'manual', 'Desktop 3: otomatis fallback ke mode manual bila semua tagihan lunas');
   click($('modal-scenario').querySelector('[data-close-modal="modal-scenario"]'));
 
@@ -139,7 +143,7 @@ const { boot } = require('./ui.js');
   // Item sekali: temp_price & stop disabled
   w.openPm(704);
   assert.strictEqual(doc.querySelector('#scenario-cards-grid [data-scen="temp_price"]').disabled, true, 'Desktop 3: Harga sementara disabled untuk item sekali');
-  assert.strictEqual(doc.querySelector('#scenario-cards-grid [data-scen="stop"]').disabled, true, 'Desktop 3: Berhenti bayar disabled untuk item sekali');
+  assert.strictEqual(doc.querySelector('#scenario-cards-grid [data-scen="stop"]'), null, 'Desktop v2: Berhenti bayar sudah dihapus');
   click($('modal-scenario').querySelector('[data-close-modal="modal-scenario"]'));
 
   // =========================================================================

@@ -35,7 +35,7 @@ const { boot } = require("./ui.js");
   assert(saldoRincian.includes("4.550.000"), "Rincian: Saldo harus Rp 4.550.000 saat tagihan belum lunas");
   const rincianText = $("tab-rincian").textContent;
   assert(rincianText.includes("Realtime"), "Rincian: Harus ada keterangan Realtime");
-  assert($("metric-daily-lbl").textContent.includes("Des"), "Rincian: Jatah jajan tahun 2028 aktif");
+  assert($("metric-end-lbl").textContent.includes("Des") && $("metric-daily-lbl").textContent.trim() === "Jatah harian", "Rincian: Jatah harian tahun 2028 aktif");
 
   // ============================
   // 2. Sekarang tandai tagihan 1 Jan 2028 sebagai LUNAS

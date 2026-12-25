@@ -22,7 +22,7 @@ var kasAct = (function () {
   kasT = '-',
   kpMode = 'new';
 var KAS_IN = ['Gaji', 'Bonus', 'Freelance', 'Usaha', 'Investasi', 'Hadiah', 'Refund', 'Transfer', 'Lainnya'],
-  KAS_OUT = ['Makanan', 'Transport', 'Belanja', 'Hiburan', 'Penginapan', 'Lainnya'];
+  KAS_OUT = ['Makanan', 'Transport', 'Belanja', 'Tagihan rutin', 'Investasi', 'Kesehatan', 'Hiburan', 'Penginapan', 'Lainnya'];
 
 /** Profil yang sedang dipakai: perjalanan terpilih (mode Perjalanan) atau profil Rencana. */
 function kas() {

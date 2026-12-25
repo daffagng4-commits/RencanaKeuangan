@@ -31,13 +31,15 @@ const ok = (c, m) => { assert(c, m); pass++; console.log('ok -', m); };
   const dates28 = sched(w.S.items[0], 2028);
   ok(dates28.includes('2028-02-18') && !dates28.includes('2028-02-01'), 'tagihan Feb bergeser dari 1 Feb ke 18 Feb');
 
-  // 2. Uji Berhenti bayar mulai Juli
+  // 2. Uji mode Berhenti bayar sudah dihapus, dan uji Ubah Harga mulai Juli
   w.openPm(501, '2028-07-01');
-  click($('scenario-cards-grid').querySelector('[data-scen="stop"]'));
+  assert.strictEqual($('scenario-cards-grid').querySelector('[data-scen="stop"]'), null, 'mode stop sudah dihapus di Desktop v2');
+  click($('scenario-cards-grid').querySelector('[data-scen="change_price"]'));
   $('scen-month').value = '6'; // Jul (index 6)
+  $('scen-new-price').value = '150000';
   click($('btn-save-scenario'));
-  ok(w.S.items[0].end === '2028-06-30', 'it.end diset ke 2028-06-30');
-  ok(!sched(w.S.items[0], 2028).some((d) => d >= '2028-07-01'), 'tagihan mulai Juli berhenti');
+  ok($('modal-scenario').hidden, '#modal-scenario tertutup sesudah simpan Ubah Harga');
+  ok(w.S.items[0].ch.some((c) => c.from === '2028-07-01' && c.price === 150000), 'perubahan harga mulai Juli tersimpan');
 
   // 3. Mesin core schedule.js: siklus berbagai interval tidak pernah duplikat atau hilang
   const cycles = [

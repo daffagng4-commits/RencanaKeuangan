@@ -11,7 +11,7 @@ const { boot } = require('./ui.js');
 
   // Tombol Perjalanan di sidebar selalu siap sesuai mockup
   assert(tripBtn() && !tripBtn().hidden, 'tombol Perjalanan #nav-btn-trip tampil di sidebar');
-  assert.deepStrictEqual(keys(), ['rincian', 'kas', 'jadwal', 'item'], 'bilah bawah memakai 4 tab inti');
+  assert.deepStrictEqual(keys(), ['rincian', 'kas', 'jadwal'], 'bilah bawah memakai 3 tab inti');
 
   // Klik di menu Alat langsung ke Perjalanan
   click($('alat-btn'));

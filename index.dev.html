@@ -66,6 +66,53 @@
     </symbol>
   </defs>
 </svg>
+<section id="p2-auth-desktop" aria-label="Masuk ke RenKeu" hidden>
+  <div class="p2-page page">
+    <div class="p2-left">
+      <svg class="p2-rings" viewBox="0 0 760 760" fill="none" stroke="rgba(255,255,255,.09)" aria-hidden="true">
+        <circle cx="380" cy="380" r="120"/><circle cx="380" cy="380" r="190"/>
+        <circle cx="380" cy="380" r="260"/><circle cx="380" cy="380" r="330"/><circle cx="380" cy="380" r="375"/>
+      </svg>
+      <div class="p2-brand"><span class="p2-tile"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#rk-brand-symbol"/></svg></span>RenKeu</div>
+      <div>
+        <h1 class="p2-hl">Uangmu, tertata <span>rapi.</span></h1>
+        <p class="p2-lead">Pantau saldo dan tagihanmu dalam satu tempat.</p>
+      </div>
+      <div>
+        <div class="p2-lab"><i></i>SEKILAS KEUANGAN</div>
+        <div class="p2-wrap" id="p2-wrap" aria-hidden="true">
+          <div class="p2-stage" id="p2-stage">
+            <svg class="p2-sp" style="left:508px;top:-6px;width:26px;height:26px" viewBox="0 0 24 24"><path d="M12 0l2.2 9.8L24 12l-9.8 2.2L12 24l-2.2-9.8L0 12l9.8-2.2z"/></svg>
+            <div class="p2-c p2-c1"><small>Saldo bulan ini</small><strong>Rp 15.062.100</strong><span class="p2-chip">+12%</span>
+              <div class="p2-bars"><i style="height:20%"></i><i style="height:28%"></i><i style="height:24%"></i><i style="height:44%"></i><i style="height:58%"></i><i style="height:92%"></i></div></div>
+            <div class="p2-c p2-c2"><small>Progres tagihan</small>
+              <div class="p2-pr"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="38" fill="none" stroke="#C7DCFC" stroke-width="10"/><circle cx="50" cy="50" r="38" fill="none" stroke="#0F52BA" stroke-width="10" stroke-linecap="round" stroke-dasharray="162 239" transform="rotate(-90 50 50)"/></svg><div><b>68%</b><span>6 / 9 lunas</span></div></div></div>
+            <div class="p2-c p2-c3"><small>Tagihan mendatang</small>
+              <div class="p2-rw"><span>Listrik PLN</span><b>Rp 485.000</b><em class="p2-y">2 hari</em></div>
+              <div class="p2-rw"><span>WiFi Biznet</span><b>Rp 375.000</b><em class="p2-v">4 hari</em></div></div>
+            <div class="p2-c p2-c4"><small>Sisa akhir tahun</small><strong>Rp 12,1 jt</strong><div class="p2-pg"><i></i></div></div>
+            <svg class="p2-sp" style="left:690px;top:384px;width:28px;height:28px" viewBox="0 0 24 24"><path d="M12 0l2.2 9.8L24 12l-9.8 2.2L12 24l-2.2-9.8L0 12l9.8-2.2z"/></svg>
+            <svg class="p2-sp" style="left:732px;top:410px;width:16px;height:16px;opacity:.7" viewBox="0 0 24 24"><path d="M12 0l2.2 9.8L24 12l-9.8 2.2L12 24l-2.2-9.8L0 12l9.8-2.2z"/></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="p2-right">
+      <div class="p2-main">
+        <h2>Masuk ke RenKeu</h2>
+        <p>Pantau saldo dan tagihanmu.</p>
+        <button class="p2-g" id="p2-btn-google-desk" type="button">
+          <span class="p2-gt" id="p2-gt"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg></span>
+          <span class="p2-tx" id="p2-gl">Lanjutkan dengan Google</span>
+          <svg class="p2-ar" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+        <div class="p2-err" id="p2-auth-err" role="alert" aria-live="polite"></div>
+      </div>
+      <div class="p2-foot"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span id="p2-desk-date">—</span></div>
+    </div>
+  </div>
+</section>
 <div class="app-shell app" id="browser-shell">
   <!-- ========================================================================
        DESKTOP SIDEBAR (SINGLE LOGICAL HOME FOR ACCOUNT + PRIMARY TABS + ALAT)
@@ -93,20 +140,15 @@
         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
         <span class="nav-label">Rincian Transaksi</span>
       </button>
-      <button type="button" class="nav-btn" role="tab" data-tab="kas" data-t="kas" title="Transaksi" aria-selected="false">
-        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><circle cx="16" cy="14" r="1.2"/></svg>
-        <span class="nav-label">Transaksi</span>
+      <button type="button" class="nav-btn" role="tab" data-tab="kas" data-t="kas" title="Kartu" aria-selected="false">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20M6 15h4"/></svg>
+        <span class="nav-label">Kartu</span>
         <span class="nav-badge ok" id="nav-badge-kas">0 tx</span>
       </button>
-      <button type="button" class="nav-btn" role="tab" data-tab="jadwal" data-t="jadwal" title="Jadwal Tagihan" aria-selected="false">
+      <button type="button" class="nav-btn" role="tab" data-tab="jadwal" data-t="jadwal" title="Tagihan" aria-selected="false">
         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 15h3M8 18h6"/></svg>
-        <span class="nav-label">Jadwal Tagihan</span>
+        <span class="nav-label">Tagihan</span>
         <span class="nav-badge warn" id="nav-badge-jadwal">0 belum</span>
-      </button>
-      <button type="button" class="nav-btn" role="tab" data-tab="item" data-t="item" title="Kelola Item Tagihan" aria-selected="false">
-        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7.5 12 3l9 4.5-9 4.5z"/><path d="M3 12.5 12 17l9-4.5M3 17l9 4.5 9-4.5"/></svg>
-        <span class="nav-label">Kelola Item Tagihan</span>
-        <span class="nav-badge" id="nav-badge-item">0</span>
       </button>
       <button type="button" class="nav-btn" role="tab" data-tab="sim" data-t="sim" title="Simulasi" aria-selected="false">
         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
@@ -424,6 +466,10 @@
                     <label class="field-label" for="kas-debt-person">Nama Orang / Utang</label>
                     <input class="input" id="kas-debt-person" maxlength="40" placeholder="mis. Andi atau Hutang Mamah" />
                   </div>
+                  <div class="field" id="kas-debt-note-wrap">
+                    <div class="kas-note-head"><label class="field-label" for="kas-debt-note">Catatan (Opsional)</label><span class="kas-note-cnt" id="kas-debt-note-cnt">0/40</span></div>
+                    <input class="input" id="kas-debt-note" type="text" maxlength="40" placeholder="mis. Talangan makan siang" />
+                  </div>
                 </div>
 
                 <div class="grid-2">
@@ -455,8 +501,9 @@
                 </div>
 
                 <div class="field" id="kas-note-wrap">
-                  <label class="field-label" for="kas-note">Keterangan</label>
-                  <input class="input" id="kas-note" type="text" placeholder="Contoh: Kopi &amp; makan siang" required />
+                  <div class="kas-note-head"><label class="field-label" for="kas-note">Nama Transaksi</label><span class="kas-note-cnt" id="kas-note-cnt">0/40</span></div>
+                  <input class="input" id="kas-note" type="text" maxlength="40" placeholder="Contoh: Kopi &amp; makan siang" required />
+                  <div class="rk-brand-strip is-desktop" id="dt-kas-brand-strip" hidden></div>
                 </div>
 
                 <div style="display: flex; justify-content: flex-end;">
@@ -628,6 +675,7 @@
                 <div class="field">
                   <label class="field-label" for="item-name">Nama Tagihan / Investasi</label>
                   <input class="input" id="item-name" type="text" placeholder="Contoh: WiFi Biznet" />
+                  <div class="rk-brand-strip is-desktop" id="dt-item-brand-strip" hidden></div>
                 </div>
                 <div class="field">
                   <label class="field-label" for="item-price">Nominal (Rp)</label>
@@ -802,16 +850,12 @@
       <span>Rincian</span>
     </button>
     <button type="button" class="mob-nav-btn" data-tab="kas">
-      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/></svg>
-      <span>Transaksi</span>
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20M6 15h4"/></svg>
+      <span>Kartu</span>
     </button>
     <button type="button" class="mob-nav-btn" data-tab="jadwal">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-      <span>Jadwal</span>
-    </button>
-    <button type="button" class="mob-nav-btn" data-tab="item">
-      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7.5 12 3l9 4.5-9 4.5z"/><path d="M3 12.5 12 17l9-4.5"/></svg>
-      <span>Item</span>
+      <span>Tagihan</span>
     </button>
     <button type="button" class="mob-nav-btn" id="btn-mobile-more">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
@@ -1063,10 +1107,10 @@
           <button type="button" class="scen-card" data-scen="temp_price"><b>Harga sementara</b><div class="card-sub">Promo dalam rentang bulan</div></button>
           <button type="button" class="scen-card" data-scen="cycle"><b>Ganti siklus</b><div class="card-sub">Ubah ke mingguan / bulanan</div></button>
           <button type="button" class="scen-card" data-scen="shift"><b>Geser tanggal</b><div class="card-sub">Undur atau majukan tanggal</div></button>
-          <button type="button" class="scen-card" data-scen="stop"><b>Berhenti bayar</b><div class="card-sub">Setop mulai bulan tertentu</div></button>
           <button type="button" class="scen-card" data-scen="manual"><b>Atur manual</b><div class="card-sub">Klik chip per tagihan</div></button>
         </div>
         <div style="padding: 14px; border-radius: var(--radius-md); background: var(--bg-subtle); border: 1px solid var(--border-subtle);" id="scen-editor-fields"></div>
+        <div id="scen-active-rules"></div>
         <div class="scen-preview" id="scen-preview" aria-live="polite"></div>
         <div class="err" id="ms-err"></div>
       </div>
@@ -1099,8 +1143,9 @@
             <select class="input" id="qtx-cat" data-cat-select="true"></select>
           </div>
           <div class="field">
-            <label class="field-label" for="qtx-note">Keterangan</label>
-            <input class="input" id="qtx-note" type="text" placeholder="Contoh: Makan siang" required />
+            <div class="kas-note-head"><label class="field-label" for="qtx-note">Nama Transaksi</label><span class="kas-note-cnt" id="qtx-note-cnt">0/40</span></div>
+            <input class="input" id="qtx-note" type="text" maxlength="40" placeholder="Contoh: Makan siang" required />
+            <div class="rk-brand-strip is-desktop" id="dt-qtx-brand-strip" hidden></div>
           </div>
         </div>
         <div class="modal-foot">
@@ -1420,6 +1465,10 @@
 <script src="js/ui/shell-mode.js"></script>
 <script src="js/ui/topbar.js"></script>
 <script src="js/ui/browser-app.js"></script>
+<script src="js/ui/desktop-auth.js"></script>
+<script src="js/ui/desktop-cards.js"></script>
+<script src="js/ui/desktop-bento.js"></script>
+<script src="js/ui/desktop-workflows.js"></script>
 <script src="js/ui-mobile/header-motif.js"></script>
 <script src="js/ui-mobile/mobile-app.js"></script>
 <script src="js/app.js"></script>

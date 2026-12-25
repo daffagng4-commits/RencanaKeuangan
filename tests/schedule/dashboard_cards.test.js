@@ -59,12 +59,12 @@ const { boot } = require('./ui.js');
     const src = R.late.concat(R.soon);
     const upList = w.document.getElementById('upcoming-bills-list');
     assert(upList, 'daftar tagihan terdekat ada');
-    const rows = [...upList.querySelectorAll('.upcoming-item')];
-    assert.strictEqual(rows.length, Math.min(5, src.length), 'jumlah baris = min(5, sumber)');
+    const rows = [...upList.querySelectorAll('.p5-up-row')];
+    assert.strictEqual(rows.length, Math.min(7, src.length), 'jumlah baris = min(7, sumber)');
     rows.forEach((el, i) => {
       const s = src[i];
-      assert(el.querySelector('.upcoming-name').textContent === s.it.name, 'nama baris ' + i);
-      assert(el.querySelector('.upcoming-right span').textContent === w.rp(s.price), 'nominal baris ' + i);
+      assert(el.querySelector('.p5-up-name').textContent === s.it.name, 'nama baris ' + i);
+      assert(el.querySelector('.p5-up-amt').textContent === w.rp(s.price), 'nominal baris ' + i);
     });
 
     // === B: grup harian transaksi terakhir ===

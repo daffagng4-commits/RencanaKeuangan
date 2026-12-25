@@ -56,8 +56,8 @@ function oldSlots(w) {
     const kasOld = money(b.kas).concat(money(b.flow));
     assert(kasOld.includes(balNew), 'Saldo Realtime baru (' + balNew + ') cocok dengan baseline');
     assert(kasOld.includes(endNew) || wNew.calc().end === wOld.calc().end, 'Saldo akhir tahun cocok dengan baseline');
-    assert(/Jatah jajan harian/.test(a.kas.text), 'tile jatah jajan harian ada');
-    assert(/Sisa saldo akhir/.test(a.kas.text), 'tile sisa saldo akhir ada');
+    assert(/Jatah harian/.test(a.kas.text), 'tile jatah harian ada');
+    assert(/Saldo akhir Des \(inc tagihan\)/.test(a.kas.text), 'tile saldo akhir ada');
     assert(/Rata-rata beban rutin/.test(a.kas.text), 'tile rata-rata beban rutin ada');
     assert(/Progres pelunasan/.test(a.kas.text), 'tile progres pelunasan ada');
 

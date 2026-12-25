@@ -49,7 +49,7 @@ const { boot } = require('./ui.js');
     const billsCard = w.document.getElementById('upcoming-bills-list');
     assert(billsCard, 'daftar tagihan terdekat ada');
     const billsText = billsCard.textContent;
-    assert(billsCard.querySelectorAll('.upcoming-item').length === 5, 'maksimal 5 tagihan terdekat tampil');
+    assert(billsCard.querySelectorAll('.p5-up-row').length === 7, 'maksimal 7 tagihan terdekat tampil (Obolo)');
     assert(!/Feb/.test(billsText), 'Februari tidak ikut');
 
     // === 1c: transaksi terakhir tidak menampilkan transaksi masa depan di daftar bila di luar tahun / terurut ===

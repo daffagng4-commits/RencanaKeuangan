@@ -415,6 +415,77 @@ function repPrettyHead(h) {
   return REP_HEAD_LABEL[h] || h;
 }
 
+function repBuildDeskTxPreviewTable(kind) {
+  var today = todayISO(),
+    y = +S.year,
+    from, to;
+  if (kind === 'd') {
+    from = today;
+    to = today;
+  } else if (kind === 'w') {
+    if (y === +today.slice(0, 4)) {
+      to = today;
+    } else {
+      var tm = +today.slice(5, 7),
+        td = +today.slice(8, 10),
+        maxD = new Date(Date.UTC(y, tm, 0)).getUTCDate();
+      to = y + '-' + pad2(tm) + '-' + pad2(Math.min(td, maxD));
+    }
+    from = addDaysISO(to, -6);
+  } else if (kind === 'm') {
+    var mi = +today.slice(5, 7) - 1;
+    from = y + '-' + pad2(mi + 1) + '-01';
+    to = isoD(Date.UTC(y, mi + 1, 0));
+  } else {
+    from = y + '-01-01';
+    to = y + '-12-31';
+  }
+  var P = typeof kasLinked === 'function' ? kasLinked() : null;
+  var cards = (typeof S !== 'undefined' && S && Array.isArray(S.cards)) ? S.cards : [];
+  var cardById = {};
+  cards.forEach(function (c) {
+    if (c && c.id) cardById[c.id] = c;
+  });
+  var isCash = typeof isCashCard === 'function' ? isCashCard : function (c) { return !!(c && (c.isCash || c.kind === 'cash')); };
+  var rows = [];
+  if (P && typeof kasRows === 'function') {
+    kasRows(P).forEach(function (x) {
+      if (!x || !x.d || x.d < from || x.d > to) return;
+      if (typeof isTransferTx === 'function' && isTransferTx(x)) return;
+      var card = x.cardId ? cardById[x.cardId] : null;
+      var cardLbl = card
+        ? (isCash(card)
+          ? String(card.alias || card.bank || 'Dompet Tunai')
+          : ('\u2022\u2022\u2022\u2022 ' + String(card.last4 || '0000') + ' ' + String(card.alias || card.bank || 'Debit')))
+        : String(x.pay || '-');
+      var dispName = typeof rkCleanBrandDisplayName === 'function'
+        ? rkCleanBrandDisplayName(x)
+        : (x.note || x.cat || '-');
+      rows.push({
+        d: x.d,
+        cells: [
+          REP_TGL(x.d),
+          dispName || x.cat || '-',
+          cardLbl,
+          x.cat || '-',
+          (x.t === '+' ? '+ ' : '- ') + rp(x.amt),
+        ],
+      });
+    });
+  }
+  rows.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
+  return {
+    cols: [
+      { t: 'TANGGAL' },
+      { t: 'NAMA TRANSAKSI' },
+      { t: 'KARTU / DOMPET' },
+      { t: 'KATEGORI' },
+      { t: 'NOMINAL', align: 'r', bold: true },
+    ],
+    rows: rows.length ? rows.map(function (r) { return r.cells; }) : [['-', 'Tidak ada transaksi pada periode ini', '-', '-', '-']],
+  };
+}
+
 /** Render isi modal pratinjau laporan (#modal-report) berdasarkan jenis (d/w/m/y). */
 function renderRepModal(kind) {
   if (kind) curRepKind = kind;
@@ -433,23 +504,54 @@ function renderRepModal(kind) {
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
   if (body) {
-    var kpis = '<div class="rep-kpis">' + D.summary.map(function (r) {
+    var summaryRows = D.summary.slice();
+    var hasCards = typeof S !== 'undefined' && S && Array.isArray(S.cards) && S.cards.length > 0;
+    if (hasCards && typeof totalCardsCurrentBal === 'function') {
+      var P = typeof kasLinked === 'function' ? kasLinked() : null;
+      var activeCnt = S.cards.filter(function (c) { return typeof isCardActive === 'function' ? isCardActive(c) : c.active !== false; }).length;
+      var curTotal = totalCardsCurrentBal(S.cards, S.year, P, true);
+      if (summaryRows.length < 6) {
+        summaryRows.push(['Kartu Aktif', activeCnt + ' / ' + S.cards.length]);
+        summaryRows.push(['Saldo Aktif Kartu', rp(curTotal)]);
+      }
+    }
+    var kpis = '<div class="rep-kpis">' + summaryRows.map(function (r) {
       return '<div class="rep-kpi"><div class="rep-kpi-l">' + esc(r[0]) + '</div><div class="rep-kpi-v pv">' + esc(r[1]) + '</div></div>';
     }).join('') + '</div>';
+    var isDesk = body.id === 'desk-report-body';
     var tbls = D.tables.map(function (tbl) {
-      var expKey = curRepKind + ':' + tbl.head;
+      var viewTbl = (isDesk && hasCards && tbl.head === 'TRANSAKSI KAS')
+        ? Object.assign({}, tbl, repBuildDeskTxPreviewTable(curRepKind))
+        : tbl;
+      var expKey = curRepKind + ':' + viewTbl.head;
       var expanded = !!repTableExpanded[expKey];
-      var visRows = tbl.rows.length > 5 && !expanded ? tbl.rows.slice(0, 5) : tbl.rows;
+      var visRows = viewTbl.rows.length > 8 && !expanded ? viewTbl.rows.slice(0, 8) : viewTbl.rows;
+      var togBtn = viewTbl.rows.length > 8
+        ? '<button type="button" class="btn btn-secondary btn-sm" style="width:100%;margin-top:6px;" data-drep-tog="' + esc(expKey) + '">' +
+          (expanded ? 'Ringkas (tampilkan 8)' : 'Tampilkan semua (' + viewTbl.rows.length + ')') + '</button>'
+        : '';
+      if (isDesk && Array.isArray(viewTbl.cols) && viewTbl.cols.length) {
+        var ths = viewTbl.cols.map(function (c) {
+          return '<th class="' + (c.align === 'r' ? 'is-r' : '') + '">' + esc(c.t) + '</th>';
+        }).join('');
+        var trs = visRows.map(function (row) {
+          return '<tr>' + viewTbl.cols.map(function (c, ci) {
+            var val = row[ci];
+            var txt = val && typeof val === 'object' ? (val.t || '') : (val == null ? '' : String(val));
+            var cls = (c.align === 'r' ? 'is-r ' : '') + (c.bold ? 'is-b' : '');
+            return '<td class="' + cls.trim() + (c.align === 'r' ? ' pv' : '') + '">' + esc(txt) + '</td>';
+          }).join('') + '</tr>';
+        }).join('');
+        return '<div><div class="d-rep-sec-head"><span>' + esc(viewTbl.head) + '</span>' +
+          (viewTbl.total ? '<span class="mono pv">' + esc(viewTbl.total[1]) + '</span>' : '') + '</div>' +
+          '<div class="p18-rep-tbl-wrap"><table class="p18-rep-tbl"><thead><tr>' + ths + '</tr></thead><tbody>' + trs + '</tbody></table></div>' + togBtn + '</div>';
+      }
       var rowsHtml = visRows.map(function (row) {
         var val = row[row.length - 1];
         return '<div class="upcoming-item" style="padding:8px 10px;"><div><div class="upcoming-name" style="font-size:0.82rem;">' + esc(row[1] || row[0]) + '</div>' +
           '<div class="upcoming-meta">' + esc(row[0]) + ' · ' + esc(row[2]) + '</div></div>' +
           '<strong class="mono pv" style="font-size:0.82rem;">' + esc(val) + '</strong></div>';
       }).join('');
-      var togBtn = tbl.rows.length > 5
-        ? '<button type="button" class="btn btn-secondary btn-sm" style="width:100%;margin-top:6px;" data-drep-tog="' + esc(expKey) + '">' +
-          (expanded ? 'Ringkas (tampilkan 5)' : 'Tampilkan semua (' + tbl.rows.length + ')') + '</button>'
-        : '';
       return '<div><div style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);margin-bottom:6px;display:flex;justify-content:space-between;"><span>' + esc(repPrettyHead(tbl.head)) + '</span>' +
         (tbl.total ? '<span class="mono pv">' + esc(tbl.total[1]) + '</span>' : '') + '</div><div class="stack" style="gap:6px;">' + rowsHtml + '</div>' + togBtn + '</div>';
     }).join('');
