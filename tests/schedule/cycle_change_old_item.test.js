@@ -44,8 +44,31 @@ const { boot } = require('./ui.js');
 
   const deskChipsOf = (id) =>
     [...doc.querySelectorAll('#jadwal-tbody [data-chip-it="' + id + '"]')].map((el) => el.getAttribute('data-chip-iso'));
-  const mobChipsOf = (id) =>
-    [...doc.querySelectorAll('#m-jadwal-list [data-mchip^="' + id + '|"]')].map((el) => el.getAttribute('data-mchip').split('|')[1]);
+  const gotoMobMonth = (mIdx) => {
+    const listBtn = doc.querySelector('#m-jad-v2 [data-jmode="list"]');
+    if (listBtn) click(listBtn);
+    let guard = 15;
+    while (guard-- > 0) {
+      const p = doc.querySelector('#m-jad-prev-m');
+      if (!p || p.disabled) break;
+      click(p);
+    }
+    for (let i = 0; i < mIdx; i++) {
+      const n = doc.querySelector('#m-jad-next-m');
+      if (n && !n.disabled) click(n);
+    }
+  };
+  const mobChipsOf = (id) => {
+    const out = [];
+    for (let m = 0; m < 12; m++) {
+      gotoMobMonth(m);
+      doc.querySelectorAll('#m-jad-v2 .m-jad-bcard[data-jcard^="' + id + '|"]').forEach((el) => {
+        const iso = el.getAttribute('data-jcard').split('|')[1];
+        if (iso && !out.includes(iso)) out.push(iso);
+      });
+    }
+    return out;
+  };
 
   // =========================================================================
   // 1. Desktop (#browser-shell): Item lama dengan ch[] (cut + n + unit + price)
@@ -154,13 +177,14 @@ const { boot } = require('./ui.js');
   w.switchMobileTab('jadwal');
   w.renderAll();
 
-  const mobCardBefore = doc.querySelector('#m-jadwal-list [data-rit="mob-old-1"]');
-  assert(mobCardBefore, 'APK: kartu item lama mob-old-1 ter-render');
-  assert(mobCardBefore.querySelector('.msc-sub').textContent.includes('tiap 6 bulan'), 'APK: subjudul menampilkan siklus efektif lama (tiap 6 bulan)');
+  gotoMobMonth(3); // April 2026
+  const mobCardBefore = doc.querySelector('#m-jad-v2 .m-jad-bcard[data-jcard="mob-old-1|2026-04-20"]');
+  assert(mobCardBefore, 'APK: kartu item lama mob-old-1 ter-render di Apr 2026');
+  assert(mobCardBefore.querySelector('.m-jad-bc-meta').textContent.includes('tiap 6 bulan'), 'APK: metadata menampilkan siklus efektif lama (tiap 6 bulan)');
 
-  click(doc.querySelector('#m-jadwal-list [data-mchip="mob-old-1|2026-04-20"]'));
-  click(doc.querySelector('#m-sheet-chip [data-cp-act="edit"]'));
-  assert($('m-sheet-scenario').classList.contains('open'), 'APK: sheet Ubah Harga/Jadwal terbuka dari chip');
+  click(mobCardBefore);
+  click(doc.querySelector('#m-fs-bill #m-fsb-edit-sched'));
+  assert($('m-sheet-scenario').classList.contains('open'), 'APK: sheet Ubah Harga/Jadwal terbuka dari Detail Tagihan');
 
   click(doc.querySelector('#m-scen-tabs [data-mscen="cycle"]'));
   assert.strictEqual($('m-sc-cycle').value, 'custom', 'APK prefill: siklus efektif 6 bulan memilih Custom');
@@ -180,14 +204,16 @@ const { boot } = require('./ui.js');
   assert.deepStrictEqual(
     mobChipsOf('mob-old-1'),
     ['2026-01-20', '2026-06-20', '2026-11-20'],
-    'APK Jadwal: chip mob-old-1 berubah menjadi siklus 5 bulan'
+    'APK Jadwal: kartu mob-old-1 berubah menjadi siklus 5 bulan'
   );
-  assert(doc.querySelector('#m-jadwal-list [data-rit="mob-old-1"] .msc-sub').textContent.includes('tiap 5 bulan'), 'APK Jadwal: .msc-sub diperbarui ke tiap 5 bulan');
+  gotoMobMonth(5); // Juni 2026
+  assert(doc.querySelector('#m-jad-v2 .m-jad-bcard[data-jcard="mob-old-1|2026-06-20"] .m-jad-bc-meta').textContent.includes('tiap 5 bulan'), 'APK Jadwal: .m-jad-bc-meta diperbarui ke tiap 5 bulan');
   assert.strictEqual(w.priceAt(w.item('mob-old-1'), Date.UTC(2026, 5, 20)), 275000, 'APK: override harga 275.000 tetap terjaga');
 
   // Item bekas 'sekali' (cnt: 1) -> Ganti siklus 3 bulan
-  click(doc.querySelector('#m-jadwal-list [data-mchip="mob-old-once|2026-01-15"]'));
-  click(doc.querySelector('#m-sheet-chip [data-cp-act="edit"]'));
+  gotoMobMonth(0); // Januari 2026
+  click(doc.querySelector('#m-jad-v2 .m-jad-bcard[data-jcard="mob-old-once|2026-01-15"]'));
+  click(doc.querySelector('#m-fs-bill #m-fsb-edit-sched'));
   click(doc.querySelector('#m-scen-tabs [data-mscen="cycle"]'));
   $('m-sc-cycle').value = 'custom';
   fire($('m-sc-cycle'), 'change');

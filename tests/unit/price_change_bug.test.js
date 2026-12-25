@@ -67,12 +67,12 @@ test('UI Desktop & APK: 450k -> 500k -> buka ulang tampil 500k -> ganti 440k -> 
     w.S.items = [{ id: 78, name: 'TorBox APK', price: 450000, n: 1, unit: 'bulan', start: '2026-01-01', end: '', cnt: 0, cat: 'Langganan', ch: [{ from: '2026-11-01', to: '', price: 500000, n: null, unit: null, cut: false }] }];
     w.renderAll();
 
-    // Klik chip tanggal Nov pada item di APK -> Ubah harga / geser jadwal
+    // Klik kartu tagihan Nov pada Tab Tagihan v2 APK -> Detail Tagihan -> Ubah Harga / Jadwal
     w.switchMobileTab('jadwal');
-    const mChipBtn = w.document.querySelector('[data-mchip="78|2026-11-01"]');
-    assert.ok(mChipBtn, 'chip tagihan Nov di APK ditemukan');
-    click(mChipBtn);
-    click(w.document.querySelector('#m-sheet-chip [data-cp-act="edit"]'));
+    const mCardBtn = w.document.querySelector('[data-jcard="78|2026-11-01"]');
+    assert.ok(mCardBtn, 'kartu tagihan Nov di APK ditemukan');
+    click(mCardBtn);
+    click(w.document.querySelector('#m-fs-bill #m-fsb-edit-sched'));
     assert.equal($('m-sc-month').value, '10', 'APK: bulan default harus bulan aktif (Nov=10), bukan Jan=0 dari it.start');
     assert.equal($('m-sc-price').value, '500.000', 'APK: input harga harus menampilkan 500.000, bukan 450.000');
 

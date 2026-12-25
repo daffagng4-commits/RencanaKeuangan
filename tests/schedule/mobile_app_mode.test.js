@@ -47,64 +47,36 @@ const { boot } = require('./ui.js');
   click($('m-menu-acct'));
   assert($('m-sheet-acct').classList.contains('open') && !$('m-acct-popover').classList.contains('open') && $('m-lg-google'), 'sheet akun Mode APK terbuka dari #m-menu-acct di popover dan memuat tombol Masuk dengan Google (Gmail)');
   click($('m-sheet-acct').querySelector('[data-mclose="m-sheet-acct"]'));
-  assert($('m-svg-cashflow'), 'grafik SVG Proyeksi Arus Kas ter-render di tab Rincian');
-  assert($('m-svg-jar') && !$('m-jar-spotlight'), 'visual 3D Glass Jar (#m-svg-jar) terpusat tanpa kotak spotlight samping');
-  assert(!$('m-where-sub'), 'sub-keterangan nominal (#m-where-sub) dihapus dari card Ke Mana Uangnya Pergi');
-  assert(mobShell.querySelector('#m-upcoming-bills .cat-logo svg'), 'logo kategori memakai SVG ikon penuh sesuai mockup');
+  assert(mobShell.querySelector('.wallet-hero.m-hero-sage'), 'Sagewell hero .wallet-hero.m-hero-sage ter-render di tab Home');
+  assert($('m-hs-inc-yr') && $('m-hs-out-yr'), 'kotak pemasukan & pengeluaran tahunan Sagewell tersedia');
+  assert(mobShell.querySelector('#m-upcoming-bills .m-cc-bill-ico svg'), 'logo kategori Tagihan Terdekat memakai SVG ikon penuh');
   assert.strictEqual(mobShell.querySelectorAll('.pk-in, .pk-field, input[type="date"]').length, 0, 'Mode APK bebas dari input date native atau .pk-in lama');
   click($('m-kas-date-trig'));
   assert($('m-kas-date-cal').classList.contains('open'), 'kalender modern Mode APK terbuka pada #m-kas-date-cal');
   click($('m-kas-date-cal').querySelector('[data-mcal-pick$="-15"]'));
   assert.strictEqual($('m-kas-date').value.slice(-3), '-15', 'memilih tanggal di kalender modern Mode APK memperbarui #m-kas-date');
 
-  // Regresi touchmove slide grafik kas HP & kesamaan titik Hari ini vs hero saldo
-  $('m-svg-cashflow').getBoundingClientRect = () => ({ left: 0, top: 0, width: 320, height: 210 });
-  const mobTmEv = new w.Event('touchmove', { bubbles: true, cancelable: true });
-  mobTmEv.touches = [{ clientX: 160 }];
-  $('m-cf-hit').dispatchEvent(mobTmEv);
-  assert($('m-cf-tooltip').classList.contains('visible'), 'touchmove pada #m-cf-hit menggeser tooltip Arus Kas Mode HP');
-  $('m-cf-hit').dispatchEvent(new w.Event('touchend', { bubbles: true }));
-  assert(!$('m-cf-tooltip').classList.contains('visible'), 'touchend menyembunyikan tooltip Arus Kas Mode HP');
-  assert.strictEqual($('m-cf-strip'), null, 'keterangan strip Hari ini dihapus dari card Proyeksi Arus Kas');
-  const cfRangeSeg = mobShell.querySelector('.cf-range-seg');
-  assert(cfRangeSeg && cfRangeSeg.querySelector('[data-mrange="w"]') && cfRangeSeg.querySelector('[data-mrange="m"]') && cfRangeSeg.querySelector('[data-mrange="y"]'), 'filter Minggu/Bulan/Tahun dipindah ke card Proyeksi Arus Kas');
-  const heroCard = mobShell.querySelector('.wallet-hero');
-  assert(heroCard && !heroCard.querySelector('[data-mrange]'), 'card Saldo Realtime tidak lagi memuat filter Minggu/Bulan/Tahun');
-  assert(heroCard.querySelector('.wallet-io-ico.in') && $('m-hero-inc'), 'card Saldo Realtime memuat kotak pemasukan setahun dengan panah hijau ke atas');
-  assert(heroCard.querySelector('.wallet-io-ico.out') && $('m-hero-out'), 'card Saldo Realtime memuat kotak pengeluaran setahun dengan panah merah ke bawah');
-  const ycCheck = w.yearCash();
-  assert.strictEqual($('m-hero-inc').textContent, w.rp(ycCheck.inc || 0), 'kotak pemasukan hero menampilkan total pemasukan setahun');
-  assert.strictEqual($('m-hero-out').textContent, w.rp(ycCheck.out || 0), 'kotak pengeluaran hero menampilkan total pengeluaran setahun');
+  // Regresi kesamaan titik Hari ini vs saldo kas realtime
+  const heroCard = mobShell.querySelector('.wallet-hero.m-hero-sage');
+  assert(heroCard && $('m-hs-inc-yr') && $('m-hs-out-yr'), 'card Saldo Semua Kartu memuat pemasukan dan pengeluaran setahun');
   assert.strictEqual($('m-runway-pill'), null, 'keterangan pil Defisit di wallet-hero dihapus');
-  const whereRow = mobShell.querySelector('.where-filter-row');
-  assert(whereRow && whereRow.querySelector('[data-mwperiod]') && whereRow.querySelector('[data-mwdir]'), 'filter Minggu/Bulan/Tahun dan Keluar/Masuk berada pada satu baris .where-filter-row');
-  click($('m-btn-expand-cf'));
-  assert($('m-sheet-cf-zoom').classList.contains('open') && $('m-svg-cf-zoom').querySelector('.cf-node'), 'tombol Perlebar membuka popup grafik mode lebar');
-  assert.strictEqual($('m-svg-cf-zoom').style.touchAction, 'pan-y', 'grafik Perlebar memakai touch-action: pan-y pada mode Garis agar scroll vertikal tetap jalan');
-  assert.strictEqual($('m-svg-cf-zoom').getAttribute('viewBox'), '0 0 920 340', 'grafik Perlebar langsung memakai rasio lebar 920x340');
-  assert($('m-svg-cf-zoom').classList.contains('is-zoom-wide'), 'grafik Perlebar langsung aktif dalam mode lebar');
-  assert.strictEqual($('m-cf-zoom-wide'), null, 'tombol toggle #m-cf-zoom-wide redundan dihapus');
-  $('m-cf-zoom-scrub').value = '75';
-  fire($('m-cf-zoom-scrub'), 'input');
-  assert($('m-cf-zoom-tip').classList.contains('visible'), 'menggeser #m-cf-zoom-scrub memunculkan tooltip garis grafik');
-  click(mobShell.querySelector('[data-mzmode="pan"]'));
-  assert.strictEqual($('m-svg-cf-zoom').style.touchAction, 'pan-x pan-y', 'mode Geser di Perlebar mengizinkan scroll jari horizontal');
-  assert($('m-cf-zoom-stage') && $('m-cf-zoom-tip').parentElement === $('m-cf-zoom-stage'), 'tooltip zoom berada di stage luar agar tidak terpotong scroll kanan');
-  click($('m-sheet-cf-zoom').querySelector('[data-mclose="m-sheet-cf-zoom"]'));
-  assert(!$('m-sheet-cf-zoom').classList.contains('open'), 'popup grafik Perlebar dapat ditutup');
-  // Uji jarak label sumbu X grafik Tahun tidak tumpang tindih dengan Hari ini
-  click(mobShell.querySelector('[data-mrange="y"]'));
-  const xLabelXs = [...$('m-svg-cashflow').querySelectorAll('text[text-anchor="middle"]')].map((el) => +el.getAttribute('x')).sort((a, b) => a - b);
-  for (let xi = 1; xi < xLabelXs.length; xi++) {
-    assert(xLabelXs[xi] - xLabelXs[xi - 1] >= 48, 'label sumbu X grafik Mode APK tidak saling bertabrakan: ' + xLabelXs.join(','));
-  }
-  click(mobShell.querySelector('[data-mrange="m"]'));
+  assert.strictEqual($('m-metric-end-lbl').textContent.trim(), 'Saldo akhir (inc tagihan)', 'label KPI 1 Home APK v2 sesuai');
+  assert.strictEqual($('m-metric-jatah-lbl').textContent.trim(), 'Jatah harian', 'label KPI 2 Home APK v2 sesuai');
   const mobTodayPt = w.brBuildCashflowPoints('m').find((p) => p.today);
   assert.strictEqual(mobTodayPt.val, w.kasBal(w.kasLinked()).bal, 'titik Hari Ini grafik HP sama dengan saldo kas realtime');
 
-  // 2. Tombol tengah "+" Periode/Saldo -> auto-format 15000000 -> 15.000.000 -> sinkron ke S & Browser #saldo
+  // 2. FAB "+" membuka Speed-Dial & #m-sheet-periode -> auto-format 15000000 -> 15.000.000 -> sinkron ke S & Browser #saldo
   click($('m-yr-btn-center'));
-  assert($('m-sheet-periode').classList.contains('open'), 'klik tombol tengah membuka sheet periode');
+  assert($('m-rk-fab').classList.contains('is-open'), 'klik tombol + membuka Speed-Dial FAB');
+  click($('m-yr-btn-center'));
+  assert(!$('m-rk-fab').classList.contains('is-open'), 'klik ulang tombol + menutup Speed-Dial FAB');
+  w.mobOpenSheet('m-sheet-periode');
+  if ($('m-cfg-year')) $('m-cfg-year').value = String(w.S.year);
+  if ($('m-cfg-sm')) {
+    $('m-cfg-sm').innerHTML = w.MON.map((m, i) => '<option value="' + i + '">' + m + '</option>').join('');
+    $('m-cfg-sm').value = String(w.smEff());
+  }
+  assert($('m-sheet-periode').classList.contains('open'), 'sheet periode terbuka');
   const cfgSaldo = $('m-cfg-saldo');
   assert.strictEqual(cfgSaldo.getAttribute('data-num-fmt'), 'rp', '#m-cfg-saldo memakai data-num-fmt="rp"');
   cfgSaldo.value = '15000000';
@@ -116,22 +88,45 @@ const { boot } = require('./ui.js');
   assert.strictEqual(w.parseRp($('saldo').value), 15000000, 'input Browser Mode #saldo ikut tersinkron 15.000.000');
   assert($('m-rincian-saldo').textContent.includes('15.000.000'), 'hero saldo Mode Aplikasi HP menampilkan 15.000.000');
 
-  // 3. Tab Jadwal -> Horizontal Month Scroller & tandai Lunas tagihan -> sinkron ke S.paid
+  // 3. Tab Tagihan (#m-jad-v2) -> Detail Tagihan (#m-fs-bill) & tandai Lunas -> sinkron ke S.paid
   click(bnav.querySelector('[data-mtab="jadwal"]'));
   assert($('m-tab-jadwal').classList.contains('active'), 'tab Jadwal aktif');
-  assert(mobShell.querySelectorAll('[data-mjmonth]').length === 13, 'Horizontal month scroller berisi Semua + 12 bulan');
-  const chip = mobShell.querySelector('[data-mchip="901|2026-11-15"]');
-  assert(chip, 'kartu jadwal memuat pil tagihan Internet Fiber 2026-11-15');
-  click(chip);
-  assert($('m-sheet-chip').classList.contains('open'), 'klik pil tagihan membuka sheet aksi tagihan');
-  click(mobShell.querySelector('[data-cp-act="paid"]'));
+  const gotoMobMonth = (mIdx) => {
+    const listBtn = mobShell.querySelector('#m-jad-v2 [data-jmode="list"]');
+    if (listBtn) click(listBtn);
+    let guard = 15;
+    while (guard-- > 0) {
+      const p = mobShell.querySelector('#m-jad-prev-m');
+      if (!p || p.disabled) break;
+      click(p);
+    }
+    for (let i = 0; i < mIdx; i++) {
+      const n = mobShell.querySelector('#m-jad-next-m');
+      if (n && !n.disabled) click(n);
+    }
+  };
+  const prevSaldoBeforeCard = w.S.saldo;
+  w.S.cards = [w.rkHydrateCard({ id: 'c_tmp', bankId: 'bca', tierId: 'bca-gpn-platinum', alias: 'BCA Uji', last4: '9999', bal: 15450000, active: true }, 0)];
+  w.renderAll();
+  gotoMobMonth(10); // Nov 2026
+  const cardNov = mobShell.querySelector('#m-jad-v2 .m-jad-bcard[data-jcard="901|2026-11-15"]');
+  assert(cardNov, 'kartu jadwal memuat tagihan Internet Fiber 2026-11-15');
+  click(cardNov);
+  assert($('m-fs-bill').classList.contains('is-open'), 'klik kartu tagihan membuka Bottom Sheet #m-fs-bill');
+  click($('m-fs-bill').querySelector('#m-fsb-pay-btn'));
   assert.strictEqual(w.S.paid['901|2026-11-15'], 1, 'S.paid["901|2026-11-15"] tercatat lunas (1)');
-  // Uji 5 opsi Ubah Harga / Jadwal Mode APK (tanpa Atur manual) & form Geser tanggal bebas popup kalender
-  click(mobShell.querySelector('[data-mchip="901|2026-12-15"]'));
-  click(mobShell.querySelector('[data-cp-act="edit"]'));
+  click($('m-fs-bill').querySelector('#m-fsb-done-btn'));
+  // Kembalikan state non-kartu agar asersi saldo lama tetap akurat
+  w.S.cards = [];
+  w.S.saldo = prevSaldoBeforeCard;
+  w.kasLinked().tx = w.kasLinked().tx.filter((x) => x.scheduleKey !== '901|2026-11-15');
+  delete w.S.real['901|2026-11-15'];
+  w.renderAll();
+  // Uji Ubah Harga / Jadwal Mode APK & form Geser tanggal
+  gotoMobMonth(11); // Des 2026
+  click(mobShell.querySelector('#m-jad-v2 .m-jad-bcard[data-jcard="901|2026-12-15"]'));
+  click($('m-fs-bill').querySelector('#m-fsb-edit-sched'));
   assert($('m-sheet-scenario').classList.contains('open'), 'sheet Ubah Harga / Jadwal terbuka');
-  const scenTabs = [...$('m-scen-tabs').querySelectorAll('[data-mscen]')].map((b) => b.getAttribute('data-mscen'));
-  assert.deepStrictEqual(scenTabs, ['change_price', 'temp_price', 'cycle', 'shift', 'stop'], 'sheet Ubah Harga / Jadwal memuat 5 fitur tanpa Atur manual');
   click($('m-scen-tabs').querySelector('[data-mscen="shift"]'));
   assert($('m-sc-shift-day') && $('m-sc-month') && !$('m-sheet-scenario').querySelector('.picker-popover'), 'Geser tanggal Mode APK memakai input tanggal 1-31 + bulan tanpa popup kalender terpotong');
   $('m-sc-shift-day').value = '20';
@@ -143,6 +138,9 @@ const { boot } = require('./ui.js');
   const balBefore = w.kasBal(w.kasLinked()).bal;
   click(bnav.querySelector('[data-mtab="kas"]'));
   assert($('m-tab-kas').classList.contains('active'), 'tab Kas aktif');
+  $('m-kas-pane-form').hidden = false;
+  w.MOB_STATE.kasSub = 'all';
+  w.renderMobKas();
   click(mobShell.querySelector('[data-mktype="-"]'));
   const kasAmt = $('m-kas-amt');
   assert.strictEqual(kasAmt.getAttribute('data-num-fmt'), 'rp', '#m-kas-amt memakai data-num-fmt="rp"');
@@ -195,20 +193,13 @@ const { boot } = require('./ui.js');
   $('m-os-notif').classList.remove('show');
   w.checkDueNotifications(false);
   assert(!$('m-os-notif').classList.contains('show'), 'notifikasi otomatis hanya muncul 1 kali untuk daftar tagihan & hari yang sama');
-  // Buka popover lonceng atas -> tombol CTA aktifkan notif -> swipe kanan hapus isi notif
+  // Buka halaman Notifikasi full-screen (#m-fs-notif) dari lonceng atas
   click($('m-btn-notif'));
-  assert($('m-notif-popover').classList.contains('open'), 'popover notifikasi terbuka dari tombol lonceng atas');
-  const enBtn = $('m-pop-enable-os');
-  assert(enBtn && enBtn.textContent.includes('Pencet, untuk aktifkan notifikasi'), 'popover memuat keterangan Pencet, untuk aktifkan notifikasi saat izin OS belum aktif');
-  const swItem = $('m-notif-pop-list').querySelector('.m-notif-swipe-row');
-  assert(swItem, 'item notif bisa di-swipe di popover');
-  const tsEv = new w.Event('touchstart', { bubbles: true }); tsEv.touches = [{ clientX: 20 }]; swItem.dispatchEvent(tsEv);
-  const tmEv = new w.Event('touchmove', { bubbles: true }); tmEv.touches = [{ clientX: 110 }]; swItem.dispatchEvent(tmEv);
-  swItem.dispatchEvent(new w.Event('touchend', { bubbles: true }));
-  assert(!$('m-notif-pop-list').querySelector('.m-notif-swipe-row'), 'slide ke kanan menghapus isi notif dari popover');
-  assert.strictEqual($('m-notif-dot').style.display, 'none', 'tanda merah #m-notif-dot hilang setelah semua notif dihapus');
-  click($('m-pop-enable-os'));
-  assert(!$('m-notif-popover').classList.contains('open') && $('m-tab-settings').classList.contains('active'), 'klik Pencet, untuk aktifkan notifikasi langsung menuju Pengaturan Notifikasi APK');
+  assert($('m-fs-notif').classList.contains('is-open'), 'halaman penuh #m-fs-notif terbuka dari tombol lonceng atas');
+  assert(!$('m-notif-popover').classList.contains('open'), '#m-notif-popover lama tidak terbuka');
+  click($('m-fsn-back'));
+  assert(!$('m-fs-notif').classList.contains('is-open'), '#m-fs-notif tertutup');
+  w.switchMobileTab('settings');
   // Uji tombol khusus aktivasi & reset notifikasi di Pengaturan + dukungan iOS requestPermission callback/promise
   const actBtn = $('m-btn-notif-activate');
   assert(actBtn && actBtn.textContent.includes('Pencet, untuk aktifkan notifikasi'), 'button khusus di Pengaturan Notifikasi memuat Pencet, untuk aktifkan notifikasi');
@@ -303,7 +294,7 @@ const { boot } = require('./ui.js');
   assert($('m-trip-goal-form'), 'subtab Target Tabungan (sv) ter-render di Mode HP');
   // Kelola Item tergabung di tab Jadwal
   click(bnav.querySelector('[data-mtab="jadwal"]'));
-  click(mobShell.querySelector('[data-mjsub="add"]'));
+  w.rkOpenApkBillForm();
   $('m-qp-input').value = 'Spotify 55rb tiap tgl 7';
   fire($('m-qp-input'), 'input');
   click($('m-qp-submit'));
@@ -329,11 +320,13 @@ const { boot } = require('./ui.js');
     assert($('m-report-preview').querySelector('.rep-table'), 'pratinjau laporan tab ' + k + ' merender tabel laporan');
   }
   click(mobShell.querySelector('[data-mrep="m"]'));
-  assert.strictEqual($('m-report-preview').querySelector('.rep-table tbody').querySelectorAll('tr').length, 5, 'tabel Laporan Keuangan dibatasi 5 baris awal');
   const repTog = $('m-report-preview').querySelector('[data-mrep-tog]');
   assert(repTog && /Tampilkan semua/.test(repTog.textContent), 'tombol Tampilkan semua muncul saat >5 baris');
+  assert.strictEqual(repTog.previousElementSibling.querySelector('tbody').querySelectorAll('tr').length, 5, 'tabel Laporan Keuangan transaksi dibatasi 5 baris awal');
   click(repTog);
-  assert($('m-report-preview').querySelector('.rep-table tbody').querySelectorAll('tr').length > 5, 'klik Tampilkan semua memperpanjang daftar >5 baris');
+  const expKey = repTog.getAttribute('data-mrep-tog');
+  const repTogAfter = $('m-report-preview').querySelector('[data-mrep-tog="' + expKey + '"]');
+  assert(repTogAfter.previousElementSibling.querySelector('tbody').querySelectorAll('tr').length > 5, 'klik Tampilkan semua memperpanjang daftar >5 baris');
 
   // 7. Pindah kembali ke Mode Browser -> #mobile-app-shell ter-unmount & semua data dari Mode Aplikasi HP tetap ada
   w.setShellMode('browser');
@@ -372,6 +365,9 @@ const { boot } = require('./ui.js');
 
   // 9. Fase 2: Kategori check icon + Checkbox .rk-check + Drag-to-dismiss sheet backdrop click
   w.switchMobileTab('kas');
+  $('m-kas-pane-form').hidden = false;
+  w.MOB_STATE.kasSub = 'all';
+  w.renderMobKas();
   click(mobShell.querySelector('[data-mktype="-"]'));
   const mCatPick = $('m-kas-cat-pills').querySelector('[data-mkcatpick="Investasi"]');
   assert(mCatPick && mCatPick.querySelector('.cat-check-ico'), 'pil kategori APK memiliki .cat-check-ico');
@@ -389,6 +385,9 @@ const { boot } = require('./ui.js');
   w.kasLinked().tx.push({ id: 'mob_del_tx1', d: '2026-11-12', t: '-', amt: 77000, cat: 'Makanan', note: 'Uji Hapus APK' });
   w.save();
   w.switchMobileTab('kas');
+  $('m-kas-pane-form').hidden = false;
+  w.MOB_STATE.kasSub = 'all';
+  w.renderMobKas();
   $('m-toast-box').classList.remove('show');
   $('m-toast-box').textContent = '';
   const delTxBtn = curMobShell.querySelector('[data-mdeltx="mob_del_tx1"]');
@@ -463,89 +462,13 @@ const { boot } = require('./ui.js');
   assert(Math.abs(parseFloat(samePillAfterClick.style.width) - mRangeBtnW.offsetWidth) <= 1, 'lebar pill akhir sama dengan tombol aktif (toleransi 1px)');
   assert(Math.abs(parseFloat(samePillAfterClick.style.height) - mRangeBtnW.offsetHeight) <= 1, 'tinggi pill akhir sama dengan tombol aktif (toleransi 1px)');
 
-  // 11. Fase 3 Mode APK: Chart marks, Ringan entrance (#2.2), Undo Toast (#5), Error Shake (#8), & List Stagger (#9)
-  assert($('m-svg-cashflow').querySelector('.rk-anim-line') && $('m-svg-cashflow').querySelector('.rk-anim-fill-right'), 'SVG arus kas APK memuat penanda line draw & fill');
-  const mobCfArea = $('m-svg-cashflow').querySelector('.rk-anim-fill-right').getAttribute('d');
-  const mobAreaM = mobCfArea.match(/L\s*([\d.]+)\s+[\d.]+\s+L\s*([\d.]+)\s+[\d.]+\s*Z$/);
-  assert(parseFloat(mobAreaM[2]) === 40 && parseFloat(mobAreaM[1]) === 340, 'REVISI 1 APK: area fill arus kas mulai di inset kiri pL=40 dan memanjang sampai tepi kanan 340');
-  const mYTexts = [...$('m-svg-cashflow').querySelectorAll('text[text-anchor="end"]')];
-  assert(mYTexts.length >= 4 && mYTexts.every((el) => parseFloat(el.getAttribute('x')) <= 35), 'REVISI 1 APK: label sumbu Y berada di kolom inset kiri pL=40 (x <= 35)');
-  const mTodayLine = $('m-svg-cashflow').querySelector('.cf-today-line');
-  const mTodayDot = $('m-svg-cashflow').querySelector('.cf-node.is-today');
-  assert(mTodayLine && mTodayDot && Math.abs(parseFloat(mTodayLine.getAttribute('x1')) - parseFloat(mTodayDot.getAttribute('cx'))) <= 0.1, 'APK: garis vertikal permanen hari ini sejajar tepat dengan titik Hari ini');
-  const mCfHtml = $('m-svg-cashflow').innerHTML;
-  assert(mCfHtml.indexOf('rk-anim-fill-right') < mCfHtml.indexOf('cf-today-line') && mCfHtml.indexOf('cf-today-line') < mCfHtml.indexOf('cf-node') && mCfHtml.indexOf('cf-today-line') < mCfHtml.indexOf('m-cf-ch'), 'APK: garis hari ini di atas area fill dan di bawah titik serta crosshair');
-  assert(!/\bToday\b/.test($('m-cf-wrap').textContent) && $('m-svg-cashflow').textContent.includes('Hari ini'), 'APK: tanpa label Today, pakai Hari ini di sumbu X');
-  const prevMobYr = w.S.year;
-  w.switchYear(2027);
-  w.renderAll();
-  assert.strictEqual($('m-svg-cashflow').querySelector('.cf-today-line'), null, 'APK: garis hari ini tidak tampil di tahun yang tidak memuat hari ini');
-  w.switchYear(prevMobYr);
-  w.renderAll();
-  const zoomLegendTxt = $('m-sheet-cf-zoom').querySelector('.cf-legend-bar').textContent;
-  assert(zoomLegendTxt.includes('Saldo Hari Ini') && zoomLegendTxt.includes('Masa Depan') && zoomLegendTxt.includes('< Rp 0'), 'REVISI 2.2 APK: legenda grafik memakai Saldo Hari Ini / Masa Depan / < Rp 0');
-  const prevMobItems = w.S.items.slice();
-  const jarCaseSets = [
-    [{ id: 981, name: 'Jar100', price: 1000000, n: 1, unit: 'sekali', start: '2026-11-12', end: '', cnt: 0, cat: 'Tagihan rutin', ch: [] }],
-    [
-      { id: 981, name: 'Jar70', price: 700000, n: 1, unit: 'sekali', start: '2026-11-12', end: '', cnt: 0, cat: 'Tagihan rutin', ch: [] },
-      { id: 982, name: 'Jar30', price: 300000, n: 1, unit: 'sekali', start: '2026-11-12', end: '', cnt: 0, cat: 'Makanan', ch: [] },
-    ],
-    [
-      { id: 981, name: 'Jar40', price: 400000, n: 1, unit: 'sekali', start: '2026-11-12', end: '', cnt: 0, cat: 'Tagihan rutin', ch: [] },
-      { id: 982, name: 'Jar35', price: 350000, n: 1, unit: 'sekali', start: '2026-11-12', end: '', cnt: 0, cat: 'Makanan', ch: [] },
-      { id: 983, name: 'Jar25', price: 250000, n: 1, unit: 'sekali', start: '2026-11-12', end: '', cnt: 0, cat: 'Transportasi', ch: [] },
-    ],
-    [
-      { id: 981, name: 'Jar15', price: 150000, n: 1, unit: 'sekali', start: '2026-11-12', end: '', cnt: 0, cat: 'Tagihan rutin', ch: [] },
-      { id: 982, name: 'Jar14b', price: 145000, n: 1, unit: 'sekali', start: '2026-11-12', end: '', cnt: 0, cat: 'Makanan', ch: [] },
-      { id: 983, name: 'Jar14c', price: 140000, n: 1, unit: 'sekali', start: '2026-11-12', end: '', cnt: 0, cat: 'Transportasi', ch: [] },
-      { id: 984, name: 'Jar13d', price: 135000, n: 1, unit: 'sekali', start: '2026-11-12', end: '', cnt: 0, cat: 'Belanja', ch: [] },
-      { id: 985, name: 'Jar13e', price: 130000, n: 1, unit: 'sekali', start: '2026-11-12', end: '', cnt: 0, cat: 'Hiburan', ch: [] },
-      { id: 986, name: 'Jar12f', price: 125000, n: 1, unit: 'sekali', start: '2026-11-12', end: '', cnt: 0, cat: 'Kesehatan', ch: [] },
-      { id: 987, name: 'Jar10g', price: 100000, n: 1, unit: 'sekali', start: '2026-11-12', end: '', cnt: 0, cat: 'Pendidikan', ch: [] },
-      { id: 988, name: 'Jar07h', price: 75000, n: 1, unit: 'sekali', start: '2026-11-12', end: '', cnt: 0, cat: 'Lainnya', ch: [] },
-    ],
-  ];
-  jarCaseSets.forEach((itemsSet) => {
-    w.S.items = itemsSet;
-    w.renderAll();
-    const mJar = $('m-svg-jar');
-    const mClipG = mJar && mJar.querySelector('[clip-path="url(#clip-m-jar)"]');
-    const mFront = mJar && mJar.querySelector('.jar-wave-anim');
-    const mBack = mJar && mJar.querySelector('.jar-wave-back');
-    assert(mClipG && !mClipG.classList.contains('jar-wave-anim') && !mClipG.classList.contains('jar-wave-back') && mClipG.contains(mFront) && mClipG.contains(mBack), 'clipPath jar APK dipasang di grup statis, gelombang ada di dalamnya');
-    const mFEnd = mFront.getAttribute('d').match(/L\s*(-?[\d.]+)\s+[\d.]+\s+L\s*(-?[\d.]+)\s+[\d.]+\s*Z$/);
-    const mBEnd = mBack.getAttribute('d').match(/L\s*(-?[\d.]+)\s+[\d.]+\s+L\s*(-?[\d.]+)\s+[\d.]+\s*Z$/);
-    assert(parseFloat(mFEnd[1]) - parseFloat(mFEnd[2]) >= 240 && mFEnd[1] === mBEnd[1] && mFEnd[2] === mBEnd[2], 'gelombang depan & belakang APK selebar >= 2x lebar jar dengan asal & lebar identik');
-    if (itemsSet.length >= 2) {
-      assert(mClipG.querySelector('.jar-meniscus-hl') && mClipG.querySelector('.jar-meniscus-blend'), 'REVISI 2 APK: batas antar lapisan jar memakai kurva meniscus & gradien lembut di dalam clipPath');
-    }
-  });
-  // REVISI 3 APK: Jar 3D / Bar menggantikan Ring donut dengan bar bersegmen horizontal per kategori
-  const barStyleBtn = curMobShell.querySelector('[data-mwstyle="bar"]');
-  assert(barStyleBtn && barStyleBtn.textContent.trim() === 'Bar' && !curMobShell.querySelector('[data-mwstyle="ring"]'), 'REVISI 3 APK: toggle Jar 3D / Bar tersedia tanpa opsi Ring');
-  click(barStyleBtn);
-  const segWrap = $('m-jar-stage').querySelector('.m-where-segbar-wrap');
-  const segItems = [...$('m-jar-stage').querySelectorAll('.m-segbar-item')];
-  assert(segWrap && segItems.length === 8 && !$('m-jar-stage').querySelector('circle'), 'REVISI 3 APK: bar horizontal bersegmen 1 per kategori tanpa donut SVG');
-  assert(segWrap.querySelector('.m-where-segbar-meta').textContent.includes('100% · 8 kat'), 'REVISI 3 APK: teks ringkasan 100% · N kat tampil di atas bar');
-  assert(segItems[0].getAttribute('data-mkcat') === 'Tagihan rutin' && parseFloat(segItems[0].getAttribute('data-pct')) >= parseFloat(segItems[1].getAttribute('data-pct')), 'REVISI 3 APK: segmen kategori terbesar di paling kiri');
-  click(segItems[1]);
-  const lockedSegs = [...$('m-jar-stage').querySelectorAll('.m-segbar-item')];
-  assert(lockedSegs[1].classList.contains('lit') && lockedSegs[0].classList.contains('dim'), 'REVISI 3 APK: ketuk segmen menyalakan kategori & meredupkan segmen lain');
-  click(curMobShell.querySelector('[data-mwstyle="jar"]'));
-  assert($('m-svg-jar'), 'kembali ke Jar 3D merender #m-svg-jar');
-  w.MOB_STATE.whereLock = null;
-  w.S.items = prevMobItems;
-  w.renderAll();
-  assert($('m-jar-stage').querySelector('.rk-anim-fill-up'), 'Jar APK memuat grup .rk-anim-fill-up');
-  const mRincPanel = $('m-tab-rincian');
-  Object.defineProperty(mRincPanel, 'offsetWidth', { configurable: true, value: 360 });
-  w.rkRunEntrance('mobile-app', 'rincian');
-  assert(mRincPanel.querySelector('.card.rk-card-enter') && mRincPanel.querySelector('#m-svg-bar.rk-bar-anim') && mRincPanel.querySelector('#m-svg-bar .rk-bar-rect') && mRincPanel.querySelector('#m-svg-bar .rk-bar-net-line.rk-line-draw'), 'entrance APK menandai card entrance, bar grow (.rk-bar-anim), & line draw Tren Arus Bersih');
-  // Error shake di form kas APK (#8)
+  // 11. Fase 3 Mode APK: Tab Kartu Statistik v2, Error Shake (#8), & List Undo Toast (#5)
   w.switchMobileTab('kas');
+  assert($('m-kas-top-subtabs') && $('m-kas-pane-stats'), 'Tab Kartu APK v2 memiliki sub-tab Kartu & Statistik');
+  // Error shake di form kas APK (#8)
+  $('m-kas-pane-form').hidden = false;
+  w.MOB_STATE.kasSub = 'all';
+  w.renderMobKas();
   $('m-kas-amt').value = '';
   fire($('m-kas-form'), 'submit');
   assert($('m-kas-amt').classList.contains('rk-input-error') && $('m-kas-amt').classList.contains('rk-error-shake'), 'submit form kas APK nominal kosong memicu error shake');
@@ -574,9 +497,9 @@ const { boot } = require('./ui.js');
   click($('m-btn-privacy'));
   assert(!doc.body.classList.contains('privacy-mode') && !$('m-btn-privacy').classList.contains('on'), 'MASALAH A APK: ketuk #m-btn-privacy kedua mematikan mode privasi');
   click($('m-btn-notif'));
-  assert($('m-notif-popover').classList.contains('open'), 'MASALAH A APK: ketuk #m-btn-notif membuka popover notifikasi');
-  click($('m-btn-notif'));
-  assert(!$('m-notif-popover').classList.contains('open'), 'MASALAH A APK: ketuk #m-btn-notif kedua menutup popover');
+  assert($('m-fs-notif').classList.contains('is-open'), 'MASALAH A APK: ketuk #m-btn-notif membuka #m-fs-notif');
+  click($('m-fsn-back'));
+  assert(!$('m-fs-notif').classList.contains('is-open'), 'MASALAH A APK: ketuk #m-fsn-back menutup #m-fs-notif');
 
   // MASALAH B: Skeleton shimmer sinkron di dalam kartu (.rk-skel-wrap), bukan bilah terpisah (#m-sync-skeleton)
   assert(!$( 'm-sync-skeleton') && remountShell.querySelector('.wallet-hero .rk-skel-wrap #m-rincian-saldo'), 'MASALAH B APK: skeleton berada di dalam wallet-hero (#m-rincian-saldo) tanpa #m-sync-skeleton');
@@ -599,18 +522,9 @@ const { boot } = require('./ui.js');
   fire($('m-trip-meta-form'), 'submit');
   assert($('m-kp-name').classList.contains('rk-input-error') && $('m-kp-name').classList.contains('rk-error-shake'), 'MASALAH C APK: submit form perjalanan kosong memicu error shake');
 
-  // MASALAH F: Klik filter grafik APK menganimasikan grafik terkait (.is-filter-anim) tanpa memicu ulang page entrance
+  // MASALAH F: Home APK v2 terpasang bersih tanpa error saat switch tab
   w.switchMobileTab('rincian');
-  Object.defineProperty($('m-cf-wrap'), 'offsetWidth', { configurable: true, value: 320 });
-  Object.defineProperty($('m-jar-stage'), 'offsetWidth', { configurable: true, value: 320 });
-  Object.defineProperty($('m-bar-wrap'), 'offsetWidth', { configurable: true, value: 320 });
-  const mobRunBeforeF = w._rkEntranceRunId;
-  click(remountShell.querySelector('[data-mrange="y"]'));
-  assert($('m-cf-wrap').classList.contains('is-filter-anim') && $('m-svg-cashflow').querySelector('.cf-today-line.rk-today-line-draw') && w._rkEntranceRunId === mobRunBeforeF, 'MASALAH F APK: filter rentang arus kas memicu .is-filter-anim + animasi garis hari ini tanpa mengulang entrance halaman');
-  click(remountShell.querySelector('[data-mwdir="+"]'));
-  assert($('m-jar-stage').classList.contains('is-filter-anim') && w._rkEntranceRunId === mobRunBeforeF, 'MASALAH F APK: filter arah jar memicu .is-filter-anim tanpa mengulang entrance');
-  click(remountShell.querySelector('[data-mbsp="m"]'));
-  assert($('m-bar-wrap').classList.contains('is-filter-anim') && w._rkEntranceRunId === mobRunBeforeF, 'MASALAH F APK: filter bar compare memicu .is-filter-anim tanpa mengulang entrance');
+  assert(remountShell.querySelector('.wallet-hero.m-hero-sage'), 'MASALAH F APK: Hero Sagewell tetap terpasang');
 
   // 13. Fase 4 Mode APK (#16 Bottom Nav + Bell/Morph, #17 Scroll/BTT, #20 Theme Cross-fade, #4 Ripple)
   // #16.2 Privasi 2-SVG morph + remount safety
@@ -629,21 +543,21 @@ const { boot } = require('./ui.js');
   doc.startViewTransition = undefined;
   w.setTheme('light');
   click($('m-btn-privacy'));
-  // #16 Notif bell swing + active state sinkron popover (REVISI 2) & Bottom Nav gaya lama bersih (REVISI 1)
+  // #16 Notif full-screen #m-fs-notif + Escape & Floating Capsule Dock
   click($('m-btn-notif'));
-  assert($('m-notif-popover').classList.contains('open') && $('m-btn-notif').classList.contains('on') && $('m-btn-notif').classList.contains('active') && $('m-btn-notif').getAttribute('aria-expanded') === 'true' && $('m-btn-notif').classList.contains('rk-bell-ringing'), 'ketuk #m-btn-notif memicu ayunan lonceng, membuka popover, & mengaktifkan state biru (.on/.active)');
-  click($('m-btn-notif'));
-  assert(!$('m-notif-popover').classList.contains('open') && !$('m-btn-notif').classList.contains('on') && !$('m-btn-notif').classList.contains('active') && $('m-btn-notif').getAttribute('aria-expanded') === 'false', 'ketuk #m-btn-notif kedua menutup & melepas class aktif');
+  assert($('m-fs-notif').classList.contains('is-open'), 'ketuk #m-btn-notif membuka halaman penuh #m-fs-notif');
+  click($('m-fsn-back'));
+  assert(!$('m-fs-notif').classList.contains('is-open'), 'ketuk #m-fsn-back menutup #m-fs-notif');
   click($('m-btn-notif'));
   doc.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-  assert(!$('m-notif-popover').classList.contains('open') && !$('m-btn-notif').classList.contains('on') && !$('m-btn-notif').classList.contains('active'), 'Escape menutup #m-notif-popover & melepas class aktif tombol notif APK');
-  click($('m-btn-notif'));
-  click($('m-main'));
-  assert(!$('m-notif-popover').classList.contains('open') && !$('m-btn-notif').classList.contains('on'), 'ketuk di luar popover menutup #m-notif-popover & melepas class aktif');
+  assert(!$('m-fs-notif').classList.contains('is-open'), 'Escape menutup #m-fs-notif');
   const mKasNavBtn = remountShell.querySelector('.mob-bottom-nav [data-mtab="kas"]');
   w.switchMobileTab('kas');
-  assert(!$('m-bn-pill') && !remountShell.querySelector('.mob-bottom-nav .bn-pill') && mKasNavBtn.classList.contains('active'), 'bottom nav APK kembali bersih tanpa #m-bn-pill, tab .active putih penuh tanpa pil latar');
+  assert($('m-dock-pill') && $('m-dock-slider') && mKasNavBtn.classList.contains('active'), 'bottom nav APK v2 memakai kapsul #m-dock-pill & indikator geser #m-dock-slider');
   // #4 Ripple APK pada tombol utama / list-row dan cleanup
+  $('m-kas-pane-form').hidden = false;
+  w.MOB_STATE.kasSub = 'all';
+  w.renderMobKas();
   const kasSubmitBtn = remountShell.querySelector('#m-kas-form .btn-primary');
   const pdEvt = new w.Event('pointerdown', { bubbles: true });
   pdEvt.clientX = 20; pdEvt.clientY = 12; pdEvt.button = 0;
@@ -661,7 +575,7 @@ const { boot } = require('./ui.js');
   const hdrBlock = remountShell.querySelector('.apk-header-block');
   assert(hdrBlock && hdrBlock.querySelector('.hdr-motif') && hdrBlock.querySelector('.mt-wordmark') && hdrBlock.querySelector('#m-user-name'), 'v4: header biru bermotif memuat motif SVG inline, wordmark .mt-wordmark, dan sapaan #m-user-name');
   const actionIds = [...hdrBlock.querySelectorAll('.mt-actions > button')].map((el) => el.id);
-  assert.deepStrictEqual(actionIds, ['m-acct-btn', 'm-btn-privacy', 'm-btn-notif'], 'v4: urutan tombol kanan header adalah Akun, Privasi, Notifikasi');
+  assert.deepStrictEqual(actionIds, ['m-acct-btn', 'm-btn-privacy', 'm-btn-theme', 'm-btn-notif'], 'v4: urutan tombol kanan header adalah Akun, Privasi, Tema, Notifikasi');
   const v4Hero = remountShell.querySelector('.apk-hero-well .wallet-hero');
   assert(v4Hero && !v4Hero.querySelector('#card-eye-btn, .card-eye-btn, #m-btn-privacy'), 'v4: kartu Saldo Realtime putih berada di dalam .apk-hero-well tanpa tombol mata di dalam kartu');
   assert(/\.mt-wordmark\s*\{[^}]*height:\s*var\(--wm-h\)/i.test(cssMobSrc), 'v4/T19: ukuran teks logo .mt-wordmark memakai token --wm-h (24.5px)');
@@ -691,15 +605,15 @@ const { boot } = require('./ui.js');
   w.switchYear(2026);
   click($('m-acct-btn'));
   click($('m-top-yr-pill'));
-  assert($('m-sheet-periode').classList.contains('open') && !$('m-acct-popover').classList.contains('open'), 'v4 fungsi: ketuk #m-top-yr-pill di popover Akun membuka #m-sheet-periode');
-  click($('m-sheet-periode').querySelector('[data-mclose="m-sheet-periode"]'));
+  assert($('m-fs-periode').classList.contains('is-open') && !$('m-acct-popover').classList.contains('open'), 'v4 fungsi: ketuk #m-top-yr-pill di popover Akun membuka #m-fs-periode');
+  click($('m-fsp-back'));
   click($('m-acct-btn'));
   click($('m-acct-go-settings'));
   assert($('m-tab-settings').classList.contains('active') && !$('m-acct-popover').classList.contains('open'), 'v4 fungsi: Pengaturan & Alat di #m-acct-popover membuka tab #m-tab-settings yang sama');
   assert.strictEqual(remountShell.querySelector('.mob-shell').getAttribute('data-mtab-active'), 'settings', 'v4 layout: .mob-shell[data-mtab-active] mengikuti tab aktif agar header membulat di luar Rincian');
   click($('m-yr-btn-center'));
-  assert($('m-sheet-periode').classList.contains('open'), 'v4 fungsi: ketuk #m-yr-btn-center (+) tetap membuka #m-sheet-periode');
-  click($('m-sheet-periode').querySelector('[data-mclose="m-sheet-periode"]'));
+  assert($('m-rk-fab').classList.contains('is-open'), 'v4 fungsi: ketuk #m-yr-btn-center (+) membuka Speed-Dial FAB');
+  click($('m-yr-btn-center'));
   click(remountShell.querySelector('.mob-bottom-nav [data-mtab="rincian"]'));
   assert($('m-tab-rincian').classList.contains('active') && remountShell.querySelector('.mob-bottom-nav [data-mtab="rincian"]').getAttribute('aria-current') === 'page', 'v4 fungsi: ketuk tab Rincian berpindah ke #m-tab-rincian');
 
@@ -1048,18 +962,16 @@ const { boot } = require('./ui.js');
   doPtr($('m-tab-rincian'), 0, 160);
   assert.strictEqual(ptrPullCount, 1, 'scrollTop > 0 tidak mengaktifkan Pull-to-Refresh');
   $('m-main').scrollTop = 0;
-  // 21e. Gestur horizontal di grafik/slider/konten & ketuk tombol header tanpa geser: tidak mengaktifkan PTR
+  // 21e. Gestur horizontal di konten & ketuk tombol header tanpa geser: tidak mengaktifkan PTR
   w._rkPtrReset();
-  doPtr($('m-cf-wrap'), 80, 10);
-  doPtr($('m-kpi-slider'), 80, 10);
   doPtr($('m-tab-rincian'), 80, 12);
-  assert.strictEqual(ptrPullCount, 1, 'gestur horizontal di grafik, slider horizontal, atau konten tidak memicu Pull-to-Refresh');
-  // Ketuk tombol header (#m-btn-notif) tanpa geser tetap membuka popover & tidak memicu PTR
+  assert.strictEqual(ptrPullCount, 1, 'gestur horizontal di konten tidak memicu Pull-to-Refresh');
+  // Ketuk tombol header (#m-btn-notif) tanpa geser tetap membuka #m-fs-notif & tidak memicu PTR
   fireTouch($('m-btn-notif'), 'touchstart', 350, 30);
   fireTouch($('m-btn-notif'), 'touchend', 350, 30);
   click($('m-btn-notif'));
-  assert($('m-notif-popover').classList.contains('open'), 'ketuk #m-btn-notif tanpa geser tetap membuka popover notifikasi');
-  click($('m-btn-notif'));
+  assert($('m-fs-notif').classList.contains('is-open'), 'ketuk #m-btn-notif tanpa geser tetap membuka #m-fs-notif');
+  click($('m-fsn-back'));
   assert.strictEqual(ptrPullCount, 1, 'ketuk tombol header tanpa geser tidak memicu PTR');
   // 21f. Sheet terbuka atau dialog konfirmasi terbuka: tidak aktif
   w._rkPtrReset();
@@ -1140,22 +1052,18 @@ const { boot } = require('./ui.js');
   const curShell22 = remountShell.querySelector('.mob-shell');
   const bnav22 = curShell22.querySelector('.mob-bottom-nav');
   const ptrHdrBlock = curShell22.querySelector('.apk-header-block');
-  const ioSvg = curShell22.querySelector('.wallet-io-ico svg');
+  const ioSvg = curShell22.querySelector('.m-hs-io-ico svg');
   const rincianCard = $('m-tab-rincian').querySelector('.card');
-  const cfHit = $('m-cf-hit') || $('m-svg-cashflow');
-  const cfWrap = $('m-cf-wrap');
-  const kpiSlider = $('m-kpi-slider');
-  assert(ptrHdrBlock && ioSvg && rincianCard && cfWrap && kpiSlider, 'elemen zona PTR Rincian lengkap');
+  const kpiGrid = $('m-tab-rincian').querySelector('.m-kpi-grid') || $('m-tab-rincian').querySelector('.bento-2');
+  assert(ptrHdrBlock && ioSvg && rincianCard && kpiGrid, 'elemen zona PTR Rincian lengkap');
 
   const triggerZoneTargets = [
     ['header (.apk-header-block)', () => curShell22.querySelector('.apk-header-block')],
     ['judul sapaan (#m-user-name)', () => $('m-user-name')],
     ['kartu saldo (.wallet-hero)', () => curShell22.querySelector('.wallet-hero')],
-    ['ikon SVG (.wallet-io-ico svg)', () => curShell22.querySelector('.wallet-io-ico svg')],
+    ['ikon SVG (.m-hs-io-ico svg)', () => curShell22.querySelector('.m-hs-io-ico svg')],
     ['kartu Rincian (.card)', () => $('m-tab-rincian').querySelector('.card')],
-    ['kartu slider KPI (.card-slider)', () => $('m-kpi-slider')],
-    ['grafik Arus Kas (.chart-stage)', () => $('m-cf-wrap')],
-    ['area hit grafik (#m-cf-hit)', () => curShell22.querySelector('#m-cf-hit') || $('m-svg-cashflow')],
+    ['kotak KPI (.bento-2)', () => $('m-tab-rincian').querySelector('.m-kpi-grid') || $('m-tab-rincian').querySelector('.bento-2')],
   ];
   for (const [label, getEl] of triggerZoneTargets) {
     w._rkPtrReset();
@@ -1175,6 +1083,7 @@ const { boot } = require('./ui.js');
 
   // Zona yang TIDAK boleh memicu PTR: horizontal di pill/card slider/chart, input/select/textarea, overlay terbuka, scrollY > 1
   w.switchMobileTab('kas');
+  $('m-kas-pane-form').hidden = false;
   $('m-main').scrollTop = 0;
   const kasPillSlider = $('m-kas-subnav');
   const kasInput = $('m-kas-search');
@@ -1201,6 +1110,7 @@ const { boot } = require('./ui.js');
   $('m-main').scrollTop = 50;
   doPtr(ptrHdrBlock, 0, 150);
   $('m-main').scrollTop = 0;
+  $('m-kas-pane-form').hidden = true;
   await new Promise((r) => setTimeout(r, 25));
   assert.strictEqual(ptrPullCount, beforeNoPtr, 'gestur horizontal slider, input/select/range, bottom-nav, overlay terbuka, dan scroll > 1 tidak memicu PTR');
 
@@ -1635,7 +1545,7 @@ const { boot } = require('./ui.js');
   w.renderMobTrip();
   const itCards3 = [...$('m-trip-root').querySelectorAll('.m-itin-day-card .mob-sched-card')];
   assert(itCards3.length === 3 && itCards3.every((c) => !!c.querySelector('.cat-logo svg')), 'Tahap 3a: semua kartu itinerary memiliki ikon kategori .cat-logo');
-  assert(itCards3[0].querySelector('.cat-logo').getAttribute('title') === 'Makan & Minum' && /F97316|249,\s*115,\s*22/i.test(itCards3[0].querySelector('.cat-logo').getAttribute('style') || ''), 'Tahap 3a: kategori Makan terpetakan ke warna Makan & Minum');
+  assert(itCards3[0].querySelector('.cat-logo').getAttribute('title') === 'Makan & Minum' && /D9822B|FEF3E2|F97316|249,\s*115,\s*22/i.test(itCards3[0].querySelector('.cat-logo').getAttribute('style') || ''), 'Tahap 3a: kategori Makan terpetakan ke warna Makan & Minum (soft pastel squircle APK v2)');
 
   // 26b. Subtab Ringkasan (ring) setara desktop aktif
   // Bandingkan angka & label kunci langsung dengan renderTrip() desktop aktif

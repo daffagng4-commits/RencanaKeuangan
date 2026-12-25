@@ -53,10 +53,11 @@ const { boot } = require('./ui.js');
   // APK: kotak kecil & jatah harian sinkron dengan 31 Des
   w.setShellMode('mobile-app');
   w.switchMobileTab('rincian');
-  assert.strictEqual($('m-metric-end-lbl').textContent.trim(), 'Sisa saldo akhir Des 2026 (inc jadwal tagihan)');
+  assert.strictEqual($('m-metric-end-lbl').textContent.trim(), 'Saldo akhir (inc tagihan)');
+  assert.strictEqual($('m-metric-end-sub').textContent.trim(), 'Akhir Des 2026');
   assert.strictEqual($('m-metric-end').textContent.trim(), 'Rp -134.275', 'APK #m-metric-end harus persis sama dengan grafik 31 Des');
   assert(/crimson/.test($('m-metric-end').style.color), 'APK #m-metric-end harus merah saat negatif');
-  assert.strictEqual($('m-metric-jatah-lbl').textContent.trim(), 'Jatah jajan harian (s/d 31 Des 2026)');
+  assert.strictEqual($('m-metric-jatah-lbl').textContent.trim(), 'Jatah harian');
   assert.strictEqual($('m-metric-jatah').textContent.trim(), 'Tidak ada', 'Saat saldo akhir tahun minus, tidak ada jatah jajan harian (APK)');
   assert(/crimson/.test($('m-metric-jatah').style.color), 'APK #m-metric-jatah harus merah saat Tidak ada');
 
@@ -82,7 +83,7 @@ const { boot } = require('./ui.js');
   w.setShellMode('mobile-app');
   w.switchMobileTab('rincian');
   assert.strictEqual($('m-metric-end').textContent.trim(), 'Rp 3.100.000', 'APK #m-metric-end positif cocok dengan grafik');
-  assert.strictEqual($('m-metric-jatah-lbl').textContent.trim(), 'Jatah jajan harian (s/d 31 Des 2026)');
+  assert.strictEqual($('m-metric-jatah-lbl').textContent.trim(), 'Jatah harian');
   assert.strictEqual($('m-metric-jatah').textContent.trim(), '100rb/hr', 'APK jatah harian = 100rb/hr');
   assert(/emerald/.test($('m-metric-jatah').style.color), 'APK #m-metric-jatah hijau saat positif');
 

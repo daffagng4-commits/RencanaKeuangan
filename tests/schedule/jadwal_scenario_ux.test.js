@@ -163,19 +163,36 @@ const { boot } = require('./ui.js');
   w.setShellMode('mobile-app', true);
   w.switchMobileTab('jadwal');
 
-  // 1.5 APK: tombol Ubah di bawah/header kartu jadwal dihapus
-  assert.strictEqual(doc.querySelectorAll('#m-jadwal-list [data-medit-it]').length, 0, 'APK 1.5: tombol Ubah per kartu di Jadwal Tagihan harus dihapus');
+  const gotoMobMonth = (mIdx) => {
+    const listBtn = doc.querySelector('#m-jad-v2 [data-jmode="list"]');
+    if (listBtn) click(listBtn);
+    let guard = 15;
+    while (guard-- > 0) {
+      const p = doc.querySelector('#m-jad-prev-m');
+      if (!p || p.disabled) break;
+      click(p);
+    }
+    for (let i = 0; i < mIdx; i++) {
+      const n = doc.querySelector('#m-jad-next-m');
+      if (n && !n.disabled) click(n);
+    }
+  };
 
-  // 1.1 APK: tagihan lunas bulan sebelum sekarang tetap muncul hijau & kartu done
-  const mobPastChip = doc.querySelector('#m-jadwal-list [data-mchip="801|2026-11-10"]');
-  assert(mobPastChip && mobPastChip.classList.contains('paid'), 'APK 1.1: chip lunas Nov tetap tampil hijau');
-  const mobCardPast = doc.querySelector('#m-jadwal-list [data-rit="802"]');
-  assert(mobCardPast && mobCardPast.classList.contains('done'), 'APK 1.1: item yang hanya lunas di bulan sebelumnya tetap berstatus done');
+  // 1.5 APK: tombol Ubah per kartu di Jadwal Tagihan tidak ada
+  assert.strictEqual(doc.querySelectorAll('#m-jad-v2 [data-medit-it]').length, 0, 'APK 1.5: tombol Ubah per kartu di Jadwal Tagihan harus dihapus');
 
-  // Buka sheet Ubah Harga / Jadwal APK via klik chip Desember (2026-12-10)
-  click(doc.querySelector('#m-jadwal-list [data-mchip="801|2026-12-10"]'));
-  click(doc.querySelector('#m-sheet-chip [data-cp-act="edit"]'));
-  assert($('m-sheet-scenario').classList.contains('open'), 'APK: sheet scenario terbuka lewat chip tanggal');
+  // 1.1 APK: tagihan lunas bulan sebelum sekarang tetap muncul (.is-paid)
+  gotoMobMonth(10); // Nov 2026
+  const mobPastCard = doc.querySelector('#m-jad-v2 .m-jad-bcard[data-jcard="801|2026-11-10"]');
+  assert(mobPastCard && mobPastCard.classList.contains('is-paid'), 'APK 1.1: kartu lunas Nov tetap tampil dengan .is-paid');
+  const mobCardPast = doc.querySelector('#m-jad-v2 .m-jad-bcard[data-jcard="802|2026-11-08"]');
+  assert(mobCardPast && mobCardPast.classList.contains('is-paid'), 'APK 1.1: item yang hanya lunas di bulan sebelumnya tetap berstatus .is-paid');
+
+  // Buka sheet Ubah Harga / Jadwal APK via klik kartu Desember (2026-12-10) -> #m-fs-bill -> #m-fsb-edit-sched
+  gotoMobMonth(11); // Des 2026
+  click(doc.querySelector('#m-jad-v2 .m-jad-bcard[data-jcard="801|2026-12-10"]'));
+  click(doc.querySelector('#m-fs-bill #m-fsb-edit-sched'));
+  assert($('m-sheet-scenario').classList.contains('open'), 'APK: sheet scenario terbuka lewat Detail Tagihan');
 
   // 1.2 APK: label "Pada Bulan" & dropdown hanya berisi Des (11)
   const mCpLbl = $('m-scen-fields').querySelector('label[for="m-sc-month"]');
@@ -193,8 +210,9 @@ const { boot } = require('./ui.js');
   for (const dDay of [14, 22]) {
     if (!$('m-sheet-scenario').classList.contains('open')) {
       const pIso = dDay === 14 ? '2026-12-10' : '2026-12-14';
-      click(doc.querySelector(`#m-jadwal-list [data-mchip="801|${pIso}"]`));
-      click(doc.querySelector('#m-sheet-chip [data-cp-act="edit"]'));
+      gotoMobMonth(11);
+      click(doc.querySelector(`#m-jad-v2 .m-jad-bcard[data-jcard="801|${pIso}"]`));
+      click(doc.querySelector('#m-fs-bill #m-fsb-edit-sched'));
     }
     click(doc.querySelector('#m-scen-tabs [data-mscen="shift"]'));
     assert.deepStrictEqual(Array.from($('m-sc-month').options).map((o) => +o.value), [11], 'APK 1.4: dropdown Bulan geser tanggal hanya berisi bulan belum lunas');

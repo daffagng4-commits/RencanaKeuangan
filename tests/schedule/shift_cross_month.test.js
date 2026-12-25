@@ -156,8 +156,35 @@ const { boot } = require('./ui.js');
   ]);
   w.switchMobileTab('jadwal');
 
-  click(doc.querySelector('#m-jadwal-list [data-mchip="ann-mob|2027-01-15"]'));
-  click(doc.querySelector('#m-sheet-chip [data-cp-act="edit"]'));
+  const gotoMobMonth = (mIdx) => {
+    const listBtn = doc.querySelector('#m-jad-v2 [data-jmode="list"]');
+    if (listBtn) click(listBtn);
+    let guard = 15;
+    while (guard-- > 0) {
+      const p = doc.querySelector('#m-jad-prev-m');
+      if (!p || p.disabled) break;
+      click(p);
+    }
+    for (let i = 0; i < mIdx; i++) {
+      const n = doc.querySelector('#m-jad-next-m');
+      if (n && !n.disabled) click(n);
+    }
+  };
+  const mobCardsOf = (id) => {
+    const out = [];
+    for (let m = 0; m < 12; m++) {
+      gotoMobMonth(m);
+      doc.querySelectorAll('#m-jad-v2 .m-jad-bcard[data-jcard^="' + id + '|"]').forEach((el) => {
+        const iso = el.getAttribute('data-jcard').split('|')[1];
+        if (iso && !out.includes(iso)) out.push(iso);
+      });
+    }
+    return out;
+  };
+
+  gotoMobMonth(0); // Jan 2027
+  click(doc.querySelector('#m-jad-v2 .m-jad-bcard[data-jcard="ann-mob|2027-01-15"]'));
+  click(doc.querySelector('#m-fs-bill #m-fsb-edit-sched'));
   click(doc.querySelector('#m-scen-tabs [data-mscen="shift"]'));
 
   assert($('m-sc-shift-orig') && $('m-sc-shift-day') && $('m-sc-month'), 'APK: seluruh input shift tersedia');
@@ -177,15 +204,16 @@ const { boot } = require('./ui.js');
   fire($('m-sc-shift-day'), 'input');
   click($('m-btn-save-scen'));
   assert(!$('m-sheet-scenario').classList.contains('open'), 'APK: sheet tertutup setelah simpan');
-  assert.deepStrictEqual(mobChipsOf('ann-mob'), ['2027-05-15'], 'APK Jadwal: chip pindah ke Mei 2027');
+  assert.deepStrictEqual(mobCardsOf('ann-mob'), ['2027-05-15'], 'APK Jadwal: kartu pindah ke Mei 2027');
   const spendM = w.calc().rows;
   assert.strictEqual(spendM[4].sp, 1050000, 'APK: total bulan Mei terbarui menjadi 1.050.000');
   assert.strictEqual(spendM[0].sp, 150000, 'APK: total bulan Jan turun menjadi 150.000');
   assert.deepStrictEqual(isoList('ann-mob', 2028), ['2028-01-15'], 'APK: mode 1 tagihan mempertahankan 2028-01-15');
 
   // Cascade: 15 Mei 2027 -> 20 Agu 2027
-  click(doc.querySelector('#m-jadwal-list [data-mchip="ann-mob|2027-05-15"]'));
-  click(doc.querySelector('#m-sheet-chip [data-cp-act="edit"]'));
+  gotoMobMonth(4); // Mei 2027
+  click(doc.querySelector('#m-jad-v2 .m-jad-bcard[data-jcard="ann-mob|2027-05-15"]'));
+  click(doc.querySelector('#m-fs-bill #m-fsb-edit-sched'));
   click(doc.querySelector('#m-scen-tabs [data-mscen="shift"]'));
   $('m-sc-month').value = '7';
   fire($('m-sc-month'), 'change');
@@ -195,17 +223,18 @@ const { boot } = require('./ui.js');
   fire($('m-sc-shift-cascade'), 'change');
   assert($('m-scen-preview').textContent.includes('20 Agu 2028'), 'APK preview cascade: menampilkan 20 Agu 2028');
   click($('m-btn-save-scen'));
-  assert.deepStrictEqual(mobChipsOf('ann-mob'), ['2027-08-20'], 'APK Jadwal cascade: chip pindah ke 20 Agu 2027');
+  assert.deepStrictEqual(mobCardsOf('ann-mob'), ['2027-08-20'], 'APK Jadwal cascade: kartu pindah ke 20 Agu 2027');
   assert.deepStrictEqual(isoList('ann-mob', 2028), ['2028-08-20'], 'APK cascade: 2028 ikut ke 20 Agu 2028');
 
   w.ALL = w.norm(w.ALL);
   w.S = w.ALL.data[2027];
   w.syncUI();
-  assert.deepStrictEqual(mobChipsOf('ann-mob'), ['2027-08-20'], 'APK cascade: bertahan setelah norm()');
+  assert.deepStrictEqual(mobCardsOf('ann-mob'), ['2027-08-20'], 'APK cascade: bertahan setelah norm()');
 
   // APK Bentrok + sheet stays open
-  click(doc.querySelector('#m-jadwal-list [data-mchip="mon-mob|2027-01-15"]'));
-  click(doc.querySelector('#m-sheet-chip [data-cp-act="edit"]'));
+  gotoMobMonth(0); // Jan 2027
+  click(doc.querySelector('#m-jad-v2 .m-jad-bcard[data-jcard="mon-mob|2027-01-15"]'));
+  click(doc.querySelector('#m-fs-bill #m-fsb-edit-sched'));
   click(doc.querySelector('#m-scen-tabs [data-mscen="shift"]'));
   $('m-sc-month').value = '1'; // Feb (bentrok 2027-02-15)
   fire($('m-sc-month'), 'change');
@@ -219,8 +248,9 @@ const { boot } = require('./ui.js');
   click($('m-sheet-scenario').querySelector('[data-mclose="m-sheet-scenario"]'));
 
   // APK sekali: tidak ada checkbox cascade
-  click(doc.querySelector('#m-jadwal-list [data-mchip="once-mob|2027-03-10"]'));
-  click(doc.querySelector('#m-sheet-chip [data-cp-act="edit"]'));
+  gotoMobMonth(2); // Mar 2027
+  click(doc.querySelector('#m-jad-v2 .m-jad-bcard[data-jcard="once-mob|2027-03-10"]'));
+  click(doc.querySelector('#m-fs-bill #m-fsb-edit-sched'));
   click(doc.querySelector('#m-scen-tabs [data-mscen="shift"]'));
   assert(!$('m-sc-shift-cascade'), 'APK sekali: opsi cascade disembunyikan');
 

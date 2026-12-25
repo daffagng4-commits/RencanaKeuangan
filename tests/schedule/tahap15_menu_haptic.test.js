@@ -195,34 +195,34 @@ function extractBraceBlock(src, startIdx) {
     assert(!$('m-acct-popover').classList.contains('open'), `1g #m-acct-btn tutup putaran ${i}`);
 
     realClick($('m-btn-notif'));
-    assert($('m-notif-popover').classList.contains('open'), `1g #m-btn-notif buka putaran ${i}`);
-    realClick($('m-btn-notif'));
-    assert(!$('m-notif-popover').classList.contains('open'), `1g #m-btn-notif tutup putaran ${i}`);
+    assert($('m-fs-notif').classList.contains('is-open'), `1g #m-btn-notif buka putaran ${i}`);
+    realClick($('m-fsn-back'));
+    assert(!$('m-fs-notif').classList.contains('is-open'), `1g #m-btn-notif tutup putaran ${i}`);
 
     realClick($('m-yr-btn-center'));
-    assert($('m-sheet-periode').classList.contains('open') && !$('m-sheet-periode').hidden, `1g #m-yr-btn-center buka putaran ${i}`);
-    realClick($('m-sheet-periode'));
-    assert(!$('m-sheet-periode').classList.contains('open') && !$('m-sheet-periode').hidden, `1g #m-yr-btn-center tutup scrim putaran ${i}`);
+    assert($('m-rk-fab').classList.contains('is-open'), `1g #m-yr-btn-center buka FAB putaran ${i}`);
+    realClick($('m-yr-btn-center'));
+    assert(!$('m-rk-fab').classList.contains('is-open'), `1g #m-yr-btn-center tutup FAB putaran ${i}`);
 
     realClick($('m-acct-btn'));
     assert($('m-acct-popover').classList.contains('open'), `1g popover akun sebelum #m-top-yr-pill putaran ${i}`);
     realClick($('m-top-yr-pill'));
-    assert($('m-sheet-periode').classList.contains('open') && !$('m-sheet-periode').hidden, `1g #m-top-yr-pill buka #m-sheet-periode putaran ${i}`);
-    realClick($('m-sheet-periode').querySelector('[data-mclose="m-sheet-periode"]'));
-    assert(!$('m-sheet-periode').classList.contains('open'), `1g #m-top-yr-pill tutup putaran ${i}`);
+    assert($('m-fs-periode').classList.contains('is-open'), `1g #m-top-yr-pill buka #m-fs-periode putaran ${i}`);
+    realClick($('m-fsp-back'));
+    assert(!$('m-fs-periode').classList.contains('is-open'), `1g #m-top-yr-pill tutup putaran ${i}`);
   }
 
-  // Label aksesibilitas tombol Menu mengikuti status titik pembaruan.
+  // Label aksesibilitas tombol Lainnya mengikuti status titik pembaruan.
   assert.strictEqual(typeof w.rkSyncUpdateDots, 'function', 'A2: window.rkSyncUpdateDots diekspos');
   w.MOB_UPDATE_STATE.status = 'idle';
   w.rkSyncUpdateDots();
-  assert.strictEqual(menuBtn.getAttribute('aria-label'), 'Menu', 'A2: tanpa pembaruan, aria-label #m-btn-more adalah "Menu"');
+  assert.strictEqual(menuBtn.getAttribute('aria-label'), 'Lainnya', 'A2: tanpa pembaruan, aria-label #m-btn-more adalah "Lainnya"');
   w.MOB_UPDATE_STATE.status = 'available';
   w.rkSyncUpdateDots();
-  assert.strictEqual(menuBtn.getAttribute('aria-label'), 'Menu, ada pembaruan aplikasi', 'A2: saat titik pembaruan tampil, aria-label #m-btn-more menyebut pembaruan');
+  assert.strictEqual(menuBtn.getAttribute('aria-label'), 'Lainnya, ada pembaruan aplikasi', 'A2: saat titik pembaruan tampil, aria-label #m-btn-more menyebut pembaruan');
   w.MOB_UPDATE_STATE.status = 'idle';
   w.rkSyncUpdateDots();
-  assert.strictEqual(menuBtn.getAttribute('aria-label'), 'Menu', 'A2: saat titik pembaruan disembunyikan kembali, aria-label kembali ke "Menu"');
+  assert.strictEqual(menuBtn.getAttribute('aria-label'), 'Lainnya', 'A2: saat titik pembaruan disembunyikan kembali, aria-label kembali ke "Lainnya"');
 
   // Helper rkHaptic dan sakelar matikan getaran di Pengaturan.
   assert.strictEqual(typeof w.rkHaptic, 'function', 'C2: window.rkHaptic tersedia');
