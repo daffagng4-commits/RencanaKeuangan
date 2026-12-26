@@ -7541,7 +7541,7 @@ html:is([data-theme="dark"], [data-theme="bwd"]) #p2-auth-desktop {
   /* Sidebar aktif -> Biru Tua Solid + Teks/Ikon Putih; Badge sidebar non-peringatan -> Biru Muda Lembut + Teks Biru Tua */
   #browser-shell .nav-btn.active,
   #browser-shell .nav-btn.active:hover {
-    background: var(--accent);
+    background: var(--nav-active-bg, var(--accent));
     color: #FFFFFF;
     box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 22%, transparent);
   }

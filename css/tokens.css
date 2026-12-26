@@ -41,6 +41,7 @@
   --accent-soft: #EBF2FE;
   --accent-border: #BFDBFE;
   --accent-ink: #0F52BA;
+  --nav-active-bg: #0F52BA;
 
   --gold: #D1AE52;
   --gold-deep: #B89132;
@@ -266,6 +267,7 @@
     --accent-soft: rgba(77, 142, 255, 0.14);
     --accent-border: rgba(77, 142, 255, 0.34);
     --accent-ink: #84B2FF;
+  --nav-active-bg: #2563EB;
 
     --gold: #E0BD63;
     --gold-deep: #C49D3B;
@@ -342,6 +344,7 @@
   --accent-soft: rgba(77, 142, 255, 0.14);
   --accent-border: rgba(77, 142, 255, 0.34);
   --accent-ink: #84B2FF;
+  --nav-active-bg: #2563EB;
 
   --gold: #E0BD63;
   --gold-deep: #C49D3B;

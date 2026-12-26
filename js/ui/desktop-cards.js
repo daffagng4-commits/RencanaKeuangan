@@ -1759,9 +1759,22 @@
       closeAllDd(false);
     });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && p10ActiveDd) {
+      if (e.key !== 'Escape') return;
+      if (p10ActiveDd) {
         e.preventDefault();
         closeAllDd(true);
+        return;
+      }
+      if (isMobShell()) return;
+      var modalIds = ['p12-pay-modal', 'p10-transfer-modal', 'p10-detail-modal'];
+      for (var i = 0; i < modalIds.length; i++) {
+        var el = document.getElementById(modalIds[i]);
+        if (el && !el.hidden) {
+          e.preventDefault();
+          if (typeof brCloseModal === 'function') brCloseModal(modalIds[i]);
+          else el.hidden = true;
+          return;
+        }
       }
     }, true);
 

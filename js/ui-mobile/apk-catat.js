@@ -842,7 +842,7 @@
 
   window.rkRunLocalReceiptOcr = function rkRunLocalReceiptOcr(fileOrSrc, opts) {
     opts = opts || {};
-    var timeoutMs = Math.max(1000, Number(opts.timeoutMs) || window.RK_APK_SCAN_CFG.timeoutMs || 15000);
+    var timeoutMs = Math.max(50, Number(opts.timeoutMs) || window.RK_APK_SCAN_CFG.timeoutMs || 15000);
     var onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : null;
     var isCancelled = typeof opts.isCancelled === 'function' ? opts.isCancelled : function () { return false; };
     var finished = false;
@@ -867,7 +867,11 @@
     return new Promise(function (resolve, reject) {
       function ok(val) { if (finished) return; finished = true; clearTimeout(timer); activeOcrLogger = null; resolve(val); }
       function fail(err) { if (finished) return; finished = true; clearTimeout(timer); activeOcrLogger = null; reject(err); }
-      timer = setTimeout(function () { terminateCachedOcrWorker(); fail(new Error('OCR_TIMEOUT')); }, timeoutMs);
+      timer = setTimeout(function () {
+        if (typeof window.rkTerminateOcrWorker === 'function') window.rkTerminateOcrWorker();
+        else terminateCachedOcrWorker();
+        fail(new Error('OCR_TIMEOUT'));
+      }, timeoutMs);
       emit(8, 'Mempersiapkan gambar struk...');
       decodeReceiptBaseCanvas(fileOrSrc)
         .then(function (base) {

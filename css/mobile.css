@@ -5019,7 +5019,7 @@ body[data-shell="mobile-app"] #mobile-app-shell .m-cc-bill-date {
 body[data-shell="mobile-app"] #mobile-app-shell .m-cc-bill-date.is-urgent {
 
     font-weight: 700;
-    color: #DC4C46;
+    color: var(--crimson);
 }
 html[data-theme="dark"] body[data-shell="mobile-app"] #mobile-app-shell .m-cc-bill-date.is-urgent {
 

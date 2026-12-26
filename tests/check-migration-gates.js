@@ -120,7 +120,8 @@ if (!fs.existsSync(srcCardsDir)) {
   }
 }
 
-// 3. Gate #1 — CSS Token Audit (Report Mode di Fase 0)
+// 3. Gate #1 — CSS Token Audit (Ceiling <= 900 warna hex di luar tokens.css)
+const MAX_HEX_OUTSIDE_TOKENS = 900;
 const hexRe = /#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b/g;
 const cssFiles = ['css/tokens.css', 'css/desktop.css', 'css/mobile.css'];
 const hexReport = {};
@@ -138,9 +139,13 @@ for (const rel of cssFiles) {
   hexReport[rel] = matches.length;
   if (rel !== 'css/tokens.css') hexOutsideTokens += matches.length;
 }
-console.log('INFO   Gate #1 CSS Hex Audit (Report Mode) — ' +
-  cssFiles.map((f) => f + '=' + hexReport[f]).join(', ') +
-  ' | total_di_luar_tokens=' + hexOutsideTokens);
+const hexDetail = cssFiles.map((f) => f + '=' + hexReport[f]).join(', ') +
+  ' | total_di_luar_tokens=' + hexOutsideTokens + ' (ceiling <= ' + MAX_HEX_OUTSIDE_TOKENS + ')';
+if (hexOutsideTokens <= MAX_HEX_OUTSIDE_TOKENS) {
+  pass('Gate #1 CSS Hex Ceiling', hexDetail);
+} else {
+  fail('Gate #1 CSS Hex Ceiling', hexDetail);
+}
 
 // 4. Gate #12 — Bundle Size Budget Report
 const idxSize = fs.existsSync(path.join(ROOT, 'index.html')) ? fs.statSync(path.join(ROOT, 'index.html')).size : 0;
@@ -150,5 +155,5 @@ console.log('INFO   Gate #12 Bundle Size Baseline — ' +
   'dist/index.html=' + (distIdxSize / 1024).toFixed(1) + ' KB, ' +
   'dist/assets/cards=' + dstCardCount + ' file (' + (dstCardBytes / (1024 * 1024)).toFixed(2) + ' MB)');
 
-console.log(failed ? '\n' + failed + ' gate migrasi GAGAL.' : '\nSemua gate migrasi Fase 0–6 LULUS.');
+console.log(failed ? '\n' + failed + ' gate migrasi GAGAL.' : '\nSemua gate migrasi Fase 0–7 LULUS.');
 process.exit(failed ? 1 : 0);

@@ -1098,6 +1098,18 @@
       if (statsDay) { statsDay.classList.remove('open'); return; }
       var debtSh = ms.querySelector('#m-sheet-kas-debt.open');
       if (debtSh) { debtSh.classList.remove('open'); return; }
+      var scenSh = ms.querySelector('#m-sheet-scenario.open');
+      if (scenSh) {
+        if (typeof window.mobCloseSheet === 'function') window.mobCloseSheet('m-sheet-scenario');
+        else scenSh.classList.remove('open');
+        return;
+      }
+      var moreSh = ms.querySelector('#m-sheet-more.open');
+      if (moreSh) {
+        if (typeof window.mobCloseSheet === 'function') window.mobCloseSheet('m-sheet-more');
+        else moreSh.classList.remove('open');
+        return;
+      }
       var billFs = ms.querySelector('#m-fs-bill.is-open');
       if (billFs && typeof window.closeApkBillFs === 'function') { window.closeApkBillFs(); return; }
       var txFs = ms.querySelector('#m-fs-tx.is-open, #m-fs-tx.open');

@@ -85,6 +85,7 @@
   --accent-soft: #EBF2FE;
   --accent-border: #BFDBFE;
   --accent-ink: #0F52BA;
+  --nav-active-bg: #0F52BA;
 
   --gold: #D1AE52;
   --gold-deep: #B89132;
@@ -310,6 +311,7 @@
     --accent-soft: rgba(77, 142, 255, 0.14);
     --accent-border: rgba(77, 142, 255, 0.34);
     --accent-ink: #84B2FF;
+  --nav-active-bg: #2563EB;
 
     --gold: #E0BD63;
     --gold-deep: #C49D3B;
@@ -386,6 +388,7 @@
   --accent-soft: rgba(77, 142, 255, 0.14);
   --accent-border: rgba(77, 142, 255, 0.34);
   --accent-ink: #84B2FF;
+  --nav-active-bg: #2563EB;
 
   --gold: #E0BD63;
   --gold-deep: #C49D3B;
@@ -9122,7 +9125,7 @@ html:is([data-theme="dark"], [data-theme="bwd"]) #p2-auth-desktop {
   /* Sidebar aktif -> Biru Tua Solid + Teks/Ikon Putih; Badge sidebar non-peringatan -> Biru Muda Lembut + Teks Biru Tua */
   #browser-shell .nav-btn.active,
   #browser-shell .nav-btn.active:hover {
-    background: var(--accent);
+    background: var(--nav-active-bg, var(--accent));
     color: #FFFFFF;
     box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 22%, transparent);
   }
@@ -17891,7 +17894,7 @@ body[data-shell="mobile-app"] #mobile-app-shell .m-cc-bill-date {
 body[data-shell="mobile-app"] #mobile-app-shell .m-cc-bill-date.is-urgent {
 
     font-weight: 700;
-    color: #DC4C46;
+    color: var(--crimson);
 }
 html[data-theme="dark"] body[data-shell="mobile-app"] #mobile-app-shell .m-cc-bill-date.is-urgent {
 
@@ -61694,9 +61697,22 @@ function renderBrowserApp() {
       closeAllDd(false);
     });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && p10ActiveDd) {
+      if (e.key !== 'Escape') return;
+      if (p10ActiveDd) {
         e.preventDefault();
         closeAllDd(true);
+        return;
+      }
+      if (isMobShell()) return;
+      var modalIds = ['p12-pay-modal', 'p10-transfer-modal', 'p10-detail-modal'];
+      for (var i = 0; i < modalIds.length; i++) {
+        var el = document.getElementById(modalIds[i]);
+        if (el && !el.hidden) {
+          e.preventDefault();
+          if (typeof brCloseModal === 'function') brCloseModal(modalIds[i]);
+          else el.hidden = true;
+          return;
+        }
       }
     }, true);
 
@@ -72293,6 +72309,18 @@ function bindMobileShellEvents(root) {
       if (statsDay) { statsDay.classList.remove('open'); return; }
       var debtSh = ms.querySelector('#m-sheet-kas-debt.open');
       if (debtSh) { debtSh.classList.remove('open'); return; }
+      var scenSh = ms.querySelector('#m-sheet-scenario.open');
+      if (scenSh) {
+        if (typeof window.mobCloseSheet === 'function') window.mobCloseSheet('m-sheet-scenario');
+        else scenSh.classList.remove('open');
+        return;
+      }
+      var moreSh = ms.querySelector('#m-sheet-more.open');
+      if (moreSh) {
+        if (typeof window.mobCloseSheet === 'function') window.mobCloseSheet('m-sheet-more');
+        else moreSh.classList.remove('open');
+        return;
+      }
       var billFs = ms.querySelector('#m-fs-bill.is-open');
       if (billFs && typeof window.closeApkBillFs === 'function') { window.closeApkBillFs(); return; }
       var txFs = ms.querySelector('#m-fs-tx.is-open, #m-fs-tx.open');
@@ -76330,13 +76358,39 @@ function bindMobileShellEvents(root) {
 
   /* ---------------- 4. Continuous Indonesian Voice Controller (10s silence) ---------------- */
   window.RK_APK_VOICE_CFG = { lang: 'id-ID', silenceMs: 10000 };
+  function rkMergeVoiceTranscript(base, incoming) {
+    var a = String(base || '').replace(/\s+/g, ' ').trim();
+    var b = String(incoming || '').replace(/\s+/g, ' ').trim();
+    if (!a) return b;
+    if (!b) return a;
+    var al = a.toLowerCase();
+    var bl = b.toLowerCase();
+    if (al === bl || al.indexOf(bl) === 0 || (' ' + al + ' ').indexOf(' ' + bl + ' ') !== -1) return a;
+    if (bl.indexOf(al) === 0) return b;
+    var wa = a.split(' ');
+    var wb = b.split(' ');
+    var maxOv = Math.min(wa.length, wb.length);
+    for (var k = maxOv; k >= 1; k--) {
+      var match = true;
+      for (var i = 0; i < k; i++) {
+        if (wa[wa.length - k + i].toLowerCase() !== wb[i].toLowerCase()) { match = false; break; }
+      }
+      if (match) return wa.concat(wb.slice(k)).join(' ').trim();
+    }
+    return (a + ' ' + b).trim();
+  }
+  window.rkMergeVoiceTranscript = rkMergeVoiceTranscript;
+
   window.rkCreateApkVoiceController = function rkCreateApkVoiceController(cfg) {
     cfg = cfg || {};
-    var silenceMs = Math.max(2000, Number(cfg.silenceMs) || 10000);
+    var silenceMs = cfg.silenceMs != null && Number(cfg.silenceMs) > 0
+      ? Math.max(50, Number(cfg.silenceMs))
+      : 10000;
     var rec = null;
     var active = false;
     var silenceTimer = 0;
-    var committedText = '';
+    var sessionBaseText = '';
+    var sessionFinals = '';
     var latestCombined = '';
 
     function clearSilence() {
@@ -76364,7 +76418,8 @@ function bindMobileShellEvents(root) {
         return false;
       }
       stop('restart');
-      committedText = '';
+      sessionBaseText = '';
+      sessionFinals = '';
       latestCombined = '';
       try {
         rec = new SR();
@@ -76384,13 +76439,14 @@ function bindMobileShellEvents(root) {
             if (res.isFinal) finals += (finals ? ' ' : '') + txt.trim();
             else interim += (interim ? ' ' : '') + txt.trim();
           }
-          committedText = finals;
-          latestCombined = [committedText, interim].filter(Boolean).join(' ').trim();
+          sessionFinals = finals;
+          var mergedFinals = rkMergeVoiceTranscript(sessionBaseText, sessionFinals);
+          latestCombined = rkMergeVoiceTranscript(mergedFinals, interim);
           if (typeof cfg.onTranscript === 'function') cfg.onTranscript(latestCombined);
         };
         rec.onerror = function (ev) {
           var code = ev && ev.error ? String(ev.error) : 'unknown';
-          if (code === 'no-speech') return;
+          if (code === 'no-speech' || code === 'aborted') return;
           var fatal = code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture';
           if (fatal) {
             if (typeof cfg.onError === 'function') cfg.onError(code, 'Izin mikrofon ditolak atau tidak tersedia.', true);
@@ -76399,6 +76455,11 @@ function bindMobileShellEvents(root) {
         };
         rec.onend = function () {
           if (active && (!cfg.isSheetOpen || cfg.isSheetOpen())) {
+            sessionBaseText = sessionFinals
+              ? rkMergeVoiceTranscript(sessionBaseText, sessionFinals)
+              : (sessionBaseText || latestCombined);
+            sessionFinals = '';
+            if (typeof cfg.onStateChange === 'function') cfg.onStateChange('listening', { resumed: true });
             try { rec.start(); return; } catch (_) {}
           }
           stop('ended');
@@ -77266,7 +77327,7 @@ function bindMobileShellEvents(root) {
 
   window.rkRunLocalReceiptOcr = function rkRunLocalReceiptOcr(fileOrSrc, opts) {
     opts = opts || {};
-    var timeoutMs = Math.max(1000, Number(opts.timeoutMs) || window.RK_APK_SCAN_CFG.timeoutMs || 15000);
+    var timeoutMs = Math.max(50, Number(opts.timeoutMs) || window.RK_APK_SCAN_CFG.timeoutMs || 15000);
     var onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : null;
     var isCancelled = typeof opts.isCancelled === 'function' ? opts.isCancelled : function () { return false; };
     var finished = false;
@@ -77291,7 +77352,11 @@ function bindMobileShellEvents(root) {
     return new Promise(function (resolve, reject) {
       function ok(val) { if (finished) return; finished = true; clearTimeout(timer); activeOcrLogger = null; resolve(val); }
       function fail(err) { if (finished) return; finished = true; clearTimeout(timer); activeOcrLogger = null; reject(err); }
-      timer = setTimeout(function () { terminateCachedOcrWorker(); fail(new Error('OCR_TIMEOUT')); }, timeoutMs);
+      timer = setTimeout(function () {
+        if (typeof window.rkTerminateOcrWorker === 'function') window.rkTerminateOcrWorker();
+        else terminateCachedOcrWorker();
+        fail(new Error('OCR_TIMEOUT'));
+      }, timeoutMs);
       emit(8, 'Mempersiapkan gambar struk...');
       decodeReceiptBaseCanvas(fileOrSrc)
         .then(function (base) {

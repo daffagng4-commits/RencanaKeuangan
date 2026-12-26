@@ -949,13 +949,39 @@
 
   /* ---------------- 4. Continuous Indonesian Voice Controller (10s silence) ---------------- */
   window.RK_APK_VOICE_CFG = { lang: 'id-ID', silenceMs: 10000 };
+  function rkMergeVoiceTranscript(base, incoming) {
+    var a = String(base || '').replace(/\s+/g, ' ').trim();
+    var b = String(incoming || '').replace(/\s+/g, ' ').trim();
+    if (!a) return b;
+    if (!b) return a;
+    var al = a.toLowerCase();
+    var bl = b.toLowerCase();
+    if (al === bl || al.indexOf(bl) === 0 || (' ' + al + ' ').indexOf(' ' + bl + ' ') !== -1) return a;
+    if (bl.indexOf(al) === 0) return b;
+    var wa = a.split(' ');
+    var wb = b.split(' ');
+    var maxOv = Math.min(wa.length, wb.length);
+    for (var k = maxOv; k >= 1; k--) {
+      var match = true;
+      for (var i = 0; i < k; i++) {
+        if (wa[wa.length - k + i].toLowerCase() !== wb[i].toLowerCase()) { match = false; break; }
+      }
+      if (match) return wa.concat(wb.slice(k)).join(' ').trim();
+    }
+    return (a + ' ' + b).trim();
+  }
+  window.rkMergeVoiceTranscript = rkMergeVoiceTranscript;
+
   window.rkCreateApkVoiceController = function rkCreateApkVoiceController(cfg) {
     cfg = cfg || {};
-    var silenceMs = Math.max(2000, Number(cfg.silenceMs) || 10000);
+    var silenceMs = cfg.silenceMs != null && Number(cfg.silenceMs) > 0
+      ? Math.max(50, Number(cfg.silenceMs))
+      : 10000;
     var rec = null;
     var active = false;
     var silenceTimer = 0;
-    var committedText = '';
+    var sessionBaseText = '';
+    var sessionFinals = '';
     var latestCombined = '';
 
     function clearSilence() {
@@ -983,7 +1009,8 @@
         return false;
       }
       stop('restart');
-      committedText = '';
+      sessionBaseText = '';
+      sessionFinals = '';
       latestCombined = '';
       try {
         rec = new SR();
@@ -1003,13 +1030,14 @@
             if (res.isFinal) finals += (finals ? ' ' : '') + txt.trim();
             else interim += (interim ? ' ' : '') + txt.trim();
           }
-          committedText = finals;
-          latestCombined = [committedText, interim].filter(Boolean).join(' ').trim();
+          sessionFinals = finals;
+          var mergedFinals = rkMergeVoiceTranscript(sessionBaseText, sessionFinals);
+          latestCombined = rkMergeVoiceTranscript(mergedFinals, interim);
           if (typeof cfg.onTranscript === 'function') cfg.onTranscript(latestCombined);
         };
         rec.onerror = function (ev) {
           var code = ev && ev.error ? String(ev.error) : 'unknown';
-          if (code === 'no-speech') return;
+          if (code === 'no-speech' || code === 'aborted') return;
           var fatal = code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture';
           if (fatal) {
             if (typeof cfg.onError === 'function') cfg.onError(code, 'Izin mikrofon ditolak atau tidak tersedia.', true);
@@ -1018,6 +1046,11 @@
         };
         rec.onend = function () {
           if (active && (!cfg.isSheetOpen || cfg.isSheetOpen())) {
+            sessionBaseText = sessionFinals
+              ? rkMergeVoiceTranscript(sessionBaseText, sessionFinals)
+              : (sessionBaseText || latestCombined);
+            sessionFinals = '';
+            if (typeof cfg.onStateChange === 'function') cfg.onStateChange('listening', { resumed: true });
             try { rec.start(); return; } catch (_) {}
           }
           stop('ended');
