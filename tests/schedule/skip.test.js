@@ -12,6 +12,7 @@ const ok = (c, m) => { assert(c, m); pass++; console.log("ok -", m); };
   w.__today = "2028-06-20";
   w.switchYear(2028);
   w.S.startMonth = 0; w.S.smManual = true; // pin Januari supaya chip Jan-Jun tampil
+  w.S.cards = [w.rkHydrateCard({ id: 'c_skip', bankId: 'bca', tierId: 'bca-gpn-platinum', alias: 'Utama', last4: '9104', bal: 10000000, active: true })];
   w.S.items = [{ id: 21, name: "Internet", price: 300000, start: "2028-01-05", n: 1, unit: "bulan", ch: [] }];
   w.S.paid = { "21|2028-02-05": 1 };
   w.S.skip = { "21|2028-03-05": 1 };
@@ -49,7 +50,19 @@ const ok = (c, m) => { assert(c, m); pass++; console.log("ok -", m); };
 
   // memilih status lain
   click(chip("2028-06-05")); await tick();
-  click($("chip-popover").querySelector('button[data-cp-act="paid"]')); await tick();
+  click($("chip-popover").querySelector('button[data-cp-act="paid"]'));
+  if ($("p12-pay-modal") && !$("p12-pay-modal").hidden) {
+    if (!w.S.cards || !w.S.cards.length) {
+      w.S.cards = [w.rkHydrateCard({ id: 'c_skip', bankId: 'bca', tierId: 'bca-gpn-platinum', alias: 'Utama', last4: '9104', bal: 10000000, active: true })];
+      w.renderAll();
+      click(chip("2028-06-05")); await tick();
+      click($("chip-popover").querySelector('button[data-cp-act="paid"]'));
+    }
+    const cBtn = w.document.querySelector('#p12-pay-card-list [data-p12-cid]:not([disabled])');
+    if (cBtn && !cBtn.classList.contains('is-selected') && cBtn.getAttribute('aria-checked') !== 'true') click(cBtn);
+    click($("p12-pay-confirm"));
+  }
+  await tick();
   ok(chip("2028-06-05").classList.contains("paid"), "ditandai dibayar: tidak merah");
 
   ok(t.errs.length === 0, "tidak ada galat JavaScript: " + t.errs.slice(0, 2).join("|"));

@@ -23,6 +23,7 @@ function fire(el, type) {
   w.switchYear(2026);
   w.S.startMonth = 11;
   w.S.saldo = 5000000;
+  w.S.cards = [w.rkHydrateCard({ id: 'c_debt_t', bankId: 'bca', tierId: 'bca-gpn-platinum', alias: 'Utama', last4: '9104', bal: 5000000, active: true })];
   w.S.items = [];
   w.S.paid = {};
   w.S.skip = {};
@@ -104,6 +105,8 @@ function fire(el, type) {
   assert.strictEqual($('kas-debt-person').value, 'Mamah', 'Nama otomatis Mamah');
   $('kas-amount').value = '200000';
   fire($('kas-amount'), 'input');
+  const kCardD = doc.querySelector('#p13-kas-card-picker [data-p13-kas-cid]:not([disabled])');
+  if (kCardD && !kCardD.classList.contains('is-selected') && kCardD.getAttribute('aria-checked') !== 'true') click(kCardD);
   $('kas-form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
   assert($('debt-list').textContent.includes('800.000'), 'Sisa piutang Mamah Desktop bertambah dari 600.000 menjadi 800.000');
   const addedDeskTx = P.tx[P.tx.length - 1];
@@ -124,7 +127,8 @@ function fire(el, type) {
   assert.strictEqual(w.MOB_STATE.kasType, 'debt', 'MOB_STATE.kasType harus "debt"');
   assert.strictEqual($('m-kas-cat-field').style.display, 'none', 'Kategori disembunyikan di sub-tab Utang APK');
   assert.strictEqual($('m-kas-note-wrap').style.display, 'none', 'Catatan/Keterangan disembunyikan di sub-tab Utang APK');
-  assert.notStrictEqual($('m-kas-debt-top').style.display, 'none', 'Panel Jenis tampil di sub-tab Utang APK');
+  const debtKindCtrl = $('m-kas-debt-top') || $('m-kas-kind-open');
+  assert.ok(debtKindCtrl && debtKindCtrl.style.display !== 'none' && !debtKindCtrl.hidden, 'Panel/tombol Jenis Utang tampil di APK');
   assert.notStrictEqual($('m-kas-debt-name-wrap').style.display, 'none', 'Kolom Nama Orang tetap ada di sub-tab Utang APK');
 
   const mobKindLabels = Array.from($('m-kas-debt-kind').options).map((o) => o.textContent.trim());
@@ -173,17 +177,24 @@ function fire(el, type) {
     $('kas-debt-person').value = person;
     $('kas-amount').value = String(amount);
     fire($('kas-amount'), 'input');
+    const kCardPick = doc.querySelector('#p13-kas-card-picker [data-p13-kas-cid]:not([disabled])');
+    if (kCardPick && !kCardPick.classList.contains('is-selected') && kCardPick.getAttribute('aria-checked') !== 'true') click(kCardPick);
     fire($('kas-form'), 'submit');
   }
 
-  function submitMobDebt(kind, person, amount) {
+  async function submitMobDebt(kind, person, amount) {
     click(doc.querySelector('#mobile-app-shell [data-mktype="debt"]'));
     $('m-kas-debt-kind').value = kind;
     fire($('m-kas-debt-kind'), 'change');
     $('m-kas-debt-name').value = person;
+    fire($('m-kas-debt-name'), 'input');
     $('m-kas-amt').value = String(amount);
     fire($('m-kas-amt'), 'input');
+    const r = $('m-kas-source-card') && $('m-kas-source-card').querySelector('input[type="radio"][name="kasCard"]');
+    if (r) { r.checked = true; fire(r, 'change'); }
+    await new Promise((res) => setTimeout(res, 35));
     fire($('m-kas-form'), 'submit');
+    await new Promise((res) => setTimeout(res, 35));
   }
 
   // 5a. Desktop: buat & cicil semua 4 jenis dari kondisi bersih lalu reload
@@ -212,10 +223,15 @@ function fire(el, type) {
   assert($('debt-list').textContent.includes('60.000'), 'Desktop setelah reload: sisa piutang skincare shopee tetap Rp 60.000');
   assert($('kas-history-list').textContent.includes('Sisa Rp 60.000'), 'Desktop setelah reload: Riwayat Transaksi tetap menampilkan lencana Sisa');
 
-  // Lunasi skincare shopee via tombol Lunas Desktop lalu reload
+  // Lunasi skincare shopee via tombol Lunas Desktop (+ konfirmasi #p12-pay-modal) lalu reload
   const payDeskBtn = doc.querySelector('#debt-list [data-debt-pay="skincare shopee"]');
   assert(payDeskBtn, 'Tombol Lunas skincare shopee harus ada di Desktop');
   click(payDeskBtn);
+  if ($('p12-pay-modal') && !$('p12-pay-modal').hidden) {
+    const cBtn = doc.querySelector('#p12-pay-card-list [data-p12-cid]:not([disabled])');
+    if (cBtn && !cBtn.classList.contains('is-selected') && cBtn.getAttribute('aria-checked') !== 'true') click(cBtn);
+    click($('p12-pay-confirm'));
+  }
   const lunasDeskTx = w.kasLinked().tx[w.kasLinked().tx.length - 1];
   assert.strictEqual(lunasDeskTx.debt, true, 'Transaksi Lunas Desktop harus menyimpan debt === true');
   assert.strictEqual(lunasDeskTx.debtKind, 'bayar-piutang', 'Lunas piutang memakai debtKind bayar-piutang');
@@ -230,10 +246,10 @@ function fire(el, type) {
   w.save();
   w.syncUI();
 
-  submitMobDebt('utang', 'Rina', 400000);
-  submitMobDebt('piutang', 'Toko Bunga', 120000);
-  submitMobDebt('bayar-utang', 'Rina', 150000);
-  submitMobDebt('bayar-piutang', 'Toko Bunga', 20000);
+  await submitMobDebt('utang', 'Rina', 400000);
+  await submitMobDebt('piutang', 'Toko Bunga', 120000);
+  await submitMobDebt('bayar-utang', 'Rina', 150000);
+  await submitMobDebt('bayar-piutang', 'Toko Bunga', 20000);
 
   for (const tx of w.kasLinked().tx) {
     assert.strictEqual(tx.debt, true, `APK tx ${tx.debtKind} harus menyimpan debt === true`);
@@ -252,6 +268,12 @@ function fire(el, type) {
   const payMobBtn = doc.querySelector('#m-debt-list [data-mdebt-pay="Toko Bunga"]');
   assert(payMobBtn, 'Tombol Lunas Toko Bunga harus ada di APK');
   click(payMobBtn);
+  await new Promise((res) => setTimeout(res, 35));
+  const rPayMob = $('m-kas-source-card') && $('m-kas-source-card').querySelector('input[type="radio"][name="kasCard"]');
+  if (rPayMob) { rPayMob.checked = true; fire(rPayMob, 'change'); }
+  await new Promise((res) => setTimeout(res, 35));
+  fire($('m-kas-form'), 'submit');
+  await new Promise((res) => setTimeout(res, 35));
   const lunasMobTx = w.kasLinked().tx[w.kasLinked().tx.length - 1];
   assert.strictEqual(lunasMobTx.debt, true, 'Transaksi Lunas APK harus menyimpan debt === true');
   reloadState(true);

@@ -145,11 +145,12 @@ const ROOT = path.resolve(__dirname, '../..');
 
   // 4. Audit statis CSS, tokens, isolasi Desktop & sw.js
   const cssMob = fs.readFileSync(path.join(ROOT, 'css/mobile.css'), 'utf8');
+  const cssV2 = fs.readFileSync(path.join(ROOT, 'css/v2-ui.css'), 'utf8');
   const cssTok = fs.readFileSync(path.join(ROOT, 'css/tokens.css'), 'utf8');
   const cssDesk = fs.readFileSync(path.join(ROOT, 'css/desktop.css'), 'utf8');
   const swSrc = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 
-  assert(cssMob.includes('.m-dock-pill') && cssMob.includes('#m-rk-fab'), 'css/mobile.css memuat style capsule dock .m-dock-pill & #m-rk-fab');
+  assert((cssMob + '\n' + cssV2).includes('.m-dock-pill') && (cssMob + '\n' + cssV2).includes('#m-rk-fab'), 'css/mobile.css + css/v2-ui.css memuat style capsule dock .m-dock-pill & #m-rk-fab');
   for (const tok of ['--mob-nav-bg', '--mob-nav-icon', '--mob-nav-active', '--mob-nav-border', '--mob-nav-shadow', '--dur-nav-dot', '--ease-nav-jelly']) {
     assert(cssTok.includes(tok), 'css/tokens.css mendefinisikan token ' + tok);
   }

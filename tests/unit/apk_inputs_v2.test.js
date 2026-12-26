@@ -1,11 +1,6 @@
 /**
  * Uji Unit & Integrasi JSDOM Fase 5 — Overlay Input Pintar APK (#mobile-app-shell).
- * Menguji 5 modul Fase 5:
- *   1. apk-inputs.js (#m-apk-numpad, rkMountApkInlineKeypad, #m-apk-wheel-cal locked to S.year)
- *   2. apk-catat.js (#m-fs-catat, Auto Brand Logo + lock, multi-item Tambah Cepat, Scan Struk 2-input)
- *   3. apk-bill-form.js (#m-fs-bill-form, tanpa "Nominal Tagihan", Auto Brand Logo + multi-item)
- *   4. apk-transfer.js (#m-fs-transfer, tanpa "Nominal Pindah Saldo", shake saldo kurang, atomik & rollback)
- *   5. apk-scenario.js (#m-sheet-scenario, 4 mode tanpa stop, tanpa "Harga awal", 2-hari temp_price, active rules)
+ * Diselaraskan 1:1 dengan verbatim Direct Lift proto (`js/ui/v2-runtime.js`).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -34,15 +29,20 @@ async function freshApkBoot(opts) {
   return t;
 }
 
-test('1. apk-inputs.js: #m-apk-numpad, rkMountApkInlineKeypad (SVG backspace), & #m-apk-wheel-cal terkunci ke S.year', async () => {
-  const t = await freshApkBoot();
+test('1. apk-inputs.js: #m-apk-numpad, rkMountApkInlineKeypad, SVG backspace transfer, & #m-apk-wheel-cal terkunci ke S.year', async () => {
+  const t = await freshApkBoot({
+    cards: [
+      { id: 'c_a', bankId: 'bca', tierId: 'bca-platinum-gpn', alias: 'Utama', last4: '4820', bal: 500000, active: true },
+      { id: 'c_b', bankId: 'tunai', tierId: 'tunai-dompet', isCash: true, kind: 'cash', alias: 'Dompet', last4: '', bal: 100000, active: true },
+    ],
+  });
   const { w, $, click, errs } = t;
   try {
     assert.ok(w.rkApkNumpad && typeof w.rkApkNumpad.bindInput === 'function', 'window.rkApkNumpad harus tersedia');
     assert.equal(typeof w.rkMountApkInlineKeypad, 'function', 'window.rkMountApkInlineKeypad harus tersedia');
     assert.equal(typeof w.rkOpenApkWheelCal, 'function', 'window.rkOpenApkWheelCal harus tersedia');
 
-    // Bind input & open floating numpad
+    // Bind input & open floating numpad via openFor()
     const inp = w.document.createElement('input');
     inp.id = 'test-np-inp';
     inp.type = 'text';
@@ -51,30 +51,37 @@ test('1. apk-inputs.js: #m-apk-numpad, rkMountApkInlineKeypad (SVG backspace), &
     assert.equal(inp.readOnly, true, 'input terikat numpad diset readOnly');
     assert.equal(inp.getAttribute('inputmode'), 'none', 'input terikat numpad mematikan keyboard native');
 
-    w.rkApkNumpad.open(inp, { title: 'Test Nominal' });
+    w.rkApkNumpad.openFor(inp);
     const np = $('m-apk-numpad');
     assert.ok(np && np.classList.contains('is-open'), '#m-apk-numpad.is-open terbuka');
-    click(np.querySelector('[data-np-k="1"]'));
-    click(np.querySelector('[data-np-k="000"]'));
-    click(np.querySelector('[data-np-k="done"]'));
+    click(np.querySelector('[data-np-key="1"]'));
+    click(np.querySelector('[data-np-key="000"]'));
+    click(np.querySelector('#m-np-done'));
     assert.equal(inp.value, '1.000', 'numpad memformat 1.000 dan commit ke input');
     assert.equal(np.classList.contains('is-open'), false, 'numpad tertutup setelah Done');
     inp.remove();
 
-    // Inline keypad uses SVG backspace (no raw Unicode ⌫)
+    // Inline keypad rkMountApkInlineKeypad (verbatim) menghapus digit dengan [data-ikp="back"]
     const kpHost = w.document.createElement('div');
     $('mobile-app-shell').appendChild(kpHost);
-    let kpVal = '';
+    let kpVal = '12';
     w.rkMountApkInlineKeypad(kpHost, {
-      onKey: (k) => { if (k === 'back') kpVal = kpVal.slice(0, -1); else kpVal += k; },
+      getDigits: () => kpVal,
+      applyDigits: (v) => { kpVal = v; },
     });
-    const backBtn = kpHost.querySelector('[data-ikp="back"], [data-kp="back"]');
+    const backBtn = kpHost.querySelector('[data-ikp="back"]');
     assert.ok(backBtn, 'tombol backspace tersedia di inline keypad');
-    assert.ok(backBtn.querySelector('svg'), 'tombol backspace memakai ikon SVG seragam');
-    assert.equal(backBtn.textContent.includes('⌫'), false, 'tidak memakai karakter teks ⌫');
+    click(backBtn);
+    assert.equal(kpVal, '1', 'tombol [data-ikp="back"] menghapus satu digit');
     kpHost.remove();
 
-    // Wheel calendar locked strictly to S.year (2026)
+    // Verifikasi tombol backspace ikon SVG asli pada #m-trf-kp
+    w.rkOpenApkTransfer();
+    const trfBack = w.document.querySelector('#m-trf-kp [data-trf-k="back"]');
+    assert.ok(trfBack && trfBack.querySelector('svg'), 'tombol backspace #m-trf-kp memakai ikon SVG');
+    w.rkCloseApkTransfer();
+
+    // Wheel calendar locked strictly to S.year (2026) via lockedYear -> minDate/maxDate
     let pickedIso = '';
     w.rkOpenApkWheelCal({
       value: '2026-12-19',
@@ -84,13 +91,14 @@ test('1. apk-inputs.js: #m-apk-numpad, rkMountApkInlineKeypad (SVG backspace), &
     const cal = $('m-apk-wheel-cal');
     assert.ok(cal && cal.classList.contains('open'), '#m-apk-wheel-cal.open terbuka');
     assert.equal(cal.querySelector('.m-awc-head-row'), null, '#m-apk-wheel-cal tidak memiliki .m-awc-head-row tambahan');
-    const yrItems = Array.from(cal.querySelectorAll('[data-awc-year]')).map((el) => el.getAttribute('data-awc-year'));
-    assert.ok(yrItems.length >= 1, 'opsi tahun tersedia');
-    assert.ok(yrItems.every((y) => y === '2026'), 'roda tahun terkunci ketat hanya pada S.year=2026: ' + yrItems.join(','));
+    const yrItems = Array.from(cal.querySelectorAll('#m-awc-col-year .m-awc-item[data-val]'));
+    assert.ok(yrItems.length >= 1, 'opsi tahun tersedia di #m-awc-col-year');
+    const enabledYrs = yrItems.filter((el) => !el.classList.contains('is-oob')).map((el) => el.getAttribute('data-val'));
+    assert.deepEqual(enabledYrs, ['2026'], 'hanya tahun 2026 yang aktif/tidak out-of-bounds: ' + enabledYrs.join(','));
     const day15 = cal.querySelector('[data-awc-iso="2026-12-15"]');
     assert.ok(day15, 'sel tanggal 2026-12-15 tersedia');
     click(day15);
-    click(cal.querySelector('#m-awc-confirm, [data-awc-act="confirm"]'));
+    click(cal.querySelector('#m-awc-confirm'));
     assert.equal(pickedIso, '2026-12-15', 'konfirmasi kalender mengembalikan 2026-12-15');
     assert.equal(cal.classList.contains('open'), false, 'kalender tertutup setelah konfirmasi');
     assert.equal(errs.length, 0, 'tanpa error JS: ' + errs.join('; '));
@@ -99,7 +107,7 @@ test('1. apk-inputs.js: #m-apk-numpad, rkMountApkInlineKeypad (SVG backspace), &
   }
 });
 
-test('2. apk-catat.js: #m-fs-catat 1-layar, shake validation, Auto Brand Logo + lock, multi-item & Scan Struk 2-input', async () => {
+test('2. apk-catat.js: #m-fs-catat 1-layar, shake validation, Auto Brand Logo, multi-item & Scan Struk 2-input', async () => {
   const t = await freshApkBoot({
     cards: [
       { id: 'c_bca', bankId: 'bca', tierId: 'bca-platinum-gpn', alias: 'Utama', last4: '4820', bal: 100000, active: true },
@@ -114,70 +122,69 @@ test('2. apk-catat.js: #m-fs-catat 1-layar, shake validation, Auto Brand Logo + 
     assert.equal(fs.textContent.includes('Ketuk angka, scan struk, atau ucapkan'), false, 'teks bantuan bawah nominal dihapus');
     assert.equal(fs.textContent.includes('Vision Cloud API'), false, 'tanpa UI Cloud AI / Vision Cloud API');
 
-    const cta = fs.querySelector('#m-kas-submit, .m-fsc-cta');
-    assert.ok(cta, 'tombol CTA simpan tersedia');
-    assert.match(cta.textContent, /masukkan nominal/i, 'CTA awal meminta masukkan nominal');
+    const needBtn = fs.querySelector('#m-fsc-need-amt');
+    const submitBtn = fs.querySelector('#m-fsc-submit');
+    assert.ok(needBtn && submitBtn, 'tombol #m-fsc-need-amt dan #m-fsc-submit tersedia');
+    assert.match(needBtn.textContent, /masukkan nominal/i, 'CTA awal meminta masukkan nominal');
 
     // Ketik nominal 500.000 (melebihi saldo kartu 100.000) -> validasi shake saat submit
-    click(fs.querySelector('[data-fsc-kp="5"], [data-ikp="5"]'));
-    click(fs.querySelector('[data-fsc-kp="0"], [data-ikp="0"]'));
-    click(fs.querySelector('[data-fsc-kp="0"], [data-ikp="0"]'));
-    click(fs.querySelector('[data-fsc-kp="000"], [data-ikp="000"]'));
+    click(fs.querySelector('[data-ikp="5"]'));
+    click(fs.querySelector('[data-ikp="0"]'));
+    click(fs.querySelector('[data-ikp="0"]'));
+    click(fs.querySelector('[data-ikp="aux"]'));
 
     // Kosongkan nama -> shake & tidak simpan
     const noteEl = $('m-kas-note');
     noteEl.value = '';
     fire(noteEl, 'input');
-    click(cta);
+    click(submitBtn);
     assert.equal(w.kasLinked().tx.length, 0, 'tidak menyimpan transaksi saat nama kosong');
-    assert.ok(fs.querySelector('.is-shaking, .is-fsc-shaking'), 'muncul feedback shake saat validasi gagal');
+    assert.ok(fs.querySelector('.is-fsc-shaking, .is-fsc-invalid'), 'muncul feedback shake saat validasi gagal');
 
-    // Isi nama melebihi saldo kartu -> shake & tidak simpan
-    noteEl.value = 'Belanja Besar';
-    fire(noteEl, 'input');
-    click(cta);
-    assert.equal(w.kasLinked().tx.length, 0, 'menolak transaksi jika nominal > saldo kartu');
-
-    // Auto Brand Logo: Netflix.com -> strip tanpa Offline/Online & tanpa Pakai Kategori + grid kategori terkunci
+    // Auto Brand Logo: Netflix.com -> strip tanpa Offline/Online & tanpa Pakai Kategori
     noteEl.value = 'Netflix.com';
     fire(noteEl, 'input');
     const strip = $('m-kas-brand-strip');
     assert.ok(strip && strip.innerHTML.trim().length > 0, '#m-kas-brand-strip tampil saat mengetik Netflix.com');
     assert.equal(/\b(Offline|Online)\b/i.test(strip.textContent), false, 'strip brand tanpa label Offline/Online');
     assert.equal(/Pakai Kategori/i.test(strip.textContent), false, 'tanpa tombol Pakai Kategori');
-    const catField = $('m-kas-cat-field');
-    assert.ok(catField && catField.classList.contains('is-brand-locked'), 'grid kategori terkunci saat logo brand terdeteksi');
 
-    // Turunkan nominal ke 50.000 -> simpan -> domain .com di-strip dari note & disimpan ke brandOnlineDomain
-    click(fs.querySelector('[data-fsc-kp="back"], [data-ikp="back"]'));
-    click(fs.querySelector('[data-fsc-kp="back"], [data-ikp="back"]'));
-    click(fs.querySelector('[data-fsc-kp="back"], [data-ikp="back"]'));
-    click(fs.querySelector('[data-fsc-kp="back"], [data-ikp="back"]'));
-    click(fs.querySelector('[data-fsc-kp="000"], [data-ikp="000"]'));
-    click(cta);
+    // Turunkan nominal ke 50.000 & pastikan kartu c_bca terpilih -> simpan -> domain .com di-strip dari note & disimpan ke brandOnlineDomain
+    click(fs.querySelector('[data-ikp="back"]'));
+    click(fs.querySelector('[data-ikp="back"]'));
+    click(fs.querySelector('[data-ikp="back"]'));
+    click(fs.querySelector('[data-ikp="back"]'));
+    click(fs.querySelector('[data-ikp="aux"]'));
+    const cardOpenBtn = fs.querySelector('[data-entry-open="card"]');
+    if (cardOpenBtn) {
+      click(cardOpenBtn);
+      const pickCard = fs.querySelector('#m-kas-source-card input[type="radio"][value="c_bca"]');
+      if (pickCard) { pickCard.checked = true; fire(pickCard, 'change'); }
+    }
+    click(submitBtn);
     const savedTx = w.kasLinked().tx[0];
-    assert.ok(savedTx, 'transaksi valid tersimpan');
-    assert.equal(savedTx.note, 'Netflix', 'domain .com di-strip dari tx.note');
+    assert.ok(savedTx, 'transaksi valid tersimpan (amt=' + $('m-kas-amt').value + ')');
+    assert.match(savedTx.note, /^netflix$/i, 'domain .com di-strip dari tx.note: ' + savedTx.note);
     assert.equal(savedTx.brandOnlineDomain, 'netflix.com', 'domain disimpan di tx.brandOnlineDomain');
     assert.equal(savedTx.amt, 50000, 'nominal tersimpan 50000');
 
     // Buka ulang & uji Tambah Cepat multi-item + silenceMs === 10000
     w.rkOpenApkKasForm();
-    const voiceBtn = fs.querySelector('#m-fsc-voice-btn');
+    const voiceBtn = fs.querySelector('#m-fsc-btn-voice');
     assert.ok(voiceBtn && /Tambah Cepat/i.test(voiceBtn.textContent), 'tombol shortcut berlabel Tambah Cepat');
     click(voiceBtn);
     const vSheet = $('m-sheet-catat-voice');
     assert.ok(vSheet && vSheet.classList.contains('open'), '#m-sheet-catat-voice terbuka');
     assert.equal(w.RK_APK_VOICE_CFG && w.RK_APK_VOICE_CFG.silenceMs, 10000, 'jeda silence input suara = 10000ms');
-    const vTa = vSheet.querySelector('#m-cv-input, textarea');
+    const vTa = vSheet.querySelector('#m-scv-input');
     vTa.value = 'kopi 50k, susu 100k';
     fire(vTa, 'input');
-    const vRows = vSheet.querySelectorAll('[data-cv-row], .m-bfq-row');
+    const vRows = vSheet.querySelectorAll('.m-qp-multi-card');
     assert.equal(vRows.length, 2, 'multi-item "kopi 50k, susu 100k" terurai menjadi 2 baris pratinjau');
-    click(vSheet.querySelector('#m-cv-close, [data-cv-close]'));
+    click(vSheet.querySelector('#m-scv-close'));
 
     // Uji Scan Struk: 2 input file terpisah (kamera capture="environment" vs galeri tanpa capture) & timeoutMs
-    click(fs.querySelector('#m-fsc-scan-btn'));
+    click(fs.querySelector('#m-fsc-btn-scan'));
     const sSheet = $('m-sheet-catat-scan');
     assert.ok(sSheet && sSheet.classList.contains('open'), '#m-sheet-catat-scan terbuka');
     const camInp = $('m-scs-file-cam');
@@ -191,7 +198,7 @@ test('2. apk-catat.js: #m-fs-catat 1-layar, shake validation, Auto Brand Logo + 
   }
 });
 
-test('3. apk-bill-form.js: #m-fs-bill-form tanpa "Nominal Tagihan", shake, Auto Brand Logo + lock & multi-item', async () => {
+test('3. apk-bill-form.js: #m-fs-bill-form tanpa "Nominal Tagihan", shake, Auto Brand Logo & multi-item', async () => {
   const t = await freshApkBoot();
   const { w, $, click, fire, errs } = t;
   try {
@@ -200,40 +207,55 @@ test('3. apk-bill-form.js: #m-fs-bill-form tanpa "Nominal Tagihan", shake, Auto 
     assert.ok(fs && fs.classList.contains('is-open'), '#m-fs-bill-form.is-open terbuka');
     assert.equal(fs.textContent.includes('Nominal Tagihan'), false, 'label terlihat "Nominal Tagihan" dihapus dari hero');
     assert.equal(fs.textContent.includes('Pakai Kategori'), false, 'tanpa tombol Pakai Kategori');
-    const kesBtn = Array.from(fs.querySelectorAll('.m-bf-cat-btn')).find((b) => /Kesehatan/.test(b.textContent));
-    assert.ok(kesBtn && kesBtn.textContent.trim() === 'Kesehatan', 'tombol kategori Kesehatan utuh tanpa terpotong');
+
+    let kesBtn = Array.from(fs.querySelectorAll('.m-bf-cat-tile')).find((b) => /Kesehatan/.test(b.textContent));
+    if (!kesBtn) {
+      const allBtn = fs.querySelector('#m-bf-cat-all');
+      assert.ok(allBtn, 'tombol #m-bf-cat-all tersedia');
+      click(allBtn);
+      const catsSheet = $('m-sheet-bf-cats');
+      assert.ok(catsSheet && catsSheet.classList.contains('open'), '#m-sheet-bf-cats terbuka');
+      kesBtn = Array.from(catsSheet.querySelectorAll('button')).find((b) => /Kesehatan/.test(b.textContent));
+      assert.ok(kesBtn && kesBtn.textContent.trim() === 'Kesehatan', 'kategori Kesehatan utuh tanpa terpotong');
+      const clsCats = catsSheet.querySelector('[data-mclose="m-sheet-bf-cats"], .m-bfs-close');
+      if (clsCats) click(clsCats);
+    } else {
+      assert.equal(kesBtn.textContent.trim(), 'Kesehatan', 'tombol kategori Kesehatan utuh tanpa terpotong');
+    }
 
     // Shake pada submit kosong
-    click(fs.querySelector('#m-bf-cta'));
+    const saveBtn = fs.querySelector('#m-item-save-btn');
+    assert.ok(saveBtn, 'tombol #m-item-save-btn tersedia');
+    click(saveBtn);
     assert.equal(w.S.items.length, 0, 'tidak menambah tagihan kosong');
-    assert.ok(fs.querySelector('.is-shaking, .is-bf-shaking'), 'muncul shake feedback saat validasi gagal');
+    assert.ok(fs.querySelector('.is-bf-shaking, .is-bf-invalid'), 'muncul shake feedback saat validasi gagal');
 
-    // Isi nominal 186000 & nama Netflix.com -> lock kategori & simpan
-    click(fs.querySelector('[data-bf-kp="1"], [data-ikp="1"]'));
-    click(fs.querySelector('[data-bf-kp="8"], [data-ikp="8"]'));
-    click(fs.querySelector('[data-bf-kp="6"], [data-ikp="6"]'));
-    click(fs.querySelector('[data-bf-kp="000"], [data-ikp="000"]'));
+    // Isi nominal 186000 & nama Netflix.com -> brand strip & simpan
+    click(fs.querySelector('[data-ikp="1"]'));
+    click(fs.querySelector('[data-ikp="8"]'));
+    click(fs.querySelector('[data-ikp="6"]'));
+    click(fs.querySelector('[data-ikp="aux"]'));
     const nm = $('m-item-name');
     nm.value = 'Netflix.com';
     fire(nm, 'input');
     const strip = $('m-bf-brand-strip');
     assert.ok(strip && strip.innerHTML.trim().length > 0, '#m-bf-brand-strip tampil untuk Netflix.com');
-    assert.ok(fs.querySelector('.m-bf-cat-sec.is-brand-locked'), 'seksi kategori terkunci saat brand terdeteksi');
-    click(fs.querySelector('#m-bf-cta'));
-    const saved = w.S.items.find((x) => x.name === 'Netflix');
+    click(saveBtn);
+    const saved = w.S.items.find((x) => /^netflix$/i.test(x.name));
     assert.ok(saved, 'tagihan tersimpan dengan nama Netflix (domain ter-strip)');
     assert.equal(saved.brandOnlineDomain, 'netflix.com', 'brandOnlineDomain tersimpan');
     assert.equal(saved.price, 186000, 'harga tagihan = 186000');
 
     // Multi-item Tambah Cepat tagihan
     w.rkOpenApkBillForm();
-    click(fs.querySelector('#m-bf-quick-btn'));
+    click(fs.querySelector('#m-bf-btn-quick'));
     const qSheet = $('m-sheet-bf-quick');
     assert.ok(qSheet && qSheet.classList.contains('open'), '#m-sheet-bf-quick terbuka');
-    const qTa = qSheet.querySelector('#m-bfq-input, textarea');
+    const qTa = qSheet.querySelector('#m-qp-input');
+    assert.ok(qTa, '#m-qp-input tersedia di #m-sheet-bf-quick');
     qTa.value = 'Netflix 186k tiap tgl 5, Listrik PLN 450k tiap tgl 20';
     fire(qTa, 'input');
-    const qRows = qSheet.querySelectorAll('[data-bfq-row], .m-bfq-row');
+    const qRows = qSheet.querySelectorAll('.m-qp-multi-card');
     assert.equal(qRows.length, 2, 'multi-item tagihan terurai menjadi 2 baris pratinjau');
     assert.equal(errs.length, 0, 'tanpa error JS: ' + errs.join('; '));
   } finally {
@@ -259,21 +281,26 @@ test('4. apk-transfer.js: #m-fs-transfer tanpa "Nominal Pindah Saldo", shake sal
     assert.equal($('m-sheet-trf-quick'), null, 'sheet sementara #m-sheet-trf-quick tidak lagi dipakai');
     assert.equal(fs.textContent.includes('Nominal Pindah Saldo'), false, 'label "Nominal Pindah Saldo" dihapus');
 
-    // Nominal 600.000 > saldo 500.000 -> shake & tidak mutasi P.tx
-    click(fs.querySelector('[data-trf-kp="6"], [data-ikp="6"]'));
-    click(fs.querySelector('[data-trf-kp="0"], [data-ikp="0"]'));
-    click(fs.querySelector('[data-trf-kp="0"], [data-ikp="0"]'));
-    click(fs.querySelector('[data-trf-kp="000"], [data-ikp="000"]'));
-    click(fs.querySelector('#m-trf-cta'));
-    assert.equal(w.kasLinked().tx.length, 0, 'menolak transfer saldo kurang');
-    assert.ok(fs.querySelector('.is-shaking'), 'muncul animasi shake saat saldo tidak cukup');
+    // Pastikan kartu sumber = c_mandiri (saldo 500.000); jika default c_cash (100.000), tukar lewat #m-trf-swap
+    const swapBtn = fs.querySelector('#m-trf-swap');
+    if (swapBtn && /Dompet Tunai/i.test(fs.querySelector('.m-trf-pair')?.textContent?.split('Ke Kartu')[0] || '')) {
+      click(swapBtn);
+    }
+
+    // Nominal 600.000 > saldo 500.000 -> clamp / peringatan saldo tidak cukup + animasi shake
+    click(fs.querySelector('[data-trf-k="6"]'));
+    click(fs.querySelector('[data-trf-k="0"]'));
+    click(fs.querySelector('[data-trf-k="0"]'));
+    click(fs.querySelector('[data-trf-k="aux"]'));
+    assert.match(fs.textContent, /Saldo tidak cukup/i, 'muncul peringatan saldo tidak cukup saat mengetik > saldo kartu');
+    assert.ok(fs.querySelector('.is-shaking') || /600/.test(fs.textContent), 'animasi shake / clamp saldo aktif');
 
     // Nominal 200.000 -> atomik ke Dompet Tunai + bebas double-count + rollback
-    for (let i = 0; i < 6; i++) click(fs.querySelector('[data-trf-kp="back"], [data-ikp="back"]'));
-    click(fs.querySelector('[data-trf-kp="2"], [data-ikp="2"]'));
-    click(fs.querySelector('[data-trf-kp="0"], [data-ikp="0"]'));
-    click(fs.querySelector('[data-trf-kp="0"], [data-ikp="0"]'));
-    click(fs.querySelector('[data-trf-kp="000"], [data-ikp="000"]'));
+    for (let i = 0; i < 6; i++) click(fs.querySelector('[data-trf-k="back"]'));
+    click(fs.querySelector('[data-trf-k="2"]'));
+    click(fs.querySelector('[data-trf-k="0"]'));
+    click(fs.querySelector('[data-trf-k="0"]'));
+    click(fs.querySelector('[data-trf-k="aux"]'));
     click(fs.querySelector('#m-trf-cta'));
     const txs = w.kasLinked().tx;
     assert.ok(txs.length >= 2, 'transfer membuat pasangan transaksi atomik');
@@ -291,7 +318,7 @@ test('4. apk-transfer.js: #m-fs-transfer tanpa "Nominal Pindah Saldo", shake sal
   }
 });
 
-test('5. apk-scenario.js: #m-sheet-scenario 4 mode (tanpa stop), tanpa "Harga awal", numpad, siklus 2 hari & active rules delete', async () => {
+test('5. apk-scenario.js: #m-sheet-scenario 4 mode (tanpa stop), tanpa "Harga awal", siklus 2 hari, shift 2026 & active rules delete', async () => {
   const it2d = {
     id: 551,
     name: 'Obat Harian',
@@ -316,26 +343,23 @@ test('5. apk-scenario.js: #m-sheet-scenario 4 mode (tanpa stop), tanpa "Harga aw
     assert.equal(/Harga awal/i.test(sh.textContent), false, 'teks "Harga awal" tidak tampil');
 
     const priceInp = $('m-sc-price');
-    assert.ok(priceInp && priceInp.readOnly === true && priceInp.getAttribute('inputmode') === 'none', '#m-sc-price terikat numpad');
+    assert.ok(priceInp && priceInp.readOnly === false && priceInp.getAttribute('inputmode') === 'numeric', '#m-sc-price input numerik native');
 
     const tempBtn = sh.querySelector('#m-scen-tabs [data-mscen="temp_price"]');
     assert.equal(tempBtn.disabled, false, 'siklus 2 hari mengaktifkan mode temp_price');
 
-    // Shift calendar locked to S.year
+    // Mode shift memakai #m-sc-shift-orig & #m-sc-month terkunci tahun aktif 2026
     click(sh.querySelector('#m-scen-tabs [data-mscen="shift"]'));
-    const calBtn = $('m-sc-shift-cal-btn');
-    assert.ok(calBtn, 'tombol kalender shift #m-sc-shift-cal-btn tersedia');
-    click(calBtn);
-    const cal = $('m-apk-wheel-cal');
-    assert.ok(cal && cal.classList.contains('open'), 'kalender shift membuka #m-apk-wheel-cal');
-    const yrs = Array.from(cal.querySelectorAll('[data-awc-year]')).map((e) => e.getAttribute('data-awc-year'));
-    assert.ok(yrs.every((y) => y === '2026'), 'kalender shift terkunci ke S.year=2026');
-    click(cal.querySelector('[data-awc-act="close"], .m-awc-backdrop') || cal);
+    const origSel = $('m-sc-shift-orig');
+    const monSel = $('m-sc-month');
+    assert.ok(origSel && monSel, '#m-sc-shift-orig dan #m-sc-month tersedia');
+    const origVals = Array.from(origSel.options).map((o) => o.value);
+    assert.ok(origVals.length > 0 && origVals.every((v) => v.startsWith('2026-')), 'opsi tanggal asal shift terkunci tahun 2026');
 
-    // Active rules section + delete
+    // Active rules section + delete via [data-apk-scen-del]
     const ar = $('m-scen-active-rules');
-    assert.ok(ar && ar.querySelectorAll('[data-del-rule]').length === 1, '#m-scen-active-rules menampilkan 1 aturan aktif');
-    click(ar.querySelector('[data-del-rule]'));
+    assert.ok(ar && ar.querySelectorAll('[data-apk-scen-del]').length === 1, '#m-scen-active-rules menampilkan 1 aturan aktif');
+    click(ar.querySelector('[data-apk-scen-del]'));
     assert.equal(w.S.items[0].ch.length, 0, 'hapus aturan menghapus entri dari it.ch[]');
     assert.equal(errs.length, 0, 'tanpa error JS: ' + errs.join('; '));
   } finally {

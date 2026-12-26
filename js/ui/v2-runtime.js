@@ -942,10 +942,17 @@
   window.rkSyncPaidTxsForBillItem = rkSyncPaidTxsForBillItem;
 
   function rkIsCloudConfigured() {
+    try {
+      if (typeof location !== 'undefined') {
+        if (location.protocol === 'file:') return false;
+        if (/[?&]local=1(?:&|$)/.test(String(location.search || ''))) return false;
+      }
+    } catch (_) {}
     return typeof SB_URL === 'string' && SB_URL.trim().length > 0 &&
       typeof SB_KEY === 'string' && SB_KEY.trim().length > 0 &&
       typeof window !== 'undefined' && !!window.supabase;
   }
+  window.rkIsCloudConfigured = rkIsCloudConfigured;
 
   function isLoggedIn() {
     if (!rkIsCloudConfigured()) return true;
@@ -1023,6 +1030,10 @@
   function syncAuthGateVisibility() {
     var showGate = rkIsCloudConfigured() && !isLoggedIn();
     document.documentElement.classList.toggle('p2-logged-out', showGate);
+    var dGate = document.getElementById('p2-auth-desktop');
+    if (dGate) dGate.hidden = !showGate;
+    var aGate = document.getElementById('p2-auth-apk');
+    if (aGate) aGate.hidden = !showGate;
     if (showGate) {
       resetGoogleBtns();
       if (typeof requestAnimationFrame === 'function') requestAnimationFrame(fitDeskStage);
@@ -1031,6 +1042,8 @@
       resetGoogleBtns();
     }
   }
+  window.syncDesktopAuthGate = syncAuthGateVisibility;
+  window.syncApkAuthGate = syncAuthGateVisibility;
 
   function handleGoogleSignIn() {
     if (signingIn) return;
@@ -2747,8 +2760,8 @@ var ID_DEBIT_CATALOG = [
         p11CardsByYear[String(yr)] = (yd && Array.isArray(yd.cards)) ? p11CloneCards(yd.cards) : [];
       });
     }
-    if (typeof S !== 'undefined' && S && S.year != null && !Object.prototype.hasOwnProperty.call(p11CardsByYear, String(S.year))) {
-      p11CardsByYear[String(S.year)] = Array.isArray(S.cards) ? p11CloneCards(S.cards) : [];
+    if (typeof S !== 'undefined' && S && S.year != null && Array.isArray(S.cards)) {
+      p11CardsByYear[String(S.year)] = p11CloneCards(S.cards);
     }
   }
   p11LoadCardsStore();
@@ -2902,6 +2915,7 @@ var ID_DEBIT_CATALOG = [
   window.kasBal = function (P) {
     var activeYr = (typeof S !== 'undefined' && S.year) ? +S.year : 2026;
     if (P && P.link) {
+      p11LoadCardsStore();
       p11SyncCardArrays(activeYr);
       p11EnforceUnifiedSaldo();
     }
@@ -2917,9 +2931,12 @@ var ID_DEBIT_CATALOG = [
         bal: (typeof S !== 'undefined' ? (+S.saldo || 0) : 0)
       };
     }
-    var asc = (typeof rkCardAttributedRows === 'function')
+    var ascRaw = (typeof rkCardAttributedRows === 'function')
       ? rkCardAttributedRows(activeYr, P)
       : (typeof kasRows === 'function' ? kasRows(P) : (Array.isArray(P.tx) ? P.tx.slice() : []));
+    var asc = ascRaw.filter(function (x) {
+      return !x || !x.d || (+String(x.d).slice(5, 7) - 1) <= sm;
+    });
     var A = window.kasSum(asc);
     var base = typeof kasBase === 'function' ? kasBase(P) : (+S.saldo || 0);
     var netDelta = 0;
@@ -5046,7 +5063,7 @@ var ID_DEBIT_CATALOG = [
   function p23PeriodLabel(yearOverride, monthOverride) {
     var monArr = typeof MON !== 'undefined' ? MON : ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
     var y = yearOverride != null ? +yearOverride : (typeof S !== 'undefined' ? +S.year : 2026);
-    var mIdx = monthOverride != null ? +monthOverride : (typeof smEff === 'function' ? smEff() : (typeof S !== 'undefined' && S.startMonth != null ? +S.startMonth : 11));
+    var mIdx = monthOverride != null ? +monthOverride : (typeof smEff === 'function' ? smEff() : (typeof smStored === 'function' ? smStored() : 11));
     if (isNaN(mIdx) || mIdx < 0 || mIdx > 11) mIdx = 0;
     return monArr[mIdx] + ' ' + y;
   }
@@ -6974,6 +6991,7 @@ var ID_DEBIT_CATALOG = [
     }
     if (metaDirty && typeof p13SaveTxMeta === 'function') p13SaveTxMeta();
     if (S.real && S.real[key]) delete S.real[key];
+    if (S.paid && S.paid[key]) delete S.paid[key];
     return removed;
   }
 
@@ -8266,6 +8284,7 @@ var ID_DEBIT_CATALOG = [
       p13InRenderAll = true;
       try {
         var activeYr = (typeof S !== 'undefined' && S.year) ? +S.year : 2026;
+        p11LoadCardsStore();
         p11SyncCardArrays(activeYr);
         p11EnforceUnifiedSaldo();
         if (typeof BR_STATE !== 'undefined' && !BR_STATE.kasEditId) {
@@ -8307,6 +8326,11 @@ var ID_DEBIT_CATALOG = [
 
   // Sinkronkan Auth Gate dengan sesi Supabase asli saat boot selesai
   syncAuthGateVisibility();
+  window.p10OpenTransferModal = p10OpenTransferModal;
+  window.p10OpenTransferDetailModal = p10OpenTransferDetailModal;
+  window.p12OpenPayModal = p12OpenPayModal;
+  window.p12RevokeBillPaymentByKey = p12RevokeBillPaymentByKey;
+  window.p12SyncAllAfterBillChange = p12SyncAllAfterBillChange;
   window.rkSyncV2StoresFromState = function (reason) {
     if (_rkSyncV2Busy) return;
     _rkSyncV2Busy = true;
@@ -8457,6 +8481,7 @@ var ID_DEBIT_CATALOG = [
     }
 
     function syncThemeBtnUI() {
+      if (typeof document === 'undefined' || !document.documentElement) return;
       var raw = document.documentElement.getAttribute('data-theme') || (typeof themeCur === 'function' ? themeCur() : 'light');
       if (raw === 'bw' || raw === 'bwd') {
         raw = applyTheme(raw);
@@ -8478,7 +8503,10 @@ var ID_DEBIT_CATALOG = [
     };
 
     if (typeof MutationObserver === 'function') {
-      new MutationObserver(syncThemeBtnUI).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+      new MutationObserver(function () {
+        if (typeof document === 'undefined' || !document.documentElement) return;
+        syncThemeBtnUI();
+      }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     }
     syncThemeBtnUI();
   })();
@@ -9377,6 +9405,7 @@ var ID_DEBIT_CATALOG = [
       }
       return {
         rkBackupVersion: 2,
+        schemaVersion: typeof RK_SCHEMA_VER === 'number' ? RK_SCHEMA_VER : 4,
         app: 'RenKeu',
         exportedAt: new Date().toISOString(),
         ALL: JSON.parse(JSON.stringify(ALL)),
@@ -9869,7 +9898,17 @@ var ID_DEBIT_CATALOG = [
         return { ok: true, mode: 'replace', snapTs: sn ? sn.t : null };
       }
       var r = rkMergeAllV2(inspected.rawAll);
-      var mergeCards = inspected.cardsByYear || (Object.keys(p11CardsByYear).length ? {} : rkSyncFallbackCardsForV1(ALL));
+      var mergeCards = inspected.cardsByYear || (function () {
+        var fb = rkSyncFallbackCardsForV1(ALL);
+        var out = {};
+        Object.keys(fb).forEach(function (yk) {
+          if (!p11CardsByYear[yk] || !p11CardsByYear[yk].length) {
+            var yd = ALL && ALL.data && ALL.data[yk];
+            out[yk] = (yd && Array.isArray(yd.cards) && yd.cards.length) ? p11CloneCards(yd.cards) : fb[yk];
+          }
+        });
+        return out;
+      })();
       rkApplyBackupSideStores(mergeCards, inspected.txMeta, inspected.brandOnlineCache, 'merge');
       rkFinishFullSync();
       var msgMg = 'Digabung: ' + r.items + ' item baru' + (r.years ? ', ' + r.years + ' tahun baru' : '') + (r.txs ? ', ' + r.txs + ' transaksi baru' : '') + '.';
@@ -10236,7 +10275,11 @@ var ID_DEBIT_CATALOG = [
       var dBody = document.querySelector('#browser-shell #modal-backup .modal-body');
       if (dBody && !dBody.__rkV2Mounted) {
         dBody.__rkV2Mounted = true;
+        var prevXlf = dBody.querySelector('#xlf');
+        var prevXlfOnchange = prevXlf ? prevXlf.onchange : null;
         dBody.innerHTML = rkDeskBackupBodyMarkup();
+        var nextXlf = dBody.querySelector('#xlf');
+        if (nextXlf && typeof prevXlfOnchange === 'function') nextXlf.onchange = prevXlfOnchange;
         bindDeskBackupFileInput();
       }
       // APK #m-card-settings-backup
@@ -11655,7 +11698,13 @@ var ID_DEBIT_CATALOG = [
 
     function syncApkHeroYearlyTotals() {
       var hero = document.querySelector('#mobile-app-shell .wallet-hero.m-hero-sage');
-      if (!hero) return;
+      if (!hero) {
+        if (document.querySelector('#mobile-app-shell .wallet-hero') && typeof upgradeApkHero === 'function') {
+          upgradeApkHero();
+          hero = document.querySelector('#mobile-app-shell .wallet-hero.m-hero-sage');
+        }
+        if (!hero) return;
+      }
       var y = (typeof S !== 'undefined' && S.year) ? +S.year : 2026;
       var P_hero = typeof kasLinked === 'function' ? kasLinked() : null;
       var curHeroBal = P_hero && typeof kasBal === 'function'
@@ -11749,6 +11798,9 @@ var ID_DEBIT_CATALOG = [
           '</div>' +
         '</div>';
 
+      hero.setAttribute('role', 'button');
+      hero.setAttribute('tabindex', '0');
+      hero.addEventListener('click', openApkCardsSheet);
       syncApkHeroYearlyTotals();
     }
 
@@ -15069,6 +15121,10 @@ var ID_DEBIT_CATALOG = [
       }
 
       function runMultiPassReceiptOcr(fileOrSrc, onProgress, opts) {
+        if (onProgress && typeof onProgress === 'object' && !opts) {
+          opts = onProgress;
+          onProgress = opts.onProgress || null;
+        }
         opts = opts || {};
         var prepStart = typeof opts.prepStart === 'number' ? opts.prepStart : 6;
         var pass1Start = typeof opts.pass1Start === 'number' ? opts.pass1Start : 24;
@@ -15126,7 +15182,8 @@ var ID_DEBIT_CATALOG = [
 
           timeoutTimer = setTimeout(function () {
             if (finished) return;
-            terminateCachedOcrWorker();
+            if (typeof window.rkTerminateOcrWorker === 'function') window.rkTerminateOcrWorker();
+            else terminateCachedOcrWorker();
             settleErr(new Error('OCR_TIMEOUT'));
           }, timeoutMs);
 
@@ -15201,7 +15258,10 @@ var ID_DEBIT_CATALOG = [
             });
         });
       }
+      window.RK_APK_SCAN_CFG = { timeoutMs: 15000 };
+      window.RK_APK_VOICE_CFG = { silenceMs: 10000 };
       window.rkRunReceiptOcr = runMultiPassReceiptOcr;
+      window.rkRunLocalReceiptOcr = runMultiPassReceiptOcr;
 
       var CLOUD_AI_CFG_KEY = 'rk_apk_cloud_ai_cfg_v1';
       function getCloudAiConfig() {
@@ -15495,7 +15555,7 @@ var ID_DEBIT_CATALOG = [
                 else interimSeg += tr + ' ';
               }
             }
-            var segCombined = (finalSeg + interimSeg).trim();
+            var segCombined = mergeVoiceTranscript(finalSeg.trim(), interimSeg.trim());
             if (!segCombined) return;
             lastSegText = segCombined;
             var merged = mergeVoiceTranscript(committedText, segCombined);
@@ -15604,6 +15664,7 @@ var ID_DEBIT_CATALOG = [
         }
 
         return {
+          silenceMs: silenceMs,
           start: start,
           stop: stop,
           isListening: function () { return active && !isStopping; },
@@ -17701,7 +17762,7 @@ var ID_DEBIT_CATALOG = [
         var blocked = [];
         var header = dialog.querySelector('header');
         var trigger, closing, startY;
-        var reduced = matchMedia('(prefers-reduced-motion: reduce)');
+        var reduced = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
         var titles = { filter: 'Filter transaksi', amount: 'Atur Nominal', category: 'Semua kategori', kind: 'Jenis Utang/Piutang' };
 
         function fitOverlay() {
@@ -17733,7 +17794,7 @@ var ID_DEBIT_CATALOG = [
             closing = false;
             if (trigger && typeof trigger.focus === 'function') trigger.focus({ preventScroll: true });
           }
-          if (reduced.matches) return finish();
+          if (reduced.matches || typeof dialog.animate !== 'function') return finish();
           dialog.animate([{ transform: getComputedStyle(dialog).transform }, { transform: 'translateY(100%)' }],
             { duration: 240, easing: 'ease-in' }).finished.then(finish, finish);
         }
@@ -17765,7 +17826,7 @@ var ID_DEBIT_CATALOG = [
           dialog.querySelector('.entry-content').scrollTop = 0;
           history.pushState({ kasEntry: true }, '');
           window.addEventListener('popstate', onBack);
-          if (!reduced.matches) dialog.animate([{ transform: 'translateY(100%)' }, { transform: 'translateY(0)' }],
+          if (!reduced.matches && typeof dialog.animate === 'function') dialog.animate([{ transform: 'translateY(100%)' }, { transform: 'translateY(0)' }],
             { duration: 260, easing: 'cubic-bezier(.2,.75,.25,1)' });
         }
 
@@ -22415,6 +22476,15 @@ var ID_DEBIT_CATALOG = [
         window.__p30OpenSheetWrapped = true;
         var origOpenP30 = window.mobOpenSheet;
         window.mobOpenSheet = function () {
+          var openEl = typeof arguments[0] === 'string' ? document.getElementById(arguments[0]) : null;
+          if (openEl) {
+            clearTimeout(openEl._p28CloseT);
+            clearTimeout(openEl._p28SnapT);
+            openEl.style.opacity = '';
+            openEl.style.transition = '';
+            var openSh = openEl.querySelector('.modal-sheet');
+            if (openSh) { openSh.style.transform = ''; openSh.style.transition = ''; }
+          }
           var r = origOpenP30.apply(this, arguments);
           upgradeAllApkSheetsChrome();
           resetApkFrameScroll();
@@ -27131,6 +27201,16 @@ var ID_DEBIT_CATALOG = [
         openEdit: openEditBillOverlay,
         close: closeBillFormOverlay
       };
+      window.rkOpenApkBillForm = function (itemOrId) {
+        if (itemOrId != null && itemOrId !== '') return window.rkProtoApkBillOverlay.openEdit(itemOrId);
+        return window.rkProtoApkBillOverlay.openAdd();
+      };
+      window.rkCloseApkBillForm = function () { return window.rkProtoApkBillOverlay.close.apply(window.rkProtoApkBillOverlay, arguments); };
+
+      window.rkOpenApkKasForm = function () { return window.rkProtoApkKas.openCatatOverlay.apply(window.rkProtoApkKas, arguments); };
+      window.rkCloseApkKasForm = function () { return window.rkProtoApkKas.closeCatatOverlay.apply(window.rkProtoApkKas, arguments); };
+      window.rkOpenApkTransfer = function () { return window.rkProtoApkKas.openTransferOverlay.apply(window.rkProtoApkKas, arguments); };
+      window.rkCloseApkTransfer = function () { return window.rkProtoApkKas.closeTransferOverlay.apply(window.rkProtoApkKas, arguments); };
 
       if (!window.__p52BillHooksWrapped) {
         window.__p52BillHooksWrapped = true;
@@ -28601,6 +28681,18 @@ var ID_DEBIT_CATALOG = [
         close: closeSheet,
         mountTriWheel: mountTriWheel,
         isOpen: function () { return !!(sheetBd && sheetBd.classList.contains('open')); }
+      };
+      window.rkOpenApkWheelCal = function (cfg) {
+        var opts = cfg ? Object.assign({}, cfg) : {};
+        if (opts.lockedYear != null && !opts.minDate && !opts.maxDate) {
+          var ly = String(opts.lockedYear);
+          opts.minDate = ly + '-01-01';
+          opts.maxDate = ly + '-12-31';
+        }
+        if (typeof opts.onConfirm === 'function' && typeof opts.onSelect !== 'function') {
+          opts.onSelect = opts.onConfirm;
+        }
+        return window.rkApkWheelCal.open(opts);
       };
 
       // Default + Tambah Item start date to todayISO() when in APK & inside active year/startMonth

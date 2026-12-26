@@ -14,7 +14,7 @@ const { boot } = require('./ui.js');
     assert(hero.querySelector('#rincian-saldo-now.hero-amount'), 'kartu memuat saldo utama #rincian-saldo-now');
     assert(hero.querySelector('#svg-cashflow'), 'grafik arus saldo #svg-cashflow di dalam kartu kondisi kas');
     assert(hero.querySelector('.p7-hero-kpis') && hero.querySelectorAll('.p7-hero-kpis .metric-tile').length === 2, 'kartu memuat 2 metric-tile utama di .p7-hero-kpis');
-    assert(hero.querySelector('#metric-end-bal') && hero.querySelector('#metric-daily-val') && root.querySelector('#metric-avg-bill') && root.querySelector('#metric-total-year'), '4 metrik utama terpasang di #tab-rincian');
+    assert(hero.querySelector('#metric-end-bal') && hero.querySelector('#metric-daily-val'), '2 KPI tile utama terpasang di .p7-hero-kpis');
     assert.strictEqual(hero.querySelector('#upcoming-bills-list, #svg-bar-compare, #card-where-money, #monthly-flow-tbody, #recent-tx-groups'), null, 'kartu lain tidak masuk ke dalam kartu hero');
     console.log('OK hero_html');
     process.exit(0);

@@ -143,7 +143,7 @@ test('2. Header Tema 1-Klik (#m-btn-theme), Notifikasi Full-Screen (#m-fs-notif)
     assert.ok(billFs && billFs.classList.contains('is-open'), 'ketuk item di #m-fs-notif membuka #m-fs-bill');
 
     // Tutup overlay, uji PTR scroll guard pada kontainer dalam dengan scrollTop > 2
-    click(billFs.querySelector('#m-fsb-back, .m-fsb-back'));
+    click(billFs.querySelector('#m-fs-bill-back'));
     click(notifFs.querySelector('#m-fsn-back'));
     assert.equal(notifFs.classList.contains('is-open'), false, '#m-fs-notif tertutup');
 
@@ -343,9 +343,9 @@ test('5. Tab Kartu (Stack, Swipe, Spotlight 3D, Statistik Heatmap Terkunci Tahun
     // Switch filter ke Pemasukan biru
     const fltBtn = statsPane.querySelector('#m-fss-filter-btn');
     click(fltBtn);
-    const inTab = $('m-sheet-stats-flt').querySelector('[data-fss-dir="+"]') || $('m-sheet-stats-flt').querySelector('[data-stat-dir="+"]');
+    const inTab = $('m-sheet-stats-flt').querySelector('[data-ssf-tab="in"]');
     if (inTab) click(inTab);
-    const applyBtn = $('m-sheet-stats-flt').querySelector('#m-fss-flt-apply, #m-fss-flt-close');
+    const applyBtn = $('m-sheet-stats-flt').querySelector('#m-ssf-apply');
     if (applyBtn) click(applyBtn);
     assert.ok(statsPane.textContent.includes('Rp 1.500.000'), 'Pemasukan Statistik menampilkan Rp 1.500.000 bebas transfer');
 
@@ -414,14 +414,17 @@ test('6. Tab Tagihan: 2 sub-tab, kalender terkunci tahun, coretan lunas, bayar k
     click(unpaidCard);
     const billFs = $('m-fs-bill');
     assert.ok(billFs && billFs.classList.contains('is-open'), '#m-fs-bill terbuka');
-    click(billFs.querySelector('#m-fsb-card-pick'));
-    const lowOpt = $('m-sheet-bill-cards').querySelector('[data-bc-id="c_low"]');
+    click(billFs.querySelector('#m-fs-bill-card-trigger'));
+    const lowOpt = $('m-sheet-bill-cards').querySelector('[data-mfs-card="c_low"]');
     assert.ok(lowOpt, 'opsi kartu c_low tampil');
     click(lowOpt);
-    assert.ok(lowOpt.classList.contains('is-shaking') || lowOpt.classList.contains('is-insufficient'), 'kartu bersaldo kurang ditolak/shake');
-    const richOpt = $('m-sheet-bill-cards').querySelector('[data-bc-id="c_rich"]');
+    click(billFs.querySelector('#m-fs-bill-pay'));
+    assert.equal(Boolean(w.S.paid['602|2026-12-19']), false, 'tagihan tidak lunas jika saldo kartu kurang');
+    assert.ok(billFs.querySelector('#m-fs-bill-card-trigger').classList.contains('is-shaking'), 'kartu bersaldo kurang memicu is-shaking');
+    click(billFs.querySelector('#m-fs-bill-card-trigger'));
+    const richOpt = $('m-sheet-bill-cards').querySelector('[data-mfs-card="c_rich"]');
     click(richOpt);
-    click(billFs.querySelector('#m-fsb-pay-btn'));
+    click(billFs.querySelector('#m-fs-bill-pay'));
     assert.equal(w.S.paid['602|2026-12-19'], 1, 'S.paid tercatat 1');
     assert.ok(w.S.real['602|2026-12-19'] && w.S.real['602|2026-12-19'].tx, 'S.real menautkan objek { tx }');
     const payTx = w.kasLinked().tx.find((x) => x.scheduleKey === '602|2026-12-19');
@@ -453,7 +456,7 @@ test('7. Pengaturan APK: tanpa kartu Pengingat Tagihan, Pratinjau PDF Multi-Kart
     assert.equal($('m-btn-mark-late'), null, 'tombol #m-btn-mark-late di kotak Pengingat Tagihan dihapus');
     assert.ok($('m-card-settings-acct') && $('m-card-settings-notif') && $('m-card-settings-backup') && $('m-card-report'), 'kartu Pengaturan inti tetap ada');
 
-    const bkBtns = $('m-card-settings-backup').querySelectorAll('[data-mexp], #m-bk-btn-imp');
+    const bkBtns = $('m-card-settings-backup').querySelectorAll('[data-mexp], #m-btn-bk-imp');
     assert.equal(bkBtns.length, 6, 'Cadangan & Ekspor v2 memiliki tepat 6 opsi seragam');
 
     const repHtml = $('m-report-preview').textContent;

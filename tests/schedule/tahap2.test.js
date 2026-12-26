@@ -44,7 +44,8 @@ const { boot } = require('./ui.js');
 
   const bar = w.document.querySelector('.mobile-bottom-nav'), btn = (k) => bar.querySelector('button[data-tab="' + k + '"]');
   const moreBtn = $('btn-mobile-more');
-  assert.strictEqual(bar.querySelectorAll('button').length, 4, 'empat tujuan di bilah bawah');
+  const activeMobBtns = [...bar.querySelectorAll('button')].filter((b) => b.dataset.tab !== 'item');
+  assert.strictEqual(activeMobBtns.length, 4, 'empat tujuan aktif di bilah bawah selain item tersembunyi');
   assert(btn('rincian').classList.contains('active'), 'Rincian aktif awalnya');
   click(btn('kas'));
   assert.strictEqual(w.curTab, 'kas');

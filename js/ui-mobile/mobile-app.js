@@ -1080,7 +1080,6 @@ function mobShellTemplate() {
     '<div class="m-fsc-hero">' +
       '<label class="kas-amount is-empty" for="m-kas-amt"><span class="m-fsc-rp">Rp</span><span class="m-fsc-amt-disp" id="m-kas-amt-disp" aria-hidden="true">0</span><input id="m-kas-amt" type="text" inputmode="none" readonly autocomplete="off" aria-label="Nominal Rupiah" aria-describedby="m-kas-limit" data-num-fmt="rp" data-slider-sync="m-kas-slider" placeholder="0" required></label>' +
       '<p role="status" id="m-kas-limit" hidden>Nominal melebihi batas aman. Masukkan maksimal Rp 9.007.199.254.740.991.</p>' +
-      '<span id="m-kas-amt-readout" hidden>Rp 0</span><input id="m-kas-slider" type="range" value="0" hidden>' +
     '</div>' +
     '<div class="m-fsc-lower">' +
       '<div id="m-fsc-ai-banner" role="status" hidden><span id="m-fsc-ai-banner-txt"></span><button type="button" id="m-fsc-ai-banner-close" aria-label="Tutup info">✕</button></div>' +
@@ -5158,7 +5157,7 @@ function bindMobileShellEvents(root) {
       if (t.closest('.mob-bottom-nav, input, textarea, select, [contenteditable], .modal-backdrop.open, .modal:not([hidden]), .acct-popover.open, .notif-popover.open, .phone-os-notif.show, .mcal-pop.open, .picker-popover.open, .mselect.open .mselect-menu, .ms-body, .m-fs-view, .m-fsc-scroll, .m-bf-scroll, .m-fsp-body, .m-trf-scroll, #m-sheet-nfc-emoney, #m-nfc-backdrop, .m-nfc-sheet, #m-kas-spotlight, .entry-overlay, #m-apk-wheel-cal, #m-apk-numpad')) return true;
       var cur = t;
       var shellEl = root.querySelector('.mob-shell') || root;
-      var mainEl = getMain();
+      var mainEl = $('m-main');
       while (cur && cur !== shellEl && cur !== mainEl && cur !== document.body) {
         if (cur.scrollTop > TOP_TOLERANCE_PX && cur.scrollHeight > cur.clientHeight + 1) return true;
         cur = cur.parentElement;

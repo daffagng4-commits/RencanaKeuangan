@@ -52,9 +52,13 @@ const { boot } = require('./ui.js');
   assert(mobShell.querySelector('#m-upcoming-bills .m-cc-bill-ico svg'), 'logo kategori Tagihan Terdekat memakai SVG ikon penuh');
   assert.strictEqual(mobShell.querySelectorAll('.pk-in, .pk-field, input[type="date"]').length, 0, 'Mode APK bebas dari input date native atau .pk-in lama');
   click($('m-kas-date-trig'));
-  assert($('m-kas-date-cal').classList.contains('open'), 'kalender modern Mode APK terbuka pada #m-kas-date-cal');
-  click($('m-kas-date-cal').querySelector('[data-mcal-pick$="-15"]'));
-  assert.strictEqual($('m-kas-date').value.slice(-3), '-15', 'memilih tanggal di kalender modern Mode APK memperbarui #m-kas-date');
+  const wcCal = $('m-apk-wheel-cal');
+  assert(wcCal && wcCal.classList.contains('open'), 'kalender wheel Mode APK terbuka pada #m-apk-wheel-cal');
+  const d15Btn = wcCal.querySelector('[data-awc-iso$="-15"]');
+  assert(d15Btn, 'sel tanggal -15 tersedia di #m-apk-wheel-cal');
+  click(d15Btn);
+  click(wcCal.querySelector('#m-awc-confirm'));
+  assert.strictEqual($('m-kas-date').value.slice(-3), '-15', 'memilih tanggal di wheel calendar Mode APK memperbarui #m-kas-date');
 
   // Regresi kesamaan titik Hari ini vs saldo kas realtime
   const heroCard = mobShell.querySelector('.wallet-hero.m-hero-sage');
@@ -68,8 +72,8 @@ const { boot } = require('./ui.js');
   // 2. FAB "+" membuka Speed-Dial & #m-sheet-periode -> auto-format 15000000 -> 15.000.000 -> sinkron ke S & Browser #saldo
   click($('m-yr-btn-center'));
   assert($('m-rk-fab').classList.contains('is-open'), 'klik tombol + membuka Speed-Dial FAB');
-  click($('m-yr-btn-center'));
-  assert(!$('m-rk-fab').classList.contains('is-open'), 'klik ulang tombol + menutup Speed-Dial FAB');
+  click($('m-fab-close') || $('m-yr-btn-center'));
+  assert(!$('m-rk-fab').classList.contains('is-open'), 'klik tombol tutup menutup Speed-Dial FAB');
   w.mobOpenSheet('m-sheet-periode');
   if ($('m-cfg-year')) $('m-cfg-year').value = String(w.S.year);
   if ($('m-cfg-sm')) {
@@ -113,9 +117,9 @@ const { boot } = require('./ui.js');
   assert(cardNov, 'kartu jadwal memuat tagihan Internet Fiber 2026-11-15');
   click(cardNov);
   assert($('m-fs-bill').classList.contains('is-open'), 'klik kartu tagihan membuka Bottom Sheet #m-fs-bill');
-  click($('m-fs-bill').querySelector('#m-fsb-pay-btn'));
+  click($('m-fs-bill').querySelector('#m-fs-bill-pay'));
   assert.strictEqual(w.S.paid['901|2026-11-15'], 1, 'S.paid["901|2026-11-15"] tercatat lunas (1)');
-  click($('m-fs-bill').querySelector('#m-fsb-done-btn'));
+  click($('m-fs-bill').querySelector('#m-fs-bill-done'));
   // Kembalikan state non-kartu agar asersi saldo lama tetap akurat
   w.S.cards = [];
   w.S.saldo = prevSaldoBeforeCard;
@@ -125,7 +129,7 @@ const { boot } = require('./ui.js');
   // Uji Ubah Harga / Jadwal Mode APK & form Geser tanggal
   gotoMobMonth(11); // Des 2026
   click(mobShell.querySelector('#m-jad-v2 .m-jad-bcard[data-jcard="901|2026-12-15"]'));
-  click($('m-fs-bill').querySelector('#m-fsb-edit-sched'));
+  click($('m-fs-bill').querySelector('#m-fs-bill-edit'));
   assert($('m-sheet-scenario').classList.contains('open'), 'sheet Ubah Harga / Jadwal terbuka');
   click($('m-scen-tabs').querySelector('[data-mscen="shift"]'));
   assert($('m-sc-shift-day') && $('m-sc-month') && !$('m-sheet-scenario').querySelector('.picker-popover'), 'Geser tanggal Mode APK memakai input tanggal 1-31 + bulan tanpa popup kalender terpotong');
@@ -148,7 +152,16 @@ const { boot } = require('./ui.js');
   fire(kasAmt, 'input');
   assert.strictEqual(kasAmt.value, '250.000', 'input #m-kas-amt terformat otomatis menjadi 250.000');
   if ($('m-kas-note')) $('m-kas-note').value = 'Belanja Harian';
+  if (!w.S.cards || !w.S.cards.length) {
+    w.S.cards = [w.rkHydrateCard({ id: 'c_mob_t', bankId: 'bca', tierId: 'bca-gpn-platinum', alias: 'BCA Uji', last4: '9999', bal: 15000000, active: true }, 0)];
+    w.save();
+    w.renderAll();
+    w.renderMobKas();
+  }
+  const mRadio = $('m-kas-source-card') && $('m-kas-source-card').querySelector('input[type="radio"][name="kasCard"]');
+  if (mRadio && !mRadio.checked) { mRadio.checked = true; fire(mRadio, 'change'); }
   fire($('m-kas-form'), 'submit');
+  await new Promise((r) => setTimeout(r, 35));
   const txAdded = w.kasLinked().tx.find((x) => x.note === 'Belanja Harian');
   assert(txAdded, 'transaksi Belanja Harian masuk ke w.kasLinked().tx');
   assert.strictEqual(txAdded.amt, 250000, 'nominal transaksi tersimpan sebagai angka murni 250000');
@@ -163,19 +176,29 @@ const { boot } = require('./ui.js');
   assert.strictEqual($('m-kas-debt-kind').value, 'bayar-piutang', 'dropdown jenis utang Mode APK otomatis bayar-piutang');
   $('m-kas-amt').value = '100000';
   fire($('m-kas-amt'), 'input');
+  const mRadioDebt = $('m-kas-source-card') && $('m-kas-source-card').querySelector('input[type="radio"][name="kasCard"]');
+  if (mRadioDebt) { mRadioDebt.checked = true; fire(mRadioDebt, 'change'); }
+  await new Promise((r) => setTimeout(r, 35));
   fire($('m-kas-form'), 'submit');
+  await new Promise((r) => setTimeout(r, 35));
   assert($('m-debt-list').textContent.includes('200rb') || $('m-debt-list').textContent.includes('200.000'), 'sisa piutang Mode APK otomatis berkurang menjadi 200rb');
   assert($('m-kas-hist-list').textContent.includes('Sisa Rp 200.000'), 'riwayat kas Mode APK menampilkan Sisa Rp 200.000');
-  // Uji dropdown kategori Riwayat Transaksi menampilkan ikon .cat-logo & bisa memilih kategori
-  assert($('m-kas-cat-val').querySelector('.cat-logo'), 'trigger filter kategori memuat ikon .cat-logo');
-  const mOptMak = $('m-kas-cat-menu').querySelector('[data-mcatval="Transport"]');
-  assert(mOptMak && mOptMak.querySelector('.cat-logo'), 'opsi dropdown kategori Mode APK memuat ikon kategori');
-  click($('m-kas-cat-trig'));
-  assert($('m-kas-cat-ms').classList.contains('open'), 'dropdown kategori Mode APK terbuka');
+  // Uji filter kategori Riwayat Transaksi v2 (#m-fs-all-hist / #m-sheet-hist-flt / #m-sheet-hist-sub) menampilkan ikon .cat-logo & bisa memilih kategori
+  w.rkProtoApkKas.openAllHistoryOverlay();
+  click($('m-fsah-flt-btn'));
+  assert($('m-sheet-hist-flt').classList.contains('open'), 'sheet filter riwayat Mode APK terbuka');
+  click($('m-hf-pick-cat'));
+  assert($('m-sheet-hist-sub').classList.contains('open'), 'sub-sheet pilih kategori Mode APK terbuka');
+  const mOptMak = $('m-hs-list').querySelector('[data-hs-type="cat"][data-hs-val="Transport"]');
+  assert(mOptMak && mOptMak.querySelector('.cat-logo'), 'opsi kategori Mode APK memuat ikon .cat-logo');
   click(mOptMak);
-  assert.strictEqual($('m-kas-flt-cat').value, 'Transport', 'memilih opsi dropdown ikon memperbarui filter kategori');
-  click($('m-kas-flt-reset'));
+  click($('m-hf-apply'));
+  assert.strictEqual($('m-kas-flt-cat').value, 'Transport', 'memilih opsi kategori memperbarui filter kategori');
+  click($('m-fsah-flt-btn'));
+  click($('m-hf-reset'));
+  click($('m-hf-apply'));
   assert.strictEqual($('m-kas-flt-cat').value, 'all', 'reset filter mengembalikan Semua Kategori');
+  w.rkProtoApkKas.closeAllHistoryOverlay();
 
   // Uji checkDueNotifications, tanda merah #m-notif-dot, CTA aktifkan notif, dan swipe kanan hapus notif
   w.S.paid['902|2026-11-01'] = 1;
@@ -317,7 +340,7 @@ const { boot } = require('./ui.js');
   for (const [k, label] of Object.entries({ d: 'Harian', w: 'Mingguan', m: 'Bulanan', y: 'Tahunan' })) {
     click(mobShell.querySelector('[data-mrep="' + k + '"]'));
     assert($('m-rep-sub').textContent.includes(label), 'pratinjau laporan tab ' + k + ' memuat ' + label);
-    assert($('m-report-preview').querySelector('.rep-table'), 'pratinjau laporan tab ' + k + ' merender tabel laporan');
+    assert($('m-report-preview').querySelector('.p18-rep-tbl, .rep-table'), 'pratinjau laporan tab ' + k + ' merender tabel laporan');
   }
   click(mobShell.querySelector('[data-mrep="m"]'));
   const repTog = $('m-report-preview').querySelector('[data-mrep-tog]');
@@ -370,7 +393,7 @@ const { boot } = require('./ui.js');
   w.renderMobKas();
   click(mobShell.querySelector('[data-mktype="-"]'));
   const mCatPick = $('m-kas-cat-pills').querySelector('[data-mkcatpick="Investasi"]');
-  assert(mCatPick && mCatPick.querySelector('.cat-check-ico'), 'pil kategori APK memiliki .cat-check-ico');
+  assert(mCatPick && mCatPick.querySelector('.cat-logo, .cat-check-ico'), 'pil kategori APK memiliki ikon kategori .cat-logo');
   click(mCatPick);
   assert($('m-kas-cat-pills').querySelector('.active.just-selected[data-mkcatpick="Investasi"]'), 'pil kategori APK aktif dengan .just-selected');
   assert($('mobile-app-shell').querySelector('.rk-check .rk-check-svg path'), 'checkbox APK dibungkus .rk-check dengan SVG centang');
@@ -381,33 +404,33 @@ const { boot } = require('./ui.js');
 
   // 10. Regresi Masalah A, B, C di Mode APK
   const curMobShell = $('mobile-app-shell');
-  // Masalah A (1): hapus transaksi -> batal = data utuh & tanpa toast
+  // Masalah A (1): hapus transaksi via detail #m-fs-tx -> batal = data utuh & tanpa toast
   w.kasLinked().tx.push({ id: 'mob_del_tx1', d: '2026-11-12', t: '-', amt: 77000, cat: 'Makanan', note: 'Uji Hapus APK' });
   w.save();
   w.switchMobileTab('kas');
-  $('m-kas-pane-form').hidden = false;
-  w.MOB_STATE.kasSub = 'all';
-  w.renderMobKas();
+  w.rkProtoApkKas.openAllHistoryOverlay();
   $('m-toast-box').classList.remove('show');
   $('m-toast-box').textContent = '';
-  const delTxBtn = curMobShell.querySelector('[data-mdeltx="mob_del_tx1"]');
-  assert(delTxBtn, 'tombol hapus transaksi APK ada');
-  click(delTxBtn);
-  let cfmBox = doc.querySelector('.modal.cfm');
-  assert(cfmBox && cfmBox.classList.contains('open'), 'klik hapus transaksi APK membuka dialog konfirmasi');
+  const txRowDel = [...$('m-kas-hist-list').querySelectorAll('[data-kas-history]')].find((el) => el.textContent.includes('Uji Hapus APK'));
+  assert(txRowDel, 'baris transaksi Uji Hapus APK ada di riwayat APK');
+  click(txRowDel);
+  assert($('m-fs-tx') && $('m-fs-tx').classList.contains('open'), 'ketuk baris transaksi membuka detail #m-fs-tx');
+  click($('m-fs-tx-delete'));
+  let txDelSheet = $('m-sheet-tx-del-confirm');
+  assert(txDelSheet && txDelSheet.classList.contains('open'), 'klik hapus transaksi APK membuka sheet konfirmasi');
   assert(w.kasLinked().tx.some((x) => x.id === 'mob_del_tx1'), 'data transaksi BELUM terhapus sebelum konfirmasi ditekan');
   assert(!$('m-toast-box').classList.contains('show'), 'toast terhapus TIDAK muncul di belakang konfirmasi sebelum disetujui');
-  click(cfmBox.querySelector('[data-cf-n]'));
-  assert(!doc.querySelector('.modal.cfm'), 'klik Batal menutup konfirmasi');
+  click($('m-std-cancel'));
+  assert(!txDelSheet.classList.contains('open'), 'klik Batal menutup konfirmasi');
   assert(w.kasLinked().tx.some((x) => x.id === 'mob_del_tx1'), 'klik Batal membiarkan transaksi tetap utuh');
   assert(!$('m-toast-box').classList.contains('show'), 'klik Batal tidak memunculkan toast');
 
   // Masalah A (2): hapus transaksi -> konfirmasi = data terhapus & toast muncul sekali
-  click(curMobShell.querySelector('[data-mdeltx="mob_del_tx1"]'));
-  cfmBox = doc.querySelector('.modal.cfm');
-  click(cfmBox.querySelector('[data-cf-y]'));
+  click($('m-fs-tx-delete'));
+  click($('m-std-confirm'));
   assert(!w.kasLinked().tx.some((x) => x.id === 'mob_del_tx1'), 'klik konfirmasi menghapus transaksi');
-  assert($('m-toast-box').classList.contains('show') && /Transaksi dihapus/.test($('m-toast-box').textContent), 'toast Transaksi dihapus muncul setelah konfirmasi');
+  assert($('m-toast-box').classList.contains('show') && /dihapus/i.test($('m-toast-box').textContent), 'toast hapus muncul setelah konfirmasi');
+  w.rkProtoApkKas.closeAllHistoryOverlay();
 
   // Masalah A (3): hapus item di Mode APK juga meminta konfirmasi
   w.S.items.push({ id: 995, name: 'Uji Hapus Item', price: 50000, n: 1, unit: 'sekali', start: '2026-11-18', end: '', cnt: 0, cat: 'Lainnya', ch: [] });
@@ -415,6 +438,7 @@ const { boot } = require('./ui.js');
   w.MOB_STATE.jadwalSub = 'manage';
   w.switchMobileTab('jadwal');
   $('m-toast-box').classList.remove('show');
+  let cfmBox = null;
   click(curMobShell.querySelector('[data-mdel-it="995"]'));
   cfmBox = doc.querySelector('.modal.cfm');
   assert(cfmBox, 'klik hapus item APK membuka dialog konfirmasi');
@@ -471,7 +495,12 @@ const { boot } = require('./ui.js');
   w.renderMobKas();
   $('m-kas-amt').value = '';
   fire($('m-kas-form'), 'submit');
-  assert($('m-kas-amt').classList.contains('rk-input-error') && $('m-kas-amt').classList.contains('rk-error-shake'), 'submit form kas APK nominal kosong memicu error shake');
+  const mKasAmtWrap = $('m-kas-amt').closest('label.kas-amount');
+  assert(
+    ($('m-kas-amt').classList.contains('rk-input-error') && $('m-kas-amt').classList.contains('rk-error-shake')) ||
+    (mKasAmtWrap && mKasAmtWrap.classList.contains('is-fsc-invalid') && mKasAmtWrap.classList.contains('is-fsc-shaking')),
+    'submit form kas APK nominal kosong memicu error shake'
+  );
   // Undo toast di APK (#5) memulihkan item terhapus
   w.S.items.push({ id: 996, name: 'Uji Undo APK', price: 33000, n: 1, unit: 'sekali', start: '2026-11-18', end: '', cnt: 0, cat: 'Lainnya', ch: [] });
   w.save();
@@ -572,6 +601,7 @@ const { boot } = require('./ui.js');
 
   // 14. Redesign Header & Bottom Nav v4: struktur, fungsi per tombol, popover Akun, & keamanan privasi
   w.switchMobileTab('rincian');
+  await new Promise((r) => setTimeout(r, 90));
   const hdrBlock = remountShell.querySelector('.apk-header-block');
   assert(hdrBlock && hdrBlock.querySelector('.hdr-motif') && hdrBlock.querySelector('.mt-wordmark') && hdrBlock.querySelector('#m-user-name'), 'v4: header biru bermotif memuat motif SVG inline, wordmark .mt-wordmark, dan sapaan #m-user-name');
   const actionIds = [...hdrBlock.querySelectorAll('.mt-actions > button')].map((el) => el.id);
@@ -1085,7 +1115,7 @@ const { boot } = require('./ui.js');
   w.switchMobileTab('kas');
   $('m-kas-pane-form').hidden = false;
   $('m-main').scrollTop = 0;
-  const kasPillSlider = $('m-kas-subnav');
+  const kasPillSlider = $('m-kas-top-subtabs') || $('m-kas-subnav');
   const kasInput = $('m-kas-search');
   const kasSelect = $('m-kas-debt-kind');
   const kasNote = $('m-kas-note');
@@ -1101,9 +1131,12 @@ const { boot } = require('./ui.js');
   $('m-acct-popover').classList.add('open');
   doPtr($('m-tab-kas'), 0, 150);
   $('m-acct-popover').classList.remove('open');
-  $('m-kas-cat-ms').classList.add('open');
-  doPtr($('m-tab-kas'), 0, 150);
-  $('m-kas-cat-ms').classList.remove('open');
+  const mHistFltEl = $('m-sheet-hist-flt') || $('m-kas-cat-ms');
+  if (mHistFltEl) {
+    mHistFltEl.classList.add('open');
+    doPtr($('m-tab-kas'), 0, 150);
+    mHistFltEl.classList.remove('open');
+  }
   $('m-os-notif').classList.add('show');
   doPtr($('m-os-notif'), 0, 150);
   $('m-os-notif').classList.remove('show');
@@ -2216,7 +2249,13 @@ const { boot } = require('./ui.js');
   w.ALL.kas.pr = savedPrB1;
 
   // B1: boot dengan rk-mode='trip' pada JSDOM baru tetap mendarat di list
-  const { JSDOM: JSDOM_B1 } = require('jsdom');
+  const { JSDOM: JSDOM_B1, VirtualConsole: VC_B1 } = require('jsdom');
+  const vcB1 = new VC_B1();
+  vcB1.sendTo(console, { omitJSDOMErrors: true });
+  vcB1.on('jsdomError', (e) => {
+    if (/Could not parse CSS stylesheet/i.test(String((e && e.message) || e))) return;
+    console.error(e);
+  });
   const htmlB1 = fs5.readFileSync(path5.join(__dirname, '..', '..', 'index.html'), 'utf8')
     .replace(/<script[^>]*src="https?:[^"]*"[^>]*><\/script>/g, '')
     .replace(/<link[^>]*href="https?:[^"]*"[^>]*>/g, '');
@@ -2224,6 +2263,7 @@ const { boot } = require('./ui.js');
     url: 'https://t.test/',
     runScripts: 'dangerously',
     pretendToBeVisual: true,
+    virtualConsole: vcB1,
     beforeParse(bw) {
       bw.matchMedia = (q) => ({ matches: false, media: q, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
       bw.Element.prototype.scrollIntoView = function () {};
@@ -3853,10 +3893,11 @@ const { boot } = require('./ui.js');
     assert.strictEqual($('m-it-day-err').textContent.trim(), expItErrM, '38.B3 APK Itin: pesan inline persis');
     assert.strictEqual($('m-toast-box').textContent, expItErrM, '38.B3 APK Itin: toast galat persis');
 
-    // Opt-in cal min/max APK (Tahap 19b: seragam .picker-popover)
+    // Opt-in cal min/max APK (#m-apk-wheel-cal)
     click($('m-it-day-trig'));
-    const mCalDis = $('m-it-day-cal').querySelector('[data-mcal-pick$="|2026-12-10"]');
-    assert.ok(mCalDis && mCalDis.disabled, '38.B3 APK Cal: tanggal di luar rentang disabled');
+    const wcIt = $('m-apk-wheel-cal');
+    const mCalDis = wcIt && wcIt.querySelector('[data-awc-iso="2026-12-10"]');
+    assert.ok(mCalDis && (mCalDis.disabled || mCalDis.classList.contains('is-disabled')), '38.B3 APK Cal: tanggal di luar rentang disabled');
     w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     const outMRow = $('m-trip-root').querySelector('[data-it-row="12m-i-out"]');
     assert.ok(outMRow && outMRow.querySelector('.trip-out-range-badge'), '38.B3 APK Itin: badge Di luar rentang tampil');
@@ -4531,10 +4572,10 @@ const { boot } = require('./ui.js');
     w.renderMobTrip();
     click($('m-btn-trip-new'));
     click($('m-kp-start-trig'));
-    const kpStartPop45 = $('m-kp-start-cal');
-    assert.ok(kpStartPop45 && kpStartPop45.classList.contains('open'), '45.T13 B3 (Tahap 19b): m-kp-start membuka .picker-popover.open seragam');
+    const kpStartPop45 = $('m-apk-wheel-cal');
+    assert.ok(kpStartPop45 && kpStartPop45.classList.contains('open'), '45.T13 B3: m-kp-start membuka #m-apk-wheel-cal.open');
     w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    assert.strictEqual(kpStartPop45.classList.contains('open'), false, '45.T13 B3: Esc menutup popover kalender');
+    assert.strictEqual(kpStartPop45.classList.contains('open'), false, '45.T13 B3: Esc menutup wheel calendar');
     assert.strictEqual($('m-sheet-trip').classList.contains('open'), true, '45.T13 B3: #m-sheet-trip tetap terbuka setelah tutup kalender');
     w.mobCloseSheet('m-sheet-trip', true);
     delete w.ALL.kas.pr['p-t13-m45'];

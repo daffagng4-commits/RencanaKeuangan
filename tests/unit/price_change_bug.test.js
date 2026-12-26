@@ -72,7 +72,7 @@ test('UI Desktop & APK: 450k -> 500k -> buka ulang tampil 500k -> ganti 440k -> 
     const mCardBtn = w.document.querySelector('[data-jcard="78|2026-11-01"]');
     assert.ok(mCardBtn, 'kartu tagihan Nov di APK ditemukan');
     click(mCardBtn);
-    click(w.document.querySelector('#m-fs-bill #m-fsb-edit-sched'));
+    click(w.document.querySelector('#m-fs-bill #m-fs-bill-edit'));
     assert.equal($('m-sc-month').value, '10', 'APK: bulan default harus bulan aktif (Nov=10), bukan Jan=0 dari it.start');
     assert.equal($('m-sc-price').value, '500.000', 'APK: input harga harus menampilkan 500.000, bukan 450.000');
 

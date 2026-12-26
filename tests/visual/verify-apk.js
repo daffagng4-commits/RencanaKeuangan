@@ -242,7 +242,7 @@ async function seedDeterministicState(page, theme) {
 
 async function checkVisualInvariants(page, screenLabel) {
   const res = await page.evaluate(async () => {
-    const imgs = Array.from(document.querySelectorAll('#mobile-app-shell img.p11-real-art-bg'));
+    const imgs = Array.from(document.querySelectorAll('#mobile-app-shell img.p11-real-art-bg, #mobile-app-shell img[src*="assets/cards/"]'));
     const visibleImgs = imgs.filter((img) => {
       const r = img.getBoundingClientRect();
       return r.width > 0 && r.height > 0;
@@ -251,12 +251,22 @@ async function checkVisualInvariants(page, screenLabel) {
       .filter((img) => !img.complete || img.naturalWidth === 0)
       .map((img) => img.getAttribute('src') || img.src);
     const overflowX = document.documentElement.scrollWidth - window.innerWidth;
+    const p1BarCount = Array.from(document.querySelectorAll('#p1-bar, .p1-bar, #p1-preview-bar, .phone-preview-bar'))
+      .filter((el) => {
+        const st = window.getComputedStyle(el);
+        const r = el.getBoundingClientRect();
+        return st.display !== 'none' && st.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+      }).length;
     return {
       overflowX,
+      p1BarCount,
       visibleCardArtCount: visibleImgs.length,
       brokenImgs,
     };
   });
+  if (res.p1BarCount > 0) {
+    throw new Error(screenLabel + ': toolbar prototipe P1 masih muncul (count=' + res.p1BarCount + ')');
+  }
   if (res.overflowX > 1) {
     throw new Error(screenLabel + ': horizontal overflow terdeteksi (+' + res.overflowX + 'px)');
   }
@@ -293,7 +303,7 @@ async function captureApkTheme(browser, baseUrl, theme, manifest, pageErrors, co
   const snap = async (name) => {
     await waitStable(page, 260);
     await page.evaluate(async () => {
-      const imgs = Array.from(document.querySelectorAll('#mobile-app-shell img.p11-real-art-bg'));
+      const imgs = Array.from(document.querySelectorAll('#mobile-app-shell img.p11-real-art-bg, #mobile-app-shell img[src*="assets/cards/"]'));
       await Promise.all(imgs.map((img) => {
         if (img.complete) return Promise.resolve();
         return new Promise((r) => { img.onload = r; img.onerror = r; setTimeout(r, 1500); });
@@ -311,6 +321,7 @@ async function captureApkTheme(browser, baseUrl, theme, manifest, pageErrors, co
       file: fname,
       bytes: size,
       overflowX: inv.overflowX,
+      p1BarCount: inv.p1BarCount,
       visibleCardArtCount: inv.visibleCardArtCount,
     });
     console.log('CAPTURED ' + fname + ' (' + (size / 1024).toFixed(1) + ' KB, imgs=' + inv.visibleCardArtCount + ', ox=' + inv.overflowX + ')');
@@ -320,6 +331,8 @@ async function captureApkTheme(browser, baseUrl, theme, manifest, pageErrors, co
   await page.click('#mobile-app-shell [data-mtab="rincian"]');
   await page.evaluate(() => { const m = document.getElementById('m-main'); if (m) m.scrollTop = 0; window.scrollTo(0, 0); });
   await snap('apk-home');
+  const apkSaldo = await page.evaluate(() => (document.getElementById('m-rincian-saldo')?.textContent || '').trim());
+  manifest[manifest.length - 1].saldoText = apkSaldo;
 
   // 2. Tab Kartu -> Stack
   await page.click('#mobile-app-shell [data-mtab="kas"]');
@@ -358,8 +371,32 @@ async function captureApkTheme(browser, baseUrl, theme, manifest, pageErrors, co
   await page.evaluate(() => { const m = document.getElementById('m-main'); if (m) m.scrollTop = 0; window.scrollTo(0, 0); });
   await waitStable(page, 180);
   await page.click('#mobile-app-shell #m-yr-btn-center');
+  await page.waitForSelector('#mobile-app-shell #m-rk-fab.is-open', { state: 'visible', timeout: 5000 });
+  const fabOptCount = await page.locator('#mobile-app-shell #m-rk-fab .fab-opt').count();
+  if (fabOptCount !== 4) {
+    throw new Error('apk-fab-open-' + theme + ': diharapkan 4 .fab-opt, ditemukan ' + fabOptCount);
+  }
   await waitStable(page, 240);
   await snap('apk-fab-open');
+
+  // 7b. Sheet NFC e-Money non-native guard (0 SIMULASI TAP NFC)
+  await page.click('#mobile-app-shell #m-fab-opt-nfc');
+  await page.waitForSelector('#mobile-app-shell #m-sheet-nfc-emoney.open', { state: 'visible', timeout: 5000 });
+  await waitStable(page, 240);
+  const nfcCheck = await page.evaluate(() => {
+    const s = document.getElementById('m-sheet-nfc-emoney');
+    const t = s ? String(s.textContent || '') : '';
+    return { hasSim: /SIMULASI TAP NFC/i.test(t), hasGuard: /NFC hanya tersedia di perangkat Android/i.test(t) };
+  });
+  if (nfcCheck.hasSim || !nfcCheck.hasGuard) {
+    throw new Error('apk-sheet-nfc-' + theme + ': guard non-native tidak sesuai: ' + JSON.stringify(nfcCheck));
+  }
+  await snap('apk-sheet-nfc');
+  await page.evaluate(() => {
+    const c = document.getElementById('m-nfc-close') || document.getElementById('m-nfc-backdrop');
+    if (c) c.click();
+  });
+  await waitStable(page, 160);
 
   // 8. Overlay Tambah Transaksi (#m-fs-catat) — single-screen check
   await resetFab();
@@ -407,7 +444,19 @@ async function captureApkTheme(browser, baseUrl, theme, manifest, pageErrors, co
   await page.evaluate(() => { if (typeof window.rkCloseApkTransfer === 'function') window.rkCloseApkTransfer(); });
   await waitStable(page, 160);
 
+  let parity = null;
+  if (theme === 'light') {
+    parity = await page.evaluate(() => {
+      const apkTxt = (document.querySelector('#mobile-app-shell #m-rincian-saldo')?.textContent || '').trim();
+      if (typeof window.setShellMode === 'function') window.setShellMode('browser');
+      if (typeof window.renderAll === 'function') window.renderAll();
+      const deskTxt = (document.querySelector('#browser-shell #rincian-saldo-now')?.textContent || '').trim();
+      return { apkTxt, deskTxt };
+    });
+  }
+
   await ctx.close();
+  return parity;
 }
 
 async function main() {
@@ -426,8 +475,10 @@ async function main() {
       headless: true,
       args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu-sandbox'],
     });
+    let parity = null;
     for (const theme of ['light', 'dark']) {
-      await captureApkTheme(browser, baseUrl, theme, manifest, pageErrors, consoleErrors);
+      const p = await captureApkTheme(browser, baseUrl, theme, manifest, pageErrors, consoleErrors);
+      if (p) parity = p;
     }
     const manifestPath = path.join(OUT_DIR, 'manifest.json');
     fs.writeFileSync(manifestPath, JSON.stringify({
@@ -442,7 +493,15 @@ async function main() {
     }, null, 2) + '\n', 'utf8');
 
     console.log('\nDONE:', manifest.length, 'PNGs,', pageErrors.length, 'pageErrors,', consoleErrors.length, 'consoleErrors');
-    if (manifest.length !== 20 || pageErrors.length > 0 || consoleErrors.length > 0) {
+    if (parity && parity.deskTxt && parity.apkTxt) {
+      if (parity.deskTxt !== parity.apkTxt) {
+        throw new Error('Paritas saldo Desktop vs APK gagal (seed identik): Desktop=' + parity.deskTxt + ' vs APK=' + parity.apkTxt);
+      }
+      console.log('PARITY OK: Desktop === APK =', parity.apkTxt, '(selisih Rp 0)');
+    } else {
+      throw new Error('Gagal membaca nilai paritas saldo Desktop vs APK');
+    }
+    if (manifest.length !== 22 || pageErrors.length > 0 || consoleErrors.length > 0) {
       if (pageErrors.length) console.error('PAGE ERRORS:', JSON.stringify(pageErrors, null, 2));
       if (consoleErrors.length) console.error('CONSOLE ERRORS:', JSON.stringify(consoleErrors, null, 2));
       process.exitCode = 1;

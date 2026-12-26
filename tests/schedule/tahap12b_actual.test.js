@@ -652,14 +652,14 @@ const { boot } = require('./ui.js');
       real: {},
       adj: [],
     };
-    w.doImport(JSON.stringify(legacyBackup));
+    w.doImport(JSON.stringify(legacyBackup), 'merge');
     assert.ok(w.ALL.data[2029] && w.ALL.data[2029].saldo === 777000 && w.ALL.data[2029].items.some((x) => x.id === 999111), 'C4 S Backup: impor cadangan lama tanpa sv berhasil menggabung tahun & item baru');
     assert.strictEqual(w.ALL.data[2026].saldo, 12345678, 'C4 S Backup: data eksisting 2026 tetap utuh');
     assert.strictEqual(w.ALL.sv, 4, 'C4 S Backup: ALL.sv setelah impor cadangan lama tetap 4');
     const replacedOld = w.norm(legacyBackup);
     assert.strictEqual(replacedOld.data[2029].saldo, 777000, 'C4 S Backup: norm() cadangan lama tanpa sv mempertahankan saldo');
     assert.strictEqual(replacedOld.sv, 4, 'C4 S Backup: norm() mengisi sv === 4 pada cadangan lama');
-    w.doImport(exportedJson);
+    w.doImport(exportedJson, 'merge');
     assert.strictEqual(w.ALL.data[2026].saldo, 12345678, 'C4 S Backup: impor cadangan dengan sv:4 berhasil');
   } finally {
     w.sb = origSb;

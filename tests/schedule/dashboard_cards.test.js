@@ -84,20 +84,10 @@ const { boot } = require('./ui.js');
     const r1 = days[0].querySelectorAll('.tx-item')[1];
     assert(r1.textContent.includes('+' + w.rp(124000)));
 
-    // toggle Keluar: hanya baris keluar, total harian ikut
-    w.document.querySelector('#tab-rincian [data-txf="out"]').click();
-    const d2 = [...w.document.getElementById('recent-tx-groups').querySelectorAll('.tx-day-group')];
-    assert.deepStrictEqual(d2.map((d) => d.querySelector('.tx-day-head span').textContent), ['Jumat, 13 Nov 2026', 'Kamis, 12 Nov 2026', 'Selasa, 10 Nov 2026']);
-    assert.strictEqual(d2[0].querySelectorAll('.tx-item').length, 1);
-    assert.strictEqual(d2[0].querySelector('.tx-day-head span:last-child').textContent, '-Rp 34.000', 'total ikut toggle');
-    // toggle Masuk: hari tanpa pemasukan hilang, tidak ada grup kosong
-    w.document.querySelector('#tab-rincian [data-txf="in"]').click();
-    const d3 = [...w.document.getElementById('recent-tx-groups').querySelectorAll('.tx-day-group')];
-    assert.strictEqual(d3.length, 1, 'tanpa grup kosong');
-    assert.strictEqual(d3[0].querySelector('.tx-day-head span:last-child').textContent, '+Rp 124.000');
+    // Verifikasi tombol Semua Transaksi (P8 mengganti filter inline [data-txf] di Home)
+    assert(w.document.getElementById('btn-open-transaksi'), 'tombol Semua Transaksi P8 tersedia di #tab-rincian');
 
     // === invarian: angka lain tidak berubah ===
-    w.document.querySelector('#tab-rincian [data-txf="all"]').click();
     assert.strictEqual(w.kasBal(w.kasLinked()).bal, 1472000 - 34000 + 124000 - 6000 - 90000, 'saldo realtime tidak berubah oleh tampilan');
     assert.strictEqual(t.errs.length, 0, 'tanpa galat render: ' + t.errs.join('|'));
 

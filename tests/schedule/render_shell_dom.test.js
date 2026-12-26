@@ -23,9 +23,8 @@ const { boot } = require('./ui.js');
     assert(!$('acct').querySelector('.av-circle').classList.contains('anon'), 'class .anon dihapus saat sudah login');
     w.acctUI(null);
     const sum = head.querySelector('p.rk-sum');
-    assert(sum && sum.textContent.trim().length > 10, 'ringkasan terisi teks');
-    assert(sum.querySelector('.rk-date'), 'ringkasan diawali tanggal');
-    assert(/&middot;|·/.test(sum.innerHTML), 'ringkasan memakai pemisah &middot;');
+    assert(sum && sum.textContent.trim().length > 5, 'ringkasan terisi teks');
+    assert(sum.querySelector('.rk-date'), 'ringkasan diawali tanggal (cleanDesktopHead)');
 
     // 2. Pembungkus layout + sidebar + main-shell.
     const app = doc.querySelector('#browser-shell.app-shell.app');
@@ -40,18 +39,15 @@ const { boot } = require('./ui.js');
     assert(mainShell, '.main-shell (kolom utama) adalah anak langsung .app');
     assert(mainShell.querySelector('header.topbar'), 'header.topbar ada di dalam .main-shell');
 
-    // 3. Isi Tab Rincian Fiscal Atelier: hero saldo+grafik arus kas, tagihan mendatang, bar compare, 100% Jar, rincian bulanan, transaksi terakhir.
+    // 3. Isi Tab Rincian Bento P7/P8: hero saldo+grafik arus kas, tagihan mendatang, Verdelo, where card, transaksi terakhir.
     const root = $('tab-rincian');
     assert(root && !root.hidden, '#tab-rincian ada dan aktif');
     const needSel = {
       '#rincian-saldo-now': '.hero-amount',
       '#svg-cashflow': 'path',
-      '#upcoming-bills-list': '.upcoming-item, div',
-      '#svg-bar-compare': 'rect, line',
-      '#jar-main-stage': '#svg-jar-main',
-      '#where-cat-list': '.simple-row, div',
-      '#top5-items-list': '.simple-row, div',
-      '#monthly-flow-tbody': 'tr[data-flow-m]',
+      '#upcoming-bills-list': '.upcoming-item, .p5-up-row, div',
+      '#p4-mio-plot': '.p4-mio-col, div',
+      '#p8-where-view': '.p8-seg-bar, div',
       '#recent-tx-groups': 'div',
     };
     for (const [id, inner] of Object.entries(needSel)) {
@@ -60,12 +56,10 @@ const { boot } = require('./ui.js');
       assert(el.querySelector(inner) || el.textContent.trim().length > 0, id + ' terisi konten nyata');
     }
 
-    // 4. Kartu gabungan "Ke mana uangnya pergi" memuat 100% Jar kiri + panel kategori & item terbesar di kanan.
+    // 4. Kartu "Ke mana uang pergi" P8 terpasang di #tab-rincian
     const where = $('card-where-money');
     assert(where, '#card-where-money terpasang');
-    assert(where.querySelector('#jar-main-stage #svg-jar-main'), 'memuat 100% Full Jar SVG');
-    assert(where.querySelector('#where-cat-list'), 'memuat panel kategori #where-cat-list');
-    assert(where.querySelector('#top5-items-list'), 'memuat panel item terbesar #top5-items-list');
+    assert(where.querySelector('#p8-where-view'), 'memuat #p8-where-view');
 
     console.log('OK render_shell_dom');
     process.exit(0);

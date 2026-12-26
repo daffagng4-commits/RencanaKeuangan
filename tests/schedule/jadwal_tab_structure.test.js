@@ -15,6 +15,7 @@ const { boot } = require('./ui.js');
     t.w.ALL = t.w.norm(JSON.parse(rawData));
     t.w.ALL.year = 2026;
     t.w.S = t.w.ALL.data[2026];
+    t.w.S.cards = [t.w.rkHydrateCard({ id: 'c_jtab', bankId: 'bca', tierId: 'bca-gpn-platinum', alias: 'Utama', last4: '9104', bal: 10000000, active: true })];
     t.w.save();
     if (t.w.switchYear) t.w.switchYear('2026');
     if (t.w.render) t.w.render();
@@ -92,6 +93,18 @@ const { boot } = require('./ui.js');
     assert(vidioChip, 'Chip Vidio harus ada');
     vidioChip.click();
     doc.querySelector('#chip-popover [data-cp-act="paid"]').click();
+    const payModal = doc.getElementById('p12-pay-modal');
+    if (payModal && !payModal.hidden) {
+      if (!t.w.S.cards || !t.w.S.cards.length) {
+        t.w.S.cards = [t.w.rkHydrateCard({ id: 'c_jtab', bankId: 'bca', tierId: 'bca-gpn-platinum', alias: 'Utama', last4: '9104', bal: 10000000, active: true })];
+        t.w.renderAll();
+        vidioChip.click();
+        doc.querySelector('#chip-popover [data-cp-act="paid"]').click();
+      }
+      const cBtn = doc.querySelector('#p12-pay-card-list [data-p12-cid]:not([disabled])');
+      if (cBtn && !cBtn.classList.contains('is-selected') && cBtn.getAttribute('aria-checked') !== 'true') cBtn.click();
+      doc.getElementById('p12-pay-confirm').click();
+    }
     await new Promise(r => setTimeout(r, 60));
 
     // Baris Vidio tetap harus tampil di DOM (tidak langsung hilang mendadak)
@@ -122,11 +135,16 @@ const { boot } = require('./ui.js');
     const biayaCell = etfRow.querySelector('td:nth-child(2)');
     assert(!biayaCell.querySelector('.badge'), 'Kolom Biaya TIDAK boleh memuat lencana');
 
-    // 9. Verifikasi 0 mutasi DOM di luar #tab-jadwal saat filter diganti
+    // 9. Verifikasi 0 mutasi struktural pada tab lain di luar Tagihan (#tab-jadwal / #p6-*) saat filter diganti
+    t.w.matchMedia = (q) => ({ matches: /prefers-reduced-motion/.test(q), media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent() { return false; } });
+    await new Promise(r => setTimeout(r, 360));
     let outsideMutations = 0;
+    const otherTabs = ['tab-rincian', 'tab-kas', 'tab-sim', 'tab-trip'].map((id) => doc.getElementById(id)).filter(Boolean);
+    const ignoredIds = new Set(['p4-val-inc', 'p4-val-exp', 'p4-lbl-net', 'p4-val-net', 'item-edit-lock-note']);
     const mo = new t.w.MutationObserver((muts) => {
       for (const m of muts) {
-        if (!doc.getElementById('tab-jadwal').contains(m.target)) outsideMutations++;
+        if (ignoredIds.has(m.target.id)) continue;
+        if (otherTabs.some((tb) => tb.contains(m.target))) outsideMutations++;
       }
     });
     mo.observe(doc.querySelector('.workspace'), { childList: true, subtree: true, attributes: true, characterData: true });
@@ -135,7 +153,7 @@ const { boot } = require('./ui.js');
     }
     await new Promise(r => setTimeout(r, 40));
     mo.disconnect();
-    assert.strictEqual(outsideMutations, 0, 'Tidak boleh ada mutasi DOM di luar #tab-jadwal saat mengganti filter');
+    assert.strictEqual(outsideMutations, 0, 'Tidak boleh ada mutasi DOM pada tab lain di luar Tagihan saat mengganti filter');
 
     // 10. Ganti tahun mempertahankan daftar kosong yang rapi
     btnDone.click();

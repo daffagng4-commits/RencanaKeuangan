@@ -130,52 +130,58 @@ const { boot } = require('./ui.js');
   assert.deepStrictEqual(plain(w.occ(w.item(902), 2026).map(w.isoD)), ['2026-01-31', '2026-06-30', '2026-11-30'], 'Desktop modal: 31 Jan + 5 bulan menjepit akhir bulan');
 
   // =========================================================================
-  // 4. Mobile / APK: #m-item-form -> Custom + validasi + edit prefill & lock
+  // 4. Mobile / APK: #m-fs-bill-form -> #m-sheet-bf-cycle (Custom + validasi + edit prefill & lock)
   // =========================================================================
   w.setShellMode('mobile-app', true);
   w.switchMobileTab('jadwal');
   w.rkOpenApkBillForm();
 
-  assert.strictEqual($('m-item-cycle-custom-row').hidden, true, 'APK: baris custom tersembunyi awalnya');
-  const mobUnitOpts = [...$('m-item-cycle-custom-unit').options].map((o) => o.value);
-  assert.deepStrictEqual(mobUnitOpts, ['hari', 'minggu', 'bulan', 'tahun'], 'APK: dropdown satuan custom berisi 4 satuan');
+  const cycRow = $('m-bf-cyc-row');
+  assert(cycRow, 'APK: tombol #m-bf-cyc-row tersedia di #m-fs-bill-form');
+  click(cycRow);
+  const cycSheet = $('m-sheet-bf-cycle');
+  assert(cycSheet && cycSheet.classList.contains('open'), 'APK: sheet #m-sheet-bf-cycle terbuka');
+  const unitPills = [...cycSheet.querySelectorAll('.m-bf-cyc-upill')].map((b) => b.getAttribute('data-bf-cu'));
+  assert.deepStrictEqual(unitPills, ['hari', 'minggu', 'bulan', 'tahun'], 'APK: 4 satuan siklus kustom tersedia');
 
-  $('m-item-unit').value = 'custom';
-  fire($('m-item-unit'), 'change');
-  assert.strictEqual($('m-item-cycle-custom-row').hidden, false, 'APK: memilih Custom menampilkan baris custom');
+  click(cycSheet.querySelector('[data-bf-cyctab="custom"]'));
+  assert.strictEqual($('m-bf-cyc-pane-custom').hidden, false, 'APK: tab Kustom menampilkan panel custom');
+
+  // Tolak input invalid 1001
+  const nInp = $('m-bf-cyc-n');
+  nInp.value = '1001';
+  fire(nInp, 'input');
+  click($('m-bf-cyc-apply'));
+  assert($('m-sheet-bf-cycle').classList.contains('open'), 'APK: #m-sheet-bf-cycle tetap terbuka saat angka > 1000');
+
+  // Terima siklus valid 2 minggu
+  nInp.value = '2';
+  fire(nInp, 'input');
+  click(cycSheet.querySelector('.m-bf-cyc-upill[data-bf-cu="minggu"]'));
+  click($('m-bf-cyc-apply'));
+  assert(!$('m-sheet-bf-cycle').classList.contains('open'), 'APK: sheet siklus menutup setelah Terapkan');
+  assert($('m-bf-cyc-val').textContent.toLowerCase().includes('2 minggu'), 'APK: label siklus menampilkan 2 minggu');
 
   $('m-item-name').value = 'Vitaminku';
   $('m-item-price').value = '120000';
   fire($('m-item-price'), 'input');
   $('m-item-start').value = '2026-01-05';
-  const countBeforeMob = w.S.items.length;
-
-  $('m-item-cycle-custom-n').value = '1001';
-  fire($('m-item-form'), 'submit');
-  assert($('m-item-form-err').textContent.length > 0, 'APK form: menolak angka > 1000');
-  assert($('m-item-cycle-custom-n').classList.contains('rk-input-error'), 'APK form: menandai input invalid');
-  assert.strictEqual(w.S.items.length, countBeforeMob, 'APK form: tidak menyimpan item invalid');
-
-  $('m-item-cycle-custom-n').value = '2';
-  $('m-item-cycle-custom-unit').value = 'minggu';
   fire($('m-item-form'), 'submit');
   const mobCreated = w.S.items.find((x) => x.name === 'Vitaminku');
   assert(mobCreated, 'APK: item custom 2 minggu berhasil disimpan');
   assert.strictEqual(mobCreated.n, 2);
   assert.strictEqual(mobCreated.unit, 'minggu');
-  assert.strictEqual($('m-item-cycle-custom-row').hidden, true, 'APK: setelah simpan baris custom tersembunyi');
 
+  // Edit prefill + lock
   click(doc.querySelector('#m-jadwal-subnav [data-mjsub="manage"]'));
   click(doc.querySelector('#m-manage-items [data-medit-form-it="' + mobCreated.id + '"]'));
   assert.strictEqual($('m-item-unit').value, 'custom', 'APK edit: prefill dropdown memilih custom');
-  assert.strictEqual($('m-item-cycle-custom-row').hidden, false, 'APK edit: baris custom terbuka');
   assert.strictEqual($('m-item-cycle-custom-n').value, '2', 'APK edit: prefill n = 2');
   assert.strictEqual($('m-item-cycle-custom-unit').value, 'minggu', 'APK edit: prefill unit = minggu');
   assert.strictEqual($('m-item-cycle-custom-n').disabled, true, 'APK edit-lock: angka custom terkunci');
   assert.strictEqual($('m-item-cycle-custom-unit').disabled, true, 'APK edit-lock: satuan custom terkunci');
 
   click($('m-item-cancel'));
-  assert.strictEqual($('m-item-cycle-custom-row').hidden, true, 'APK cancel: baris custom tersembunyi');
   assert.strictEqual($('m-item-cycle-custom-n').disabled, false, 'APK cancel: angka custom aktif kembali');
   assert.strictEqual($('m-item-cycle-custom-unit').disabled, false, 'APK cancel: satuan custom aktif kembali');
 

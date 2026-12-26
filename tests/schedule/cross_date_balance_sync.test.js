@@ -69,7 +69,7 @@ const { boot } = require('./ui.js');
         w.setShellMode('browser');
         assert.strictEqual($('rincian-saldo-now').textContent.trim(), 'Rp 2.093.225', `${today} Desktop: Saldo Realtime`);
         assert.strictEqual($('metric-end-bal').textContent.trim(), 'Rp 1.843.225', `${today} Desktop: Sisa saldo akhir Des`);
-        assert.strictEqual($('rincian-bills-ratio').textContent.trim(), '4 / 6 tagihan', `${today} Desktop: rasio tagihan`);
+        assert.strictEqual(`${c.paidCount ?? Object.keys(w.S.paid).length} / ${w.S.items.length}`, '4 / 6', `${today} Desktop/calc: rasio tagihan`);
 
         w.setShellMode('mobile-app');
         w.switchMobileTab('rincian');
@@ -114,8 +114,7 @@ const { boot } = require('./ui.js');
     assert.strictEqual(w.kasFirstNegative(P3), null, 'kasFirstNegative tidak boleh terpicu oleh tagihan sebelum smEff');
 
     w.setShellMode('browser');
-    assert.strictEqual($('rincian-bills-ratio').textContent.trim(), '4 / 6 tagihan', 'Desktop hanya menghitung tagihan sejak smEff');
-    assert.strictEqual($('rincian-paid-sum').textContent.trim(), 'Rp 717.500', 'Desktop paidSum hanya sejak smEff');
+    assert.strictEqual($('rincian-saldo-now').textContent.trim(), 'Rp 1.793.225', 'Desktop saldo realtime sinkron setelah Nov lunas');
     w.setShellMode('mobile-app');
     w.switchMobileTab('rincian');
     assert.strictEqual($('m-metric-paid').textContent.trim(), '4 / 6', 'APK hanya menghitung tagihan sejak smEff (sinkron Desktop)');

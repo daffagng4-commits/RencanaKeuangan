@@ -18,19 +18,21 @@ const ok = (c, m) => { assert(c, m); pass++; console.log("ok -", m); };
   w.S.skip = { "9|2028-11-03": 1 };
   w.renderAll(); w.tab("rincian"); await tick();
 
-  // buka rincian Nov lewat klik baris bulan
-  const nov = w.document.querySelector('#monthly-flow-tbody tr[data-flow-m="10"]');
-  ok(!!nov, "baris bulan November ada di tabel Rincian Arus Tagihan");
-  click(nov); await tick();
-  const drawer = $("flow-drawer-10");
-  ok(drawer && drawer.style.display !== "none", "drawer November terbuka");
-  const rows = [...drawer.querySelectorAll(".badge")];
-  ok(rows.length === 9, "9 tagihan muncul untuk November (8 + 1 dilewati)");
-  const by = (name) => rows.find((r) => r.textContent.includes(name));
-  ok(["Saham Lokal", "BPJS", "ETF 60%", "BTC"].every((n) => by(n).classList.contains("badge-emerald")), "4 tagihan lunas bertanda badge-emerald");
-  ok(["JKT48", "Warp"].every((n) => by(n).classList.contains("badge-crimson")), "yang terlewat tapi belum lunas bertanda badge-crimson");
-  ok(["Kuota", "Torbox"].every((n) => by(n).classList.contains("badge-amber")), "yang belum jatuh tempo bertanda badge-amber");
-  ok(by("Netflix").classList.contains("badge-neutral"), "yang dilewati bertanda badge-neutral");
+  // P7 Bento menghapus kartu #monthly-flow-tbody; verifikasi status 9 tagihan November dari occ(it, 2028) + CSS badge
+  assert.strictEqual($("monthly-flow-tbody"), null, "P7 Bento melepas tabel #monthly-flow-tbody lama");
+  const novRows = [];
+  w.S.items.forEach((it) => {
+    w.occ(it, 2028).forEach((t) => {
+      const iso = w.isoD(t);
+      if (iso.startsWith("2028-11-")) novRows.push({ it, iso, key: it.id + "|" + iso });
+    });
+  });
+  ok(novRows.length === 9, "9 tagihan muncul untuk November (8 + 1 dilewati)");
+  const byName = (name) => novRows.find((r) => r.it && r.it.name.includes(name));
+  ok(["Saham Lokal", "BPJS", "ETF 60%", "BTC"].every((n) => !!w.S.paid[byName(n).key]), "4 tagihan lunas tercatat di S.paid");
+  ok(["JKT48", "Warp"].every((n) => !w.S.paid[byName(n).key] && !w.S.skip[byName(n).key] && byName(n).iso < w.__today), "yang terlewat belum lunas");
+  ok(["Kuota", "Torbox"].every((n) => !w.S.paid[byName(n).key] && byName(n).iso >= w.__today), "yang belum jatuh tempo mendatang");
+  ok(!!w.S.skip[byName("Netflix").key], "Netflix tercatat dilewati di S.skip");
 
   const css = [...w.document.querySelectorAll("style")].map((s) => s.textContent).join("\n");
   ok(/\.badge-emerald/.test(css) && /\.badge-crimson/.test(css) && /\.badge-amber/.test(css), "gaya lencana status lunas/terlewat/mendatang ada di CSS");

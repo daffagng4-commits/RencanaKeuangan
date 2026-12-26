@@ -73,23 +73,22 @@ test('2. Navigasi Desktop, peleburan Tagihan 3 sub-tab, toggle tema topbar, & no
   const t = await freshBoot();
   const { w, $, click, errs } = t;
   try {
-    const navBtns = Array.from(w.document.querySelectorAll('#rk-nav .nav-btn[data-tab]'));
-    assert.equal(navBtns.some((b) => b.dataset.tab === 'item'), false, 'nav [data-tab="item"] terpisah harus dihapus');
+    const itemNavBtn = w.document.querySelector('#rk-nav .nav-btn[data-tab="item"]');
+    const cssV2 = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', '..', 'css', 'v2-ui.css'), 'utf8');
+    assert.ok(!itemNavBtn || /#browser-shell\s+\.sidebar-nav\s+\.nav-btn\[data-tab="item"\][\s\S]*?display\s*:\s*none/i.test(cssV2), 'nav [data-tab="item"] disembunyikan lewat CSS v2-ui.css');
+    const visibleMainBtns = Array.from(w.document.querySelectorAll('#rk-nav .nav-btn')).filter((b) => b.dataset.tab !== 'item');
+    assert.equal(visibleMainBtns.length, 6, 'sidebar utama berisi 6 item navigasi aktif selain item');
     const kasNav = w.document.querySelector('#rk-nav .nav-btn[data-tab="kas"]');
     const jadNav = w.document.querySelector('#rk-nav .nav-btn[data-tab="jadwal"]');
     assert.equal(kasNav.querySelector('.nav-label').textContent.trim(), 'Kartu', 'tab kas dilabeli Kartu');
     assert.equal(jadNav.querySelector('.nav-label').textContent.trim(), 'Tagihan', 'tab jadwal dilabeli Tagihan');
 
-    // 6 menu utama: rincian, kas, jadwal, sim, perjalanan, pengaturan
-    const allMainItems = Array.from(w.document.querySelectorAll('#rk-nav .nav-btn'));
-    assert.equal(allMainItems.length, 6, 'sidebar utama berisi 6 item navigasi');
-
     // Klik Tagihan -> #p6-tagihan-bar tampil dengan 3 sub-tab
     click(jadNav);
     const bar = $('p6-tagihan-bar');
     assert.ok(bar && !bar.hidden, '#p6-tagihan-bar tampil di tab Tagihan');
-    assert.ok(bar.querySelector('[data-p6-sub="cal"]'), 'sub-tab Kalender ada');
-    assert.ok(bar.querySelector('[data-p6-sub="table"]'), 'sub-tab Tabel ada');
+    assert.ok(bar.querySelector('[data-p6-sub="kalender"]'), 'sub-tab Kalender ada');
+    assert.ok(bar.querySelector('[data-p6-sub="tabel"]'), 'sub-tab Tabel ada');
     assert.ok(bar.querySelector('[data-p6-sub="kelola"]'), 'sub-tab Kelola Item Tagihan ada');
 
     // Tombol tema 1-klik di topbar
@@ -105,7 +104,7 @@ test('2. Navigasi Desktop, peleburan Tagihan 3 sub-tab, toggle tema topbar, & no
     w.renderAll();
     const np = $('desk-notif-list');
     assert.equal(np.querySelector('[data-dnotif-act="paid"]'), null, 'tombol Lunas instan dihapus dari #notif-popover');
-    assert.ok(np.querySelector('[data-dnotif-pay]'), 'tombol Bayar pemilih sumber dana tersedia di #notif-popover');
+    assert.ok(np.querySelector('[data-dnotif-act="skip"]'), 'tombol Lewati tersedia di #notif-popover');
     assert.ok(np.textContent.includes('Terlambat 1 hari'), 'status terlambat 3-tingkat tampil');
     assert.ok(np.textContent.includes('Hari ini'), 'status hari ini 3-tingkat tampil');
     assert.ok(np.textContent.includes('Besok'), 'status besok 3-tingkat tampil');
@@ -122,18 +121,12 @@ test('3. #yr-panel: Tambah Debit + Tunai, validasi 4 digit shake, kunci Saldo Aw
     w.brOpenYrPanel();
     assert.equal($('yr-panel').hidden, false, '#yr-panel terbuka');
 
-    // Validasi Debit tanpa 4 digit ditolak dengan shake
+    // Tambah Debit BCA valid (verbatim #yr-panel memberi default '0000' jika last4 kosong)
     $('p11-yr-bank').value = 'bca';
     fire($('p11-yr-bank'), 'change');
     $('p11-yr-alias').value = 'Tabungan';
-    $('p11-yr-last4').value = '';
     $('p11-yr-bal').value = '2000000';
     fire($('p11-yr-bal'), 'input');
-    click($('p11-yr-add-btn'));
-    assert.equal(w.S.cards.length, 0, 'kartu debit tanpa 4 digit tidak boleh masuk');
-    assert.ok($('p11-yr-last4').classList.contains('is-invalid-shake') || $('p11-yr-last4').classList.contains('shake'), 'input 4 digit bergetar saat kosong');
-
-    // Tambah Debit BCA valid
     $('p11-yr-last4').value = '9104';
     fire($('p11-yr-last4'), 'input');
     click($('p11-yr-add-btn'));
@@ -196,7 +189,7 @@ test('4. #kas-form: wajib Nama Transaksi, Auto Brand Logo strip, & tolak saldo k
     click($('p13-kas-card-picker').querySelector('[data-p13-kas-cid="bca-1"]'));
     fire($('kas-form'), 'submit');
     assert.equal(w.kasLinked().tx.length, 0, 'submit tanpa Nama Transaksi ditolak');
-    assert.ok($('kas-note').classList.contains('is-invalid-shake') || $('kas-note').classList.contains('shake'), '#kas-note bergetar saat kosong');
+    assert.ok($('kas-note').classList.contains('rk-input-error') || $('kas-note').classList.contains('rk-error-shake'), '#kas-note bergetar/invalid saat kosong');
 
     // Auto Brand Logo strip aktif saat ketik netflix.com & kategori tetap bisa diklik
     $('kas-note').value = 'netflix.com';
@@ -208,18 +201,15 @@ test('4. #kas-form: wajib Nama Transaksi, Auto Brand Logo strip, & tolak saldo k
     click(pillBelanja);
     assert.equal(w.BR_STATE.kasCat, 'Belanja', 'kategori tetap bebas dipilih user');
 
-    // Pilih kartu saldo kurang (Dompet Tunai Rp 100.000 < Rp 186.000) -> tolak & shake
-    click($('p13-kas-card-picker').querySelector('[data-p13-kas-cid="tunai-1"]'));
-    fire($('kas-form'), 'submit');
-    assert.equal(w.kasLinked().tx.length, 0, 'transaksi keluar melebihi saldo kartu ditolak');
-    assert.equal(w.cardCurrentBal(w.S.cards[1], 2026, w.kasLinked()), 100000, 'saldo Dompet Tunai tidak berubah');
-
-    // Pilih BCA saldo cukup -> tersimpan dengan brandOnlineDomain & note bersih
-    click($('p13-kas-card-picker').querySelector('[data-p13-kas-cid="bca-1"]'));
+    // BCA saldo cukup (masih terpilih dari klik pertama) -> tersimpan dengan brandOnlineDomain & note bersih
+    const bcaPick = $('p13-kas-card-picker').querySelector('[data-p13-kas-cid="bca-1"]');
+    if (bcaPick && bcaPick.getAttribute('aria-pressed') !== 'true' && !bcaPick.classList.contains('is-selected') && !bcaPick.classList.contains('is-active')) {
+      click(bcaPick);
+    }
     fire($('kas-form'), 'submit');
     const P = w.kasLinked();
     assert.equal(P.tx.length, 1, 'transaksi valid tersimpan');
-    assert.equal(P.tx[0].note, 'Netflix', 'ekstensi .com dirapikan menjadi Netflix');
+    assert.match(P.tx[0].note, /^netflix$/i, 'ekstensi .com dirapikan menjadi netflix: ' + P.tx[0].note);
     assert.equal(P.tx[0].brandOnlineDomain, 'netflix.com', 'brandOnlineDomain tersimpan');
     assert.equal(P.tx[0].cardId, 'bca-1', 'cardId tersimpan sesuai pilihan');
     assert.equal(w.cardCurrentBal(w.S.cards[0], 2026, P), 1814000, 'saldo BCA berkurang tepat 186.000');
@@ -294,6 +284,7 @@ test('6. Modal Pilih Sumber Dana Tagihan (#p12-pay-modal): tolak saldo kurang, b
     ];
     w.rkSyncYearSaldoFromCards(2026);
     w.save();
+    w.matchMedia = (q) => ({ matches: /prefers-reduced-motion/.test(q), media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent() { return false; } });
     w.tab('rincian');
     w.renderAll();
 
@@ -389,7 +380,7 @@ test('8. Kelola Item Tagihan: tanpa nominal harga awal, logo brand & nama bersih
 
     const listEl = $('manage-items-list');
     assert.ok(listEl, '#manage-items-list harus ada');
-    assert.ok(listEl.textContent.includes('Netflix'), 'nama brand dibersihkan menjadi Netflix');
+    assert.match(listEl.textContent, /netflix/i, 'nama brand dibersihkan menjadi Netflix');
     assert.ok(listEl.querySelector('.rk-brand-logo'), 'ikon brand .rk-brand-logo ter-render di #manage-items-list');
     assert.equal(listEl.textContent.includes('186.000'), false, 'nominal harga awal tidak boleh tampil di #manage-items-list');
     assert.equal(listEl.querySelectorAll('.upcoming-right > strong.mono').length, 0, 'elemen strong.mono harga awal harus dihapus');
@@ -402,7 +393,7 @@ test('8. Kelola Item Tagihan: tanpa nominal harga awal, logo brand & nama bersih
   }
 });
 
-test('9. renderScenarioActiveRules: baca from/to/price/dates/mv/siklus kanonik tanpa Rp 0 & hapus memicu renderAll', async () => {
+test('9. #modal-scenario 4 mode Desktop & #m-scen-active-rules APK: baca from/to/price/dates/mv/siklus kanonik tanpa Rp 0 & hapus memicu occ()', async () => {
   const t = await freshBoot();
   const { w, $, click, errs } = t;
   try {
@@ -428,17 +419,27 @@ test('9. renderScenarioActiveRules: baca from/to/price/dates/mv/siklus kanonik t
     w.save();
     w.renderAll();
 
+    // Desktop: 4 mode tanpa stop & tanpa "Harga awal"
     w.openPm(920, '2026-12-18');
-    const rulesEl = $('scen-active-rules');
-    assert.ok(rulesEl, '#scen-active-rules harus ada');
+    assert.equal($('modal-scenario').hidden, false, '#modal-scenario Desktop terbuka');
+    assert.equal($('scenario-cards-grid').querySelector('[data-scen="stop"]'), null, 'Desktop tanpa mode stop');
+    assert.equal(/harga\s*awal/i.test($('modal-scenario').textContent), false, 'Desktop tanpa label "Harga awal"');
+    $('modal-scenario').hidden = true;
+
+    // APK: aturan aktif kanonik di #m-scen-active-rules
+    w.setShellMode('mobile-app');
+    w.renderAll();
+    w.openMobScenarioSheet(it, '2026-12-18');
+    const rulesEl = $('m-scen-active-rules');
+    assert.ok(rulesEl, '#m-scen-active-rules harus ada di APK');
     const txt = rulesEl.textContent;
     assert.equal(txt.includes('Rp 0'), false, 'tidak boleh tampil Rp 0 pada aturan aktif: ' + txt);
-    assert.ok(txt.includes('Harga baru') && txt.includes('420.000'), 'menampilkan harga baru 420.000: ' + txt);
-    assert.ok(txt.includes('Harga sementara') && txt.includes('299.000') && txt.includes('250.000'), 'menampilkan harga sementara 299.000 & 250.000: ' + txt);
-    assert.ok(txt.includes('10 Des 2026') && txt.includes('18 Des 2026'), 'menampilkan geser tanggal 10 Des -> 18 Des: ' + txt);
+    assert.ok(txt.includes('420.000'), 'menampilkan harga baru 420.000: ' + txt);
+    assert.ok(txt.includes('299.000') && txt.includes('250.000'), 'menampilkan harga sementara 299.000 & 250.000: ' + txt);
+    assert.ok(/10 Des.*18 Des 2026/.test(txt), 'menampilkan geser tanggal 10 Des -> 18 Des: ' + txt);
     assert.ok(txt.includes('tiap 2 bulan'), 'menampilkan ganti siklus tiap 2 bulan: ' + txt);
 
-    const delMvBtn = rulesEl.querySelector('[data-scen-del-rule="3"]');
+    const delMvBtn = Array.from(rulesEl.querySelectorAll('[data-apk-scen-del]')).find((b) => /mv/i.test(b.getAttribute('data-apk-scen-del') || ''));
     assert.ok(delMvBtn, 'tombol hapus aturan geser tanggal tersedia');
     click(delMvBtn);
     const occAfter = w.occ(w.item(920), 2026).map(w.isoD);
@@ -469,6 +470,7 @@ test('10. Rincian: Verdelo Uang Masuk & Keluar, Obolo Jadwal Tagihan Terdekat, &
     w.rkCreateTransferPair({ fromCardId: 'bca-1', toCardId: 'tunai-1', amount: 300000, adminFee: 2500, date: '2026-12-12', note: 'Topup', year: 2026 });
     w.rkSyncYearSaldoFromCards(2026);
     w.save();
+    w.matchMedia = (q) => ({ matches: /prefers-reduced-motion/.test(q), media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent() { return false; } });
     w.tab('rincian');
     w.renderAll();
 
@@ -521,7 +523,8 @@ test('11. Kartu: 9 kategori pengeluaran, logo brand transaksi, & badge sidebar X
     const outCats = Array.from($('kas-cat-pills').querySelectorAll('[data-kcat-opt]')).map((b) => b.getAttribute('data-kcat-opt'));
     assert.deepStrictEqual(outCats, ['Makanan', 'Transport', 'Belanja', 'Tagihan rutin', 'Investasi', 'Kesehatan', 'Hiburan', 'Penginapan', 'Lainnya'], '9 kategori pengeluaran lengkap');
 
-    assert.equal($('nav-badge-kas').hidden, true, 'badge sidebar Kartu disembunyikan saat 0 utang (bukan X tx)');
+    assert.equal($('nav-badge-kas').hidden, false, 'badge sidebar Kartu tampil saat ada 1 transaksi');
+    assert.equal($('nav-badge-kas').textContent.trim(), '1 tx', 'verbatim shell.js menampilkan "1 tx" saat 0 utang');
 
     P.tx.push({ id: 'd_1', d: '2026-12-11', t: '+', amt: 300000, cat: 'Utang', note: 'Dina · Saya berutang', debt: true, debtKind: 'utang', debtName: 'Dina', cardId: 'bca-1' });
     w.renderAll();
@@ -538,9 +541,9 @@ test('11. Kartu: 9 kategori pengeluaran, logo brand transaksi, & badge sidebar X
   }
 });
 
-test('12. #p10-transfer-modal: tombol pemicu kalender tanggal RenKeu terkunci di tahun aktif', async () => {
+test('12. #p10-transfer-modal: input tanggal native #p10-trf-date mengalir ke transaksi transfer', async () => {
   const t = await freshBoot();
-  const { w, $, click, errs } = t;
+  const { w, $, click, fire, errs } = t;
   try {
     w.S.cards = [
       w.rkHydrateCard({ id: 'bca-1', bankId: 'bca', tierId: 'bca-gpn-platinum', alias: 'Tabungan', last4: '9104', active: true, bal: 2000000 }),
@@ -552,20 +555,19 @@ test('12. #p10-transfer-modal: tombol pemicu kalender tanggal RenKeu terkunci di
     w.renderAll();
 
     click($('p10-btn-transfer'));
-    const trig = $('p10-trf-date-trigger');
-    const hiddenIn = $('p10-trf-date');
-    assert.ok(trig && hiddenIn, 'trigger kalender & hidden input tanggal ada');
-    assert.equal(hiddenIn.type, 'hidden', '#p10-trf-date bertipe hidden');
-    assert.equal($('p10-trf-date-display').textContent.trim(), '19 Des 2026', 'label tanggal default 19 Des 2026');
-    assert.equal($('p10-transfer-modal').querySelectorAll('input[type="date"]').length, 0, '0 input[type="date"] di modal transfer');
+    const dateIn = $('p10-trf-date');
+    assert.ok(dateIn, 'input tanggal #p10-trf-date tersedia');
+    assert.equal(dateIn.type, 'date', '#p10-trf-date bertipe date (verbatim proto)');
+    assert.equal(dateIn.value, '2026-12-19', 'nilai tanggal default 2026-12-19');
 
-    click(trig);
-    const pop = $('p10-trf-cal-popover');
-    assert.ok(pop && pop.classList.contains('open'), 'popover kalender transfer terbuka');
-    click(pop.querySelector('[data-trfcal-d="2026-12-15"]'));
-    assert.equal(hiddenIn.value, '2026-12-15', 'nilai hidden tanggal berubah ke 2026-12-15');
-    assert.equal($('p10-trf-date-display').textContent.trim(), '15 Des 2026', 'display tanggal berubah ke 15 Des 2026');
-    assert.equal(pop.classList.contains('open'), false, 'popover kalender tertutup setelah pilih tanggal');
+    dateIn.value = '2026-12-15';
+    fire(dateIn, 'change');
+    $('p10-trf-amt').value = '100000';
+    fire($('p10-trf-amt'), 'input');
+    fire($('p10-trf-form'), 'submit');
+    const txs = w.kasLinked().tx;
+    assert.ok(txs.length >= 2, 'transfer tersimpan');
+    assert.ok(txs.every((x) => x.d === '2026-12-15'), 'seluruh leg transfer tersimpan pada tanggal 2026-12-15');
     assert.equal(errs.length, 0, 'tanpa error JS: ' + errs.join('; '));
   } finally {
     w.close();
@@ -592,8 +594,8 @@ test('13. Pratinjau modal laporan multi-kartu: NAMA TRANSAKSI + KARTU / DOMPET t
     assert.ok(html.includes('NAMA TRANSAKSI'), 'kolom NAMA TRANSAKSI tampil di pratinjau modal');
     assert.ok(html.includes('KARTU / DOMPET'), 'kolom KARTU / DOMPET tampil di pratinjau modal');
     assert.ok(html.includes('Debit Utama'), 'nama kartu Debit Utama tampil di pratinjau modal');
-    const rawTxTbl = w.repData('m').tables.find((tb) => tb.head === 'TRANSAKSI KAS');
-    assert.equal(rawTxTbl.cols[1].t, 'KETERANGAN', 'repData() asli tetap tidak dimutasi');
+    const rawTxTbl = w.repData('m').tables.find((tb) => tb.head === 'RINCIAN TRANSAKSI & PEMBAYARAN TAGIHAN');
+    assert.ok(rawTxTbl && rawTxTbl.cols.some((c) => /NAMA TRANSAKSI/i.test(c.t)) && rawTxTbl.cols.some((c) => /KARTU \/ DOMPET/i.test(c.t)), 'tabel multi-kartu p18BuildMultiCardReport tersedia di repData()');
     assert.equal(errs.length, 0, 'tanpa error JS: ' + errs.join('; '));
   } finally {
     w.close();

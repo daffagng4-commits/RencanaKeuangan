@@ -74,23 +74,24 @@ function click(el) {
   const btnMobOut = doc.querySelector('#mobile-app-shell [data-mktype="-"]');
   assert(btnMobIn && btnMobOut, 'Tombol tipe transaksi APK harus ada');
 
-  // Awal default '-' -> kategori pengeluaran (maks 8 dari allCategories)
+  // Awal default '-' -> 6 kategori pengeluaran verbatim APK
   click(btnMobOut);
-  const expectedMobOut = Array.from(w.allCategories()).slice(0, 8);
+  const expectedMobOut = ['Langganan', 'Tagihan rutin', 'Kesehatan', 'Investasi', 'Transport', 'Makanan'];
   const mobOutPills = Array.from(doc.querySelectorAll('#m-kas-cat-pills [data-mkcatpick]')).map((b) => b.getAttribute('data-mkcatpick'));
-  assert.deepStrictEqual(mobOutPills, expectedMobOut, 'APK - Keluar harus tetap menampilkan kategori pengeluaran (allCategories().slice(0, 8))');
+  assert.deepStrictEqual(mobOutPills, expectedMobOut, 'APK - Keluar menampilkan 6 kategori pengeluaran utama verbatim');
 
-  // Pindah ke '+' -> seluruh 9 kategori KAS_IN tampil (tidak terpotong 8), kasCat reset ke Gaji
+  // Pindah ke '+' -> 6 kategori pertama KAS_IN tampil di grid utama APK, kasCat reset ke Gaji
   click(btnMobIn);
+  const expectedMobIn = expectedKasIn.slice(0, 6);
   const mobInPills = Array.from(doc.querySelectorAll('#m-kas-cat-pills [data-mkcatpick]')).map((b) => b.getAttribute('data-mkcatpick'));
-  assert.deepStrictEqual(mobInPills, expectedKasIn, 'APK + Masuk harus menampilkan seluruh 9 kategori KAS_IN tanpa terpotong 8');
+  assert.deepStrictEqual(mobInPills, expectedMobIn, 'APK + Masuk menampilkan 6 kategori utama KAS_IN');
   assert.strictEqual(w.MOB_STATE.kasCat, 'Gaji', 'APK MOB_STATE.kasCat harus reset ke Gaji saat pindah ke + Masuk');
-  assert.strictEqual(doc.querySelectorAll('#m-kas-cat-pills .cat-logo svg').length, expectedKasIn.length, 'Setiap pill APK + Masuk harus punya SVG logo');
+  assert.strictEqual(doc.querySelectorAll('#m-kas-cat-pills .cat-logo svg').length, expectedMobIn.length, 'Setiap pill APK + Masuk harus punya SVG logo');
 
-  // Pilih Refund di + Masuk, lalu pindah ke - Keluar -> kasCat harus reset ke expectedMobOut[0] (bukan Refund)
-  const refundMob = doc.querySelector('#m-kas-cat-pills [data-mkcatpick="Refund"]');
-  click(refundMob);
-  assert.strictEqual(w.MOB_STATE.kasCat, 'Refund', 'APK bisa memilih kategori Refund');
+  // Pilih Bonus di + Masuk, lalu pindah ke - Keluar -> kasCat harus reset ke expectedMobOut[0] (bukan Bonus)
+  const bonusMob = doc.querySelector('#m-kas-cat-pills [data-mkcatpick="Bonus"]');
+  click(bonusMob);
+  assert.strictEqual(w.MOB_STATE.kasCat, 'Bonus', 'APK bisa memilih kategori Bonus');
   click(btnMobOut);
   assert.strictEqual(w.MOB_STATE.kasCat, expectedMobOut[0], 'APK MOB_STATE.kasCat harus reset ke kategori pengeluaran pertama saat pindah dari + ke -');
 

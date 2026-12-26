@@ -156,7 +156,7 @@ function repTables(tx, bil, transfers, cards, y, P) {
   tables.push(
     {
       head: 'TRANSAKSI KAS',
-      cols: [{ t: 'TANGGAL', w: 16 }, { t: 'NAMA TRANSAKSI', w: 38 }, { t: 'KATEGORI', w: 18 }, { t: 'NOMINAL', w: 28, align: 'r', bold: true }],
+      cols: [{ t: 'TANGGAL', w: 16 }, { t: 'KETERANGAN', w: 38 }, { t: 'KATEGORI', w: 18 }, { t: 'NOMINAL', w: 28, align: 'r', bold: true }],
       rows: tx.length
         ? tx.map(function (x) { return [REP_TGL(x.d), x.note || x.cat, x.cat, (x.t === '+' ? '+ ' : '- ') + rp(x.amt)]; })
         : [['-', 'tidak ada transaksi', '-', '-']],

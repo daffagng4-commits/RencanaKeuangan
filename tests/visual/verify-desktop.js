@@ -236,7 +236,7 @@ async function seedDeterministicState(page, theme) {
 
 async function checkVisualInvariants(page, screenLabel) {
   const res = await page.evaluate(async () => {
-    const imgs = Array.from(document.querySelectorAll('img.p11-real-art-bg'));
+    const imgs = Array.from(document.querySelectorAll('img.p11-real-art-bg, img[src*="assets/cards/"]'));
     const visibleImgs = imgs.filter((img) => {
       const r = img.getBoundingClientRect();
       return r.width > 0 && r.height > 0 && img.offsetParent !== null;
@@ -245,12 +245,22 @@ async function checkVisualInvariants(page, screenLabel) {
       .filter((img) => !img.complete || img.naturalWidth === 0)
       .map((img) => img.getAttribute('src') || img.src);
     const overflowX = document.documentElement.scrollWidth - window.innerWidth;
+    const p1BarCount = Array.from(document.querySelectorAll('#p1-bar, .p1-bar, #p1-preview-bar, .phone-preview-bar'))
+      .filter((el) => {
+        const st = window.getComputedStyle(el);
+        const r = el.getBoundingClientRect();
+        return st.display !== 'none' && st.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+      }).length;
     return {
       overflowX,
+      p1BarCount,
       visibleCardArtCount: visibleImgs.length,
       brokenImgs,
     };
   });
+  if (res.p1BarCount > 0) {
+    throw new Error(screenLabel + ': toolbar prototipe P1 masih muncul (count=' + res.p1BarCount + ')');
+  }
   if (res.overflowX > 1) {
     throw new Error(screenLabel + ': horizontal overflow terdeteksi (+' + res.overflowX + 'px)');
   }
@@ -279,7 +289,7 @@ async function captureDesktopTheme(browser, baseUrl, theme, manifest, pageErrors
     await waitStable(page, 260);
     // Pastikan semua gambar lokal selesai decode
     await page.evaluate(async () => {
-      const imgs = Array.from(document.querySelectorAll('img.p11-real-art-bg'));
+      const imgs = Array.from(document.querySelectorAll('img.p11-real-art-bg, img[src*="assets/cards/"]'));
       await Promise.all(imgs.map((img) => {
         if (img.complete) return Promise.resolve();
         return new Promise((r) => { img.onload = r; img.onerror = r; setTimeout(r, 1500); });
@@ -297,6 +307,7 @@ async function captureDesktopTheme(browser, baseUrl, theme, manifest, pageErrors
       file: fname,
       bytes: size,
       overflowX: inv.overflowX,
+      p1BarCount: inv.p1BarCount,
       visibleCardArtCount: inv.visibleCardArtCount,
     });
     console.log('CAPTURED ' + fname + ' (' + (size / 1024).toFixed(1) + ' KB, imgs=' + inv.visibleCardArtCount + ', ox=' + inv.overflowX + ')');
@@ -305,6 +316,8 @@ async function captureDesktopTheme(browser, baseUrl, theme, manifest, pageErrors
   // 1. Home / Rincian
   await page.click('#rk-nav [data-tab="rincian"]');
   await snap('desktop-home');
+  const homeSaldo = await page.evaluate(() => (document.getElementById('rincian-saldo-now')?.textContent || '').trim());
+  manifest[manifest.length - 1].saldoText = homeSaldo;
 
   // 2. Tab Kartu -> Sub-tab Transaksi
   await page.click('#rk-nav [data-tab="kas"]');

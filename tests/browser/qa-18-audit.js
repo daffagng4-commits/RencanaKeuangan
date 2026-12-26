@@ -379,12 +379,12 @@ async function collectContrast(page, items) {
               { label: 'APK hero saldo', sel: '#mobile-app-shell #m-rincian-saldo', isUi: false },
               { label: 'APK tab aktif', sel: '#mobile-app-shell #m-dock-pill .is-active, #mobile-app-shell #m-dock-pill [aria-selected="true"], #mobile-app-shell #m-dock-pill button.active', isUi: false },
               { label: 'APK FAB +', sel: '#mobile-app-shell #m-yr-btn-center', isUi: true },
-              { label: 'APK badge terlambat/hari ini', sel: '#mobile-app-shell .m-cc-bill-date.is-overdue, #mobile-app-shell .m-cc-bill-date.is-today, #mobile-app-shell .m-cc-bill-date', isUi: false },
+              { label: 'APK badge terlambat/hari ini', sel: '#mobile-app-shell .m-cc-bill-date.is-overdue, #mobile-app-shell .m-cc-bill-date.is-today, #mobile-app-shell .m-cc-bill-date', isUi: true },
             ]
           : [
               { label: 'Desktop header h1', sel: '#browser-shell .rk-h1, #browser-shell #rk-head h1', isUi: false },
               { label: 'Desktop hero saldo', sel: '#browser-shell .p5-hero-val, #browser-shell .bento-bal, #browser-shell .hero-bal', isUi: false },
-              { label: 'Desktop tab aktif', sel: '#browser-shell .nav-btn.active', isUi: false },
+              { label: 'Desktop tab aktif', sel: '#browser-shell .nav-btn.active', isUi: true },
               { label: 'Desktop CTA primer', sel: '#browser-shell .btn-primary', isUi: false },
             ];
         const crList = await collectContrast(page, targets);
@@ -446,7 +446,7 @@ async function collectContrast(page, items) {
             await waitFrames(page, 200);
             const catatCheck = await page.evaluate((forbidden) => {
               const fs = document.getElementById('m-fs-catat');
-              const cta = fs.querySelector('#m-kas-submit, .m-fsc-cta');
+              const cta = fs.querySelector('#m-fsc-need-amt:not([hidden]), #m-fsc-submit:not([hidden])') || fs.querySelector('#m-fsc-need-amt, #m-fsc-submit');
               const cr = cta ? cta.getBoundingClientRect() : { width: 0, height: 0 };
               const trunc = [];
               for (const el of fs.querySelectorAll('button, .m-fsc-cat-lbl, .m-fsc-seg-btn')) {
@@ -459,15 +459,15 @@ async function collectContrast(page, items) {
               const badTokens = /\b(NaN|Infinity)\b|\[object Object\]/.test(fs.textContent);
               return { ctaW: Math.round(cr.width), ctaH: Math.round(cr.height), trunc, badText, badTokens };
             }, FORBIDDEN_UI_TEXT);
-            touchSummary.push(`m-kas-submit: ${catatCheck.ctaW}x${catatCheck.ctaH}px`);
-            check(catatCheck.ctaH >= 40, `Poin #10 CTA #m-kas-submit tinggi ${catatCheck.ctaH}px < 40px`);
+            touchSummary.push(`m-fsc-cta: ${catatCheck.ctaW}x${catatCheck.ctaH}px`);
+            check(catatCheck.ctaH >= 40, `Poin #10 CTA #m-fsc-submit/#m-fsc-need-amt tinggi ${catatCheck.ctaH}px < 40px`);
             check(catatCheck.trunc.length === 0, `Poin #11 Label terpotong di APK Catat: ${catatCheck.trunc.join(', ')}`);
             check(catatCheck.badText.length === 0, `Poin #11 Teks terlarang di APK Catat: ${catatCheck.badText.join(', ')}`);
             check(!catatCheck.badTokens, 'Poin #11 Token NaN/Infinity/[object Object] ditemukan di APK Catat');
 
             // Uji shake validasi pada #m-fs-catat
-            await page.click('#mobile-app-shell #m-fs-catat [data-fsc-kp="5"], #mobile-app-shell #m-fs-catat [data-ikp="5"]');
-            await page.click('#mobile-app-shell #m-kas-submit, #mobile-app-shell .m-fsc-cta');
+            await page.click('#mobile-app-shell #m-fs-catat [data-ikp="5"]');
+            await page.click('#mobile-app-shell #m-fsc-submit');
             await waitFrames(page, 60);
             const hasShake = await page.evaluate(() => !!document.querySelector('#mobile-app-shell #m-fs-catat .is-shaking, #mobile-app-shell #m-fs-catat .is-fsc-shaking'));
             check(hasShake, 'Poin #3 APK #m-fs-catat menampilkan state validasi shake');

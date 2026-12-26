@@ -5,7 +5,17 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { JSDOM } = require('jsdom');
+const { JSDOM, VirtualConsole } = require('jsdom');
+
+function makeVC() {
+  const vc = new VirtualConsole();
+  vc.sendTo(console, { omitJSDOMErrors: true });
+  vc.on('jsdomError', (e) => {
+    if (/Could not parse CSS stylesheet/i.test(String((e && e.message) || e))) return;
+    console.error(e);
+  });
+  return vc;
+}
 
 const ROOT = path.join(__dirname, '..', '..');
 const HTML_PATH = process.argv[2] || path.join(ROOT, 'dist', 'index.html');
@@ -21,6 +31,7 @@ function boot(mode) {
     runScripts: 'dangerously',
     url: 'https://t.test/',
     pretendToBeVisual: true,
+    virtualConsole: makeVC(),
     beforeParse(w) {
       w.__today = '2026-12-19';
       w.localStorage.setItem('rk-shell-mode', mode);

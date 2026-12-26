@@ -185,14 +185,14 @@ test('5. Voice auto-resume pada no-speech/aborted lalu berhenti otomatis saat si
     const transcripts = [];
     const completed = [];
     const ctrl = w.rkCreateApkVoiceController({
-      silenceMs: 250,
+      silenceMs: 700,
       isSheetOpen: () => true,
       onStateChange: (st, meta) => states.push({ st, reason: meta && meta.reason, resumed: !!(meta && meta.resumed) }),
       onTranscript: (txt) => transcripts.push(txt),
       onComplete: (txt, reason) => completed.push({ txt, reason }),
     });
 
-    assert.equal(ctrl.silenceMs, 250, 'silenceMs uji 250ms harus dihormati');
+    assert.equal(ctrl.silenceMs, 700, 'silenceMs uji 700ms harus dihormati');
     assert.equal(ctrl.start(), true, 'voice controller mulai listening');
     assert.equal(startCount, 1);
 
@@ -205,27 +205,31 @@ test('5. Voice auto-resume pada no-speech/aborted lalu berhenti otomatis saat si
     emit([['kopi 25rb', true], ['kopi 25rb roti', false]]);
     assert.equal(transcripts[transcripts.length - 1], 'kopi 25rb roti', 'final + interim tidak duplikasi');
 
-    // no-speech -> onend -> auto-resume
+    // no-speech -> onend -> auto-resume (debounce 150ms di v2-runtime.js)
     rec.onerror({ error: 'no-speech' });
     rec.onend();
+    await new Promise((r) => setTimeout(r, 200));
     assert.ok(startCount >= 2, `no-speech harus memicu auto-resume (startCount=${startCount})`);
     assert.equal(ctrl.isListening(), true, 'tetap listening setelah no-speech');
 
     // aborted -> onend -> auto-resume
-    rec.onerror({ error: 'aborted' });
-    rec.onend();
+    const rec2 = instances[instances.length - 1];
+    rec2.onerror({ error: 'aborted' });
+    rec2.onend();
+    await new Promise((r) => setTimeout(r, 200));
     assert.ok(startCount >= 3, `aborted harus memicu auto-resume (startCount=${startCount})`);
     assert.equal(ctrl.isListening(), true, 'tetap listening setelah aborted');
 
     // Sesi baru setelah resume: final baru digabung tanpa menghapus sesi 1
-    emit([['roti 15rb', true]]);
+    const rec3 = instances[instances.length - 1];
+    rec3.onresult({ results: [Object.assign([{ transcript: 'roti 15rb' }], { isFinal: true })] });
     assert.equal(transcripts[transcripts.length - 1], 'kopi 25rb roti 15rb', 'hasil lintas auto-resume digabung bersih');
 
     // Tunggu silenceMs tercapai
-    await new Promise((r) => setTimeout(r, 380));
+    await new Promise((r) => setTimeout(r, 780));
     assert.equal(ctrl.isListening(), false, 'harus berhenti otomatis setelah hening mencapai silenceMs');
-    const lastIdle = states.filter((s) => s.st === 'idle').pop();
-    assert.equal(lastIdle && lastIdle.reason, 'silence', 'state idle reason harus silence');
+    const lastStop = states.filter((s) => s.st === 'stopped' || s.st === 'idle').pop();
+    assert.equal(lastStop && lastStop.reason, 'silence', 'state stopped/idle reason harus silence');
     assert.equal(completed.length, 1, 'onComplete dipanggil sekali');
     assert.equal(completed[0].reason, 'silence', 'onComplete reason harus silence');
     assert.equal(completed[0].txt, 'kopi 25rb roti 15rb', 'transkrip final utuh tanpa duplikasi');

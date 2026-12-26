@@ -103,7 +103,7 @@ function fire(el, type) {
   assert.strictEqual(mobShell.getAttribute('data-ptr-pull'), null, '2. Di tab Kas bar atas tidak memakai data-ptr-pull');
   fireTouch($('m-tab-kas'), 'touchend', 160, 120 + 80);
 
-  // === 3. Seragamkan 5 kalender Mode Perjalanan dengan Mode Keuangan (.picker-popover melayang) ===
+  // === 3. 5 kalender Mode Perjalanan terpadu memakai #m-apk-wheel-cal ===
   w.ALL.kas.pr['p-t19b'] = {
     id: 'p-t19b',
     name: 'Trip Tokyo 19b',
@@ -123,55 +123,47 @@ function fire(el, type) {
   w.MOB_STATE.tripView = 'list';
   w.renderMobTrip();
   click($('m-btn-trip-new'));
-  assert.strictEqual($('m-kp-start').hasAttribute('data-pk-sheet'), false, '3. m-kp-start memakai popover seragam (bukan bottom sheet)');
-  assert.strictEqual($('m-kp-end').hasAttribute('data-pk-sheet'), false, '3. m-kp-end memakai popover seragam (bukan bottom sheet)');
-  w.MOB_CAL_VIEW['m-kp-start'] = { y: 2026, m: 10 };
   click($('m-kp-start-trig'));
-  const kpStartPop = $('m-kp-start-cal');
-  assert(kpStartPop && kpStartPop.classList.contains('picker-popover') && kpStartPop.classList.contains('open'), '3. m-kp-start membuka .picker-popover.open sama seperti Mode Keuangan');
-  const calSheetBd = $('m-cal-sheet-backdrop');
-  assert(!calSheetBd || !calSheetBd.classList.contains('open'), '3. m-kp-start tidak membuka #m-cal-sheet-backdrop');
-  click(kpStartPop.querySelector('[data-mcal-pick="m-kp-start|2026-11-15"]'));
-  assert.strictEqual($('m-kp-start').value, '2026-11-15', '3. Memilih tanggal pada popover m-kp-start memperbarui nilai');
-  assert.strictEqual(kpStartPop.classList.contains('open'), false, '3. Popover m-kp-start menutup setelah memilih tanggal');
+  const wc = $('m-apk-wheel-cal');
+  assert(wc && wc.classList.contains('open'), '3. m-kp-start membuka #m-apk-wheel-cal.open');
+  click(wc.querySelector('[data-awc-iso="2026-11-15"]'));
+  click(wc.querySelector('#m-awc-confirm'));
+  assert.strictEqual($('m-kp-start').value, '2026-11-15', '3. Memilih tanggal pada wheel cal memperbarui m-kp-start');
+  assert.strictEqual(wc.classList.contains('open'), false, '3. Wheel cal menutup setelah konfirmasi');
 
-  // m-kp-end tetap membatasi tanggal sebelum Mulai & Android Back menutup popover sebelum menutup sheet trip
-  w.MOB_CAL_VIEW['m-kp-end'] = { y: 2026, m: 10 };
+  // m-kp-end tetap membatasi tanggal sebelum Mulai & Android Back menutup wheel cal sebelum sheet trip
   click($('m-kp-end-trig'));
-  const kpEndPop = $('m-kp-end-cal');
-  assert(kpEndPop && kpEndPop.classList.contains('open'), '3. m-kp-end membuka .picker-popover.open');
-  assert.strictEqual(kpEndPop.querySelector('[data-mcal-pick="m-kp-end|2026-11-12"]').disabled, true, '3. m-kp-end tetap menonaktifkan tanggal sebelum Mulai');
+  assert(wc.classList.contains('open'), '3. m-kp-end membuka #m-apk-wheel-cal.open');
+  const disBefore = wc.querySelector('[data-awc-iso="2026-11-12"]');
+  assert.ok(disBefore && (disBefore.disabled || disBefore.classList.contains('is-disabled')), '3. m-kp-end tetap menonaktifkan tanggal sebelum Mulai');
   const origCap3 = w.Capacitor;
   w.Capacitor = { isNativePlatform: () => true };
   const backRes1 = w.rkHandleAndroidBack();
-  assert(backRes1, '3. Android Back menangani popover kalender terbuka');
-  assert.strictEqual(kpEndPop.classList.contains('open'), false, '3. Android Back menutup popover kalender terlebih dulu');
+  assert(backRes1, '3. Android Back menangani wheel cal terbuka');
+  assert.strictEqual(wc.classList.contains('open'), false, '3. Android Back menutup wheel cal terlebih dulu');
   assert.strictEqual($('m-sheet-trip').classList.contains('open'), true, '3. #m-sheet-trip tetap terbuka setelah Back pertama');
   w.rkHandleAndroidBack();
   assert.strictEqual($('m-sheet-trip').classList.contains('open'), false, '3. Back kedua menutup #m-sheet-trip');
   w.Capacitor = origCap3;
 
-  // Itinerary & Pemesanan memakai .picker-popover.open yang seragam + tetap enforce rentang perjalanan
+  // Itinerary & Pemesanan memakai #m-apk-wheel-cal + tetap enforce rentang perjalanan
   w.MOB_STATE.tripView = 'detail';
   w.MOB_STATE.tripSub = 'itin';
   w.renderMobTrip();
-  assert.strictEqual($('m-it-day').hasAttribute('data-pk-sheet'), false, '3. m-it-day memakai popover seragam');
   click($('m-it-day-trig'));
-  const itPop = $('m-it-day-cal');
-  assert(itPop && itPop.classList.contains('open'), '3. m-it-day membuka .picker-popover.open');
-  assert.strictEqual(itPop.querySelector('[data-mcal-pick="m-it-day|2026-11-05"]').disabled, true, '3. m-it-day tetap menonaktifkan tanggal luar rentang trip');
+  assert(wc.classList.contains('open'), '3. m-it-day membuka #m-apk-wheel-cal.open');
+  const disOut = wc.querySelector('[data-awc-iso="2026-11-05"]');
+  assert.ok(disOut && (disOut.disabled || disOut.classList.contains('is-disabled')), '3. m-it-day tetap menonaktifkan tanggal luar rentang trip');
   doc.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-  assert.strictEqual(itPop.classList.contains('open'), false, '3. Esc menutup popover kalender Mode Perjalanan');
+  assert.strictEqual(wc.classList.contains('open'), false, '3. Esc menutup wheel cal Mode Perjalanan');
 
   w.MOB_STATE.tripSub = 'book';
   w.renderMobTrip();
-  assert.strictEqual($('m-bk-start').hasAttribute('data-pk-sheet'), false, '3. m-bk-start memakai popover seragam');
-  assert.strictEqual($('m-bk-end').hasAttribute('data-pk-sheet'), false, '3. m-bk-end memakai popover seragam');
   click($('m-bk-start-trig'));
-  assert($('m-bk-start-cal') && $('m-bk-start-cal').classList.contains('open'), '3. m-bk-start membuka .picker-popover.open');
+  assert(wc.classList.contains('open'), '3. m-bk-start membuka #m-apk-wheel-cal.open');
+  doc.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   click($('m-bk-end-trig'));
-  assert.strictEqual($('m-bk-start-cal').classList.contains('open'), false, '3. Membuka m-bk-end menutup popover m-bk-start');
-  assert($('m-bk-end-cal') && $('m-bk-end-cal').classList.contains('open'), '3. m-bk-end membuka .picker-popover.open');
+  assert(wc.classList.contains('open'), '3. m-bk-end membuka #m-apk-wheel-cal.open');
   doc.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   delete w.ALL.kas.pr['p-t19b'];
   w.MOB_STATE.tripId = null;
@@ -193,8 +185,8 @@ function fire(el, type) {
   // Haptic pada grafik zoom (touch & slider)
   let hLog = [];
   const origCap4 = w.Capacitor;
-  let fakeNow = 10000;
   const origDateNow = w.Date.now;
+  let fakeNow = origDateNow() + 1000;
   w.Date.now = () => fakeNow;
   w.Capacitor = {
     isNativePlatform: () => true,

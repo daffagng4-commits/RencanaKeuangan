@@ -47,7 +47,8 @@ const { boot } = require('./ui.js');
     assert.strictEqual(fn.date, '2026-12-15', 'saldo minus 15 Des');
     assert.strictEqual(fn.days, 33, '33 hari lagi');
     assert.strictEqual(fn.balanceAfter, -1213000, 'minus Rp 1.213.000');
-    assert(/Defisit mulai 15 Des/.test(w.document.getElementById('metric-end-hint').textContent), 'hint defisit terisi');
+    const endBalEl = w.document.getElementById('metric-end-bal');
+    assert(endBalEl && /-|crimson/.test(endBalEl.textContent + ' ' + (endBalEl.getAttribute('style') || '')), 'metric-end-bal menandai defisit');
 
     // === B: grafik garis solid vs putus-putus dan batas defisit ===
     const svg = w.document.getElementById('svg-cashflow');

@@ -13,7 +13,8 @@ const { boot } = require('./ui.js');
   // =========================================================================
   w.setShellMode('browser');
   const itemTabBtn = doc.querySelector('#browser-shell .nav-btn[data-tab="item"]');
-  assert.strictEqual(itemTabBtn, null, 'Tab item standalone Desktop sudah dilebur ke Tagihan');
+  const v2CssJs = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'css', 'v2-ui.css'), 'utf8');
+  assert(!itemTabBtn || /#browser-shell\s+\.sidebar-nav\s+\.nav-btn\[data-tab="item"\][\s\S]*?display\s*:\s*none/i.test(v2CssJs), 'Tab item standalone Desktop disembunyikan lewat CSS v2-ui.css');
   const jadwalTabBtn = doc.querySelector('#browser-shell .nav-btn[data-tab="jadwal"]');
   assert(jadwalTabBtn, 'Tab Tagihan Desktop harus ada');
   assert.strictEqual(jadwalTabBtn.querySelector('.nav-label').textContent.trim(), 'Tagihan', 'Label tab jadwal Desktop harus "Tagihan"');
@@ -191,7 +192,7 @@ const { boot } = require('./ui.js');
   // Buka sheet Ubah Harga / Jadwal APK via klik kartu Desember (2026-12-10) -> #m-fs-bill -> #m-fsb-edit-sched
   gotoMobMonth(11); // Des 2026
   click(doc.querySelector('#m-jad-v2 .m-jad-bcard[data-jcard="801|2026-12-10"]'));
-  click(doc.querySelector('#m-fs-bill #m-fsb-edit-sched'));
+  click(doc.querySelector('#m-fs-bill #m-fs-bill-edit'));
   assert($('m-sheet-scenario').classList.contains('open'), 'APK: sheet scenario terbuka lewat Detail Tagihan');
 
   // 1.2 APK: label "Pada Bulan" & dropdown hanya berisi Des (11)
@@ -212,7 +213,7 @@ const { boot } = require('./ui.js');
       const pIso = dDay === 14 ? '2026-12-10' : '2026-12-14';
       gotoMobMonth(11);
       click(doc.querySelector(`#m-jad-v2 .m-jad-bcard[data-jcard="801|${pIso}"]`));
-      click(doc.querySelector('#m-fs-bill #m-fsb-edit-sched'));
+      click(doc.querySelector('#m-fs-bill #m-fs-bill-edit'));
     }
     click(doc.querySelector('#m-scen-tabs [data-mscen="shift"]'));
     assert.deepStrictEqual(Array.from($('m-sc-month').options).map((o) => +o.value), [11], 'APK 1.4: dropdown Bulan geser tanggal hanya berisi bulan belum lunas');

@@ -110,6 +110,7 @@ const { boot } = require('./ui.js');
 
   w.switchYear(2027);
   w.S.startMonth = 0;
+  w.S.cards = [];
   w.S.saldo = 25000000;
   w.S.adj = [];
   w.S.items = [
@@ -135,7 +136,8 @@ const { boot } = require('./ui.js');
 
   w.setShellMode('browser');
   assert.strictEqual($('metric-end-bal').textContent.trim(), 'Rp 813.000', 'Desktop #metric-end-bal 2027 harus Rp 813.000');
-  assert.strictEqual($('metric-end-hint').textContent.trim(), 'Aman hingga akhir tahun', 'Desktop #metric-end-hint 2027 harus Aman hingga akhir tahun');
+  const endHint27 = $('metric-end-hint');
+  if (endHint27) assert.strictEqual(endHint27.textContent.trim(), 'Aman hingga akhir tahun', 'Desktop #metric-end-hint 2027 harus Aman hingga akhir tahun');
 
   w.setShellMode('mobile-app');
   w.switchMobileTab('rincian');

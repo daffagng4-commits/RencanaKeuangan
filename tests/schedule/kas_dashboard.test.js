@@ -11,6 +11,7 @@ const { boot } = require("./ui.js");
   w.switchYear(2028);
   w.S.startMonth = 0; // Januari
   w.S.saldo = 5000000;
+  w.S.cards = [w.rkHydrateCard({ id: 'c_kas_t', bankId: 'bca', tierId: 'bca-gpn-platinum', alias: 'Utama', last4: '9104', bal: 5000000, active: true })];
   w.S.items = [{ id: "item1", name: "Tagihan Listrik", price: 200000, start: "2028-01-01", every: { n: 1, unit: "m" } }];
   w.S.paid = {};
   w.S.skip = {};
@@ -104,6 +105,8 @@ const { boot } = require("./ui.js");
   assert.strictEqual($("kas-note-wrap").hidden, true, "keterangan disembunyikan di sub-tab Utang / Piutang");
   $("kas-amount").value = "100000";
   fire($("kas-amount"), "input");
+  const kCardKas = w.document.querySelector('#p13-kas-card-picker [data-p13-kas-cid]:not([disabled])');
+  if (kCardKas && !kCardKas.classList.contains('is-selected') && kCardKas.getAttribute('aria-checked') !== 'true') kCardKas.click();
   $("kas-form").dispatchEvent(new w.Event("submit", { bubbles: true, cancelable: true }));
   await tick();
   assert($("debt-list").textContent.includes("200.000"), "nominal sisa di Utang & Piutang Aktif otomatis menjadi Rp 200.000");

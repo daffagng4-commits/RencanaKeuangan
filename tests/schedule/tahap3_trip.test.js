@@ -6,7 +6,7 @@ const { boot } = require('./ui.js');
   const t = boot();
   await t.ready();
   const { w, $, click, errs } = t;
-  const bar = w.document.querySelector('.mobile-bottom-nav'), keys = () => [...bar.querySelectorAll('button[data-tab]')].map((b) => b.dataset.tab);
+  const bar = w.document.querySelector('.mobile-bottom-nav'), keys = () => [...bar.querySelectorAll('button[data-tab]')].map((b) => b.dataset.tab).filter((k) => k !== 'item');
   const tripBtn = () => w.document.getElementById('nav-btn-trip');
 
   // Tombol Perjalanan di sidebar selalu siap sesuai mockup

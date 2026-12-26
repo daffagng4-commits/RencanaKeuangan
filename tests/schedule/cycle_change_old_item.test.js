@@ -183,7 +183,7 @@ const { boot } = require('./ui.js');
   assert(mobCardBefore.querySelector('.m-jad-bc-meta').textContent.includes('tiap 6 bulan'), 'APK: metadata menampilkan siklus efektif lama (tiap 6 bulan)');
 
   click(mobCardBefore);
-  click(doc.querySelector('#m-fs-bill #m-fsb-edit-sched'));
+  click(doc.querySelector('#m-fs-bill #m-fs-bill-edit'));
   assert($('m-sheet-scenario').classList.contains('open'), 'APK: sheet Ubah Harga/Jadwal terbuka dari Detail Tagihan');
 
   click(doc.querySelector('#m-scen-tabs [data-mscen="cycle"]'));
@@ -213,7 +213,7 @@ const { boot } = require('./ui.js');
   // Item bekas 'sekali' (cnt: 1) -> Ganti siklus 3 bulan
   gotoMobMonth(0); // Januari 2026
   click(doc.querySelector('#m-jad-v2 .m-jad-bcard[data-jcard="mob-old-once|2026-01-15"]'));
-  click(doc.querySelector('#m-fs-bill #m-fsb-edit-sched'));
+  click(doc.querySelector('#m-fs-bill #m-fs-bill-edit'));
   click(doc.querySelector('#m-scen-tabs [data-mscen="cycle"]'));
   $('m-sc-cycle').value = 'custom';
   fire($('m-sc-cycle'), 'change');

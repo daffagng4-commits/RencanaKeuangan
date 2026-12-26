@@ -5,7 +5,17 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { JSDOM } = require('jsdom');
+const { JSDOM, VirtualConsole } = require('jsdom');
+
+function makeVC() {
+  const vc = new VirtualConsole();
+  vc.sendTo(console, { omitJSDOMErrors: true });
+  vc.on('jsdomError', (e) => {
+    if (/Could not parse CSS stylesheet/i.test(String((e && e.message) || e))) return;
+    console.error(e);
+  });
+  return vc;
+}
 
 const ROOT = path.join(__dirname, '..', '..');
 const HTML_PATH = process.argv[2] || path.join(ROOT, 'dist', 'index.html');
@@ -28,6 +38,7 @@ function click(w, el) {
     runScripts: 'dangerously',
     url: 'https://t.test/',
     pretendToBeVisual: true,
+    virtualConsole: makeVC(),
     beforeParse(w) {
       w.__today = '2026-12-19';
       w.localStorage.setItem('rk-shell-mode', 'mobile-app');
@@ -61,14 +72,14 @@ function click(w, el) {
     w.rkOpenApkKasForm();
     const fsOv = $('m-fs-catat');
     ok(fsOv && fsOv.classList.contains('is-open'), '#m-fs-catat terbuka');
-    click(w, fsOv.querySelector('[data-fsc-kp="5"], [data-ikp="5"]'));
-    click(w, fsOv.querySelector('[data-fsc-kp="0"], [data-ikp="0"]'));
-    click(w, fsOv.querySelector('[data-fsc-kp="0"], [data-ikp="0"]'));
-    click(w, fsOv.querySelector('[data-fsc-kp="000"], [data-ikp="000"]'));
+    click(w, fsOv.querySelector('[data-ikp="5"]'));
+    click(w, fsOv.querySelector('[data-ikp="0"]'));
+    click(w, fsOv.querySelector('[data-ikp="0"]'));
+    click(w, fsOv.querySelector('[data-ikp="aux"]'));
     const noteEl = $('m-kas-note');
     noteEl.value = 'Belanja Mahal';
     fire(w, noteEl, 'input');
-    const cta = fsOv.querySelector('#m-kas-submit, .m-fsc-cta');
+    const cta = fsOv.querySelector('#m-fsc-submit');
     click(w, cta);
     ok(P.tx.length === 0 && !!fsOv.querySelector('.is-shaking, .is-fsc-shaking'), 'APK menolak pengeluaran melebihi saldo kartu dgn shake');
 

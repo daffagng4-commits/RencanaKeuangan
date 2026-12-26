@@ -136,19 +136,34 @@ function extractBraceBlock(src, startIdx) {
     assert.strictEqual(moreBd.hidden, false, `1b scrim putaran ${i}: klik scrim APK tidak boleh menyetel hidden=true`);
   }
 
-  // 1c. Menu -> Drag-to-dismiss -> Menu lagi langsung (tanpa tunggu 250ms, 5x)
+  // 1c. Menu -> Drag-to-dismiss (Pointer Events di v2-runtime) -> Menu lagi langsung (tanpa tunggu 250ms, 5x)
+  const firePtr = (el, type, clientX, clientY) => {
+    const PEvent = w.PointerEvent || w.MouseEvent;
+    const ev = new PEvent(type, { bubbles: true, cancelable: true, clientX, clientY, button: 0, pointerId: 1, pointerType: 'touch' });
+    if (typeof ev.pointerId === 'undefined') ev.pointerId = 1;
+    if (typeof ev.pointerType === 'undefined') ev.pointerType = 'touch';
+    el.dispatchEvent(ev);
+    return ev;
+  };
   const handle = moreBd.querySelector('.ms-handle');
   for (let i = 1; i <= 5; i++) {
     realClick(menuBtn);
     assertMenuOpen(`1c drag putaran ${i} (buka)`);
-    fireTouch(handle, 'touchstart', 180, 300);
-    fireTouch(handle, 'touchmove', 180, 320);
-    fireTouch(handle, 'touchmove', 180, 520);
-    fireTouch(handle, 'touchend', 180, 520);
-    assert(!moreBd.classList.contains('open'), `1c drag putaran ${i}: kelas .open langsung dilepas saat dismiss`);
+    firePtr(handle, 'pointerdown', 180, 300);
+    firePtr(w, 'pointermove', 180, 320);
+    firePtr(w, 'pointermove', 180, 520);
+    firePtr(w, 'pointerup', 180, 520);
+    await new Promise((r) => setTimeout(r, 290));
+    assert(!moreBd.classList.contains('open'), `1c drag putaran ${i}: kelas .open dilepas setelah drag dismiss`);
   }
-  // Re-open segera lalu tunggu >260ms: timer lama tidak boleh menutup sheet baru
+  // Re-open segera di tengah animasi tutup lalu tunggu >260ms: timer _p28CloseT lama tidak boleh menutup sheet baru
   realClick(menuBtn);
+  assertMenuOpen('1c drag re-open (persiapan)');
+  firePtr(handle, 'pointerdown', 180, 300);
+  firePtr(w, 'pointermove', 180, 320);
+  firePtr(w, 'pointermove', 180, 520);
+  firePtr(w, 'pointerup', 180, 520);
+  w.mobOpenSheet('m-sheet-more');
   assertMenuOpen('1c drag re-open segera');
   await new Promise((r) => setTimeout(r, 270));
   assertMenuOpen('1c drag re-open tetap terbuka setelah 270ms');
@@ -201,8 +216,8 @@ function extractBraceBlock(src, startIdx) {
 
     realClick($('m-yr-btn-center'));
     assert($('m-rk-fab').classList.contains('is-open'), `1g #m-yr-btn-center buka FAB putaran ${i}`);
-    realClick($('m-yr-btn-center'));
-    assert(!$('m-rk-fab').classList.contains('is-open'), `1g #m-yr-btn-center tutup FAB putaran ${i}`);
+    realClick($('m-fab-close') || $('m-yr-btn-center'));
+    assert(!$('m-rk-fab').classList.contains('is-open'), `1g #m-fab-close tutup FAB putaran ${i}`);
 
     realClick($('m-acct-btn'));
     assert($('m-acct-popover').classList.contains('open'), `1g popover akun sebelum #m-top-yr-pill putaran ${i}`);
