@@ -89,9 +89,9 @@ function syncSidebarBadges(c) {
   if (bk) {
     var PK = typeof kasLinked === 'function' ? kasLinked() : null,
       debts = PK && typeof debtData === 'function' ? debtData(PK) : [];
-    bk.textContent = debts.length ? debts.length + ' utang' : '';
+    bk.textContent = debts.length ? debts.length + ' utang' : (PK ? kasRows(PK).length + ' tx' : '');
     bk.className = 'nav-badge ' + (debts.length ? 'warn' : 'ok');
-    bk.hidden = !debts.length;
+    bk.hidden = !bk.textContent;
   }
   if (bj && c && c.occs) {
     var openCnt = 0;

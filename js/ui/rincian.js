@@ -1064,42 +1064,14 @@ function kondisiMeta() {
     '';
 }
 
-/** Saldo Realtime profil tergabung (dipakai kartu saldo dan agenda): sinkron dengan kartu aktif dan proyeksi arus kas. */
+/** Saldo Realtime profil tergabung (dipakai kartu saldo dan agenda): saldo awal + masuk - keluar sampai bulan saldo. */
 function kasBal(P) {
   var sm = smEff(),
-    mName = typeof FULL_MON !== 'undefined' ? FULL_MON[sm] : MON[sm],
-    today = typeof todayISO === 'function' ? todayISO() : '',
-    rows = kasRows(P),
-    cards = (typeof S !== 'undefined' && S && Array.isArray(S.cards)) ? S.cards : [],
-    hasCards = !!(P && P.link && cards.length > 0),
-    activeMap = {},
-    sumRows = rows.filter(function (x) {
-      if (!x || !x.d) return false;
-      if (today && x.d <= today) return true;
+    asc = kasRows(P).filter(function (x) {
       return +x.d.slice(5, 7) - 1 <= sm;
-    });
-  if (hasCards) {
-    cards.forEach(function (c) {
-      if (!c || c.id == null) return;
-      var act = typeof isCardActive === 'function' ? isCardActive(c) : c.active !== false;
-      activeMap[String(c.id)] = act;
-    });
-    sumRows = sumRows.filter(function (x) {
-      if (!x) return false;
-      if (x.ro === 'tagihan') return true;
-      var cid = x.cardId != null && x.cardId !== '' ? String(x.cardId) : '';
-      if (!cid) return true;
-      return activeMap[cid] !== false;
-    });
-  }
-  var A = kasSum(sumRows);
-  var base = kasBase(P);
-  if (hasCards && typeof totalCardsInitialBal === 'function') {
-    var cardsInit = totalCardsInitialBal(cards, true);
-    var onlyDefault = cards.every(function (c) { return c && c.id === 'dompet-utama'; });
-    base = (onlyDefault && (+S.saldo || 0) !== cardsInit) ? kasBase(P) : cardsInit;
-  }
-  return { sm: sm, mName: mName, A: A, bal: base + A.i - A.o };
+    }),
+    A = kasSum(asc);
+  return { sm: sm, mName: typeof FULL_MON !== 'undefined' ? FULL_MON[sm] : MON[sm], A: A, bal: kasBase(P) + A.i - A.o };
 }
 
 /** Satu kartu saldo di Rincian Bulanan: saldo realtime, sisa akhir tahun, dan jatah jajan di kartu statistik. */

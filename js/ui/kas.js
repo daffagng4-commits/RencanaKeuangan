@@ -183,6 +183,12 @@ function kasDerived() {
   return out;
 }
 /** Semua baris yang tampil untuk profil P. */
+function protoKasHistory(P) {
+  return kasRows(P).sort(function (a, b) {
+    return b.d.localeCompare(a.d) || (b.apkRecordedAt || 0) - (a.apkRecordedAt || 0);
+  });
+}
+
 function kasRows(P) {
   if (!P.link) return P.tx.slice();
   return P.tx
@@ -590,3 +596,4 @@ function bindKas() {
     $('kpm').hidden = true;
   };
 }
+
