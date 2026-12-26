@@ -70,14 +70,14 @@ const { boot } = require('./ui.js');
   click($('btn-save-scenario'));
   assert($('modal-scenario').hidden, 'Desktop: modal tertutup setelah simpan');
   assert.deepStrictEqual(deskChipsOf('ann-desk'), ['2027-05-15'], 'Desktop Jadwal: chip berpindah ke Mei 2027');
-  const janCellTxt = doc.querySelector('#jadwal-tbody tr[data-r="ann-desk"] td:nth-child(3)').textContent.trim();
+  const janCellTxt = doc.querySelector('#jadwal-tbody tr[data-r="ann-desk"] td:nth-child(2)').textContent.trim();
   assert(janCellTxt === '0' || janCellTxt === '-', 'Desktop Jadwal: kolom Jan kosong setelah geser: ' + janCellTxt);
-  const mayChipD = doc.querySelector('#jadwal-tbody tr[data-r="ann-desk"] td:nth-child(7) [data-chip-iso="2027-05-15"]');
+  const mayChipD = doc.querySelector('#jadwal-tbody tr[data-r="ann-desk"] td:nth-child(6) [data-chip-iso="2027-05-15"]');
   assert(mayChipD && mayChipD.textContent.trim() === '15', 'Desktop Jadwal: kolom Mei memuat chip tanggal 15');
   const spendD = w.calc().rows;
   assert.strictEqual(spendD[4].sp, 1500000, 'Desktop: total bulan Mei terbarui menjadi 1.500.000');
   assert.strictEqual(spendD[0].sp, 300000, 'Desktop: total bulan Jan turun menjadi 300.000');
-  assert.strictEqual(doc.querySelector('#jadwal-tfoot td:nth-child(7)').textContent.trim(), w.brFmtShort(1500000), 'Desktop tfoot: sel Mei memperbarui nominal');
+  assert.strictEqual(doc.querySelector('#jadwal-tfoot td:nth-child(6)').textContent.trim(), w.brFmtShort(1500000), 'Desktop tfoot: sel Mei memperbarui nominal');
   assert.deepStrictEqual(isoList('ann-desk', 2028), ['2028-01-15'], 'Desktop: mode 1 tagihan menjaga 2028 tetap 15 Jan');
 
   // Geser lintas bulan + "Ikut geser jadwal seterusnya" (2027-05-15 -> 20 Agu 2027)

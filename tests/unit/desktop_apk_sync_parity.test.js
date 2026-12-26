@@ -188,9 +188,10 @@ test('Scenario A & B: APK -> Desktop & Desktop -> APK Realtime parity (termasuk 
     apk.w.switchYear(2026);
     await flushMicrotasks();
 
-    // Awal: saldo kedua shell wajib identik tepat (3.000.000 - 50.000 legacy = 2.950.000)
-    assert.equal(desk.w.$('rincian-saldo-now').textContent.trim(), 'Rp 2.950.000', 'Desktop awal = 2.950.000');
-    assert.equal(apk.w.$('m-rincian-saldo').textContent.trim(), 'Rp 2.950.000', 'APK awal = 2.950.000');
+    // Awal: saldo kedua shell wajib identik tepat dengan Total Saldo Kartu Aktif (3.000.000; tx-legacy tanpa cardId dikecualikan sampai ditautkan)
+    assert.equal(desk.w.$('rincian-saldo-now').textContent.trim(), 'Rp 3.000.000', 'Desktop awal = 3.000.000');
+    assert.equal(apk.w.$('m-rincian-saldo').textContent.trim(), 'Rp 3.000.000', 'APK awal = 3.000.000');
+    assert.equal(desk.w.rkGetUnlinkedYearTxs(2026).length, 1, 'tx-legacy tanpa cardId terdeteksi untuk ditautkan');
     assert.equal(mockSb.getListenerCount(), 2, 'Kedua perangkat berlangganan Realtime');
 
     // Scenario A: APK catat pengeluaran + bayar tagihan (via S.paid + real) + pindah saldo 300rb
@@ -204,9 +205,9 @@ test('Scenario A & B: APK -> Desktop & Desktop -> APK Realtime parity (termasuk 
     await apk.w.push();
     await flushMicrotasks();
 
-    // 2.950.000 - 100.000 - 2.500 = 2.847.500
-    assert.equal(apk.w.$('m-rincian-saldo').textContent.trim(), 'Rp 2.847.500', 'APK setelah transaksi & transfer');
-    assert.equal(desk.w.$('rincian-saldo-now').textContent.trim(), 'Rp 2.847.500', 'Desktop otomatis sync via Realtime');
+    // 3.000.000 - 100.000 - 2.500 = 2.897.500
+    assert.equal(apk.w.$('m-rincian-saldo').textContent.trim(), 'Rp 2.897.500', 'APK setelah transaksi & transfer');
+    assert.equal(desk.w.$('rincian-saldo-now').textContent.trim(), 'Rp 2.897.500', 'Desktop otomatis sync via Realtime');
     assert.equal(desk.w.kasBal(desk.w.kasLinked()).bal, apk.w.kasBal(apk.w.kasLinked()).bal, 'kasBal identik');
 
     // Scenario B: Desktop catat pemasukan + tandai tagihan lunas derived (tanpa realTx) + push
@@ -219,9 +220,9 @@ test('Scenario A & B: APK -> Desktop & Desktop -> APK Realtime parity (termasuk 
     await desk.w.push();
     await flushMicrotasks();
 
-    // 2.847.500 + 500.000 - 186.000 (bill derived) = 3.161.500
-    assert.equal(desk.w.$('rincian-saldo-now').textContent.trim(), 'Rp 3.161.500', 'Desktop setelah income & bill lunas');
-    assert.equal(apk.w.$('m-rincian-saldo').textContent.trim(), 'Rp 3.161.500', 'APK otomatis sync via Realtime');
+    // 2.897.500 + 500.000 - 186.000 (bill derived lunas awal) = 3.211.500
+    assert.equal(desk.w.$('rincian-saldo-now').textContent.trim(), 'Rp 3.211.500', 'Desktop setelah income & bill lunas');
+    assert.equal(apk.w.$('m-rincian-saldo').textContent.trim(), 'Rp 3.211.500', 'APK otomatis sync via Realtime');
     assert.equal(apk.w.$('m-hs-inc-yr').textContent.trim(), 'Rp 500.000', 'APK total pemasukan tahunan akurat');
 
     // Cleanup Realtime saat logout

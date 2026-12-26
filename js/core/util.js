@@ -221,8 +221,21 @@ function isCardActive(card) {
   return !!(card && card.active !== false);
 }
 
-/** Akumulasi mutasi saldo satu kartu pada tahun tertentu (termasuk out/in/fee Pindah Saldo). */
-function cardTxDelta(cardId, year, P) {
+/** True bila tanggal transaksi sudah tiba (<= hari ini) atau tidak bertanggal. Transaksi > hari ini dianggap Terjadwal. */
+function rkIsTxRealized(tx, todayIsoStr) {
+  if (!tx || !tx.d) return true;
+  if (tx.ro === 'tagihan') return true;
+  var d = String(tx.d).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return true;
+  var td = todayIsoStr != null && String(todayIsoStr).trim()
+    ? String(todayIsoStr).slice(0, 10)
+    : (typeof todayISO === 'function' ? String(todayISO()).slice(0, 10) : '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(td)) return true;
+  return d <= td;
+}
+
+/** Akumulasi mutasi saldo satu kartu pada tahun tertentu (hanya transaksi terealisasi <= hari ini, termasuk out/in/fee Pindah Saldo). */
+function cardTxDelta(cardId, year, P, todayIsoStr) {
   if (!cardId || !P || !Array.isArray(P.tx)) return 0;
   var cid = String(cardId);
   var yr = +year;
@@ -231,15 +244,16 @@ function cardTxDelta(cardId, year, P) {
     if (!x || !(+x.amt > 0) || (x.t !== '+' && x.t !== '-')) return;
     if (+String(x.d || '').slice(0, 4) !== yr) return;
     if (String(x.cardId || '') !== cid) return;
+    if (!rkIsTxRealized(x, todayIsoStr)) return;
     delta += x.t === '+' ? +x.amt : -x.amt;
   });
   return Math.round(delta);
 }
 
-/** Saldo terkini satu kartu (saldo awal + delta transaksi tahun berjalan). */
-function cardCurrentBal(card, year, P) {
+/** Saldo terkini satu kartu (saldo awal + delta transaksi terealisasi tahun berjalan). */
+function cardCurrentBal(card, year, P, todayIsoStr) {
   if (!card) return 0;
-  return Math.round((+card.bal || 0) + cardTxDelta(card.id, year, P));
+  return Math.round((+card.bal || 0) + cardTxDelta(card.id, year, P, todayIsoStr));
 }
 
 /** Total saldo awal daftar kartu (default hanya kartu aktif). */
@@ -262,7 +276,7 @@ function rkPrimaryActiveCardId(cards) {
   return '';
 }
 
-/** Baris transaksi tahun tertentu yang teratribusi ke kartu aktif (termasuk baris legacy tanpa cardId & tagihan turunan). */
+/** Baris transaksi tahun tertentu yang teratribusi ke kartu aktif (kecualikan kartu nonaktif & transaksi belum pilih kartu bila kartu ada). */
 function rkCardAttributedRows(year, P) {
   if (!P) return [];
   var yr = +year;
@@ -284,13 +298,13 @@ function rkCardAttributedRows(year, P) {
     if (!x) return false;
     if (x.ro === 'tagihan') return true;
     var cid = x.cardId != null && x.cardId !== '' ? String(x.cardId) : '';
-    if (!cid) return true;
-    return activeMap[cid] !== false;
+    if (!cid) return false;
+    return activeMap[cid] === true;
   });
 }
 
-/** Total pemasukan & pengeluaran tahunan terpadu (termasuk tagihan turunan; lewati transfer, penyesuaian saldo, & kartu nonaktif). */
-function rkUnifiedYearTotals(year, P) {
+/** Total pemasukan & pengeluaran tahunan terpadu terealisasi (<= hari ini; lewati transfer, penyesuaian saldo, kartu nonaktif, & belum pilih kartu). */
+function rkUnifiedYearTotals(year, P, todayIsoStr) {
   var inc = 0;
   var out = 0;
   if (!P || !Array.isArray(P.tx)) return { inc: inc, out: out };
@@ -298,6 +312,7 @@ function rkUnifiedYearTotals(year, P) {
   var rows = rkCardAttributedRows(yr, P);
   rows.forEach(function (tx) {
     if (!tx) return;
+    if (!rkIsTxRealized(tx, todayIsoStr)) return;
     if (tx.cat === 'Penyesuaian saldo') return;
     if (isTransferTx(tx)) return;
     var amt = Math.max(0, Math.round(+tx.amt || 0));
@@ -307,11 +322,11 @@ function rkUnifiedYearTotals(year, P) {
   return { inc: inc, out: out };
 }
 
-/** Total saldo terkini daftar kartu pada tahun tertentu (default hanya kartu aktif). */
-function totalCardsCurrentBal(cards, year, P, activeOnly) {
+/** Total saldo terkini daftar kartu pada tahun tertentu (default hanya kartu aktif, hanya transaksi terealisasi <= hari ini). */
+function totalCardsCurrentBal(cards, year, P, activeOnly, todayIsoStr) {
   var onlyActive = activeOnly !== false;
   return (Array.isArray(cards) ? cards : []).reduce(function (sum, c) {
     if (!c || (onlyActive && !isCardActive(c))) return sum;
-    return sum + cardCurrentBal(c, year, P);
+    return sum + cardCurrentBal(c, year, P, todayIsoStr);
   }, 0);
 }

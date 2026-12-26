@@ -31,12 +31,12 @@ const { boot } = require('./ui.js');
 
     // 2. Verifikasi Tabel Mempertahankan 12 Kolom Bulan Penuh (Jan-Des)
     const ths = Array.from(doc.querySelectorAll('#tab-jadwal thead th')).map(th => th.textContent.trim());
-    assert.strictEqual(ths.length, 15, 'Tabel harus memiliki 15 kolom (Item, Biaya, 12 Bulan Jan-Des, Total)');
+    assert.strictEqual(ths.length, 14, 'Tabel harus memiliki 14 kolom (Item, 12 Bulan Jan-Des, Total — tanpa kolom Biaya)');
     assert.strictEqual(ths[0], 'Item');
-    assert.strictEqual(ths[1], 'Biaya');
-    assert.strictEqual(ths[2], 'Jan');
-    assert.strictEqual(ths[13], 'Des');
-    assert.strictEqual(ths[14], 'Total');
+    assert.strictEqual(ths.includes('Biaya'), false, 'Kolom Biaya sudah dihapus');
+    assert.strictEqual(ths[1], 'Jan');
+    assert.strictEqual(ths[12], 'Des');
+    assert.strictEqual(ths[13], 'Total');
 
     // 3. Verifikasi Filter Segmen (Semua 9, Belum lunas 8, Lunas 1)
     const btnAll = doc.querySelector('#tab-jadwal [data-jfilter="all"]');
@@ -55,9 +55,9 @@ const { boot } = require('./ui.js');
     assert.strictEqual(rows.length, 9, 'Filter Semua harus menampilkan seluruh 9 item');
     let footCells = Array.from(doc.querySelectorAll('#jadwal-tfoot td')).map(td => td.textContent.trim());
     assert.strictEqual(footCells[0], 'Total per bulan', 'Footer Semua tidak memiliki keterangan filter');
-    assert(footCells[12].includes('3,17') || footCells[12].includes('3.165') || footCells[12].includes('3,2'), 'Total Nov: ' + footCells[12]);
-    assert(footCells[13].includes('4,44') || footCells[13].includes('4.435') || footCells[13].includes('4,4'), 'Total Des: ' + footCells[13]);
-    assert(footCells[14].includes('7.600.000'), 'Total keseluruhan harus 7.600.000');
+    assert(footCells[11].includes('3,17') || footCells[11].includes('3.165') || footCells[11].includes('3,2'), 'Total Nov: ' + footCells[11]);
+    assert(footCells[12].includes('4,44') || footCells[12].includes('4.435') || footCells[12].includes('4,4'), 'Total Des: ' + footCells[12]);
+    assert(footCells[13].includes('7.600.000'), 'Total keseluruhan harus 7.600.000');
 
     const jktItem = t.w.S.items.find(x => x.name.includes('JKT48'));
     const vidioItem = t.w.S.items.find(x => x.name.includes('Vidio'));
@@ -72,7 +72,7 @@ const { boot } = require('./ui.js');
     assert(!ids.includes(String(jktItem.id)), 'JKT48 harus tidak ada di Belum lunas');
     footCells = Array.from(doc.querySelectorAll('#jadwal-tfoot td')).map(td => td.textContent.trim());
     assert(footCells[0].includes('Total per bulan') && footCells[0].includes('(filter: Belum lunas)'), 'Footer harus berlabel (filter: Belum lunas)');
-    assert(footCells[14].includes('7.250.000'), 'Total keseluruhan Belum lunas harus 7.250.000');
+    assert(footCells[13].includes('7.250.000'), 'Total keseluruhan Belum lunas harus 7.250.000');
 
     // 6. Verifikasi Filter 'Lunas'
     btnDone.click();
@@ -82,7 +82,7 @@ const { boot } = require('./ui.js');
     assert.strictEqual(rows[0].getAttribute('data-r'), String(jktItem.id), 'Item lunas harus JKT48');
     footCells = Array.from(doc.querySelectorAll('#jadwal-tfoot td')).map(td => td.textContent.trim());
     assert(footCells[0].includes('(filter: Lunas)'), 'Footer harus berlabel (filter: Lunas)');
-    assert(footCells[14].includes('350.000'), 'Total keseluruhan Lunas harus 350.000');
+    assert(footCells[13].includes('350.000'), 'Total keseluruhan Lunas harus 350.000');
 
     // 7. Verifikasi Perilaku Menandai Lunas Saat Filter Belum Lunas Aktif via UI (Tidak Melompat)
     btnOpen.click();

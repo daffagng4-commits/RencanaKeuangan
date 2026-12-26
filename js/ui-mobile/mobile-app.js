@@ -2489,6 +2489,7 @@ function renderMobKas() {
             var subU = x.bayarU > 0 ? 'Sisa dari ' + rp(x.utang) : 'Saya berutang';
             out += '<div class="list-row" style="flex-direction:column;align-items:stretch;gap:8px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0"><div style="display:flex;align-items:center;gap:8px;min-width:0">' + mobCatLogo('Utang', 28) + '<div style="min-width:0"><div style="font-size:0.80rem;font-weight:700;display:flex;align-items:center;gap:5px;flex-wrap:wrap">' + esc(x.name) + ' <span class="badge b-cr">utang</span></div><div style="font-size:0.68rem;color:var(--text-muted)">' + subU + '</div></div></div><strong class="mono pv" style="font-size:0.80rem;flex-shrink:0">' + mobFmtShort(x.sisaU) + '</strong></div>' +
               '<div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap">' +
+              '<button type="button" class="btn btn-secondary btn-sm" style="color:var(--crimson)" data-mdebt-del="' + esc(x.name) + '" data-mdir="u" data-msisa="' + x.sisaU + '">Hapus</button>' +
               '<button type="button" class="btn btn-secondary btn-sm" data-mdebt-add="' + esc(x.name) + '" data-mkind="utang">Tambah</button>' +
               '<button type="button" class="btn btn-secondary btn-sm" data-mdebt-cicil="' + esc(x.name) + '" data-mkind="utang" data-mamt="' + x.sisaU + '">Cicil</button>' +
               '<button type="button" class="btn btn-emerald btn-sm" data-mdebt-pay="' + esc(x.name) + '" data-mkind="utang" data-mamt="' + x.sisaU + '">Lunas</button></div></div>';
@@ -2497,6 +2498,7 @@ function renderMobKas() {
             var subP = x.bayarP > 0 ? 'Sisa dari ' + rp(x.piutang) : 'Orang berutang';
             out += '<div class="list-row" style="flex-direction:column;align-items:stretch;gap:8px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0"><div style="display:flex;align-items:center;gap:8px;min-width:0">' + mobCatLogo('Piutang', 28) + '<div style="min-width:0"><div style="font-size:0.80rem;font-weight:700;display:flex;align-items:center;gap:5px;flex-wrap:wrap">' + esc(x.name) + ' <span class="badge b-em">piutang</span></div><div style="font-size:0.68rem;color:var(--text-muted)">' + subP + '</div></div></div><strong class="mono pv" style="font-size:0.80rem;flex-shrink:0">' + mobFmtShort(x.sisaP) + '</strong></div>' +
               '<div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap">' +
+              '<button type="button" class="btn btn-secondary btn-sm" style="color:var(--crimson)" data-mdebt-del="' + esc(x.name) + '" data-mdir="p" data-msisa="' + x.sisaP + '">Hapus</button>' +
               '<button type="button" class="btn btn-secondary btn-sm" data-mdebt-add="' + esc(x.name) + '" data-mkind="piutang">Tambah</button>' +
               '<button type="button" class="btn btn-secondary btn-sm" data-mdebt-cicil="' + esc(x.name) + '" data-mkind="piutang" data-mamt="' + x.sisaP + '">Cicil</button>' +
               '<button type="button" class="btn btn-emerald btn-sm" data-mdebt-pay="' + esc(x.name) + '" data-mkind="piutang" data-mamt="' + x.sisaP + '">Lunas</button></div></div>';
@@ -4378,13 +4380,13 @@ function renderMobScenFields(scen, it) {
     box.innerHTML =
       '<div class="bento-2"><div class="field"><label class="field-label" for="m-sc-price">Harga Baru (Rp)</label><input class="input mono" id="m-sc-price" type="text" inputmode="numeric" data-num-fmt="rp" /></div>' +
       '<div class="field"><label class="field-label" for="m-sc-month">Pada Bulan</label><select class="input" id="m-sc-month">' + mOptsHtml + '</select></div></div>';
-    setRpVal('m-sc-price', priceAt(it, Date.UTC(+S.year, mDef, 15)));
+    setRpVal('m-sc-price', priceAt(it, typeof rkFirstOccInMonth === 'function' ? rkFirstOccInMonth(it, +S.year, mDef) : Date.UTC(+S.year, mDef, 15)));
   } else if (MOB_STATE.scenMode === 'temp_price') {
     box.innerHTML =
       '<div class="field"><label class="field-label" for="m-sc-price">Harga Promo (Rp)</label><input class="input mono" id="m-sc-price" type="text" inputmode="numeric" data-num-fmt="rp" /></div>' +
       '<div class="bento-2"><div class="field"><label class="field-label" for="m-sc-month">Dari Bulan</label><select class="input" id="m-sc-month">' + mOptsHtml + '</select></div>' +
       '<div class="field"><label class="field-label" for="m-sc-month-end">Sampai Bulan</label><select class="input" id="m-sc-month-end">' + mEndOptsHtml + '</select></div></div>';
-    setRpVal('m-sc-price', priceAt(it, Date.UTC(+S.year, mDef, 15)));
+    setRpVal('m-sc-price', priceAt(it, typeof rkFirstOccInMonth === 'function' ? rkFirstOccInMonth(it, +S.year, mDef) : Date.UTC(+S.year, mDef, 15)));
   } else if (MOB_STATE.scenMode === 'cycle') {
     var effM = effectiveCycle(it);
     var curCyc = typeof brCoreToCycle === 'function' ? brCoreToCycle(effM) : 'tiap bulan';
@@ -4434,7 +4436,7 @@ function renderMobScenFields(scen, it) {
       mmSel.addEventListener('change', function () {
         if (mpInp.dataset.userEdited) return;
         var mv = +mmSel.value;
-        if (!isNaN(mv)) setRpVal(mpInp, priceAt(it, Date.UTC(+S.year, mv, 15)));
+        if (!isNaN(mv)) setRpVal(mpInp, priceAt(it, typeof rkFirstOccInMonth === 'function' ? rkFirstOccInMonth(it, +S.year, mv) : Date.UTC(+S.year, mv, 15)));
       });
     }
   }
@@ -6192,6 +6194,18 @@ function bindMobileShellEvents(root) {
       if ($('m-kas-amt')) {
         $('m-kas-amt').placeholder = '0';
         $('m-kas-amt').focus();
+      }
+      return;
+    }
+    var mdd = e.target.closest('[data-mdebt-del]');
+    if (mdd) {
+      if (typeof window.rkOpenDebtDeleteModal === 'function') {
+        window.rkOpenDebtDeleteModal({
+          name: mdd.getAttribute('data-mdebt-del') || '',
+          dir: mdd.getAttribute('data-mdir') || 'u',
+          sisa: +mdd.getAttribute('data-msisa') || 0,
+          shell: 'mobile-app'
+        });
       }
       return;
     }

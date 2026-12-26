@@ -224,8 +224,21 @@ function isCardActive(card) {
   return !!(card && card.active !== false);
 }
 
-/** Akumulasi mutasi saldo satu kartu pada tahun tertentu (termasuk out/in/fee Pindah Saldo). */
-function cardTxDelta(cardId, year, P) {
+/** True bila tanggal transaksi sudah tiba (<= hari ini) atau tidak bertanggal. Transaksi > hari ini dianggap Terjadwal. */
+function rkIsTxRealized(tx, todayIsoStr) {
+  if (!tx || !tx.d) return true;
+  if (tx.ro === 'tagihan') return true;
+  var d = String(tx.d).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return true;
+  var td = todayIsoStr != null && String(todayIsoStr).trim()
+    ? String(todayIsoStr).slice(0, 10)
+    : (typeof todayISO === 'function' ? String(todayISO()).slice(0, 10) : '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(td)) return true;
+  return d <= td;
+}
+
+/** Akumulasi mutasi saldo satu kartu pada tahun tertentu (hanya transaksi terealisasi <= hari ini, termasuk out/in/fee Pindah Saldo). */
+function cardTxDelta(cardId, year, P, todayIsoStr) {
   if (!cardId || !P || !Array.isArray(P.tx)) return 0;
   var cid = String(cardId);
   var yr = +year;
@@ -234,15 +247,16 @@ function cardTxDelta(cardId, year, P) {
     if (!x || !(+x.amt > 0) || (x.t !== '+' && x.t !== '-')) return;
     if (+String(x.d || '').slice(0, 4) !== yr) return;
     if (String(x.cardId || '') !== cid) return;
+    if (!rkIsTxRealized(x, todayIsoStr)) return;
     delta += x.t === '+' ? +x.amt : -x.amt;
   });
   return Math.round(delta);
 }
 
-/** Saldo terkini satu kartu (saldo awal + delta transaksi tahun berjalan). */
-function cardCurrentBal(card, year, P) {
+/** Saldo terkini satu kartu (saldo awal + delta transaksi terealisasi tahun berjalan). */
+function cardCurrentBal(card, year, P, todayIsoStr) {
   if (!card) return 0;
-  return Math.round((+card.bal || 0) + cardTxDelta(card.id, year, P));
+  return Math.round((+card.bal || 0) + cardTxDelta(card.id, year, P, todayIsoStr));
 }
 
 /** Total saldo awal daftar kartu (default hanya kartu aktif). */
@@ -265,7 +279,7 @@ function rkPrimaryActiveCardId(cards) {
   return '';
 }
 
-/** Baris transaksi tahun tertentu yang teratribusi ke kartu aktif (termasuk baris legacy tanpa cardId & tagihan turunan). */
+/** Baris transaksi tahun tertentu yang teratribusi ke kartu aktif (kecualikan kartu nonaktif & transaksi belum pilih kartu bila kartu ada). */
 function rkCardAttributedRows(year, P) {
   if (!P) return [];
   var yr = +year;
@@ -287,13 +301,13 @@ function rkCardAttributedRows(year, P) {
     if (!x) return false;
     if (x.ro === 'tagihan') return true;
     var cid = x.cardId != null && x.cardId !== '' ? String(x.cardId) : '';
-    if (!cid) return true;
-    return activeMap[cid] !== false;
+    if (!cid) return false;
+    return activeMap[cid] === true;
   });
 }
 
-/** Total pemasukan & pengeluaran tahunan terpadu (termasuk tagihan turunan; lewati transfer, penyesuaian saldo, & kartu nonaktif). */
-function rkUnifiedYearTotals(year, P) {
+/** Total pemasukan & pengeluaran tahunan terpadu terealisasi (<= hari ini; lewati transfer, penyesuaian saldo, kartu nonaktif, & belum pilih kartu). */
+function rkUnifiedYearTotals(year, P, todayIsoStr) {
   var inc = 0;
   var out = 0;
   if (!P || !Array.isArray(P.tx)) return { inc: inc, out: out };
@@ -301,6 +315,7 @@ function rkUnifiedYearTotals(year, P) {
   var rows = rkCardAttributedRows(yr, P);
   rows.forEach(function (tx) {
     if (!tx) return;
+    if (!rkIsTxRealized(tx, todayIsoStr)) return;
     if (tx.cat === 'Penyesuaian saldo') return;
     if (isTransferTx(tx)) return;
     var amt = Math.max(0, Math.round(+tx.amt || 0));
@@ -310,12 +325,12 @@ function rkUnifiedYearTotals(year, P) {
   return { inc: inc, out: out };
 }
 
-/** Total saldo terkini daftar kartu pada tahun tertentu (default hanya kartu aktif). */
-function totalCardsCurrentBal(cards, year, P, activeOnly) {
+/** Total saldo terkini daftar kartu pada tahun tertentu (default hanya kartu aktif, hanya transaksi terealisasi <= hari ini). */
+function totalCardsCurrentBal(cards, year, P, activeOnly, todayIsoStr) {
   var onlyActive = activeOnly !== false;
   return (Array.isArray(cards) ? cards : []).reduce(function (sum, c) {
     if (!c || (onlyActive && !isCardActive(c))) return sum;
-    return sum + cardCurrentBal(c, year, P);
+    return sum + cardCurrentBal(c, year, P, todayIsoStr);
   }, 0);
 }
 
@@ -632,7 +647,36 @@ function applyPriceChange(it, fromIso, toIso, newPrice) {
       }
       next.push(c);
     } else {
-      if (isPurePrice && c.from >= fromIso && c.to && c.to <= toIso) return;
+      if (isPurePrice && Array.isArray(c.dates)) {
+        var remDates = c.dates.filter(function (d) { return d < fromIso || d > toIso; });
+        if (remDates.length) {
+          remDates.sort();
+          next.push(Object.assign({}, c, { dates: remDates, from: remDates[0], to: remDates[remDates.length - 1] }));
+        }
+        return;
+      }
+      if (isPurePrice && c.to) {
+        if (c.to < fromIso || c.from > toIso) {
+          next.push(c);
+          return;
+        }
+        if (c.from >= fromIso && c.to <= toIso) {
+          return;
+        }
+        if (c.from < fromIso && c.to > toIso) {
+          next.push(Object.assign({}, c, { to: addDaysISO(fromIso, -1) }));
+          next.push(Object.assign({}, c, { from: addDaysISO(toIso, 1) }));
+          return;
+        }
+        if (c.from < fromIso && c.to >= fromIso) {
+          next.push(Object.assign({}, c, { to: addDaysISO(fromIso, -1) }));
+          return;
+        }
+        if (c.from <= toIso && c.to > toIso) {
+          next.push(Object.assign({}, c, { from: addDaysISO(toIso, 1) }));
+          return;
+        }
+      }
       next.push(c);
     }
   });
@@ -795,13 +839,48 @@ function validateScheduleShift(it, opts) {
   return { origIso: origIso, newIso: newIso, noop: false, clamped: target.clamped, cascade: cascade, error: '', field: '' };
 }
 
-/** Validasi dan terapkan pergeseran tanggal (tunggal atau ikut geser jadwal seterusnya) secara konsisten. */
+/** Validasi dan terapkan pergeseran tanggal (tunggal atau ikut geser jadwal seterusnya) secara konsisten, termasuk mempertahankan promo harga sementara di tanggal baru. */
 function applyScheduleShift(it, opts) {
   var res = validateScheduleShift(it, opts);
   if (res.error || res.noop) return res;
+  var preOrig = origDate(it, res.origIso);
   if (res.cascade) applyDateShiftCascade(it, res.origIso, res.newIso);
-  else applyDateShift(it, res.origIso, res.newIso);
+  else {
+    applyDateShift(it, res.origIso, res.newIso);
+    var carried = [];
+    (it.ch || []).forEach(function (c) {
+      if (!c || c.mv || c.price == null) return;
+      if (Array.isArray(c.dates) && c.dates.length) {
+        var hit = false;
+        var mapped = c.dates.map(function (d) {
+          if (d === res.origIso || d === preOrig) { hit = true; return preOrig; }
+          return d;
+        });
+        if (hit) c.dates = mapped.filter(function (v, ix, arr) { return arr.indexOf(v) === ix; }).sort();
+      } else if (c.to && ((c.from <= res.origIso && res.origIso <= c.to) || (c.from <= preOrig && preOrig <= c.to)) && (res.newIso < c.from || res.newIso > c.to)) {
+        carried.push({ from: res.newIso, to: res.newIso, dates: [res.newIso], price: c.price, n: null, unit: null, cut: false });
+      }
+    });
+    if (carried.length) {
+      it.ch = it.ch.concat(carried).sort(cmpFrom);
+    }
+  }
   return res;
+}
+
+/** Tanggal jatuh tempo (ms) pertama yang belum lunas di bulan m tahun y (fallback: jatuh tempo pertama bulan m, lalu tgl 15). */
+function rkFirstOccInMonth(it, y, m) {
+  var yr = +(y || (typeof S !== 'undefined' && S ? S.year : 2026));
+  var mm = Math.max(0, Math.min(11, parseInt(m, 10) || 0));
+  var paidMap = (typeof S !== 'undefined' && S && S.paid) || {};
+  var skipMap = (typeof S !== 'undefined' && S && S.skip) || {};
+  if (it) {
+    var inM = occ(it, yr).filter(function (t) { return new Date(t).getUTCMonth() === mm; });
+    var unpaid = inM.filter(function (t) { var k = it.id + '|' + isoD(t); return !paidMap[k] && !skipMap[k]; });
+    if (unpaid.length) return unpaid[0];
+    if (inM.length) return inM[0];
+  }
+  return Date.UTC(yr, mm, 15);
 }
 
 /** Kembalikan siklus efektif { n, unit } dengan mempertimbangkan segmen aktif di ch[]. */
@@ -820,12 +899,41 @@ function effectiveCycle(it, refIso) {
 /**
  * Terapkan siklus tagihan baru pada item dan bersihkan segmen siklus/cut/anchor lama di ch[],
  * sambil tetap menjaga segmen perubahan harga murni, promo (dates), dan geser tanggal (mv).
+ * Bila fromIso diberikan dan item punya jadwal sebelum fromIso, jadwal sebelumnya tetap utuh.
  */
-function applyCycleChange(it, n, unit) {
+function applyCycleChange(it, n, unit, fromIso) {
   if (!it) return;
   var eff = effectiveCycle(it);
   var nu = unit || 'bulan';
   var nn = nu === 'sekali' ? 1 : Math.min(1000, Math.max(1, parseInt(n, 10) || 1));
+  if (fromIso && /^\d{4}-\d{2}-\d{2}$/.test(String(fromIso))) {
+    var fIso = String(fromIso).slice(0, 10);
+    var fYear = parseInt(fIso.slice(0, 4), 10) || 2026;
+    var fMs = Date.parse(fIso + 'T00:00:00Z');
+    var allOccsY = occ(it, fYear);
+    var hasBefore = allOccsY.some(function (t) { return t < fMs; });
+    if (hasBefore) {
+      var firstOnOrAfter = allOccsY.filter(function (t) { return t >= fMs; })[0];
+      var ancIso = firstOnOrAfter ? isoD(firstOnOrAfter) : fIso;
+      if ((it.unit === 'sekali' || eff.unit === 'sekali') && nu !== 'sekali' && +it.cnt === 1) it.cnt = 0;
+      var keptCh = [];
+      (it.ch || []).forEach(function (c) {
+        if (!c) return;
+        if (c.mv || c.dates) { keptCh.push(c); return; }
+        if ((c.n || c.unit || c.anchor || c.cut) && segStart(c) >= fIso) {
+          if (c.price != null && +c.price > 0) {
+            var nf0 = segStart(c);
+            keptCh.push({ from: nf0, to: c.to && c.to >= nf0 ? c.to : '', price: +c.price, n: null, unit: null, cut: false });
+          }
+          return;
+        }
+        keptCh.push(c);
+      });
+      keptCh.push({ from: fIso, anchor: ancIso, to: '', price: null, n: nn, unit: nu, cut: false });
+      it.ch = keptCh.sort(cmpFrom);
+      return;
+    }
+  }
   if ((it.unit === 'sekali' || eff.unit === 'sekali') && nu !== 'sekali' && +it.cnt === 1) {
     it.cnt = 0;
   }
@@ -1881,7 +1989,7 @@ var ALL = null, S = null;
 function setS(all, s) { ALL = all; S = s; }
 function state() { return { all: ALL, s: S }; }
 export { setS, state, MON, FULL_MON, esc, rp, parseRp, fd, isoD, fmtD, shortP, pad2, addDaysISO,
-  isTransferTx, isCashCard, isCardActive, cardTxDelta, cardCurrentBal, totalCardsInitialBal, totalCardsCurrentBal,
+  isTransferTx, isCashCard, isCardActive, rkIsTxRealized, cardTxDelta, cardCurrentBal, totalCardsInitialBal, totalCardsCurrentBal,
   at, series, occ, nextDates, every, priceAt, priceSeg, sumP, lastOcc,
   calc, incomeYear, adjMonths, parseQuickItem, kasLinked, kasBase, kasRows, kasSum, kasDerived,
   kasGoals, goalMonths, goalMonthsIn, monthList, todayISO, rkParseIsoUtcMs, rkBillDueStatus, isInvestCat, INVEST_RE, mNorm, realTx,

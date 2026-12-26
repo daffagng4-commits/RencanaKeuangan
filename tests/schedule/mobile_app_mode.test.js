@@ -152,6 +152,7 @@ const { boot } = require('./ui.js');
   fire(kasAmt, 'input');
   assert.strictEqual(kasAmt.value, '250.000', 'input #m-kas-amt terformat otomatis menjadi 250.000');
   if ($('m-kas-note')) $('m-kas-note').value = 'Belanja Harian';
+  if ($('m-kas-date')) $('m-kas-date').value = '2026-11-12';
   if (!w.S.cards || !w.S.cards.length) {
     w.S.cards = [w.rkHydrateCard({ id: 'c_mob_t', bankId: 'bca', tierId: 'bca-gpn-platinum', alias: 'BCA Uji', last4: '9999', bal: 15000000, active: true }, 0)];
     w.save();

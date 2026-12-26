@@ -310,7 +310,36 @@ function applyPriceChange(it, fromIso, toIso, newPrice) {
       }
       next.push(c);
     } else {
-      if (isPurePrice && c.from >= fromIso && c.to && c.to <= toIso) return;
+      if (isPurePrice && Array.isArray(c.dates)) {
+        var remDates = c.dates.filter(function (d) { return d < fromIso || d > toIso; });
+        if (remDates.length) {
+          remDates.sort();
+          next.push(Object.assign({}, c, { dates: remDates, from: remDates[0], to: remDates[remDates.length - 1] }));
+        }
+        return;
+      }
+      if (isPurePrice && c.to) {
+        if (c.to < fromIso || c.from > toIso) {
+          next.push(c);
+          return;
+        }
+        if (c.from >= fromIso && c.to <= toIso) {
+          return;
+        }
+        if (c.from < fromIso && c.to > toIso) {
+          next.push(Object.assign({}, c, { to: addDaysISO(fromIso, -1) }));
+          next.push(Object.assign({}, c, { from: addDaysISO(toIso, 1) }));
+          return;
+        }
+        if (c.from < fromIso && c.to >= fromIso) {
+          next.push(Object.assign({}, c, { to: addDaysISO(fromIso, -1) }));
+          return;
+        }
+        if (c.from <= toIso && c.to > toIso) {
+          next.push(Object.assign({}, c, { from: addDaysISO(toIso, 1) }));
+          return;
+        }
+      }
       next.push(c);
     }
   });
@@ -473,13 +502,48 @@ function validateScheduleShift(it, opts) {
   return { origIso: origIso, newIso: newIso, noop: false, clamped: target.clamped, cascade: cascade, error: '', field: '' };
 }
 
-/** Validasi dan terapkan pergeseran tanggal (tunggal atau ikut geser jadwal seterusnya) secara konsisten. */
+/** Validasi dan terapkan pergeseran tanggal (tunggal atau ikut geser jadwal seterusnya) secara konsisten, termasuk mempertahankan promo harga sementara di tanggal baru. */
 function applyScheduleShift(it, opts) {
   var res = validateScheduleShift(it, opts);
   if (res.error || res.noop) return res;
+  var preOrig = origDate(it, res.origIso);
   if (res.cascade) applyDateShiftCascade(it, res.origIso, res.newIso);
-  else applyDateShift(it, res.origIso, res.newIso);
+  else {
+    applyDateShift(it, res.origIso, res.newIso);
+    var carried = [];
+    (it.ch || []).forEach(function (c) {
+      if (!c || c.mv || c.price == null) return;
+      if (Array.isArray(c.dates) && c.dates.length) {
+        var hit = false;
+        var mapped = c.dates.map(function (d) {
+          if (d === res.origIso || d === preOrig) { hit = true; return preOrig; }
+          return d;
+        });
+        if (hit) c.dates = mapped.filter(function (v, ix, arr) { return arr.indexOf(v) === ix; }).sort();
+      } else if (c.to && ((c.from <= res.origIso && res.origIso <= c.to) || (c.from <= preOrig && preOrig <= c.to)) && (res.newIso < c.from || res.newIso > c.to)) {
+        carried.push({ from: res.newIso, to: res.newIso, dates: [res.newIso], price: c.price, n: null, unit: null, cut: false });
+      }
+    });
+    if (carried.length) {
+      it.ch = it.ch.concat(carried).sort(cmpFrom);
+    }
+  }
   return res;
+}
+
+/** Tanggal jatuh tempo (ms) pertama yang belum lunas di bulan m tahun y (fallback: jatuh tempo pertama bulan m, lalu tgl 15). */
+function rkFirstOccInMonth(it, y, m) {
+  var yr = +(y || (typeof S !== 'undefined' && S ? S.year : 2026));
+  var mm = Math.max(0, Math.min(11, parseInt(m, 10) || 0));
+  var paidMap = (typeof S !== 'undefined' && S && S.paid) || {};
+  var skipMap = (typeof S !== 'undefined' && S && S.skip) || {};
+  if (it) {
+    var inM = occ(it, yr).filter(function (t) { return new Date(t).getUTCMonth() === mm; });
+    var unpaid = inM.filter(function (t) { var k = it.id + '|' + isoD(t); return !paidMap[k] && !skipMap[k]; });
+    if (unpaid.length) return unpaid[0];
+    if (inM.length) return inM[0];
+  }
+  return Date.UTC(yr, mm, 15);
 }
 
 /** Kembalikan siklus efektif { n, unit } dengan mempertimbangkan segmen aktif di ch[]. */
@@ -498,12 +562,41 @@ function effectiveCycle(it, refIso) {
 /**
  * Terapkan siklus tagihan baru pada item dan bersihkan segmen siklus/cut/anchor lama di ch[],
  * sambil tetap menjaga segmen perubahan harga murni, promo (dates), dan geser tanggal (mv).
+ * Bila fromIso diberikan dan item punya jadwal sebelum fromIso, jadwal sebelumnya tetap utuh.
  */
-function applyCycleChange(it, n, unit) {
+function applyCycleChange(it, n, unit, fromIso) {
   if (!it) return;
   var eff = effectiveCycle(it);
   var nu = unit || 'bulan';
   var nn = nu === 'sekali' ? 1 : Math.min(1000, Math.max(1, parseInt(n, 10) || 1));
+  if (fromIso && /^\d{4}-\d{2}-\d{2}$/.test(String(fromIso))) {
+    var fIso = String(fromIso).slice(0, 10);
+    var fYear = parseInt(fIso.slice(0, 4), 10) || 2026;
+    var fMs = Date.parse(fIso + 'T00:00:00Z');
+    var allOccsY = occ(it, fYear);
+    var hasBefore = allOccsY.some(function (t) { return t < fMs; });
+    if (hasBefore) {
+      var firstOnOrAfter = allOccsY.filter(function (t) { return t >= fMs; })[0];
+      var ancIso = firstOnOrAfter ? isoD(firstOnOrAfter) : fIso;
+      if ((it.unit === 'sekali' || eff.unit === 'sekali') && nu !== 'sekali' && +it.cnt === 1) it.cnt = 0;
+      var keptCh = [];
+      (it.ch || []).forEach(function (c) {
+        if (!c) return;
+        if (c.mv || c.dates) { keptCh.push(c); return; }
+        if ((c.n || c.unit || c.anchor || c.cut) && segStart(c) >= fIso) {
+          if (c.price != null && +c.price > 0) {
+            var nf0 = segStart(c);
+            keptCh.push({ from: nf0, to: c.to && c.to >= nf0 ? c.to : '', price: +c.price, n: null, unit: null, cut: false });
+          }
+          return;
+        }
+        keptCh.push(c);
+      });
+      keptCh.push({ from: fIso, anchor: ancIso, to: '', price: null, n: nn, unit: nu, cut: false });
+      it.ch = keptCh.sort(cmpFrom);
+      return;
+    }
+  }
   if ((it.unit === 'sekali' || eff.unit === 'sekali') && nu !== 'sekali' && +it.cnt === 1) {
     it.cnt = 0;
   }

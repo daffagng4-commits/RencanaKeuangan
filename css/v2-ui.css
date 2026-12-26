@@ -1733,6 +1733,134 @@ body[data-shell="mobile-app"] #mobile-app-shell {
   body[data-shell="browser"] #browser-shell .sidebar { top: var(--p1-bar-h); }
   body[data-shell="browser"] #browser-shell .topbar { top: var(--p1-bar-h); }
   body[data-shell="mobile-app"] #mobile-app-shell .phone-preview-bar { display: none !important; }
+  /* Pill badge Terjadwal (transaksi masa depan) & banner tautkan kartu yatim */
+  .rk-sched-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    margin-left: 4px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: 0.01em;
+    color: var(--accent-ink, var(--accent));
+    background: var(--accent-soft);
+    border: 1px solid var(--border-subtle);
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+  .rk-unlinked-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    border-radius: 12px;
+    background: var(--amber-soft, var(--accent-soft));
+    border: 1px solid var(--border-strong);
+    color: var(--text-primary);
+    font-size: 12.5px;
+  }
+  .rk-unlinked-banner-txt {
+    flex: 1 1 200px;
+    min-width: 0;
+    line-height: 1.35;
+  }
+  .rk-unlinked-banner-acts {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .rk-unlinked-banner select {
+    min-width: 150px;
+    padding: 6px 10px;
+    border-radius: 9px;
+    font-size: 12.5px;
+  }
+  /* Popup Hapus Utang/Piutang (Desktop Modal & APK Bottom Sheet) */
+  #rk-debt-del-modal {
+    z-index: 1600;
+  }
+  #mobile-app-shell #m-sheet-debt-del {
+    z-index: 1620;
+  }
+  .rk-ddel-summary {
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .rk-ddel-name {
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+  }
+  .rk-ddel-kind {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+  .rk-ddel-amt {
+    font-weight: 800;
+    font-size: 15px;
+    color: var(--crimson);
+    white-space: nowrap;
+  }
+  .rk-ddel-chk-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-surface);
+    cursor: pointer;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--text-secondary);
+    margin-bottom: 14px;
+  }
+  .rk-ddel-chk-row input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    flex-shrink: 0;
+    accent-color: var(--crimson);
+    cursor: pointer;
+  }
+  .rk-ddel-acts {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .rk-ddel-btn-save {
+    background: var(--crimson) !important;
+    border-color: var(--crimson) !important;
+    color: var(--text-on-accent, #ffffff) !important;
+  }
+  .rk-ddel-btn-save:disabled {
+    opacity: 0.42 !important;
+    cursor: not-allowed !important;
+    filter: grayscale(0.35);
+  }
+  /* Long item name wrapping in scenario modal/sheet */
+  #browser-shell #modal-scenario #ms-title,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-scenario #m-ms-title {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    line-height: 1.3;
+  }
   body[data-shell="mobile-app"] #mobile-app-shell .m-ext-web-bar {
     display: none !important;
   }
@@ -3956,8 +4084,13 @@ body[data-shell="mobile-app"] #mobile-app-shell {
   #browser-shell .p8-trio-row .p7-recent-card #recent-tx-groups {
     flex: 1 1 auto;
     min-height: 0;
-    overflow: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    padding-bottom: 4px;
     gap: 6px !important;
+  }
+  #browser-shell .p8-trio-row .p7-recent-card .tx-day-group {
+    flex-shrink: 0;
   }
   #browser-shell .p8-trio-row .p7-recent-card .tx-day-head {
     padding: 5px 10px;
@@ -3966,6 +4099,10 @@ body[data-shell="mobile-app"] #mobile-app-shell {
   #browser-shell .p8-trio-row .p7-recent-card .tx-item {
     gap: 8px;
     padding: 6px 10px;
+    flex-shrink: 0;
+  }
+  #browser-shell .p8-trio-row .p7-recent-card .tx-item > div > div > div:nth-child(2) {
+    line-height: 1.35;
   }
   #browser-shell .p8-trio-row .p7-recent-card .tx-item > div {
     min-width: 0;

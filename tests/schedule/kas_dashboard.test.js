@@ -8,6 +8,7 @@ const { boot } = require("./ui.js");
   const { w, $, fire } = t;
   const tick = () => new Promise((r) => setTimeout(r, 30));
 
+  w.__today = "2028-02-01";
   w.switchYear(2028);
   w.S.startMonth = 0; // Januari
   w.S.saldo = 5000000;
@@ -19,8 +20,8 @@ const { boot } = require("./ui.js");
   const P = w.kasLinked();
   assert(P, "Profil terhubung (Utama) harus ada");
   P.tx = [
-    { id: "tx1", d: "2028-01-01", t: "-", amt: 500000, cat: "Pengeluaran", note: "Belanja" },
-    { id: "tx2", d: "2028-01-01", t: "+", amt: 50000, cat: "Pemasukan", note: "Bonus" },
+    { id: "tx1", d: "2028-01-01", t: "-", amt: 500000, cat: "Pengeluaran", note: "Belanja", cardId: "c_kas_t" },
+    { id: "tx2", d: "2028-01-01", t: "+", amt: 50000, cat: "Pemasukan", note: "Bonus", cardId: "c_kas_t" },
   ];
 
   // ============================
@@ -89,7 +90,7 @@ const { boot } = require("./ui.js");
   // 5. Uji Utang & Piutang: tombol Lunas & Cicil auto-direct ke sub-tab Utang / Piutang & update sisa nominal
   // ============================
   w.tab("kas");
-  P.tx.push({ id: "p_daffa", d: "2028-02-01", t: "-", amt: 300000, cat: "Makanan", note: "daffa", debt: 1, debtKind: "piutang", debtName: "daffa" });
+  P.tx.push({ id: "p_daffa", d: "2028-02-01", t: "-", amt: 300000, cat: "Makanan", note: "daffa", debt: 1, debtKind: "piutang", debtName: "daffa", cardId: "c_kas_t" });
   w.renderAll();
   await tick();
   const debtBox = $("debt-list");
