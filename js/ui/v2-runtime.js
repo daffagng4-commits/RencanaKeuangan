@@ -1028,8 +1028,12 @@
   }
 
   function syncAuthGateVisibility() {
-    var showGate = rkIsCloudConfigured() && !isLoggedIn();
+    var resolved = typeof window.rkIsAuthSessionResolved === 'function' ? window.rkIsAuthSessionResolved() : true;
+    var hasStored = typeof window.rkHasStoredSupabaseSession === 'function' ? window.rkHasStoredSupabaseSession() : false;
+    var pendingAuth = rkIsCloudConfigured() && !isLoggedIn() && !resolved && hasStored;
+    var showGate = rkIsCloudConfigured() && !isLoggedIn() && !pendingAuth;
     document.documentElement.classList.toggle('p2-logged-out', showGate);
+    document.documentElement.classList.toggle('rk-auth-pending', pendingAuth);
     var dGate = document.getElementById('p2-auth-desktop');
     if (dGate) dGate.hidden = !showGate;
     var aGate = document.getElementById('p2-auth-apk');
@@ -1119,10 +1123,19 @@
       return;
     }
     var sum = h.querySelector('.rk-sum');
-    var dt = sum && sum.querySelector('.rk-date');
-    if (sum && dt) {
-      sum.removeAttribute('title');
-      sum.innerHTML = '<span class="rk-date">' + dt.textContent.trim() + '</span>';
+    var curYr = (typeof S !== 'undefined' && S && S.year) ? +S.year : 2026;
+    var realYr = typeof rkTodayYear === 'function' ? rkTodayYear() : new Date().getFullYear();
+    if (sum) {
+      if (curYr !== realYr) {
+        sum.removeAttribute('title');
+        sum.innerHTML = '<span class="rk-year-ctx">Tahun ' + curYr + '</span>';
+      } else {
+        var dt = sum.querySelector('.rk-date');
+        if (dt) {
+          sum.removeAttribute('title');
+          sum.innerHTML = '<span class="rk-date">' + dt.textContent.trim() + '</span>';
+        }
+      }
     }
   }
 
@@ -2741,6 +2754,7 @@ var ID_DEBIT_CATALOG = [
     if (!p15IsNewAccount()) return false;
     try { return localStorage.getItem(p15OnboardingKey()) !== '1'; } catch (_) { return false; }
   }
+  window.rkNeedsOnboarding = p15NeedsOnboarding;
   function p15MarkOnboardingDone() {
     if (typeof sbUser === 'undefined' || !sbUser || !sbUser.id) return;
     try { localStorage.setItem(p15OnboardingKey(), '1'); } catch (_) {}
@@ -6125,16 +6139,66 @@ var ID_DEBIT_CATALOG = [
     p11RefreshYrCarryLabel();
   }
 
+  var p11YrCarryDrafts = [];
+  var p11YrCarrySourceYear = null;
+
+  function p11SyncYrCarryExtras() {
+    var yrIn = document.getElementById('year');
+    var carryChk = document.getElementById('p11-yr-carry');
+    var carryEd = document.getElementById('p11-yr-carry-editor');
+    var billsWrap = document.getElementById('p11-yr-carry-bills-wrap');
+    var billsLbl = document.getElementById('p11-yr-carry-bills-lbl');
+    var targetY = parseInt(yrIn ? yrIn.value : p11YrOpenYear, 10);
+    var isNewYr = targetY >= 1900 && targetY <= 2200 && targetY !== p11YrOpenYear &&
+      !(typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[targetY]);
+
+    if (isNewYr && p11YrCarrySourceYear !== p11YrOpenYear) {
+      p11YrCarrySourceYear = p11YrOpenYear;
+      p11YrCarryDrafts = (typeof rkBuildCarryCardDrafts === 'function')
+        ? rkBuildCarryCardDrafts(ALL, p11YrOpenYear)
+        : p11CloneCards(p11YrDraft);
+    } else if (!isNewYr) {
+      p11YrCarrySourceYear = null;
+    }
+
+    if (carryEd) {
+      var showEd = isNewYr && !!(carryChk && carryChk.checked) && p11YrCarryDrafts.length > 0;
+      carryEd.hidden = !showEd;
+      if (showEd && typeof window.rkRenderCarryCardEditor === 'function') {
+        window.rkRenderCarryCardEditor(carryEd, {
+          prevYear: p11YrOpenYear,
+          targetYear: targetY,
+          cards: p11YrCarryDrafts,
+          onChange: function (updatedCards) {
+            p11YrCarryDrafts = updatedCards;
+          }
+        });
+      }
+    }
+
+    if (billsWrap) {
+      var eligCnt = (isNewYr && typeof rkRecurringItemsForYear === 'function')
+        ? rkRecurringItemsForYear(ALL, p11YrOpenYear, targetY).length
+        : 0;
+      billsWrap.hidden = !(isNewYr && eligCnt > 0);
+      if (billsLbl && eligCnt > 0) {
+        billsLbl.textContent = 'Bawa ' + eligCnt + ' tagihan terjadwal berulang dari ' + p11YrOpenYear;
+      }
+    }
+  }
+
   function p11RefreshYrCarryLabel() {
     var yrIn = document.getElementById('year');
     var carryLbl = document.getElementById('p11-yr-carry-lbl');
     var targetY = parseInt(yrIn ? yrIn.value : p11YrOpenYear, 10);
-    if (!carryLbl) return;
-    if (targetY >= 1900 && targetY <= 2200 && targetY !== p11YrOpenYear) {
-      carryLbl.textContent = 'Bawa ' + p11YrDraft.length + ' kartu debit ke tahun ' + targetY;
-    } else {
-      carryLbl.textContent = 'Bawa daftar kartu debit ke tahun baru';
+    if (carryLbl) {
+      if (targetY >= 1900 && targetY <= 2200 && targetY !== p11YrOpenYear) {
+        carryLbl.textContent = 'Bawa ' + p11YrDraft.length + ' kartu debit dari ' + p11YrOpenYear + ' ke ' + targetY;
+      } else {
+        carryLbl.textContent = 'Bawa daftar kartu debit ke tahun baru';
+      }
     }
+    p11SyncYrCarryExtras();
   }
 
   var p11YrCustomArt = '';
@@ -6391,6 +6455,10 @@ var ID_DEBIT_CATALOG = [
     p11YrLastSum = p11TotalBalance(p11YrDraft);
     var carryChk = document.getElementById('p11-yr-carry');
     if (carryChk) carryChk.checked = true;
+    var carryBillsChk = document.getElementById('p11-yr-carry-bills');
+    if (carryBillsChk) carryBillsChk.checked = true;
+    p11YrCarrySourceYear = null;
+    p11YrCarryDrafts = [];
     p11ResetYrBuilderForm();
     p11RenderYrDraftList(false);
   }
@@ -6431,6 +6499,25 @@ var ID_DEBIT_CATALOG = [
         '<span id="p11-yr-carry-lbl">Bawa daftar kartu debit ke tahun baru</span>';
       if (oldHint && oldHint.parentNode) oldHint.parentNode.replaceChild(carryRow, oldHint);
       else body.appendChild(carryRow);
+
+      var carryExtraEd = document.createElement('div');
+      carryExtraEd.id = 'p11-yr-carry-editor';
+      carryExtraEd.className = 'rk-carry-editor-host';
+      carryExtraEd.hidden = true;
+      carryRow.insertAdjacentElement('afterend', carryExtraEd);
+
+      var carryBillsRow = document.createElement('label');
+      carryBillsRow.className = 'p11-carry-row rk-carry-bills-row';
+      carryBillsRow.id = 'p11-yr-carry-bills-wrap';
+      carryBillsRow.setAttribute('for', 'p11-yr-carry-bills');
+      carryBillsRow.hidden = true;
+      carryBillsRow.innerHTML =
+        '<input type="checkbox" id="p11-yr-carry-bills" checked>' +
+        '<span id="p11-yr-carry-bills-lbl">Bawa tagihan terjadwal berulang dari tahun sebelumnya</span>';
+      carryExtraEd.insertAdjacentElement('afterend', carryBillsRow);
+
+      var carryChkEl = document.getElementById('p11-yr-carry');
+      if (carryChkEl) carryChkEl.addEventListener('change', p11SyncYrCarryExtras);
 
       var sec = document.createElement('div');
       sec.className = 'p11-yr-sec';
@@ -6647,17 +6734,36 @@ var ID_DEBIT_CATALOG = [
         var smVal = smField ? smField.value : (typeof smEff === 'function' ? String(smEff()) : '0');
         var carryChk = document.getElementById('p11-yr-carry');
         var shouldCarry = !!(carryChk && carryChk.checked);
+        var carryBillsChk = document.getElementById('p11-yr-carry-bills');
+        var shouldCarryBills = !!(carryBillsChk && carryBillsChk.checked);
         var prevYr = p11YrOpenYear;
+        var targetExistedBefore = !!(typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[v]);
 
         p11YrDoneGuard = true;
         try {
           if (typeof window.rkCancelAllCountUps === 'function') window.rkCancelAllCountUps();
           if (v !== prevYr) {
-            if (v !== +S.year && typeof window.switchYear === 'function') window.switchYear(v);
-            var targetCards = shouldCarry
-              ? p11CloneCards(p11YrDraft)
-              : p11CloneCards(p11CardsByYear[String(v)] || []);
-            p11CommitYearCards(v, targetCards);
+            if (!targetExistedBefore && typeof rkCreateRolloverYear === 'function') {
+              var draftsToCommit = (shouldCarry && p11YrCarryDrafts.length)
+                ? p11YrCarryDrafts
+                : (shouldCarry ? p11CloneCards(p11YrDraft) : []);
+              rkCreateRolloverYear(ALL, {
+                prevYear: prevYr,
+                targetYear: v,
+                startMonth: smVal === 'auto' ? 0 : +smVal,
+                carryCards: shouldCarry,
+                cardDrafts: draftsToCommit,
+                carryBills: shouldCarryBills
+              });
+              if (typeof window.switchYear === 'function') window.switchYear(v);
+              p11CommitYearCards(v, p11CloneCards(ALL.data[v].cards || []));
+            } else {
+              if (v !== +S.year && typeof window.switchYear === 'function') window.switchYear(v);
+              var targetCards = shouldCarry
+                ? p11CloneCards(p11YrDraft)
+                : p11CloneCards(p11CardsByYear[String(v)] || []);
+              p11CommitYearCards(v, targetCards);
+            }
             if (typeof setStartMonth === 'function' && smVal !== p11YrOpenSm) {
               setStartMonth(smVal === 'auto' ? 'auto' : +smVal);
             }
@@ -6668,6 +6774,7 @@ var ID_DEBIT_CATALOG = [
         } finally {
           p11YrDoneGuard = false;
         }
+        if (typeof window.rkSyncRolloverUI === 'function') window.rkSyncRolloverUI();
 
         if (typeof rkAnimateRincianKpis === 'function') rkAnimateRincianKpis(true);
         if (typeof rkAnimateChartOnly === 'function') {
@@ -12154,6 +12261,18 @@ var ID_DEBIT_CATALOG = [
       var jatLbl = document.querySelector('#mobile-app-shell #m-metric-jatah-lbl');
       var jatSub = document.querySelector('#mobile-app-shell #m-metric-jatah-sub');
       var endYearTxt = 'Akhir Des ' + y;
+      var apkYrCtxEl = document.querySelector('#mobile-app-shell #m-yr-ctx-pill');
+      if (apkYrCtxEl) {
+        var curRealYr2 = typeof rkTodayYear === 'function' ? rkTodayYear() : new Date().getFullYear();
+        var onRincian = (typeof MOB_STATE === 'undefined' || !MOB_STATE || !MOB_STATE.tab || MOB_STATE.tab === 'rincian');
+        if (onRincian && y !== curRealYr2) {
+          apkYrCtxEl.textContent = 'Profil Tahun ' + y;
+          apkYrCtxEl.hidden = false;
+        } else {
+          apkYrCtxEl.textContent = '';
+          apkYrCtxEl.hidden = true;
+        }
+      }
       if (endLbl && endLbl.textContent !== 'Saldo akhir (inc tagihan)') endLbl.textContent = 'Saldo akhir (inc tagihan)';
       if (endSub && endSub.textContent !== endYearTxt) endSub.textContent = endYearTxt;
       if (jatLbl && jatLbl.textContent !== 'Jatah harian') jatLbl.textContent = 'Jatah harian';
@@ -24342,6 +24461,8 @@ var ID_DEBIT_CATALOG = [
         }
         if (!nextY || nextY === delY) return false;
 
+        var snDel = (typeof snap === 'function') ? snap('Sebelum menghapus tahun ' + delY) : null;
+
         // Pindah ke tahun tujuan lebih dulu agar save() di dalam switchYear tidak menulis ulang delY ke ALL.data.
         if (typeof p11YrDoneGuard !== 'undefined') p11YrDoneGuard = true;
         try {
@@ -24371,10 +24492,17 @@ var ID_DEBIT_CATALOG = [
         if (typeof save === 'function') save();
         if (typeof p12SyncAllAfterBillChange === 'function') p12SyncAllAfterBillChange();
         if (typeof syncUI === 'function') syncUI();
+        if (typeof window.rkSyncRolloverUI === 'function') window.rkSyncRolloverUI();
 
         renderFsList(host);
         renderFsPeriodAndMeta(host);
-        if (typeof showMobToast === 'function') showMobToast('Tahun ' + delY + ' dihapus');
+        if (snDel && typeof toast === 'function') {
+          toast('Tahun ' + delY + ' dihapus.', function () {
+            if (typeof restoreSnap === 'function') restoreSnap(snDel.t);
+          });
+        } else if (typeof showMobToast === 'function') {
+          showMobToast('Tahun ' + delY + ' dihapus');
+        }
         return true;
       }
 
@@ -24561,6 +24689,8 @@ var ID_DEBIT_CATALOG = [
         var tmpY = fsYear;
         var tmpM = fsSm;
         var tmpCarry = fsCarry;
+        var tmpCarryBills = true;
+        var tmpSourceYearByTarget = {};
         var tmpYears = getAllYearsList().slice();
         if (tmpYears.indexOf(tmpY) < 0) {
           tmpYears.push(tmpY);
@@ -24579,9 +24709,14 @@ var ID_DEBIT_CATALOG = [
 
         function paintPeriodSheet() {
           var ys = tmpYears.slice();
-          var tot = (typeof p11TotalBalance === 'function') ? p11TotalBalance(tmpDraft) : 0;
           var body = sh.querySelector('#m-fsp-ps-body');
           var foot = sh.querySelector('#m-fsp-ps-foot');
+          var isUnsavedNewYr = !(typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[tmpY]);
+          var srcYrForNew = tmpSourceYearByTarget[tmpY] || (tmpY - 1);
+          var hasSrcForNew = isUnsavedNewYr && !!(typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[srcYrForNew]);
+          var eligBillsCnt = (hasSrcForNew && typeof rkRecurringItemsForYear === 'function')
+            ? rkRecurringItemsForYear(ALL, srcYrForNew, tmpY).length
+            : 0;
           body.innerHTML =
             '<div class="field"><span class="field-label">Pilih / Kelola Tahun</span>' +
               '<div class="m-fsp-yrs">' +
@@ -24603,9 +24738,29 @@ var ID_DEBIT_CATALOG = [
               '<strong style="font-size:13.5px;color:var(--text-primary)">' + tmpDraft.length + ' kartu tersimpan</strong>' +
             '</div>' +
             '<label class="m-fsp-carry-row" for="m-fsp-ps-carry">' +
-              '<span class="m-fsp-carry-lbl">Bawa daftar kartu ke tahun baru</span>' +
+              '<span class="m-fsp-carry-lbl">' + (hasSrcForNew ? ('Bawa daftar kartu dari ' + srcYrForNew) : 'Bawa daftar kartu ke tahun baru') + '</span>' +
               '<span class="m-fsp-toggle"><input type="checkbox" id="m-fsp-ps-carry"' + (tmpCarry ? ' checked' : '') + '><span class="m-fsp-toggle-track"></span></span>' +
-            '</label>';
+            '</label>' +
+            '<div id="m-fsp-ps-carry-editor" class="rk-carry-editor-host"' + (hasSrcForNew && tmpCarry && tmpDraft.length ? '' : ' hidden') + '></div>' +
+            (eligBillsCnt > 0
+              ? '<label class="m-fsp-carry-row" for="m-fsp-ps-carry-bills">' +
+                  '<span class="m-fsp-carry-lbl">Bawa ' + eligBillsCnt + ' tagihan berulang dari ' + srcYrForNew + '</span>' +
+                  '<span class="m-fsp-toggle"><input type="checkbox" id="m-fsp-ps-carry-bills"' + (tmpCarryBills ? ' checked' : '') + '><span class="m-fsp-toggle-track"></span></span>' +
+                '</label>'
+              : '');
+
+          var carryEdApk = body.querySelector('#m-fsp-ps-carry-editor');
+          if (carryEdApk && hasSrcForNew && tmpCarry && tmpDraft.length && typeof window.rkRenderCarryCardEditor === 'function') {
+            window.rkRenderCarryCardEditor(carryEdApk, {
+              prevYear: srcYrForNew,
+              targetYear: tmpY,
+              cards: tmpDraft,
+              onChange: function (updatedCards) {
+                tmpDraft = updatedCards;
+                tmpDraftByYear[tmpY] = updatedCards;
+              }
+            });
+          }
 
           foot.innerHTML =
             (ys.length > 1 ? '<button type="button" class="m-fsp-del-yr" id="m-fsp-ps-delyr" style="margin-top:0">Hapus Tahun ' + tmpY + '</button>' : '') +
@@ -24633,6 +24788,7 @@ var ID_DEBIT_CATALOG = [
           var addY = body.querySelector('#m-fsp-ps-addyr');
           if (addY) {
             addY.onclick = function () {
+              var prevMax = tmpY;
               var nextY = Math.max.apply(null, tmpYears.length ? tmpYears : [2026]) + 1;
               if (nextY > 2200) return;
               tmpDraftByYear[tmpY] = p11CloneCards(tmpDraft);
@@ -24640,7 +24796,14 @@ var ID_DEBIT_CATALOG = [
                 tmpYears.push(nextY);
                 tmpYears.sort(function (a, b) { return a - b; });
               }
-              tmpDraftByYear[nextY] = tmpCarry ? p11CloneCards(tmpDraft) : [];
+              tmpSourceYearByTarget[nextY] = prevMax;
+              var carried = [];
+              if (tmpCarry) {
+                carried = (typeof rkBuildCarryCardDrafts === 'function' && typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[prevMax])
+                  ? rkBuildCarryCardDrafts(ALL, prevMax)
+                  : p11CloneCards(tmpDraft);
+              }
+              tmpDraftByYear[nextY] = carried;
               tmpY = nextY;
               tmpDraft = p11CloneCards(tmpDraftByYear[nextY]);
               paintPeriodSheet();
@@ -24650,7 +24813,18 @@ var ID_DEBIT_CATALOG = [
             b.onclick = function () { tmpM = +b.getAttribute('data-ps-m'); paintPeriodSheet(); };
           });
           var cIn = body.querySelector('#m-fsp-ps-carry');
-          if (cIn) cIn.onchange = function () { tmpCarry = !!cIn.checked; };
+          if (cIn) {
+            cIn.onchange = function () {
+              tmpCarry = !!cIn.checked;
+              if (hasSrcForNew && tmpCarry && !tmpDraft.length && typeof rkBuildCarryCardDrafts === 'function') {
+                tmpDraft = rkBuildCarryCardDrafts(ALL, srcYrForNew);
+                tmpDraftByYear[tmpY] = tmpDraft;
+              }
+              paintPeriodSheet();
+            };
+          }
+          var cbIn = body.querySelector('#m-fsp-ps-carry-bills');
+          if (cbIn) cbIn.onchange = function () { tmpCarryBills = !!cbIn.checked; };
 
           var delBtn = foot.querySelector('#m-fsp-ps-delyr');
           if (delBtn) {
@@ -24681,34 +24855,57 @@ var ID_DEBIT_CATALOG = [
                 return;
               }
               var prefNext = pickFallbackYear(tmpYears, delY);
-              if (commitSavedYearDelete(host, delY, prefNext, tmpDraftByYear)) {
-                sh.classList.remove('open');
-              }
+              var warnMsg = (typeof rkBuildDeleteYearConfirmHtml === 'function')
+                ? rkBuildDeleteYearConfirmHtml(ALL, delY)
+                : ('Hapus tahun <b>' + delY + '</b> beserta semua data di dalamnya?');
+              var runDelete = function () {
+                if (commitSavedYearDelete(host, delY, prefNext, tmpDraftByYear)) {
+                  sh.classList.remove('open');
+                }
+              };
+              if (typeof askConfirm === 'function') askConfirm(warnMsg, runDelete, 'Ya, hapus tahun');
+              else runDelete();
             };
           }
           foot.querySelector('#m-fsp-ps-apply').onclick = function () {
             tmpDraftByYear[tmpY] = p11CloneCards(tmpDraft);
             tmpYears.forEach(function (y) {
-              var yCards = Object.prototype.hasOwnProperty.call(tmpDraftByYear, y)
-                ? p11CloneCards(tmpDraftByYear[y])
-                : p11CloneCards((typeof p11CardsByYear !== 'undefined' && Array.isArray(p11CardsByYear[String(y)])) ? p11CardsByYear[String(y)] : []);
-              if (typeof ALL !== 'undefined' && ALL && ALL.data && !ALL.data[y]) {
-                ALL.data[y] = {
-                  year: y,
-                  saldo: 0,
-                  startMonth: (y === tmpY ? +tmpM : 0),
-                  smManual: (y === tmpY),
-                  items: [],
-                  paid: {},
-                  skip: {},
-                  real: {},
-                  adj: []
-                };
+              var rawList = Object.prototype.hasOwnProperty.call(tmpDraftByYear, y)
+                ? tmpDraftByYear[y]
+                : ((typeof p11CardsByYear !== 'undefined' && Array.isArray(p11CardsByYear[String(y)])) ? p11CardsByYear[String(y)] : []);
+              var yCards = (typeof rkSanitizeCarriedCards === 'function') ? rkSanitizeCarriedCards(rawList) : p11CloneCards(rawList);
+              var existed = !!(typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[y]);
+              if (typeof ALL !== 'undefined' && ALL && ALL.data && !existed) {
+                var srcY = tmpSourceYearByTarget[y] || (y - 1);
+                if (typeof rkCreateRolloverYear === 'function' && ALL.data[srcY]) {
+                  rkCreateRolloverYear(ALL, {
+                    prevYear: srcY,
+                    targetYear: y,
+                    startMonth: (y === tmpY ? +tmpM : 0),
+                    carryCards: tmpCarry,
+                    cardDrafts: yCards,
+                    carryBills: tmpCarryBills
+                  });
+                } else {
+                  ALL.data[y] = {
+                    year: y,
+                    saldo: 0,
+                    startMonth: (y === tmpY ? +tmpM : 0),
+                    smManual: (y === tmpY),
+                    items: [],
+                    paid: {},
+                    skip: {},
+                    real: {},
+                    adj: [],
+                    cards: yCards
+                  };
+                }
               }
               if (typeof p11CardsByYear !== 'undefined') {
                 p11CardsByYear[String(y)] = p11CloneCards(yCards);
               }
               if (typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[y]) {
+                ALL.data[y].cards = p11CloneCards(yCards);
                 ALL.data[y].saldo = (typeof p11TotalBalance === 'function') ? p11TotalBalance(yCards) : 0;
               }
             });
@@ -24716,9 +24913,10 @@ var ID_DEBIT_CATALOG = [
             fsYear = tmpY;
             fsSm = tmpM;
             fsCarry = tmpCarry;
-            fsDraft = p11CloneCards(tmpDraftByYear[tmpY] || []);
+            fsDraft = (typeof rkSanitizeCarriedCards === 'function') ? rkSanitizeCarriedCards(tmpDraftByYear[tmpY] || []) : p11CloneCards(tmpDraftByYear[tmpY] || []);
             commitFsState(fsYear, fsSm, fsDraft, false, 'Periode ' + (MON_ID[fsSm] || '') + ' ' + fsYear + ' diterapkan');
             if (typeof save === 'function') save();
+            if (typeof window.rkSyncRolloverUI === 'function') window.rkSyncRolloverUI();
             renderFsList(host);
             sh.classList.remove('open');
           };
@@ -25514,7 +25712,12 @@ var ID_DEBIT_CATALOG = [
           host.querySelector('#m-fsp-del-yr').onclick = function () {
             var ys = getAllYearsList();
             if (ys.length <= 1) return;
-            commitSavedYearDelete(host, fsYear, null, null);
+            var warnMsg = (typeof rkBuildDeleteYearConfirmHtml === 'function')
+              ? rkBuildDeleteYearConfirmHtml(ALL, fsYear)
+              : ('Hapus tahun <b>' + fsYear + '</b> beserta semua data di dalamnya?');
+            var runDel = function () { commitSavedYearDelete(host, fsYear, null, null); };
+            if (typeof askConfirm === 'function') askConfirm(warnMsg, runDel, 'Ya, hapus tahun');
+            else runDel();
           };
         }
 

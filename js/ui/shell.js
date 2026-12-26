@@ -128,7 +128,11 @@ function renderShell(c, R) {
   var du = rkDisplayUser();
   USER_NAME = du.name;
   var s = ringkasLine(c, R),
-    sum = '<span class="rk-date">' + longDate() + '</span>' + (s.html ? ' &middot; ' + s.html : '');
+    isCurYr = typeof rkTodayYear === 'function' ? (+S.year === rkTodayYear()) : (+S.year === new Date().getFullYear()),
+    headDateHtml = isCurYr
+      ? '<span class="rk-date">' + longDate() + '</span>'
+      : '<span class="rk-year-ctx">Tahun ' + S.year + '</span>',
+    sum = headDateHtml + (s.html ? ' &middot; ' + s.html : '');
   h.innerHTML =
     '<h1 class="rk-h1">Selamat ' + greetWord() + ', ' + esc(du.name) + '</h1>' +
     '<p class="rk-sum"' + (s.title ? ' title="' + esc(s.title) + '"' : '') + '>' + sum + '</p>';

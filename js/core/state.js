@@ -131,7 +131,7 @@ function normCardsList(arr) {
 /** Bersihkan satu item dari data mentah (impor/cloud/lama) menjadi bentuk yang valid. */
 function normItem(x, i, year) {
   x = x || {};
-  return {
+  var out = {
     id: x.id || Date.now() + i,
     name: String(x.name || 'Item'),
     price: +x.price || 0,
@@ -146,6 +146,10 @@ function normItem(x, i, year) {
     brandOnlineDomain: cleanBrandDomain(x.brandOnlineDomain),
     ch: chNorm(x),
   };
+  if (x.originId != null && String(x.originId).trim() !== '') {
+    out.originId = String(x.originId).trim().slice(0, 80);
+  }
+  return out;
 }
 
 /** Bersihkan satu penyesuaian saldo (rep = pengulangan opsional, hanya valid bila bulan mulai ada). */

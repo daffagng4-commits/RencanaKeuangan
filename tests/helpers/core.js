@@ -24,7 +24,7 @@ function loadCore(extra) {
       extra,
     ),
   );
-  ['util', 'schedule', 'state', 'cards', 'brands', 'items', 'calc', 'csv', 'reminders', 'match', 'backup-v2', 'smart-input'].forEach((f) =>
+  ['util', 'schedule', 'state', 'cards', 'brands', 'items', 'calc', 'csv', 'reminders', 'match', 'backup-v2', 'smart-input', 'year-rollover'].forEach((f) =>
     vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', 'core', f + '.js'), 'utf8'), ctx, { filename: f + '.js' }),
   );
   // calc() memanggil fungsi Catatan Kas yang hidup di js/ui/ (butuh DOM). Di sini dipakai cerminan minimalnya;

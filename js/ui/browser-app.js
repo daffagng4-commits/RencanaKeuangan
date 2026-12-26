@@ -1283,7 +1283,11 @@ function renderShell(c, R) {
   }
   if (!c) { c = calc(); R = c.rows; }
   var s = typeof ringkasLine === 'function' ? ringkasLine(c, R) : { html: '', title: '' },
-    sum = '<span class="rk-date">' + longDate() + '</span>' + (s.html ? '<span class="rk-dot"> · </span><span>' + s.html + '</span>' : '');
+    isCurYr = typeof rkTodayYear === 'function' ? (+S.year === rkTodayYear()) : (+S.year === new Date().getFullYear()),
+    headDateHtml = isCurYr
+      ? '<span class="rk-date">' + longDate() + '</span>'
+      : '<span class="rk-year-ctx">Tahun ' + S.year + '</span>',
+    sum = headDateHtml + (s.html ? '<span class="rk-dot"> · </span><span>' + s.html + '</span>' : '');
   h.innerHTML =
     '<h1 class="rk-h1">Selamat ' + greetWord() + ', ' + esc(USER_NAME) + '</h1>' +
     '<p class="rk-sum"' + (s.title ? ' title="' + esc(s.title) + '"' : '') + '>' + sum + '</p>';
@@ -2884,8 +2888,6 @@ function renderList() {
   var items = S.items || [];
   if ($('item-count-lbl')) $('item-count-lbl').textContent = String(items.length);
   brRenderCatPills('item-cat-pills', BR_ITEM_CATS, BR_STATE.itemCat, 'data-icat-opt');
-  var cpBtn = $('btn-copy-next-yr');
-  if (cpBtn) cpBtn.textContent = 'Salin ke ' + (+S.year + 1);
   var listEl = $('manage-items-list');
   if (!listEl) return;
   listEl.innerHTML = items.length ? items.map(function (it) {
@@ -4101,7 +4103,10 @@ function brBindEvents() {
       }
       if (b.dataset.dy) {
         var yy = S.year;
-        askConfirm('Hapus tahun <b>' + yy + '</b> beserta ' + S.items.length + ' item dan status pembayarannya?', delYear, 'Ya, hapus tahun');
+        var delMsg = typeof rkBuildDeleteYearConfirmHtml === 'function'
+          ? rkBuildDeleteYearConfirmHtml(ALL, yy)
+          : ('Hapus tahun <b>' + yy + '</b> beserta ' + S.items.length + ' item dan status pembayarannya?');
+        askConfirm(delMsg, delYear, 'Ya, hapus tahun');
       }
     };
   }
@@ -4882,18 +4887,6 @@ function brBindEvents() {
           save(); renderAll(); toast('Item dihapus', function () { restoreSnap(sn.t); });
         });
       }, 'Ya, hapus');
-      return;
-    }
-    if (t.closest('#btn-copy-next-yr')) {
-      var targetY = +S.year + 1;
-      if (!ALL.data[targetY]) ALL.data[targetY] = { year: targetY, saldo: 0, startMonth: 0, items: [], paid: {}, skip: {}, adj: [] };
-      var existing = ALL.data[targetY].items, copied = 0;
-      S.items.forEach(function (it) {
-        if (!existing.some(function (x) { return x.name.toLowerCase() === it.name.toLowerCase(); })) {
-          existing.push(JSON.parse(JSON.stringify(Object.assign({}, it, { id: Date.now() + copied++ }))));
-        }
-      });
-      save(); renderAll(); toast(copied ? copied + ' item disalin ke ' + targetY : 'Semua item sudah ada di ' + targetY);
       return;
     }
 

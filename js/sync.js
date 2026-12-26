@@ -5,7 +5,50 @@
 var pushT = null;
 
 var sb = null,
-  sbUser = null;
+  sbUser = null,
+  sbSessionResolved = false;
+
+/** Deteksi sinkron apakah ada token sesi Supabase non-kosong di localStorage (anti-flash login). */
+function rkHasStoredSupabaseSession() {
+  try {
+    if (typeof localStorage === 'undefined' || !localStorage) return false;
+    var keys = [];
+    if (typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k) keys.push(k);
+      }
+    }
+    var hasTok = function (obj) {
+      if (!obj || typeof obj !== 'object') return false;
+      if (typeof obj.access_token === 'string' && obj.access_token.trim().length > 0) return true;
+      if (typeof obj.refresh_token === 'string' && obj.refresh_token.trim().length > 0) return true;
+      if (obj.currentSession && hasTok(obj.currentSession)) return true;
+      if (Array.isArray(obj) && obj.length > 0 && hasTok(obj[0])) return true;
+      return false;
+    };
+    for (var j = 0; j < keys.length; j++) {
+      if (!/^sb-.*-auth-token$/i.test(keys[j])) continue;
+      var raw = localStorage.getItem(keys[j]);
+      if (!raw) continue;
+      var parsed = null;
+      try { parsed = JSON.parse(raw); } catch (_) { parsed = null; }
+      if (hasTok(parsed)) return true;
+    }
+  } catch (_) {}
+  return false;
+}
+function rkIsAuthSessionResolved() {
+  return !!sbSessionResolved;
+}
+function rkSetAuthSessionResolved(v) {
+  sbSessionResolved = !!v;
+}
+if (typeof window !== 'undefined') {
+  window.rkHasStoredSupabaseSession = rkHasStoredSupabaseSession;
+  window.rkIsAuthSessionResolved = rkIsAuthSessionResolved;
+  window.rkSetAuthSessionResolved = rkSetAuthSessionResolved;
+}
 
 var syncBlocked = false,
   syncSchemaBlocked = false,
@@ -132,11 +175,13 @@ function clock() {
 /** Buat klien Supabase bila SB_URL/SB_KEY valid dan pustaka termuat. */
 function sbInit() {
   if (!SB_URL || !SB_KEY) {
+    sbSessionResolved = true;
     acctUI(null);
     sbStat('Mode lokal (Supabase belum dikonfigurasi)');
     return;
   }
   if (!window.supabase) {
+    sbSessionResolved = true;
     acctUI(null);
     sbStat('Mode lokal (offline, sinkron cloud tidak tersedia)');
     return;
@@ -145,6 +190,7 @@ function sbInit() {
   try {
     u0 = new URL(SB_URL.trim()).origin;
   } catch (e) {
+    sbSessionResolved = true;
     acctUI(null);
     sbStat('SB_URL tidak valid. Harus berbentuk https://xxxx.supabase.co', 1);
     return;
@@ -177,12 +223,17 @@ function sbInit() {
     }
   } catch (e) {}
   sb.auth.getSession().then(function (r) {
+    sbSessionResolved = true;
     var s0 = r && r.data ? r.data.session : null;
     if (s0 || !sbUser) setUser(s0);
+    else if (typeof acctUI === 'function') acctUI(sbUser);
   }).catch(function () {
+    sbSessionResolved = true;
     if (!sbUser) setUser(null);
+    else if (typeof acctUI === 'function') acctUI(sbUser);
   });
   sb.auth.onAuthStateChange(function (_e, s) {
+    sbSessionResolved = true;
     setUser(s);
   });
   rkInitCapacitorAuth();
@@ -536,6 +587,7 @@ function sbPending() {
 
 /** Keluar dari akun Supabase secara aman (tetap membersihkan sesi lokal & UI meski jaringan/token gagal). */
 function rkSignOut() {
+  sbSessionResolved = true;
   var clearSbStorage = function () {
     var sweep = function (st) {
       if (!st) return;

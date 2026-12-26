@@ -77,7 +77,13 @@ function delYear() {
   S = ALL.data[n];
   ALL.year = n;
   save();
+  if (typeof window !== 'undefined' && typeof window.rkSyncV2StoresFromState === 'function') {
+    window.rkSyncV2StoresFromState('delYear');
+  }
   syncUI();
+  if (typeof window !== 'undefined' && typeof window.rkSyncRolloverUI === 'function') {
+    window.rkSyncRolloverUI();
+  }
   $('status').textContent = 'Tahun ' + y + ' dihapus.';
   toast('Tahun ' + y + ' dihapus.', function () {
     restoreSnap(sn.t);
@@ -109,7 +115,10 @@ function bindYears() {
     }
     if (b.dataset.dy) {
       var yy = S.year;
-      askConfirm('Hapus tahun <b>' + yy + '</b> beserta ' + S.items.length + ' item dan status pembayarannya?', delYear, 'Ya, hapus tahun');
+      var delMsg = typeof rkBuildDeleteYearConfirmHtml === 'function'
+        ? rkBuildDeleteYearConfirmHtml(ALL, yy)
+        : ('Hapus tahun <b>' + yy + '</b> beserta ' + S.items.length + ' item dan status pembayarannya?');
+      askConfirm(delMsg, delYear, 'Ya, hapus tahun');
     }
   };
   var pop = $('yr-pop'),

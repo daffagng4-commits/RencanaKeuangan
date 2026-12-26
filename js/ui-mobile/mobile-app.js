@@ -1003,6 +1003,7 @@ function mobShellTemplate() {
     '<button type="button" class="ico-btn" id="m-btn-notif" aria-label="Notifikasi" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span class="notif-dot" id="m-notif-dot" style="display:none"></span></button>' +
     '</div></header>' +
     '<p class="hdr-greet" id="m-user-name">Halo, <b>XXX</b></p>' +
+    '<span class="m-yr-ctx-pill" id="m-yr-ctx-pill" hidden></span>' +
     '</div>' +
     '<div class="apk-hero-well">' +
     '<div class="wallet-hero"><div class="rk-sync-hint"><span class="rk-sync-hint-dot" aria-hidden="true"></span>Menyinkronkan data cloud…</div><div class="wallet-top"><div><div class="wallet-kicker">Saldo Realtime &middot; <span id="m-hero-lbl">2026</span></div>' +
@@ -1163,7 +1164,7 @@ function mobShellTemplate() {
     '<button type="submit" class="btn btn-primary" id="m-item-save-btn">Simpan Tagihan</button></form></div>' +
     '</div>' +
     '<div id="m-jad-pane-manage" class="stack sec-hidden">' +
-    '<div class="card"><div class="card-hd"><h2 class="card-title">Daftar Tagihan Aktif</h2><button type="button" class="btn btn-secondary btn-sm" id="m-btn-copy-next">Salin Tahun +1</button></div><div class="stack" style="gap:7px" id="m-manage-items"></div></div>' +
+    '<div class="card"><div class="card-hd"><h2 class="card-title">Daftar Tagihan Aktif</h2></div><div class="stack" style="gap:7px" id="m-manage-items"></div></div>' +
     '</div>' +
     '</div></section>' +
     // TAB 5: SIMULASI
@@ -1807,6 +1808,18 @@ function renderMobRincian() {
     C = ys.C;
 
   if ($('m-hero-lbl')) $('m-hero-lbl').textContent = y + ' · ' + FULL_MON[smEff()];
+  var apkYrCtx = $('m-yr-ctx-pill');
+  if (apkYrCtx) {
+    var curRealYr = typeof rkTodayYear === 'function' ? rkTodayYear() : new Date().getFullYear();
+    var onRincianMob = (typeof MOB_STATE === 'undefined' || !MOB_STATE || !MOB_STATE.tab || MOB_STATE.tab === 'rincian');
+    if (onRincianMob && y !== curRealYr) {
+      apkYrCtx.textContent = 'Profil Tahun ' + y;
+      apkYrCtx.hidden = false;
+    } else {
+      apkYrCtx.textContent = '';
+      apkYrCtx.hidden = true;
+    }
+  }
   if ($('m-rincian-saldo')) {
     $('m-rincian-saldo').textContent = rp(KB.bal);
     $('m-rincian-saldo').style.color = KB.bal < 0 ? '#C93B3B' : '#0F172A';
@@ -2681,7 +2694,6 @@ function renderMobItems() {
   if (typeof brSanitizeItems === 'function') brSanitizeItems();
   if ($('m-item-start') && !$('m-item-start').value) mobSetDateVal('m-item-start', mobDefaultItemStart());
   if ($('m-item-cnt')) $('m-item-cnt').textContent = S.items.length;
-  if ($('m-btn-copy-next')) $('m-btn-copy-next').textContent = 'Salin ke ' + (+S.year + 1);
   if ($('m-item-cat-pills')) {
     var justI = MOB_STATE._justCatId === 'm-item-cat-pills' ? MOB_STATE._justCatVal : null;
     if (MOB_STATE._justCatId === 'm-item-cat-pills') { MOB_STATE._justCatId = null; MOB_STATE._justCatVal = null; }
@@ -6144,8 +6156,11 @@ function bindMobileShellEvents(root) {
     }
     if (e.target.closest('#m-cfg-del')) {
       var yy = S.year;
+      var delMsgM = typeof rkBuildDeleteYearConfirmHtml === 'function'
+        ? rkBuildDeleteYearConfirmHtml(ALL, yy)
+        : ('Hapus tahun <b>' + yy + '</b> beserta ' + (S.items || []).length + ' item dan status pembayarannya?');
       askConfirm(
-        'Hapus tahun <b>' + yy + '</b> beserta ' + (S.items || []).length + ' item dan status pembayarannya?',
+        delMsgM,
         function () {
           mobCloseSheet('m-sheet-periode');
           delYear();
@@ -6409,19 +6424,6 @@ function bindMobileShellEvents(root) {
         initMobDragSliders();
         mobPaintAllSliders();
       }
-      return;
-    }
-    if (e.target.closest('#m-btn-copy-next')) {
-      var ty = +S.year + 1;
-      if (!ALL.data[ty]) ALL.data[ty] = { year: ty, saldo: 0, startMonth: 0, items: [], paid: {}, skip: {}, adj: [] };
-      var ex = ALL.data[ty].items, cp = 0;
-      (S.items || []).filter(Boolean).forEach(function (it) {
-        if (!ex.some(function (x) { return x && x.name.toLowerCase() === it.name.toLowerCase(); })) {
-          ex.push(JSON.parse(JSON.stringify(Object.assign({}, it, { id: Date.now() + cp++ }))));
-        }
-      });
-      save(); syncUI();
-      showMobToast(cp ? cp + ' tagihan disalin ke ' + ty : 'Semua tagihan sudah ada di ' + ty);
       return;
     }
     var mdit = e.target.closest('[data-mdel-it]');
