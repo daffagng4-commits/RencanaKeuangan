@@ -709,7 +709,8 @@ function restoreSnap(t) {
 function mergeAll(inc) {
   var n = norm(inc),
     cnt = 0,
-    yrs = 0;
+    yrs = 0,
+    keyRemapByYear = {};
   Object.keys(n.data).forEach(function (k) {
     var src = n.data[k],
       dst = ALL.data[k];
@@ -720,6 +721,8 @@ function mergeAll(inc) {
       return;
     }
     var map = {};
+    var usedIds = {};
+    (dst.items || []).forEach(function (ex) { usedIds[String(ex.id)] = ex; });
     src.items.forEach(function (it, i) {
       var ex = dst.items.filter(function (x) {
         return sameItem(x, it);
@@ -730,12 +733,18 @@ function mergeAll(inc) {
         if (it.brandOnlineDomain && !ex.brandOnlineDomain) ex.brandOnlineDomain = it.brandOnlineDomain;
         return;
       }
-      var id = Date.now() + i + Math.floor(Math.random() * 1e4);
+      var id = usedIds[String(it.id)] ? (Date.now() + i + Math.floor(Math.random() * 1e4)) : it.id;
       map[it.id] = id;
-      dst.items.push(cloneItem(it, id));
+      var cloned = cloneItem(it, id);
+      usedIds[String(id)] = cloned;
+      dst.items.push(cloned);
       cnt++;
     });
+    keyRemapByYear[k] = map;
     dst.cards = Array.isArray(dst.cards) ? dst.cards : [];
+    var hadNoCards = dst.cards.length === 0;
+    var addedActiveCards = 0;
+    var cardsMerged = false;
     (src.cards || []).forEach(function (sc) {
       if (
         sc &&
@@ -744,8 +753,16 @@ function mergeAll(inc) {
         })
       ) {
         dst.cards.push(sc);
+        cardsMerged = true;
+        if (typeof isCardActive === 'function' ? isCardActive(sc) : sc.active !== false) addedActiveCards++;
       }
     });
+    if (hadNoCards && addedActiveCards > 0 && !(dst.saldo > 0) && typeof totalCardsInitialBal === 'function') {
+      dst.saldo = totalCardsInitialBal(dst.cards, true);
+    } else if (cardsMerged && typeof totalCardsInitialBal === 'function') {
+      var hasNonDefault = dst.cards.some(function (c) { return c && c.id !== 'dompet-utama'; });
+      if (hasNonDefault) dst.saldo = totalCardsInitialBal(dst.cards, true);
+    }
     Object.keys(src.paid).forEach(function (pk) {
       var p = pk.split('|'),
         m = map[p[0]];
@@ -796,8 +813,15 @@ function mergeAll(inc) {
         !dp.tx.some(function (y) {
           return y.id === x.id;
         })
-      )
+      ) {
+        var yrKey = String((x && x.d) || '').slice(0, 4);
+        var yMap = keyRemapByYear[yrKey];
+        if (yMap && x && x.billItemId != null && yMap[x.billItemId] != null && String(yMap[x.billItemId]) !== String(x.billItemId)) {
+          x.billItemId = yMap[x.billItemId];
+          if (x.billDateKey) x.scheduleKey = String(x.billItemId) + '|' + x.billDateKey;
+        }
         dp.tx.push(x);
+      }
     });
   });
   return { items: cnt, years: yrs };

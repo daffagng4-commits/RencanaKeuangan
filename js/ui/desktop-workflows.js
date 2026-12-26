@@ -27,7 +27,7 @@
     try {
       if (typeof getShellMode === 'function' && getShellMode() === 'mobile-app') return true;
     } catch (_) {}
-    return document.body && document.body.getAttribute('data-shell') === 'mobile-app';
+    return typeof document !== 'undefined' && document && document.body && document.body.getAttribute('data-shell') === 'mobile-app';
   }
 
   function escS(s) {
@@ -117,15 +117,32 @@
     if (!p13SelectedCardId || !cards.some(function (c) { return c.id === p13SelectedCardId; })) {
       p13SelectedCardId = cards[0].id;
     }
-    host.innerHTML = cards.map(function (c) {
+    var isOut = typeof BR_STATE !== 'undefined' && BR_STATE.kasType !== '+';
+    host.className = 'p13-picker ' + (isOut ? 'is-out' : 'is-in');
+    var amtEl = document.getElementById('kas-amount');
+    var curAmt = amtEl ? (Number(String(amtEl.value || '').replace(/\D+/g, '')) || 0) : 0;
+    var pillsHtml = cards.map(function (c) {
       var sel = c.id === p13SelectedCardId;
       var cash = typeof isCashCard === 'function' ? isCashCard(c) : c.bankId === 'tunai';
       var mini = typeof window.rkDeskMiniCard === 'function' ? window.rkDeskMiniCard(c, 'pill') : '';
-      return '<button type="button" class="p13-cpill' + (sel ? ' is-selected' : '') + '" data-p13-kas-cid="' + escS(c.id) + '" aria-pressed="' + sel + '">' +
+      var bal = cardBal(c);
+      var isLow = isOut && curAmt > 0 && bal < curAmt;
+      return '<button type="button" class="p13-card-pill' + (sel ? ' is-selected' : '') + '" role="radio" aria-checked="' + sel + '" data-p13-kas-cid="' + escS(c.id) + '">' +
         mini +
-        '<span class="p13-cpill-name">' + escS(c.alias || c.bank) + (cash ? '' : (' ••' + (c.last4 || ''))) + '</span>' +
-        '<span class="p13-cpill-bal mono pv">' + fmtRp(cardBal(c)) + '</span></button>';
+        '<span class="p13-pill-info">' +
+          '<span class="p13-pill-top"><span class="p13-pill-name">' + escS(c.alias || c.bank) + '</span></span>' +
+          '<span class="p13-pill-meta">' +
+            '<span class="p13-pill-last4">' + escS(cash ? 'Tunai' : ('•••• ' + (c.last4 || ''))) + '</span>' +
+            '<span class="p13-pill-bal pv' + (isLow ? ' is-low' : '') + '">' + fmtRp(bal) + '</span>' +
+          '</span>' +
+        '</span></button>';
     }).join('');
+    host.innerHTML =
+      '<div class="p13-picker-hd">' +
+        '<span class="p13-picker-lbl" id="p13-picker-lbl"><span class="p13-dir-dot" aria-hidden="true"></span>' + (isOut ? 'Sumber Dana' : 'Masuk ke Kartu') + '</span>' +
+        '<span class="p13-picker-hint">Pilih kartu aktif</span>' +
+      '</div>' +
+      '<div class="p13-picker-grid" role="radiogroup" aria-labelledby="p13-picker-lbl">' + pillsHtml + '</div>';
   }
   window.rkDeskRenderKasPicker = renderKasCardPicker;
 
@@ -795,8 +812,579 @@
     var btn = document.getElementById('rk-btt-desk');
     if (!btn || btn._rkBound) return;
     btn._rkBound = true;
+    var syncBtt = function () {
+      if (isMobShell()) return;
+      var sy = window.scrollY || (document.documentElement ? document.documentElement.scrollTop : 0) || 0;
+      btn.classList.toggle('is-visible', sy > 320);
+    };
+    window.addEventListener('scroll', syncBtt, { passive: true });
     btn.addEventListener('click', function () {
       try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) { window.scrollTo(0, 0); }
+    });
+    syncBtt();
+  }
+
+  /* ---------- 5B. TAHAP 18A: Portal .mselect-menu di dalam .modal-box ---------- */
+  function p18InitModalMselectPortal() {
+    if (window._rkDeskP18PortalBound) return;
+    var shell = document.getElementById('browser-shell');
+    if (!shell) return;
+    window._rkDeskP18PortalBound = true;
+    var activePortal = null;
+
+    function restorePortal() {
+      if (!activePortal) return;
+      var p = activePortal;
+      activePortal = null;
+      p.menu.classList.remove('p18-ms-portal', 'open');
+      p.menu.style.position = '';
+      p.menu.style.top = '';
+      p.menu.style.left = '';
+      p.menu.style.right = '';
+      p.menu.style.width = '';
+      p.menu.style.minWidth = '';
+      p.menu.style.maxWidth = '';
+      p.menu.style.maxHeight = '';
+      p.menu.style.zIndex = '';
+      p.menu.style.transformOrigin = '';
+      if (p.wrap && p.menu.parentNode !== p.wrap) p.wrap.appendChild(p.menu);
+    }
+
+    function positionPortal(p) {
+      if (!p || !p.trig || !p.menu) return;
+      var r = p.trig.getBoundingClientRect();
+      if (!r.width && !r.height) { restorePortal(); return; }
+      var vw = window.innerWidth || 1440;
+      var vh = window.innerHeight || 900;
+      var menuW = Math.min(Math.max(176, Math.round(r.width)), Math.min(280, vw - 24));
+      var availDown = vh - r.bottom - 14;
+      var availUp = r.top - 14;
+      var openUp = availDown < 150 && availUp > availDown;
+      var maxH = Math.max(120, Math.min(280, openUp ? availUp : availDown));
+      var leftPx = Math.max(12, Math.min(r.left, vw - menuW - 12));
+      p.menu.style.position = 'fixed';
+      p.menu.style.left = Math.round(leftPx) + 'px';
+      p.menu.style.right = 'auto';
+      p.menu.style.width = menuW + 'px';
+      p.menu.style.minWidth = menuW + 'px';
+      p.menu.style.maxWidth = menuW + 'px';
+      p.menu.style.maxHeight = Math.round(maxH) + 'px';
+      p.menu.style.zIndex = '380';
+      if (openUp) {
+        var estH = Math.min(maxH, p.menu.scrollHeight || 110);
+        p.menu.style.top = Math.max(12, Math.round(r.top - estH - 6)) + 'px';
+        p.menu.style.transformOrigin = 'bottom left';
+      } else {
+        p.menu.style.top = Math.round(r.bottom + 6) + 'px';
+        p.menu.style.transformOrigin = 'top left';
+      }
+    }
+
+    function openPortalForWrap(wrap) {
+      if (isMobShell() || !wrap || !wrap.closest('.modal-box')) return;
+      var trig = wrap.querySelector('.mselect-trigger');
+      var menu = (activePortal && activePortal.wrap === wrap) ? activePortal.menu : wrap.querySelector('.mselect-menu');
+      if (!trig || !menu) return;
+      if (activePortal && activePortal.wrap !== wrap) restorePortal();
+      if (menu.parentNode !== shell) shell.appendChild(menu);
+      menu.classList.add('p18-ms-portal', 'open');
+      activePortal = { wrap: wrap, menu: menu, trig: trig };
+      positionPortal(activePortal);
+    }
+
+    document.addEventListener('click', function (e) {
+      if (!activePortal) return;
+      var opt = e.target && e.target.closest ? e.target.closest('.mselect-menu.p18-ms-portal .mselect-opt') : null;
+      if (opt && activePortal.menu.contains(opt)) { restorePortal(); return; }
+      var inTrig = e.target && e.target.closest ? e.target.closest('.mselect-trigger') : null;
+      if (inTrig && inTrig === activePortal.trig) { restorePortal(); return; }
+      if (!e.target || !e.target.closest || !e.target.closest('.mselect-menu.p18-ms-portal')) {
+        var w = activePortal.wrap;
+        restorePortal();
+        if (w) {
+          w.classList.remove('open');
+          var t = w.querySelector('.mselect-trigger');
+          if (t) t.setAttribute('aria-expanded', 'false');
+        }
+      }
+    }, true);
+
+    document.addEventListener('click', function (e) {
+      if (isMobShell()) return;
+      var trig = e.target && e.target.closest ? e.target.closest('#browser-shell .modal-box .mselect-trigger') : null;
+      if (!trig) return;
+      var wrap = trig.closest('.mselect');
+      if (!wrap) return;
+      setTimeout(function () {
+        if (wrap.classList.contains('open')) openPortalForWrap(wrap);
+        else if (activePortal && activePortal.wrap === wrap) restorePortal();
+      }, 0);
+    }, true);
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && activePortal) {
+        var w = activePortal.wrap;
+        restorePortal();
+        if (w) {
+          w.classList.remove('open');
+          var t = w.querySelector('.mselect-trigger');
+          if (t) t.setAttribute('aria-expanded', 'false');
+        }
+      }
+    });
+    window.addEventListener('resize', function () { if (activePortal) positionPortal(activePortal); });
+    document.addEventListener('scroll', function () { if (activePortal) positionPortal(activePortal); }, true);
+    if (typeof MutationObserver === 'function') {
+      new MutationObserver(function (muts) {
+        if (typeof document === 'undefined' || !document || !document.body || isMobShell()) return;
+        for (var i = 0; i < muts.length; i++) {
+          var t = muts[i].target;
+          if (t && t.classList && t.classList.contains('mselect') && t.closest('.modal-box')) {
+            if (t.classList.contains('open')) {
+              if (!activePortal || activePortal.wrap !== t) openPortalForWrap(t);
+            } else if (activePortal && activePortal.wrap === t) restorePortal();
+          }
+        }
+      }).observe(shell, { attributes: true, attributeFilter: ['class'], subtree: true });
+    }
+  }
+
+  /* ---------- 5C. TAHAP 20: Preset Tanggal + Menu Kebab (...) + Modal Hapus Glass ---------- */
+  var p20MenuEl = null;
+  var p20ActiveTxId = null;
+  var p20ActiveTrigger = null;
+  var p20DelModalEl = null;
+  var p20PendingDelTxId = null;
+  var p20OpenedAt = 0;
+
+  function p20DetectKasDatePreset() {
+    if (typeof BR_STATE === 'undefined') return 'all';
+    var f = BR_STATE.kasDateFrom || '';
+    var t = BR_STATE.kasDateTo || '';
+    if (!f && !t) return 'all';
+    var today = typeof todayISO === 'function' ? todayISO() : '2026-12-19';
+    var y = +today.slice(0, 4);
+    var m = +today.slice(5, 7);
+    var lastD = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    var p2 = function (n) { return String(n).padStart(2, '0'); };
+    var monStart = y + '-' + p2(m) + '-01';
+    var monEnd = y + '-' + p2(m) + '-' + p2(lastD);
+    if (f === monStart && (t === monEnd || t === today)) return 'month';
+    var d7 = typeof addDaysISO === 'function' ? addDaysISO(today, -6) : '';
+    if (d7 && f === d7 && t === today) return '7d';
+    return 'custom';
+  }
+
+  function p20SyncKasRangeUI() {
+    if (isMobShell()) return;
+    var preset = p20DetectKasDatePreset();
+    var disp = document.getElementById('kas-range-display');
+    if (disp) {
+      if (preset === 'all') disp.textContent = 'Semua tanggal';
+      else if (preset === 'month') disp.textContent = 'Bulan ini';
+      else if (preset === '7d') disp.textContent = '7 Hari terakhir';
+    }
+    var pop = document.getElementById('kas-range-popover');
+    if (pop) {
+      pop.querySelectorAll('.cal-preset-pill[data-preset-pop]').forEach(function (btn) {
+        var on = btn.getAttribute('data-preset-pop') === preset;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+  }
+
+  function p20EnsureTxMenu() {
+    if (p20MenuEl && p20MenuEl.isConnected) return p20MenuEl;
+    var shell = document.getElementById('browser-shell');
+    if (!shell) return null;
+    var m = document.getElementById('p20-tx-menu');
+    if (!m) {
+      m = document.createElement('div');
+      m.id = 'p20-tx-menu';
+      m.className = 'p20-tx-menu';
+      m.setAttribute('role', 'menu');
+      m.setAttribute('aria-label', 'Aksi transaksi');
+      m.innerHTML =
+        '<button type="button" class="p20-tx-menu-item" role="menuitem" data-p20-act="edit">' +
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>' +
+          '<span>Ubah transaksi</span>' +
+        '</button>' +
+        '<button type="button" class="p20-tx-menu-item is-danger" role="menuitem" data-p20-act="delete">' +
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>' +
+          '<span>Hapus transaksi</span>' +
+        '</button>';
+      shell.appendChild(m);
+      m.querySelector('[data-p20-act="edit"]').onclick = function (e) {
+        e.stopPropagation();
+        var tid = p20ActiveTxId;
+        p20CloseTxMenu();
+        if (!tid) return;
+        var P = typeof kasLinked === 'function' ? kasLinked() : null;
+        var txObj = (P && Array.isArray(P.tx)) ? P.tx.filter(function (x) { return x && String(x.id) === String(tid); })[0] : null;
+        var trfInfo = (txObj && typeof window.rkResolveTransferInfo === 'function') ? window.rkResolveTransferInfo(txObj, curYear()) : { isTrf: false };
+        if ((trfInfo.isTrf || trfInfo.isFee) && trfInfo.groupId && typeof window.p10OpenTransferDetailModal === 'function') {
+          window.p10OpenTransferDetailModal(tid);
+        } else {
+          p20TriggerEditTx(tid);
+        }
+      };
+      m.querySelector('[data-p20-act="delete"]').onclick = function (e) {
+        e.stopPropagation();
+        var tid = p20ActiveTxId;
+        p20CloseTxMenu();
+        if (tid) p20OpenDeleteModal(tid);
+      };
+    }
+    p20MenuEl = m;
+    return m;
+  }
+
+  function p20CloseTxMenu() {
+    if (p20MenuEl) p20MenuEl.classList.remove('open');
+    if (p20ActiveTrigger) p20ActiveTrigger.setAttribute('aria-expanded', 'false');
+    p20ActiveTxId = null;
+    p20ActiveTrigger = null;
+  }
+
+  function p20OpenTxMenu(txId, triggerBtn) {
+    var m = p20EnsureTxMenu();
+    if (!m || !triggerBtn) return;
+    if (p20ActiveTrigger === triggerBtn && m.classList.contains('open')) { p20CloseTxMenu(); return; }
+    p20CloseTxMenu();
+    p20ActiveTxId = txId;
+    p20ActiveTrigger = triggerBtn;
+    var P = typeof kasLinked === 'function' ? kasLinked() : null;
+    var txObj = (P && Array.isArray(P.tx)) ? P.tx.filter(function (x) { return x && String(x.id) === String(txId); })[0] : null;
+    var trfInfo = (txObj && typeof window.rkResolveTransferInfo === 'function') ? window.rkResolveTransferInfo(txObj, curYear()) : { isTrf: false };
+    var isTrfMenu = !!((trfInfo.isTrf || trfInfo.isFee) && trfInfo.groupId);
+    var editLbl = m.querySelector('[data-p20-act="edit"] span');
+    var delLbl = m.querySelector('[data-p20-act="delete"] span');
+    if (editLbl) editLbl.textContent = isTrfMenu ? 'Detail pindah saldo' : 'Ubah transaksi';
+    if (delLbl) delLbl.textContent = isTrfMenu ? 'Batalkan pindah saldo' : 'Hapus transaksi';
+    triggerBtn.setAttribute('aria-expanded', 'true');
+    var r = triggerBtn.getBoundingClientRect();
+    var vw = window.innerWidth || 1440;
+    var vh = window.innerHeight || 900;
+    var menuW = 174, menuH = 88;
+    var left = Math.max(12, Math.min(vw - menuW - 12, r.right - menuW));
+    var openUp = (vh - r.bottom) < (menuH + 16) && r.top > (menuH + 16);
+    var top = openUp ? (r.top - menuH - 6) : (r.bottom + 6);
+    m.style.left = Math.round(left) + 'px';
+    m.style.top = Math.round(top) + 'px';
+    m.style.transformOrigin = openUp ? 'bottom right' : 'top right';
+    p20OpenedAt = Date.now();
+    m.classList.add('open');
+  }
+
+  function p20TriggerEditTx(txId) {
+    var P = typeof kasLinked === 'function' ? kasLinked() : null;
+    var tx0 = (P && Array.isArray(P.tx)) ? P.tx.filter(function (x) { return x && String(x.id) === String(txId); })[0] : null;
+    if (!tx0 || typeof BR_STATE === 'undefined') return;
+    BR_STATE.kasEditId = tx0.id;
+    BR_STATE.kasType = tx0.debt ? 'debt' : tx0.t;
+    BR_STATE.kasCat = tx0.cat || 'Lainnya';
+    BR_STATE.kasDebtKind = tx0.debtKind || 'utang';
+    BR_STATE.kasDate = tx0.d;
+    p13SelectedCardId = tx0.cardId || '';
+    kasBrandMode = tx0.brandMode || 'auto';
+    kasBrandDomain = tx0.brandOnlineDomain || '';
+    var sh = document.getElementById('browser-shell');
+    if (sh) {
+      sh.querySelectorAll('[data-kas-type]').forEach(function (x) {
+        var expectedT = BR_STATE.kasType === '+' ? 'in' : (BR_STATE.kasType === 'debt' ? 'debt' : 'out');
+        var on = x.dataset.kasType === expectedT;
+        x.classList.toggle('active', on);
+        x.setAttribute('aria-pressed', String(on));
+      });
+      var kSegEd = sh.querySelector('[data-kas-type]') && sh.querySelector('[data-kas-type]').closest('.seg');
+      if (kSegEd && typeof rkSyncSegPills === 'function') rkSyncSegPills(kSegEd, true);
+    }
+    if (typeof setRpVal === 'function') setRpVal('kas-amount', tx0.amt);
+    var noteEl = document.getElementById('kas-note');
+    if (noteEl) {
+      noteEl.value = (!tx0.debt && typeof window.rkCleanBrandDisplayName === 'function')
+        ? window.rkCleanBrandDisplayName(tx0)
+        : (tx0.note || '');
+      updateCounter('kas-note', 'kas-note-cnt', 40);
+    }
+    var debtEl = document.getElementById('kas-debt-person');
+    if (debtEl) {
+      debtEl.value = tx0.debtName || '';
+      updateCounter('kas-debt-person', 'kas-debt-person-cnt', 40);
+    }
+    if (document.getElementById('kas-form-title')) document.getElementById('kas-form-title').textContent = 'Ubah Transaksi';
+    if (document.getElementById('kas-save-btn')) document.getElementById('kas-save-btn').textContent = 'Simpan Perubahan';
+    if (document.getElementById('kas-cancel-edit')) document.getElementById('kas-cancel-edit').hidden = false;
+    if (typeof renderKas === 'function') renderKas();
+    var formEl = document.getElementById('kas-form');
+    if (formEl && typeof formEl.scrollIntoView === 'function') formEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    var amtEl = document.getElementById('kas-amount');
+    if (amtEl) amtEl.focus();
+  }
+
+  function p20EnsureDeleteModal() {
+    if (p20DelModalEl && p20DelModalEl.isConnected) return p20DelModalEl;
+    var shell = document.getElementById('browser-shell');
+    if (!shell) return null;
+    var wrap = document.getElementById('p20-del-modal');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'p20-del-modal';
+      wrap.setAttribute('role', 'dialog');
+      wrap.setAttribute('aria-modal', 'true');
+      wrap.setAttribute('aria-labelledby', 'p20-del-title');
+      wrap.innerHTML =
+        '<div class="p20-del-box">' +
+          '<div class="p20-del-hd">' +
+            '<h3 class="p20-del-title" id="p20-del-title">Hapus Transaksi?</h3>' +
+            '<button type="button" class="topbar-btn" style="width:30px;height:30px;padding:0;" id="p20-del-x" aria-label="Tutup">✕</button>' +
+          '</div>' +
+          '<div class="p20-del-card">' +
+            '<div class="p20-del-row">' +
+              '<span class="p20-del-name" id="p20-del-name">-</span>' +
+              '<span class="p20-del-amt pv" id="p20-del-amt">Rp 0</span>' +
+            '</div>' +
+            '<div class="p20-del-meta" id="p20-del-meta">-</div>' +
+          '</div>' +
+          '<p class="p20-del-note" id="p20-del-note">Transaksi ini akan dihapus permanen dan saldo kartu terkait akan otomatis dikembalikan.</p>' +
+          '<div class="p20-del-foot">' +
+            '<button type="button" class="btn btn-secondary" id="p20-del-cancel">Batal</button>' +
+            '<button type="button" class="p20-btn-danger" id="p20-del-confirm">Ya, Hapus</button>' +
+          '</div>' +
+        '</div>';
+      shell.appendChild(wrap);
+      wrap.addEventListener('click', function (e) { if (e.target === wrap) p20CloseDeleteModal(); });
+      wrap.querySelector('#p20-del-x').onclick = p20CloseDeleteModal;
+      wrap.querySelector('#p20-del-cancel').onclick = p20CloseDeleteModal;
+      wrap.querySelector('#p20-del-confirm').onclick = p20ConfirmDeleteTx;
+    }
+    p20DelModalEl = wrap;
+    return wrap;
+  }
+
+  function p20CloseDeleteModal() {
+    if (p20DelModalEl) p20DelModalEl.classList.remove('open');
+    p20PendingDelTxId = null;
+  }
+
+  function p20OpenDeleteModal(txId) {
+    var P = typeof kasLinked === 'function' ? kasLinked() : null;
+    var tx0 = (P && Array.isArray(P.tx)) ? P.tx.filter(function (x) { return x && String(x.id) === String(txId); })[0] : null;
+    if (!tx0) return;
+    var modal = p20EnsureDeleteModal();
+    if (!modal) return;
+    p20PendingDelTxId = txId;
+    var trfInfo = (typeof window.rkResolveTransferInfo === 'function') ? window.rkResolveTransferInfo(tx0, curYear()) : { isTrf: false, isFee: false };
+    var isTrfGroup = !!((trfInfo.isTrf || trfInfo.isFee) && trfInfo.groupId);
+    var titleEl = document.getElementById('p20-del-title');
+    var nameEl = document.getElementById('p20-del-name');
+    var amtEl = document.getElementById('p20-del-amt');
+    var metaEl = document.getElementById('p20-del-meta');
+    var noteEl = document.getElementById('p20-del-note');
+    var confirmEl = document.getElementById('p20-del-confirm');
+    var dLbl = typeof brFmtDateLabel === 'function' ? brFmtDateLabel(tx0.d) : tx0.d;
+    if (isTrfGroup) {
+      var mainLeg = (trfInfo.isFee
+        ? P.tx.filter(function (x) { return x && x.transferGroupId === trfInfo.groupId && x.transferRole === 'out'; })[0]
+        : tx0) || tx0;
+      var feeAmt = trfInfo.isFee ? Math.abs(Math.round(+tx0.amt || 0)) : (trfInfo.adminFee || 0);
+      if (titleEl) titleEl.textContent = 'Batalkan Pindah Saldo?';
+      if (nameEl) nameEl.textContent = trfInfo.fromName + ' → ' + trfInfo.toName;
+      if (amtEl) { amtEl.textContent = fmtRp(mainLeg.amt || 0); amtEl.style.color = 'var(--text-primary)'; }
+      if (metaEl) metaEl.textContent = dLbl + ' · Pindah Saldo' + (feeAmt > 0 ? (' · Biaya Admin ' + fmtRp(feeAmt)) : '');
+      if (noteEl) noteEl.textContent = 'Mutasi asal, mutasi tujuan' + (feeAmt > 0 ? ', serta biaya admin' : '') + ' akan dihapus permanen dan saldo semua kartu terkait dikembalikan.';
+      if (confirmEl) confirmEl.textContent = 'Ya, Batalkan';
+    } else {
+      var cards = typeof rkGetYearCards === 'function' ? rkGetYearCards(curYear()) : ((typeof S !== 'undefined' && S && S.cards) || []);
+      var cObj = tx0.cardId ? cards.filter(function (c) { return c && String(c.id) === String(tx0.cardId); })[0] : null;
+      var cardMeta = cObj ? (cObj.alias || cObj.bank || '') : '';
+      if (titleEl) titleEl.textContent = 'Hapus Transaksi?';
+      if (nameEl) nameEl.textContent = tx0.note || tx0.cat || 'Transaksi';
+      if (amtEl) {
+        amtEl.textContent = (tx0.t === '+' ? '+' : '-') + fmtRp(tx0.amt || 0);
+        amtEl.style.color = tx0.t === '+' ? 'var(--accent-ink)' : 'var(--crimson)';
+      }
+      if (metaEl) metaEl.textContent = dLbl + ' · ' + (tx0.cat || 'Lainnya') + (cardMeta ? (' · ' + cardMeta) : '');
+      if (noteEl) noteEl.textContent = 'Transaksi ini akan dihapus permanen dan saldo kartu terkait akan otomatis dikembalikan.';
+      if (confirmEl) confirmEl.textContent = 'Ya, Hapus';
+    }
+    modal.classList.add('open');
+  }
+
+  function p20ConfirmDeleteTx() {
+    var tid = p20PendingDelTxId;
+    p20CloseDeleteModal();
+    if (!tid) return;
+    var P = typeof kasLinked === 'function' ? kasLinked() : null;
+    if (!P || !Array.isArray(P.tx)) return;
+    var tx0 = P.tx.filter(function (x) { return x && String(x.id) === String(tid); })[0];
+    if (!tx0) return;
+    var trfGid = tx0.transferGroupId || '';
+    if (trfGid && typeof window.rkCancelTransferGroup === 'function') {
+      var resTrf = window.rkCancelTransferGroup(trfGid);
+      if (typeof window.renderP10Cards === 'function') window.renderP10Cards();
+      if (typeof renderAll === 'function') renderAll();
+      if (resTrf && resTrf.ok && typeof toast === 'function') {
+        toast('Pindah saldo dibatalkan · saldo semua kartu dipulihkan', resTrf.snapTs ? function () { if (typeof restoreSnap === 'function') restoreSnap(resTrf.snapTs); } : null);
+      }
+      return;
+    }
+    var sn = typeof snap === 'function' ? snap('Sebelum hapus transaksi') : null;
+    if (tx0.scheduleKey && typeof window.p12RevokeBillPaymentByKey === 'function') {
+      window.p12RevokeBillPaymentByKey(tx0.scheduleKey);
+    } else if (tx0.scheduleKey && typeof S !== 'undefined') {
+      if (S.paid) delete S.paid[tx0.scheduleKey];
+      if (S.real) delete S.real[tx0.scheduleKey];
+    }
+    P.tx = P.tx.filter(function (x) { return x && String(x.id) !== String(tid); });
+    if (typeof save === 'function') save();
+    if (typeof window.renderP10Cards === 'function') window.renderP10Cards();
+    if (typeof renderAll === 'function') renderAll();
+    if (typeof toast === 'function') {
+      toast('Transaksi dihapus · saldo kartu dikembalikan', sn ? function () { if (typeof restoreSnap === 'function') restoreSnap(sn.t); } : null);
+    }
+  }
+
+  function p20SyncKasHistoryUI() {
+    if (isMobShell()) return;
+    p20SyncKasRangeUI();
+    var listEl = document.getElementById('kas-history-list');
+    if (!listEl) return;
+    var dotsSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+    listEl.querySelectorAll('.upcoming-item').forEach(function (row) {
+      var right = row.querySelector('.upcoming-right');
+      if (!right) return;
+      var editBtn = right.querySelector('[data-kedit]');
+      var delBtn = right.querySelector('[data-kdel]');
+      var txId = (editBtn && editBtn.getAttribute('data-kedit')) || (delBtn && delBtn.getAttribute('data-kdel')) || '';
+      if (!txId) return;
+      if (editBtn) editBtn.remove();
+      if (delBtn) delBtn.remove();
+      if (!right.querySelector('.p20-tx-more-btn')) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'p20-tx-more-btn';
+        btn.setAttribute('data-p20-txid', txId);
+        btn.setAttribute('aria-haspopup', 'menu');
+        btn.setAttribute('aria-expanded', 'false');
+        btn.setAttribute('aria-label', 'Aksi transaksi');
+        btn.title = 'Aksi transaksi';
+        btn.innerHTML = dotsSvg;
+        right.appendChild(btn);
+      }
+    });
+  }
+
+  function p20BindEvents() {
+    if (window._rkDeskP20Bound) return;
+    window._rkDeskP20Bound = true;
+    document.addEventListener('click', function (e) {
+      if (isMobShell()) return;
+      var moreBtn = e.target && e.target.closest ? e.target.closest('#browser-shell #kas-history-list .p20-tx-more-btn') : null;
+      if (moreBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        p20OpenTxMenu(moreBtn.getAttribute('data-p20-txid'), moreBtn);
+        return;
+      }
+      if (p20MenuEl && p20MenuEl.classList.contains('open')) {
+        if (!e.target || !e.target.closest || !e.target.closest('#p20-tx-menu')) p20CloseTxMenu();
+      }
+      if (e.target && e.target.closest && (e.target.closest('[data-preset-pop]') || e.target.closest('#kas-filter-reset'))) {
+        setTimeout(p20SyncKasRangeUI, 0);
+      }
+    }, true);
+    document.addEventListener('keydown', function (e) {
+      if (isMobShell() || e.key !== 'Escape') return;
+      if (p20DelModalEl && p20DelModalEl.classList.contains('open')) p20CloseDeleteModal();
+      else if (p20MenuEl && p20MenuEl.classList.contains('open')) p20CloseTxMenu();
+    });
+    window.addEventListener('scroll', function () {
+      if (Date.now() - p20OpenedAt < 180) return;
+      p20CloseTxMenu();
+    }, true);
+    window.addEventListener('resize', p20CloseTxMenu);
+  }
+
+  /* ---------- 5D. TAHAP 22: Header Seragam & Anti-Duplikasi Tab Perjalanan ---------- */
+  function p22EnsureTripHeader() {
+    if (isMobShell() || typeof mode === 'undefined' || mode !== 'trip') return;
+    var h = document.getElementById('rk-head');
+    if (!h) return;
+    h.hidden = false;
+    h.style.display = 'flex';
+    var curT = typeof tp === 'function' ? tp() : null;
+    var fmtShort = typeof brFmtShortIndo === 'function' ? brFmtShortIndo : function (s) { return s; };
+    var sub = curT && typeof BR_STATE !== 'undefined' && BR_STATE.tripView === 'detail'
+      ? curT.name + (curT.start && curT.end ? ' · ' + fmtShort(curT.start) + ' s/d ' + fmtShort(curT.end) + ' ' + curT.end.slice(0, 4) : ' · tanggal belum diisi')
+      : 'Kelola perjalanan, anggaran, itinerary harian, pemesanan, checklist, catatan, dan target tabungan';
+    var h1 = h.querySelector('.rk-h1');
+    var sum = h.querySelector('.rk-sum');
+    if (!h1 || !sum || h1.textContent.trim() !== 'Mode Perjalanan') {
+      h.innerHTML = '<h1 class="rk-h1">Mode Perjalanan</h1><p class="rk-sum">' + escS(sub) + '</p>';
+    } else {
+      sum.textContent = sub;
+    }
+  }
+
+  function p22PolishTripUI() {
+    if (isMobShell()) return;
+    p22EnsureTripHeader();
+    var root = document.getElementById('trip-root');
+    if (!root) return;
+    var itPay = document.getElementById('it-pay');
+    if (itPay) {
+      var labelMap = {
+        cash: 'Bayar di tempat (Tunai / Kartu)',
+        ic: 'Kartu IC / E-Money',
+        on: 'Sudah dicatat di Pemesanan',
+        '': 'Belum ditentukan'
+      };
+      Array.prototype.forEach.call(itPay.options || [], function (opt) {
+        if (Object.prototype.hasOwnProperty.call(labelMap, opt.value)) opt.textContent = labelMap[opt.value];
+      });
+      if (typeof syncModernSelect === 'function') syncModernSelect(itPay);
+      var payField = itPay.closest('.field');
+      if (payField) {
+        var hint = document.getElementById('p22-it-pay-hint');
+        if (!hint) {
+          hint = document.createElement('div');
+          hint.id = 'p22-it-pay-hint';
+          hint.className = 'p22-it-pay-hint';
+          hint.textContent = 'Hanya pengingat jadwal — biaya dihitung dari tab Pemesanan agar tidak dobel.';
+          payField.appendChild(hint);
+        }
+        var syncPayHint = function () { hint.hidden = (itPay.value !== 'on'); };
+        syncPayHint();
+        if (!itPay._p22HintBound) { itPay._p22HintBound = true; itPay.addEventListener('change', syncPayHint); }
+      }
+    }
+    var curTr = typeof tp === 'function' ? tp() : null;
+    var itById = {};
+    if (curTr && Array.isArray(curTr.it)) {
+      curTr.it.forEach(function (x) { if (x && x.id) itById[x.id] = x; });
+    }
+    root.querySelectorAll('[data-it-row]').forEach(function (row) {
+      var itemObj = itById[row.getAttribute('data-it-row')];
+      var doneBtn = row.querySelector('[data-it-done]');
+      if (doneBtn) doneBtn.textContent = (itemObj && itemObj.done) ? '✓ Selesai' : 'Selesai';
+      if (itemObj && itemObj.pay === 'on') {
+        row.querySelectorAll('.upcoming-meta .badge-accent').forEach(function (b) {
+          b.textContent = 'Dari Pemesanan';
+          b.classList.add('p22-from-bk-badge');
+        });
+        var amtWrap = row.querySelector('.trip-card-amt');
+        if (amtWrap && !amtWrap.querySelector('.p22-from-bk-amt-note')) {
+          var noteSp = document.createElement('span');
+          noteSp.className = 'p22-from-bk-amt-note';
+          noteSp.textContent = 'Dihitung di Pemesanan';
+          amtWrap.appendChild(noteSp);
+        }
+      }
+    });
+    root.querySelectorAll('[data-bk-pay]').forEach(function (btn) {
+      if (/^tandai\s+lunas$/i.test(String(btn.textContent || '').trim())) btn.textContent = 'Tandai Lunas';
     });
   }
 
@@ -824,12 +1412,33 @@
         var r = origKas.apply(this, arguments);
         if (!isMobShell()) {
           renderKasCardPicker();
+          p20SyncKasHistoryUI();
           if (typeof window.renderP10Cards === 'function') window.renderP10Cards();
         }
         return r;
       };
       wk._rkDeskK = true;
       window.renderKas = wk;
+    }
+    if (typeof window.brDrawKasRangeCal === 'function' && !window.brDrawKasRangeCal._rkDeskP20) {
+      var origDrawRng = window.brDrawKasRangeCal;
+      var wdRng = function () {
+        var r = origDrawRng.apply(this, arguments);
+        if (!isMobShell()) p20SyncKasRangeUI();
+        return r;
+      };
+      wdRng._rkDeskP20 = true;
+      window.brDrawKasRangeCal = wdRng;
+    }
+    if (typeof window.renderTrip === 'function' && !window.renderTrip._rkDeskP22) {
+      var origTr = window.renderTrip;
+      var wtr = function () {
+        var r = origTr.apply(this, arguments);
+        if (!isMobShell()) p22PolishTripUI();
+        return r;
+      };
+      wtr._rkDeskP22 = true;
+      window.renderTrip = wtr;
     }
     if (typeof window.renderList === 'function' && !window.renderList._rkDeskL) {
       var origList = window.renderList;
@@ -848,11 +1457,15 @@
       var origSh = window.renderShell;
       var wsh = function () {
         var r = origSh.apply(this, arguments);
-        if (!isMobShell() && (typeof mode === 'undefined' || mode !== 'trip')) {
-          var tNow = typeof curTab !== 'undefined' ? curTab : '';
-          var h = document.getElementById('rk-head');
-          if (h && (tNow === 'jadwal' || tNow === 'item')) {
-            h.innerHTML = '<h1 class="rk-h1">Tagihan ' + curYear() + '</h1><p class="rk-sum">Kalender jatuh tempo, tabel matriks 12 bulan, dan pengelolaan item berulang</p>';
+        if (!isMobShell()) {
+          if (typeof mode !== 'undefined' && mode === 'trip') {
+            p22EnsureTripHeader();
+          } else {
+            var tNow = typeof curTab !== 'undefined' ? curTab : '';
+            var h = document.getElementById('rk-head');
+            if (h && (tNow === 'jadwal' || tNow === 'item')) {
+              h.innerHTML = '<h1 class="rk-h1">Tagihan ' + curYear() + '</h1><p class="rk-sum">Kalender jatuh tempo, tabel matriks 12 bulan, dan pengelolaan item berulang</p>';
+            }
           }
         }
         return r;
@@ -886,8 +1499,12 @@
     mountTagihanBar();
     mountBackupV2();
     bindBackToTop();
+    p18InitModalMselectPortal();
+    p20BindEvents();
     wrapCoreDesktopFns();
     syncP6BarVisibility();
+    p20SyncKasHistoryUI();
+    p22PolishTripUI();
     stripHargaAwalText(document.getElementById('manage-items-list'));
     stripDesktopManageItemPrices();
     updateCounter('kas-note', 'kas-note-cnt', 40);
@@ -902,6 +1519,10 @@
     wrapCoreDesktopFns();
     mountTagihanBar();
     mountBackupV2();
+    p18InitModalMselectPortal();
+    p20BindEvents();
+    p20SyncKasHistoryUI();
+    p22PolishTripUI();
     syncP6BarVisibility();
   });
 })();

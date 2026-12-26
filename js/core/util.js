@@ -251,6 +251,62 @@ function totalCardsInitialBal(cards, activeOnly) {
   }, 0);
 }
 
+/** ID kartu aktif pertama (string), atau string kosong bila belum ada kartu aktif. */
+function rkPrimaryActiveCardId(cards) {
+  var list = Array.isArray(cards) ? cards : [];
+  for (var i = 0; i < list.length; i++) {
+    if (list[i] && isCardActive(list[i]) && list[i].id != null && list[i].id !== '') {
+      return String(list[i].id);
+    }
+  }
+  return '';
+}
+
+/** Baris transaksi tahun tertentu yang teratribusi ke kartu aktif (termasuk baris legacy tanpa cardId & tagihan turunan). */
+function rkCardAttributedRows(year, P) {
+  if (!P) return [];
+  var yr = +year;
+  var cards = (typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[yr] && Array.isArray(ALL.data[yr].cards))
+    ? ALL.data[yr].cards
+    : ((typeof S !== 'undefined' && S && +S.year === yr && Array.isArray(S.cards)) ? S.cards : []);
+  var activeMap = {};
+  var hasCards = cards.length > 0;
+  if (hasCards) {
+    cards.forEach(function (c) {
+      if (c && c.id != null) activeMap[String(c.id)] = isCardActive(c);
+    });
+  }
+  var raw = (typeof kasRows === 'function' && typeof S !== 'undefined' && S && +S.year === yr)
+    ? kasRows(P)
+    : (Array.isArray(P.tx) ? P.tx.filter(function (x) { return x && +String(x.d || '').slice(0, 4) === yr; }) : []);
+  if (!hasCards) return raw;
+  return raw.filter(function (x) {
+    if (!x) return false;
+    if (x.ro === 'tagihan') return true;
+    var cid = x.cardId != null && x.cardId !== '' ? String(x.cardId) : '';
+    if (!cid) return true;
+    return activeMap[cid] !== false;
+  });
+}
+
+/** Total pemasukan & pengeluaran tahunan terpadu (termasuk tagihan turunan; lewati transfer, penyesuaian saldo, & kartu nonaktif). */
+function rkUnifiedYearTotals(year, P) {
+  var inc = 0;
+  var out = 0;
+  if (!P || !Array.isArray(P.tx)) return { inc: inc, out: out };
+  var yr = +year;
+  var rows = rkCardAttributedRows(yr, P);
+  rows.forEach(function (tx) {
+    if (!tx) return;
+    if (tx.cat === 'Penyesuaian saldo') return;
+    if (isTransferTx(tx)) return;
+    var amt = Math.max(0, Math.round(+tx.amt || 0));
+    if (tx.t === '+') inc += amt;
+    else if (tx.t === '-') out += amt;
+  });
+  return { inc: inc, out: out };
+}
+
 /** Total saldo terkini daftar kartu pada tahun tertentu (default hanya kartu aktif). */
 function totalCardsCurrentBal(cards, year, P, activeOnly) {
   var onlyActive = activeOnly !== false;

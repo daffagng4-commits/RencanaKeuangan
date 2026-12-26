@@ -8093,9 +8093,46 @@ html:is([data-theme="dark"], [data-theme="bwd"]) #p2-auth-desktop {
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    background: linear-gradient(180deg, rgba(10, 15, 28, 0) 54%, rgba(10, 15, 28, 0.56) 82%, rgba(10, 15, 28, 0.80) 100%);
+    background: linear-gradient(180deg, rgba(10, 15, 28, 0) 36%, rgba(10, 15, 28, 0.52) 68%, rgba(10, 15, 28, 0.86) 100%);
     pointer-events: none;
     z-index: 1;
+  }
+  #browser-shell .p11-front-shell.is-cash-card {
+    background-image:
+      radial-gradient(circle at 86% 18%, rgba(254, 243, 199, 0.24) 0%, transparent 48%),
+      radial-gradient(circle at 12% 88%, rgba(251, 191, 36, 0.16) 0%, transparent 46%),
+      linear-gradient(135deg, rgba(180, 83, 9, 0.96) 0%, rgba(120, 53, 15, 0.98) 100%);
+    color: rgba(255, 255, 255, 0.98);
+  }
+  #browser-shell .p11-cash-badge,
+  #browser-shell .p11-cash-emblem {
+    display: inline-flex;
+    align-items: center;
+    font-family: var(--font-mono);
+    font-size: clamp(7.5px, 2.35cqi, 9.5px);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    padding: clamp(2px, 0.7cqi, 3px) clamp(6px, 2cqi, 8px);
+    border-radius: 6px;
+    background: rgba(254, 243, 199, 0.18);
+    border: 1px solid rgba(253, 230, 138, 0.42);
+    color: rgba(254, 243, 199, 0.98);
+  }
+  #browser-shell .p11-net-emblem.is-cash-net {
+    color: rgba(254, 243, 199, 0.92);
+    display: inline-flex;
+    align-items: center;
+  }
+  #browser-shell .p11-cash-back-strip {
+    margin: 2px 0 8px;
+    padding: 7px 11px;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(253, 230, 138, 0.34);
+    color: rgba(254, 243, 199, 0.98);
+    font-size: clamp(9px, 2.7cqi, 11px);
+    font-weight: 700;
+    text-align: center;
   }
   #browser-shell .p11-real-art-overlay {
     position: relative;
@@ -17855,11 +17892,18 @@ body[data-shell="mobile-app"] #mobile-app-shell .m-cc-bill-name {
     overflow: hidden;
     text-overflow: ellipsis;
 }
-body[data-shell="mobile-app"] #mobile-app-shell .m-cc-bill-row[data-mcc-tx] {
+body[data-shell="mobile-app"] #mobile-app-shell .m-cc-bill-row[data-mcc-tx],
+body[data-shell="mobile-app"] #mobile-app-shell .m-cc-bill-row[data-ah-idx] {
 
     padding-block: 9px !important;
 }
-body[data-shell="mobile-app"] #mobile-app-shell [data-mcc-tx] .m-cc-tx-copy {
+body[data-shell="mobile-app"] #mobile-app-shell #m-ah-list .m-cc-bill-row[data-ah-idx] {
+
+    padding: 10px 14px !important;
+    gap: 10px !important;
+}
+body[data-shell="mobile-app"] #mobile-app-shell [data-mcc-tx] .m-cc-tx-copy,
+body[data-shell="mobile-app"] #mobile-app-shell [data-ah-idx] .m-cc-tx-copy {
 
     flex: 1 1 0;
     min-width: 0;
@@ -23155,6 +23199,7 @@ body[data-shell="mobile-app"] #mobile-app-shell .m-bank-dot {
 body[data-shell="mobile-app"] #mobile-app-shell .m-per-prev-face.is-p11-face {
 
     padding: 0;
+    background: var(--p11-bg, var(--c-bg));
     color: var(--c-ink, #FFFFFF);
     display: flex;
     flex-direction: column;
@@ -33553,6 +33598,62 @@ function totalCardsInitialBal(cards, activeOnly) {
   }, 0);
 }
 
+/** ID kartu aktif pertama (string), atau string kosong bila belum ada kartu aktif. */
+function rkPrimaryActiveCardId(cards) {
+  var list = Array.isArray(cards) ? cards : [];
+  for (var i = 0; i < list.length; i++) {
+    if (list[i] && isCardActive(list[i]) && list[i].id != null && list[i].id !== '') {
+      return String(list[i].id);
+    }
+  }
+  return '';
+}
+
+/** Baris transaksi tahun tertentu yang teratribusi ke kartu aktif (termasuk baris legacy tanpa cardId & tagihan turunan). */
+function rkCardAttributedRows(year, P) {
+  if (!P) return [];
+  var yr = +year;
+  var cards = (typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[yr] && Array.isArray(ALL.data[yr].cards))
+    ? ALL.data[yr].cards
+    : ((typeof S !== 'undefined' && S && +S.year === yr && Array.isArray(S.cards)) ? S.cards : []);
+  var activeMap = {};
+  var hasCards = cards.length > 0;
+  if (hasCards) {
+    cards.forEach(function (c) {
+      if (c && c.id != null) activeMap[String(c.id)] = isCardActive(c);
+    });
+  }
+  var raw = (typeof kasRows === 'function' && typeof S !== 'undefined' && S && +S.year === yr)
+    ? kasRows(P)
+    : (Array.isArray(P.tx) ? P.tx.filter(function (x) { return x && +String(x.d || '').slice(0, 4) === yr; }) : []);
+  if (!hasCards) return raw;
+  return raw.filter(function (x) {
+    if (!x) return false;
+    if (x.ro === 'tagihan') return true;
+    var cid = x.cardId != null && x.cardId !== '' ? String(x.cardId) : '';
+    if (!cid) return true;
+    return activeMap[cid] !== false;
+  });
+}
+
+/** Total pemasukan & pengeluaran tahunan terpadu (termasuk tagihan turunan; lewati transfer, penyesuaian saldo, & kartu nonaktif). */
+function rkUnifiedYearTotals(year, P) {
+  var inc = 0;
+  var out = 0;
+  if (!P || !Array.isArray(P.tx)) return { inc: inc, out: out };
+  var yr = +year;
+  var rows = rkCardAttributedRows(yr, P);
+  rows.forEach(function (tx) {
+    if (!tx) return;
+    if (tx.cat === 'Penyesuaian saldo') return;
+    if (isTransferTx(tx)) return;
+    var amt = Math.max(0, Math.round(+tx.amt || 0));
+    if (tx.t === '+') inc += amt;
+    else if (tx.t === '-') out += amt;
+  });
+  return { inc: inc, out: out };
+}
+
 /** Total saldo terkini daftar kartu pada tahun tertentu (default hanya kartu aktif). */
 function totalCardsCurrentBal(cards, year, P, activeOnly) {
   var onlyActive = activeOnly !== false;
@@ -34887,7 +34988,8 @@ function restoreSnap(t) {
 function mergeAll(inc) {
   var n = norm(inc),
     cnt = 0,
-    yrs = 0;
+    yrs = 0,
+    keyRemapByYear = {};
   Object.keys(n.data).forEach(function (k) {
     var src = n.data[k],
       dst = ALL.data[k];
@@ -34898,6 +35000,8 @@ function mergeAll(inc) {
       return;
     }
     var map = {};
+    var usedIds = {};
+    (dst.items || []).forEach(function (ex) { usedIds[String(ex.id)] = ex; });
     src.items.forEach(function (it, i) {
       var ex = dst.items.filter(function (x) {
         return sameItem(x, it);
@@ -34908,12 +35012,18 @@ function mergeAll(inc) {
         if (it.brandOnlineDomain && !ex.brandOnlineDomain) ex.brandOnlineDomain = it.brandOnlineDomain;
         return;
       }
-      var id = Date.now() + i + Math.floor(Math.random() * 1e4);
+      var id = usedIds[String(it.id)] ? (Date.now() + i + Math.floor(Math.random() * 1e4)) : it.id;
       map[it.id] = id;
-      dst.items.push(cloneItem(it, id));
+      var cloned = cloneItem(it, id);
+      usedIds[String(id)] = cloned;
+      dst.items.push(cloned);
       cnt++;
     });
+    keyRemapByYear[k] = map;
     dst.cards = Array.isArray(dst.cards) ? dst.cards : [];
+    var hadNoCards = dst.cards.length === 0;
+    var addedActiveCards = 0;
+    var cardsMerged = false;
     (src.cards || []).forEach(function (sc) {
       if (
         sc &&
@@ -34922,8 +35032,16 @@ function mergeAll(inc) {
         })
       ) {
         dst.cards.push(sc);
+        cardsMerged = true;
+        if (typeof isCardActive === 'function' ? isCardActive(sc) : sc.active !== false) addedActiveCards++;
       }
     });
+    if (hadNoCards && addedActiveCards > 0 && !(dst.saldo > 0) && typeof totalCardsInitialBal === 'function') {
+      dst.saldo = totalCardsInitialBal(dst.cards, true);
+    } else if (cardsMerged && typeof totalCardsInitialBal === 'function') {
+      var hasNonDefault = dst.cards.some(function (c) { return c && c.id !== 'dompet-utama'; });
+      if (hasNonDefault) dst.saldo = totalCardsInitialBal(dst.cards, true);
+    }
     Object.keys(src.paid).forEach(function (pk) {
       var p = pk.split('|'),
         m = map[p[0]];
@@ -34974,8 +35092,15 @@ function mergeAll(inc) {
         !dp.tx.some(function (y) {
           return y.id === x.id;
         })
-      )
+      ) {
+        var yrKey = String((x && x.d) || '').slice(0, 4);
+        var yMap = keyRemapByYear[yrKey];
+        if (yMap && x && x.billItemId != null && yMap[x.billItemId] != null && String(yMap[x.billItemId]) !== String(x.billItemId)) {
+          x.billItemId = yMap[x.billItemId];
+          if (x.billDateKey) x.scheduleKey = String(x.billItemId) + '|' + x.billDateKey;
+        }
         dp.tx.push(x);
+      }
     });
   });
   return { items: cnt, years: yrs };
@@ -39961,6 +40086,19 @@ function refreshToday() {
   if (typeof checkDueNotifications === 'function') checkDueNotifications(false);
 }
 
+/** Beritahu seluruh modul UI Desktop & APK bahwa state aktif baru disinkronkan / berpindah. */
+function rkNotifyStateSynced(reason) {
+  if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;
+  try {
+    var detail = { reason: reason || 'sync', year: typeof S !== 'undefined' && S ? S.year : 2026 };
+    var ev = typeof CustomEvent === 'function'
+      ? new CustomEvent('rk:state-synced', { detail: detail })
+      : null;
+    if (ev) window.dispatchEvent(ev);
+  } catch (e) {}
+}
+if (typeof window !== 'undefined') window.rkNotifyStateSynced = rkNotifyStateSynced;
+
 /** Segarkan semua kontrol dan tampilan dari state (setelah ganti tahun, muat data, dsb). */
 function syncUI() {
   $('saldo').value = (+S.saldo || 0).toLocaleString('id-ID');
@@ -39969,6 +40107,7 @@ function syncUI() {
   openRows = {};
   renderAll();
   resetForm();
+  rkNotifyStateSynced('syncUI');
 }
 
 /* ===== js/ui/chart.js ===== */
@@ -44026,7 +44165,7 @@ function renderYears() {
 function switchYear(v) {
   save();
   var n = ALL.data[v];
-  if (!n) n = ALL.data[v] = { year: v, saldo: 0, startMonth: 0, items: [], paid: {}, skip: {}, adj: [] };
+  if (!n) n = ALL.data[v] = { year: v, saldo: 0, startMonth: 0, items: [], paid: {}, skip: {}, real: {}, adj: [], cards: [] };
   S = n;
   ALL.year = v;
   save();
@@ -44059,7 +44198,7 @@ function delYear() {
     if (n == null) n = ks[0];
   } else {
     n = new Date().getFullYear();
-    ALL.data[n] = { year: n, saldo: 0, startMonth: 0, items: [], paid: {}, skip: {}, adj: [] };
+    ALL.data[n] = { year: n, saldo: 0, startMonth: 0, items: [], paid: {}, skip: {}, real: {}, adj: [], cards: [] };
   }
   S = ALL.data[n];
   ALL.year = n;
@@ -46292,7 +46431,74 @@ var sb = null,
 
 var syncBlocked = false,
   syncSchemaBlocked = false,
-  cfRow = null;
+  cfRow = null,
+  rtChannel = null,
+  lastFocusPullAt = 0;
+
+/** Hentikan langganan Realtime aktif (mis. saat logout / ganti akun). */
+function rkStopRealtime() {
+  var ch = rtChannel;
+  rtChannel = null;
+  if (ch && sb && typeof sb.removeChannel === 'function') {
+    try { sb.removeChannel(ch); } catch (e) {}
+  }
+}
+
+/** Aktifkan langganan Supabase Realtime postgres_changes untuk sinkron instan antar perangkat. */
+function rkStartRealtime() {
+  rkStopRealtime();
+  if (!sb || !sbUser || !sbUser.id || typeof sb.channel !== 'function') return;
+  var uid = String(sbUser.id);
+  try {
+    var ch = sb.channel('rk-state-' + uid);
+    if (!ch || typeof ch.on !== 'function') return;
+    rtChannel = ch
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'rk_state', filter: 'user_id=eq.' + uid },
+        function (payload) {
+          if (!sbUser || String(sbUser.id) !== uid) return;
+          if (syncBlocked || syncSchemaBlocked) return;
+          var nr = payload && payload.new;
+          if (!nr || nr.rev == null) return;
+          var nRev = +nr.rev || 0;
+          if (ALL && nRev && nRev === +ALL.rev) return;
+          var lsNow = getSync();
+          if (lsNow !== null && nRev <= lsNow) return;
+          if (pushT) return;
+          pull();
+        }
+      )
+      .subscribe();
+  } catch (e) {}
+}
+
+/** Paksa sinkron manual sekarang (tombol status sinkron Desktop & APK). */
+function rkForceSyncNow() {
+  if (!sb || !sbUser) {
+    if (typeof toast === 'function') toast('Mode lokal · masuk akun untuk sinkron cloud.');
+    return Promise.resolve(false);
+  }
+  if (syncSchemaBlocked) {
+    if (typeof toast === 'function') toast(rkSchemaBlockMessage());
+    return Promise.resolve(false);
+  }
+  if (pushT) {
+    clearTimeout(pushT);
+    pushT = null;
+    sbStat('Menyimpan ke cloud...');
+    return Promise.resolve(push()).then(function () {
+      if (typeof toast === 'function') toast('Data dikirim ke cloud');
+      return true;
+    });
+  }
+  sbStat('Menyinkronkan...');
+  return Promise.resolve(pull()).then(function () {
+    if (typeof toast === 'function') toast('Sinkronisasi selesai');
+    return true;
+  });
+}
+if (typeof window !== 'undefined') window.rkForceSyncNow = rkForceSyncNow;
 
 function rkRemoteSchemaVer(data) {
   var raw = data && data.sv != null ? Number(data.sv) : 1;
@@ -46432,6 +46638,7 @@ function acctUI(u) {
 
 /** Reset state ke kosong total & hapus cache lokal lama saat logout/ganti akun agar data tidak bocor. */
 function rkResetToEmptyState(prevUid) {
+  rkStopRealtime();
   clearTimeout(pushT);
   pushT = null;
   if (typeof window !== 'undefined') {
@@ -46483,6 +46690,7 @@ function setUser(s) {
     sbStat('Menyinkronkan...');
     pull();
     toolsPull();
+    rkStartRealtime();
   } else sbStat('Belum masuk. Masuk akun untuk melihat & menyimpan data.');
 }
 
@@ -46564,11 +46772,15 @@ function isPristine() {
   return sig === dataSig(norm(null)) || (typeof emptyAllState === 'function' && sig === dataSig(emptyAllState(ALL && ALL.year)));
 }
 
-/** Pakai data cloud di perangkat ini (data lokal dicadangkan dulu). */
+/** Pakai data cloud di perangkat ini (data lokal dicadangkan dulu). Tahun tampilan perangkat tetap dijaga bila masih ada. */
 function applyRemote(row, label) {
+  clearTimeout(pushT);
+  pushT = null;
   var sn = snap(label || 'Sebelum memuat data cloud'),
+    prevYear = (typeof ALL !== 'undefined' && ALL && ALL.year) ? +ALL.year : 0,
     rr = +row.rev || 0;
   ALL = norm(JSON.parse(JSON.stringify(row.data)));
+  if (prevYear && ALL.data && ALL.data[prevYear]) ALL.year = prevYear;
   ALL.rev = rr;
   S = ALL.data[ALL.year];
   lastData = dsig();
@@ -46654,11 +46866,31 @@ function pull() {
       }
       var localChanged = !isPristine() && ls !== null && lr > ls;
       if (typeof brCloseModal === 'function' && $('cf')) brCloseModal('cf');
-    else if ($('cf')) $('cf').hidden = true;
-      if (!localChanged || rr >= lr) {
+      else if ($('cf')) $('cf').hidden = true;
+      if (!localChanged) {
         applyRemote(row);
         finishSync(true);
         return;
+      }
+      if (rr > ls) {
+        // Edit konkuren sesungguhnya di dua perangkat sejak sync terakhir (ls):
+        // gabungkan dengan mergeAll() agar tidak ada perubahan lokal maupun cloud yang tertimpa.
+        clearTimeout(pushT);
+        pushT = null;
+        var prevYearM = (typeof ALL !== 'undefined' && ALL && ALL.year) ? +ALL.year : 0;
+        if (typeof mergeAll === 'function') mergeAll(row.data);
+        if (prevYearM && ALL.data && ALL.data[prevYearM]) ALL.year = prevYearM;
+        S = ALL.data[ALL.year];
+        ALL.rev = lr > rr ? lr : (rr + 1);
+        lastData = dsig();
+        try {
+          if (typeof rkWriteCache === 'function') rkWriteCache(ALL);
+          else localStorage.setItem(KEY, JSON.stringify(ALL));
+        } catch (e) {}
+        setSync(rr);
+        syncUI();
+        finishSync(!window._rkBootDataAnimated);
+        return push();
       }
       setSync(rr);
       finishSync(!window._rkBootDataAnimated);
@@ -46880,6 +47112,18 @@ function rkInitCapacitorAuth() {
       }
     });
   }
+  appPlugin.addListener('appStateChange', function (st) {
+    if (!st || !st.isActive) {
+      flushPush();
+      return;
+    }
+    var now = Date.now();
+    if (sbUser && !pushT && !syncBlocked && !syncSchemaBlocked && (now - lastFocusPullAt >= 2000)) {
+      lastFocusPullAt = now;
+      if (typeof refreshToday === 'function') refreshToday();
+      pull();
+    }
+  });
 }
 
 if (typeof window !== 'undefined') {
@@ -47071,11 +47315,25 @@ function bindSync() {
       if (sbUser && !pushT && !syncBlocked && !syncSchemaBlocked) pull();
     });
     window.addEventListener('pagehide', flushPush);
+    window.addEventListener('focus', function () {
+      var now = Date.now();
+      if (sbUser && !pushT && !syncBlocked && !syncSchemaBlocked && (now - lastFocusPullAt >= 2000)) {
+        lastFocusPullAt = now;
+        if (typeof refreshToday === 'function') refreshToday();
+        pull();
+      }
+    });
     window.addEventListener('online', function () {
       if (sbUser && !syncBlocked && !syncSchemaBlocked) {
         sbStat('Koneksi pulih, menyelaraskan...');
         pull();
       }
+    });
+    document.addEventListener('click', function (ev) {
+      var trg = ev.target && ev.target.closest ? ev.target.closest('#tsync, #m-sync-lbl') : null;
+      if (!trg) return;
+      ev.preventDefault();
+      rkForceSyncNow();
     });
   }
   $('acct').onclick = function () {
@@ -50597,7 +50855,7 @@ function simApply() {
   var sn = snap('Sebelum menerapkan simulasi'), y = +S.year, KL = kasLinked(), n = 0;
   SIM.forEach(function (x) {
     if (x.k === 'out') S.items.push({ id: Date.now() + n++, name: x.name, price: x.amt, n: 1, unit: x.rep === 'sekali' ? 'sekali' : 'bulan', start: y + '-' + pad2(x.m + 1) + '-01', end: x.rep === 'bulan' ? y + '-12-31' : '', cnt: x.rep === 'n' ? x.n : 0, cat: 'Simulasi', ch: [] });
-    else if (x.k === 'in') { if (KL && Array.isArray(KL.tx)) simMonths(x).forEach(function (mm) { KL.tx.push({ id: kid('s'), d: y + '-' + pad2(mm + 1) + '-01', t: '+', amt: x.amt, cat: 'Simulasi', note: x.name, pay: '' }); }); }
+    else if (x.k === 'in') { if (KL && Array.isArray(KL.tx)) { var simCid = typeof rkPrimaryActiveCardId === 'function' ? rkPrimaryActiveCardId(S && S.cards) : ''; simMonths(x).forEach(function (mm) { KL.tx.push({ id: kid('s'), d: y + '-' + pad2(mm + 1) + '-01', t: '+', amt: x.amt, cat: 'Simulasi', note: x.name, pay: '', cardId: simCid }); }); } }
     else
       S.items.forEach(function (it) {
         if (it.id != x.id) return;
@@ -58658,7 +58916,8 @@ function brBindEvents() {
       var P0 = kasLinked(), nm = dpBtn.dataset.debtPay, dkind = dpBtn.dataset.dk, damt = +dpBtn.dataset.damt || 0;
       if (P0 && damt > 0) {
         var dmPay = brDebtKindMeta(dkind);
-        P0.tx.push({ id: kid('k'), d: todayISO(), t: dmPay.dir, amt: damt, cat: dmPay.cat, note: 'Pelunasan ' + nm, pay: '', debt: true, debtKind: dkind, debtName: nm });
+        var payCid = typeof rkPrimaryActiveCardId === 'function' ? rkPrimaryActiveCardId(S && S.cards) : '';
+        P0.tx.push({ id: kid('k'), d: todayISO(), t: dmPay.dir, amt: damt, cat: dmPay.cat, note: 'Pelunasan ' + nm, pay: '', cardId: payCid, debt: true, debtKind: dkind, debtName: nm });
         save(); renderAll(); toast('Utang/piutang ' + nm + ' dilunasi');
       }
       return;
@@ -59320,7 +59579,8 @@ function brBindEvents() {
       var Pq = kasLinked(), amtQ = getRpVal('qtx-amt'), catQ = $('qtx-cat') ? $('qtx-cat').value : 'Lainnya',
         noteQ = ($('qtx-note') && $('qtx-note').value || '').trim(), dQ = todayISO();
       if (!Pq || !(amtQ > 0)) { rkShakeInvalid($('qtx-amt')); return; }
-      Pq.tx.push({ id: kid('q'), d: dQ, t: BR_STATE.quickTxType, amt: amtQ, cat: catQ, note: noteQ || catQ, pay: '' });
+      var qCid = typeof rkPrimaryActiveCardId === 'function' ? rkPrimaryActiveCardId(S && S.cards) : '';
+      Pq.tx.push({ id: kid('q'), d: dQ, t: BR_STATE.quickTxType, amt: amtQ, cat: catQ, note: noteQ || catQ, pay: '', cardId: qCid });
       f.reset(); brCloseModal('modal-quick-tx'); save(); renderAll(); toast('Transaksi kilat tersimpan');
     } else if (f.id === 'item-form') {
       e.preventDefault();
@@ -60842,9 +61102,10 @@ function renderBrowserApp() {
     var P = typeof kasLinked === 'function' ? kasLinked() : null;
     var badge = document.getElementById('p10-cards-badge');
     if (badge) badge.textContent = String(list.length);
-    var actTotal = typeof totalCardsCurrentBal === 'function'
+    var cardsTotal = typeof totalCardsCurrentBal === 'function'
       ? totalCardsCurrentBal(list, y, P, true)
       : list.reduce(function (s, c) { return cardActive(c) ? s + cardCurBal(c, y, P) : s; }, 0);
+    var actTotal = (P && typeof kasBal === 'function') ? kasBal(P).bal : cardsTotal;
     var totSpent = list.reduce(function (s, c) { return s + cardMonthSpent(c, y, P); }, 0);
     var actCnt = list.filter(cardActive).length;
     var inactCnt = list.length - actCnt;
@@ -61761,7 +62022,50 @@ function renderBrowserApp() {
     }, true);
   }
 
+  var _rkInDeskCardSync = false;
+  function wrapDeskSyncHooks() {
+    ['renderAll', 'syncUI', 'switchYear'].forEach(function (fnName) {
+      if (typeof window[fnName] === 'function' && !window[fnName]._rkDeskCardsWrapped) {
+        var orig = window[fnName];
+        var wrapped = function () {
+          var res = orig.apply(this, arguments);
+          if (!isMobShell() && !_rkInDeskCardSync) {
+            _rkInDeskCardSync = true;
+            try {
+              renderP10Cards();
+              var yp = document.getElementById('yr-panel');
+              if (yp && yp.hidden === false && typeof buildYrPanelCardsUi === 'function') {
+                yrDraftYear = curYear();
+                yrDraftCards = yearCards(yrDraftYear).slice();
+                buildYrPanelCardsUi();
+              }
+            } finally {
+              _rkInDeskCardSync = false;
+            }
+          }
+          return res;
+        };
+        wrapped._rkDeskCardsWrapped = true;
+        window[fnName] = wrapped;
+      }
+    });
+    if (!window._rkDeskCardsEvBound) {
+      window._rkDeskCardsEvBound = true;
+      window.addEventListener('rk:state-synced', function () {
+        if (isMobShell() || _rkInDeskCardSync) return;
+        _rkInDeskCardSync = true;
+        try {
+          mountP10KasShell();
+          renderP10Cards();
+        } finally {
+          _rkInDeskCardSync = false;
+        }
+      });
+    }
+  }
+
   function init() {
+    wrapDeskSyncHooks();
     if (isMobShell()) return;
     mountP10KasShell();
     mountCardModals();
@@ -61773,6 +62077,7 @@ function renderBrowserApp() {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
   window.addEventListener('load', function () {
+    wrapDeskSyncHooks();
     if (isMobShell()) return;
     mountP10KasShell();
     mountCardModals();
@@ -62136,7 +62441,9 @@ function renderBrowserApp() {
       });
     }
     var curB = cardBal(cur);
-    var totB = list.reduce(function (s, c) { return s + Math.max(0, cardBal(c)); }, 0);
+    var P = typeof kasLinked === 'function' ? kasLinked() : null;
+    var sumB = list.reduce(function (s, c) { return s + Math.max(0, cardBal(c)); }, 0);
+    var totB = (P && typeof kasBal === 'function') ? Math.max(0, kasBal(P).bal) : sumB;
     if (lbl) lbl.textContent = (cur.alias || cur.bank) + ' · saldo kartu';
     if (val) val.textContent = fmtRp(curB);
     if (lim) lim.textContent = fmtRp(totB);
@@ -62502,11 +62809,59 @@ function renderBrowserApp() {
     }
   }
 
+  /* ---------- TAHAP 17A: Tambatkan #notif-popover presisi ke #btn-notif ---------- */
+  function p16PositionPopover(popEl, anchorBtn) {
+    if (!popEl || !anchorBtn) return;
+    var rect = anchorBtn.getBoundingClientRect();
+    if (!rect.width && !rect.height) return;
+    var popW = popEl.offsetWidth || 340;
+    var vw = window.innerWidth || 1440;
+    var vh = window.innerHeight || 900;
+    var left = Math.max(12, Math.min(vw - popW - 12, rect.right - popW));
+    var top = Math.min(vh - 80, rect.bottom + 8);
+    popEl.style.left = Math.round(left) + 'px';
+    popEl.style.right = 'auto';
+    popEl.style.top = Math.round(top) + 'px';
+  }
+
+  function p16SyncOpenPopovers() {
+    if (isMobShell()) return;
+    var notifPop = document.getElementById('notif-popover');
+    var bellBtn = document.getElementById('btn-notif');
+    if (notifPop && bellBtn && notifPop.classList.contains('open')) {
+      p16PositionPopover(notifPop, bellBtn);
+    }
+  }
+
+  function bindNotifPopoverAnchor() {
+    if (window._rkDeskNotifAnchorBound) return;
+    window._rkDeskNotifAnchorBound = true;
+    var bell = document.getElementById('btn-notif');
+    var pop = document.getElementById('notif-popover');
+    if (bell && pop) {
+      bell.addEventListener('click', function () {
+        if (isMobShell()) return;
+        requestAnimationFrame(function () {
+          p16PositionPopover(pop, bell);
+        });
+      });
+    }
+    window.addEventListener('resize', p16SyncOpenPopovers);
+    var sbBtn = document.getElementById('sb-toggle');
+    if (sbBtn) {
+      sbBtn.addEventListener('click', function () {
+        setTimeout(p16SyncOpenPopovers, 310);
+      });
+    }
+    window.p16PositionPopover = p16PositionPopover;
+  }
+
   function init() {
     if (isMobShell()) return;
     wrapBrCatLogo();
     mountTopbarThemeBtn();
     mountRincianBento();
+    bindNotifPopoverAnchor();
     wrapRenderHooks();
     refreshBento();
   }
@@ -62516,6 +62871,7 @@ function renderBrowserApp() {
   window.addEventListener('load', function () {
     if (isMobShell()) return;
     wrapBrCatLogo();
+    bindNotifPopoverAnchor();
     wrapRenderHooks();
     refreshBento();
   });
@@ -62551,7 +62907,7 @@ function renderBrowserApp() {
     try {
       if (typeof getShellMode === 'function' && getShellMode() === 'mobile-app') return true;
     } catch (_) {}
-    return document.body && document.body.getAttribute('data-shell') === 'mobile-app';
+    return typeof document !== 'undefined' && document && document.body && document.body.getAttribute('data-shell') === 'mobile-app';
   }
 
   function escS(s) {
@@ -62641,15 +62997,32 @@ function renderBrowserApp() {
     if (!p13SelectedCardId || !cards.some(function (c) { return c.id === p13SelectedCardId; })) {
       p13SelectedCardId = cards[0].id;
     }
-    host.innerHTML = cards.map(function (c) {
+    var isOut = typeof BR_STATE !== 'undefined' && BR_STATE.kasType !== '+';
+    host.className = 'p13-picker ' + (isOut ? 'is-out' : 'is-in');
+    var amtEl = document.getElementById('kas-amount');
+    var curAmt = amtEl ? (Number(String(amtEl.value || '').replace(/\D+/g, '')) || 0) : 0;
+    var pillsHtml = cards.map(function (c) {
       var sel = c.id === p13SelectedCardId;
       var cash = typeof isCashCard === 'function' ? isCashCard(c) : c.bankId === 'tunai';
       var mini = typeof window.rkDeskMiniCard === 'function' ? window.rkDeskMiniCard(c, 'pill') : '';
-      return '<button type="button" class="p13-cpill' + (sel ? ' is-selected' : '') + '" data-p13-kas-cid="' + escS(c.id) + '" aria-pressed="' + sel + '">' +
+      var bal = cardBal(c);
+      var isLow = isOut && curAmt > 0 && bal < curAmt;
+      return '<button type="button" class="p13-card-pill' + (sel ? ' is-selected' : '') + '" role="radio" aria-checked="' + sel + '" data-p13-kas-cid="' + escS(c.id) + '">' +
         mini +
-        '<span class="p13-cpill-name">' + escS(c.alias || c.bank) + (cash ? '' : (' ••' + (c.last4 || ''))) + '</span>' +
-        '<span class="p13-cpill-bal mono pv">' + fmtRp(cardBal(c)) + '</span></button>';
+        '<span class="p13-pill-info">' +
+          '<span class="p13-pill-top"><span class="p13-pill-name">' + escS(c.alias || c.bank) + '</span></span>' +
+          '<span class="p13-pill-meta">' +
+            '<span class="p13-pill-last4">' + escS(cash ? 'Tunai' : ('•••• ' + (c.last4 || ''))) + '</span>' +
+            '<span class="p13-pill-bal pv' + (isLow ? ' is-low' : '') + '">' + fmtRp(bal) + '</span>' +
+          '</span>' +
+        '</span></button>';
     }).join('');
+    host.innerHTML =
+      '<div class="p13-picker-hd">' +
+        '<span class="p13-picker-lbl" id="p13-picker-lbl"><span class="p13-dir-dot" aria-hidden="true"></span>' + (isOut ? 'Sumber Dana' : 'Masuk ke Kartu') + '</span>' +
+        '<span class="p13-picker-hint">Pilih kartu aktif</span>' +
+      '</div>' +
+      '<div class="p13-picker-grid" role="radiogroup" aria-labelledby="p13-picker-lbl">' + pillsHtml + '</div>';
   }
   window.rkDeskRenderKasPicker = renderKasCardPicker;
 
@@ -63319,8 +63692,579 @@ function renderBrowserApp() {
     var btn = document.getElementById('rk-btt-desk');
     if (!btn || btn._rkBound) return;
     btn._rkBound = true;
+    var syncBtt = function () {
+      if (isMobShell()) return;
+      var sy = window.scrollY || (document.documentElement ? document.documentElement.scrollTop : 0) || 0;
+      btn.classList.toggle('is-visible', sy > 320);
+    };
+    window.addEventListener('scroll', syncBtt, { passive: true });
     btn.addEventListener('click', function () {
       try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) { window.scrollTo(0, 0); }
+    });
+    syncBtt();
+  }
+
+  /* ---------- 5B. TAHAP 18A: Portal .mselect-menu di dalam .modal-box ---------- */
+  function p18InitModalMselectPortal() {
+    if (window._rkDeskP18PortalBound) return;
+    var shell = document.getElementById('browser-shell');
+    if (!shell) return;
+    window._rkDeskP18PortalBound = true;
+    var activePortal = null;
+
+    function restorePortal() {
+      if (!activePortal) return;
+      var p = activePortal;
+      activePortal = null;
+      p.menu.classList.remove('p18-ms-portal', 'open');
+      p.menu.style.position = '';
+      p.menu.style.top = '';
+      p.menu.style.left = '';
+      p.menu.style.right = '';
+      p.menu.style.width = '';
+      p.menu.style.minWidth = '';
+      p.menu.style.maxWidth = '';
+      p.menu.style.maxHeight = '';
+      p.menu.style.zIndex = '';
+      p.menu.style.transformOrigin = '';
+      if (p.wrap && p.menu.parentNode !== p.wrap) p.wrap.appendChild(p.menu);
+    }
+
+    function positionPortal(p) {
+      if (!p || !p.trig || !p.menu) return;
+      var r = p.trig.getBoundingClientRect();
+      if (!r.width && !r.height) { restorePortal(); return; }
+      var vw = window.innerWidth || 1440;
+      var vh = window.innerHeight || 900;
+      var menuW = Math.min(Math.max(176, Math.round(r.width)), Math.min(280, vw - 24));
+      var availDown = vh - r.bottom - 14;
+      var availUp = r.top - 14;
+      var openUp = availDown < 150 && availUp > availDown;
+      var maxH = Math.max(120, Math.min(280, openUp ? availUp : availDown));
+      var leftPx = Math.max(12, Math.min(r.left, vw - menuW - 12));
+      p.menu.style.position = 'fixed';
+      p.menu.style.left = Math.round(leftPx) + 'px';
+      p.menu.style.right = 'auto';
+      p.menu.style.width = menuW + 'px';
+      p.menu.style.minWidth = menuW + 'px';
+      p.menu.style.maxWidth = menuW + 'px';
+      p.menu.style.maxHeight = Math.round(maxH) + 'px';
+      p.menu.style.zIndex = '380';
+      if (openUp) {
+        var estH = Math.min(maxH, p.menu.scrollHeight || 110);
+        p.menu.style.top = Math.max(12, Math.round(r.top - estH - 6)) + 'px';
+        p.menu.style.transformOrigin = 'bottom left';
+      } else {
+        p.menu.style.top = Math.round(r.bottom + 6) + 'px';
+        p.menu.style.transformOrigin = 'top left';
+      }
+    }
+
+    function openPortalForWrap(wrap) {
+      if (isMobShell() || !wrap || !wrap.closest('.modal-box')) return;
+      var trig = wrap.querySelector('.mselect-trigger');
+      var menu = (activePortal && activePortal.wrap === wrap) ? activePortal.menu : wrap.querySelector('.mselect-menu');
+      if (!trig || !menu) return;
+      if (activePortal && activePortal.wrap !== wrap) restorePortal();
+      if (menu.parentNode !== shell) shell.appendChild(menu);
+      menu.classList.add('p18-ms-portal', 'open');
+      activePortal = { wrap: wrap, menu: menu, trig: trig };
+      positionPortal(activePortal);
+    }
+
+    document.addEventListener('click', function (e) {
+      if (!activePortal) return;
+      var opt = e.target && e.target.closest ? e.target.closest('.mselect-menu.p18-ms-portal .mselect-opt') : null;
+      if (opt && activePortal.menu.contains(opt)) { restorePortal(); return; }
+      var inTrig = e.target && e.target.closest ? e.target.closest('.mselect-trigger') : null;
+      if (inTrig && inTrig === activePortal.trig) { restorePortal(); return; }
+      if (!e.target || !e.target.closest || !e.target.closest('.mselect-menu.p18-ms-portal')) {
+        var w = activePortal.wrap;
+        restorePortal();
+        if (w) {
+          w.classList.remove('open');
+          var t = w.querySelector('.mselect-trigger');
+          if (t) t.setAttribute('aria-expanded', 'false');
+        }
+      }
+    }, true);
+
+    document.addEventListener('click', function (e) {
+      if (isMobShell()) return;
+      var trig = e.target && e.target.closest ? e.target.closest('#browser-shell .modal-box .mselect-trigger') : null;
+      if (!trig) return;
+      var wrap = trig.closest('.mselect');
+      if (!wrap) return;
+      setTimeout(function () {
+        if (wrap.classList.contains('open')) openPortalForWrap(wrap);
+        else if (activePortal && activePortal.wrap === wrap) restorePortal();
+      }, 0);
+    }, true);
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && activePortal) {
+        var w = activePortal.wrap;
+        restorePortal();
+        if (w) {
+          w.classList.remove('open');
+          var t = w.querySelector('.mselect-trigger');
+          if (t) t.setAttribute('aria-expanded', 'false');
+        }
+      }
+    });
+    window.addEventListener('resize', function () { if (activePortal) positionPortal(activePortal); });
+    document.addEventListener('scroll', function () { if (activePortal) positionPortal(activePortal); }, true);
+    if (typeof MutationObserver === 'function') {
+      new MutationObserver(function (muts) {
+        if (typeof document === 'undefined' || !document || !document.body || isMobShell()) return;
+        for (var i = 0; i < muts.length; i++) {
+          var t = muts[i].target;
+          if (t && t.classList && t.classList.contains('mselect') && t.closest('.modal-box')) {
+            if (t.classList.contains('open')) {
+              if (!activePortal || activePortal.wrap !== t) openPortalForWrap(t);
+            } else if (activePortal && activePortal.wrap === t) restorePortal();
+          }
+        }
+      }).observe(shell, { attributes: true, attributeFilter: ['class'], subtree: true });
+    }
+  }
+
+  /* ---------- 5C. TAHAP 20: Preset Tanggal + Menu Kebab (...) + Modal Hapus Glass ---------- */
+  var p20MenuEl = null;
+  var p20ActiveTxId = null;
+  var p20ActiveTrigger = null;
+  var p20DelModalEl = null;
+  var p20PendingDelTxId = null;
+  var p20OpenedAt = 0;
+
+  function p20DetectKasDatePreset() {
+    if (typeof BR_STATE === 'undefined') return 'all';
+    var f = BR_STATE.kasDateFrom || '';
+    var t = BR_STATE.kasDateTo || '';
+    if (!f && !t) return 'all';
+    var today = typeof todayISO === 'function' ? todayISO() : '2026-12-19';
+    var y = +today.slice(0, 4);
+    var m = +today.slice(5, 7);
+    var lastD = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    var p2 = function (n) { return String(n).padStart(2, '0'); };
+    var monStart = y + '-' + p2(m) + '-01';
+    var monEnd = y + '-' + p2(m) + '-' + p2(lastD);
+    if (f === monStart && (t === monEnd || t === today)) return 'month';
+    var d7 = typeof addDaysISO === 'function' ? addDaysISO(today, -6) : '';
+    if (d7 && f === d7 && t === today) return '7d';
+    return 'custom';
+  }
+
+  function p20SyncKasRangeUI() {
+    if (isMobShell()) return;
+    var preset = p20DetectKasDatePreset();
+    var disp = document.getElementById('kas-range-display');
+    if (disp) {
+      if (preset === 'all') disp.textContent = 'Semua tanggal';
+      else if (preset === 'month') disp.textContent = 'Bulan ini';
+      else if (preset === '7d') disp.textContent = '7 Hari terakhir';
+    }
+    var pop = document.getElementById('kas-range-popover');
+    if (pop) {
+      pop.querySelectorAll('.cal-preset-pill[data-preset-pop]').forEach(function (btn) {
+        var on = btn.getAttribute('data-preset-pop') === preset;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+  }
+
+  function p20EnsureTxMenu() {
+    if (p20MenuEl && p20MenuEl.isConnected) return p20MenuEl;
+    var shell = document.getElementById('browser-shell');
+    if (!shell) return null;
+    var m = document.getElementById('p20-tx-menu');
+    if (!m) {
+      m = document.createElement('div');
+      m.id = 'p20-tx-menu';
+      m.className = 'p20-tx-menu';
+      m.setAttribute('role', 'menu');
+      m.setAttribute('aria-label', 'Aksi transaksi');
+      m.innerHTML =
+        '<button type="button" class="p20-tx-menu-item" role="menuitem" data-p20-act="edit">' +
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>' +
+          '<span>Ubah transaksi</span>' +
+        '</button>' +
+        '<button type="button" class="p20-tx-menu-item is-danger" role="menuitem" data-p20-act="delete">' +
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>' +
+          '<span>Hapus transaksi</span>' +
+        '</button>';
+      shell.appendChild(m);
+      m.querySelector('[data-p20-act="edit"]').onclick = function (e) {
+        e.stopPropagation();
+        var tid = p20ActiveTxId;
+        p20CloseTxMenu();
+        if (!tid) return;
+        var P = typeof kasLinked === 'function' ? kasLinked() : null;
+        var txObj = (P && Array.isArray(P.tx)) ? P.tx.filter(function (x) { return x && String(x.id) === String(tid); })[0] : null;
+        var trfInfo = (txObj && typeof window.rkResolveTransferInfo === 'function') ? window.rkResolveTransferInfo(txObj, curYear()) : { isTrf: false };
+        if ((trfInfo.isTrf || trfInfo.isFee) && trfInfo.groupId && typeof window.p10OpenTransferDetailModal === 'function') {
+          window.p10OpenTransferDetailModal(tid);
+        } else {
+          p20TriggerEditTx(tid);
+        }
+      };
+      m.querySelector('[data-p20-act="delete"]').onclick = function (e) {
+        e.stopPropagation();
+        var tid = p20ActiveTxId;
+        p20CloseTxMenu();
+        if (tid) p20OpenDeleteModal(tid);
+      };
+    }
+    p20MenuEl = m;
+    return m;
+  }
+
+  function p20CloseTxMenu() {
+    if (p20MenuEl) p20MenuEl.classList.remove('open');
+    if (p20ActiveTrigger) p20ActiveTrigger.setAttribute('aria-expanded', 'false');
+    p20ActiveTxId = null;
+    p20ActiveTrigger = null;
+  }
+
+  function p20OpenTxMenu(txId, triggerBtn) {
+    var m = p20EnsureTxMenu();
+    if (!m || !triggerBtn) return;
+    if (p20ActiveTrigger === triggerBtn && m.classList.contains('open')) { p20CloseTxMenu(); return; }
+    p20CloseTxMenu();
+    p20ActiveTxId = txId;
+    p20ActiveTrigger = triggerBtn;
+    var P = typeof kasLinked === 'function' ? kasLinked() : null;
+    var txObj = (P && Array.isArray(P.tx)) ? P.tx.filter(function (x) { return x && String(x.id) === String(txId); })[0] : null;
+    var trfInfo = (txObj && typeof window.rkResolveTransferInfo === 'function') ? window.rkResolveTransferInfo(txObj, curYear()) : { isTrf: false };
+    var isTrfMenu = !!((trfInfo.isTrf || trfInfo.isFee) && trfInfo.groupId);
+    var editLbl = m.querySelector('[data-p20-act="edit"] span');
+    var delLbl = m.querySelector('[data-p20-act="delete"] span');
+    if (editLbl) editLbl.textContent = isTrfMenu ? 'Detail pindah saldo' : 'Ubah transaksi';
+    if (delLbl) delLbl.textContent = isTrfMenu ? 'Batalkan pindah saldo' : 'Hapus transaksi';
+    triggerBtn.setAttribute('aria-expanded', 'true');
+    var r = triggerBtn.getBoundingClientRect();
+    var vw = window.innerWidth || 1440;
+    var vh = window.innerHeight || 900;
+    var menuW = 174, menuH = 88;
+    var left = Math.max(12, Math.min(vw - menuW - 12, r.right - menuW));
+    var openUp = (vh - r.bottom) < (menuH + 16) && r.top > (menuH + 16);
+    var top = openUp ? (r.top - menuH - 6) : (r.bottom + 6);
+    m.style.left = Math.round(left) + 'px';
+    m.style.top = Math.round(top) + 'px';
+    m.style.transformOrigin = openUp ? 'bottom right' : 'top right';
+    p20OpenedAt = Date.now();
+    m.classList.add('open');
+  }
+
+  function p20TriggerEditTx(txId) {
+    var P = typeof kasLinked === 'function' ? kasLinked() : null;
+    var tx0 = (P && Array.isArray(P.tx)) ? P.tx.filter(function (x) { return x && String(x.id) === String(txId); })[0] : null;
+    if (!tx0 || typeof BR_STATE === 'undefined') return;
+    BR_STATE.kasEditId = tx0.id;
+    BR_STATE.kasType = tx0.debt ? 'debt' : tx0.t;
+    BR_STATE.kasCat = tx0.cat || 'Lainnya';
+    BR_STATE.kasDebtKind = tx0.debtKind || 'utang';
+    BR_STATE.kasDate = tx0.d;
+    p13SelectedCardId = tx0.cardId || '';
+    kasBrandMode = tx0.brandMode || 'auto';
+    kasBrandDomain = tx0.brandOnlineDomain || '';
+    var sh = document.getElementById('browser-shell');
+    if (sh) {
+      sh.querySelectorAll('[data-kas-type]').forEach(function (x) {
+        var expectedT = BR_STATE.kasType === '+' ? 'in' : (BR_STATE.kasType === 'debt' ? 'debt' : 'out');
+        var on = x.dataset.kasType === expectedT;
+        x.classList.toggle('active', on);
+        x.setAttribute('aria-pressed', String(on));
+      });
+      var kSegEd = sh.querySelector('[data-kas-type]') && sh.querySelector('[data-kas-type]').closest('.seg');
+      if (kSegEd && typeof rkSyncSegPills === 'function') rkSyncSegPills(kSegEd, true);
+    }
+    if (typeof setRpVal === 'function') setRpVal('kas-amount', tx0.amt);
+    var noteEl = document.getElementById('kas-note');
+    if (noteEl) {
+      noteEl.value = (!tx0.debt && typeof window.rkCleanBrandDisplayName === 'function')
+        ? window.rkCleanBrandDisplayName(tx0)
+        : (tx0.note || '');
+      updateCounter('kas-note', 'kas-note-cnt', 40);
+    }
+    var debtEl = document.getElementById('kas-debt-person');
+    if (debtEl) {
+      debtEl.value = tx0.debtName || '';
+      updateCounter('kas-debt-person', 'kas-debt-person-cnt', 40);
+    }
+    if (document.getElementById('kas-form-title')) document.getElementById('kas-form-title').textContent = 'Ubah Transaksi';
+    if (document.getElementById('kas-save-btn')) document.getElementById('kas-save-btn').textContent = 'Simpan Perubahan';
+    if (document.getElementById('kas-cancel-edit')) document.getElementById('kas-cancel-edit').hidden = false;
+    if (typeof renderKas === 'function') renderKas();
+    var formEl = document.getElementById('kas-form');
+    if (formEl && typeof formEl.scrollIntoView === 'function') formEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    var amtEl = document.getElementById('kas-amount');
+    if (amtEl) amtEl.focus();
+  }
+
+  function p20EnsureDeleteModal() {
+    if (p20DelModalEl && p20DelModalEl.isConnected) return p20DelModalEl;
+    var shell = document.getElementById('browser-shell');
+    if (!shell) return null;
+    var wrap = document.getElementById('p20-del-modal');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'p20-del-modal';
+      wrap.setAttribute('role', 'dialog');
+      wrap.setAttribute('aria-modal', 'true');
+      wrap.setAttribute('aria-labelledby', 'p20-del-title');
+      wrap.innerHTML =
+        '<div class="p20-del-box">' +
+          '<div class="p20-del-hd">' +
+            '<h3 class="p20-del-title" id="p20-del-title">Hapus Transaksi?</h3>' +
+            '<button type="button" class="topbar-btn" style="width:30px;height:30px;padding:0;" id="p20-del-x" aria-label="Tutup">✕</button>' +
+          '</div>' +
+          '<div class="p20-del-card">' +
+            '<div class="p20-del-row">' +
+              '<span class="p20-del-name" id="p20-del-name">-</span>' +
+              '<span class="p20-del-amt pv" id="p20-del-amt">Rp 0</span>' +
+            '</div>' +
+            '<div class="p20-del-meta" id="p20-del-meta">-</div>' +
+          '</div>' +
+          '<p class="p20-del-note" id="p20-del-note">Transaksi ini akan dihapus permanen dan saldo kartu terkait akan otomatis dikembalikan.</p>' +
+          '<div class="p20-del-foot">' +
+            '<button type="button" class="btn btn-secondary" id="p20-del-cancel">Batal</button>' +
+            '<button type="button" class="p20-btn-danger" id="p20-del-confirm">Ya, Hapus</button>' +
+          '</div>' +
+        '</div>';
+      shell.appendChild(wrap);
+      wrap.addEventListener('click', function (e) { if (e.target === wrap) p20CloseDeleteModal(); });
+      wrap.querySelector('#p20-del-x').onclick = p20CloseDeleteModal;
+      wrap.querySelector('#p20-del-cancel').onclick = p20CloseDeleteModal;
+      wrap.querySelector('#p20-del-confirm').onclick = p20ConfirmDeleteTx;
+    }
+    p20DelModalEl = wrap;
+    return wrap;
+  }
+
+  function p20CloseDeleteModal() {
+    if (p20DelModalEl) p20DelModalEl.classList.remove('open');
+    p20PendingDelTxId = null;
+  }
+
+  function p20OpenDeleteModal(txId) {
+    var P = typeof kasLinked === 'function' ? kasLinked() : null;
+    var tx0 = (P && Array.isArray(P.tx)) ? P.tx.filter(function (x) { return x && String(x.id) === String(txId); })[0] : null;
+    if (!tx0) return;
+    var modal = p20EnsureDeleteModal();
+    if (!modal) return;
+    p20PendingDelTxId = txId;
+    var trfInfo = (typeof window.rkResolveTransferInfo === 'function') ? window.rkResolveTransferInfo(tx0, curYear()) : { isTrf: false, isFee: false };
+    var isTrfGroup = !!((trfInfo.isTrf || trfInfo.isFee) && trfInfo.groupId);
+    var titleEl = document.getElementById('p20-del-title');
+    var nameEl = document.getElementById('p20-del-name');
+    var amtEl = document.getElementById('p20-del-amt');
+    var metaEl = document.getElementById('p20-del-meta');
+    var noteEl = document.getElementById('p20-del-note');
+    var confirmEl = document.getElementById('p20-del-confirm');
+    var dLbl = typeof brFmtDateLabel === 'function' ? brFmtDateLabel(tx0.d) : tx0.d;
+    if (isTrfGroup) {
+      var mainLeg = (trfInfo.isFee
+        ? P.tx.filter(function (x) { return x && x.transferGroupId === trfInfo.groupId && x.transferRole === 'out'; })[0]
+        : tx0) || tx0;
+      var feeAmt = trfInfo.isFee ? Math.abs(Math.round(+tx0.amt || 0)) : (trfInfo.adminFee || 0);
+      if (titleEl) titleEl.textContent = 'Batalkan Pindah Saldo?';
+      if (nameEl) nameEl.textContent = trfInfo.fromName + ' → ' + trfInfo.toName;
+      if (amtEl) { amtEl.textContent = fmtRp(mainLeg.amt || 0); amtEl.style.color = 'var(--text-primary)'; }
+      if (metaEl) metaEl.textContent = dLbl + ' · Pindah Saldo' + (feeAmt > 0 ? (' · Biaya Admin ' + fmtRp(feeAmt)) : '');
+      if (noteEl) noteEl.textContent = 'Mutasi asal, mutasi tujuan' + (feeAmt > 0 ? ', serta biaya admin' : '') + ' akan dihapus permanen dan saldo semua kartu terkait dikembalikan.';
+      if (confirmEl) confirmEl.textContent = 'Ya, Batalkan';
+    } else {
+      var cards = typeof rkGetYearCards === 'function' ? rkGetYearCards(curYear()) : ((typeof S !== 'undefined' && S && S.cards) || []);
+      var cObj = tx0.cardId ? cards.filter(function (c) { return c && String(c.id) === String(tx0.cardId); })[0] : null;
+      var cardMeta = cObj ? (cObj.alias || cObj.bank || '') : '';
+      if (titleEl) titleEl.textContent = 'Hapus Transaksi?';
+      if (nameEl) nameEl.textContent = tx0.note || tx0.cat || 'Transaksi';
+      if (amtEl) {
+        amtEl.textContent = (tx0.t === '+' ? '+' : '-') + fmtRp(tx0.amt || 0);
+        amtEl.style.color = tx0.t === '+' ? 'var(--accent-ink)' : 'var(--crimson)';
+      }
+      if (metaEl) metaEl.textContent = dLbl + ' · ' + (tx0.cat || 'Lainnya') + (cardMeta ? (' · ' + cardMeta) : '');
+      if (noteEl) noteEl.textContent = 'Transaksi ini akan dihapus permanen dan saldo kartu terkait akan otomatis dikembalikan.';
+      if (confirmEl) confirmEl.textContent = 'Ya, Hapus';
+    }
+    modal.classList.add('open');
+  }
+
+  function p20ConfirmDeleteTx() {
+    var tid = p20PendingDelTxId;
+    p20CloseDeleteModal();
+    if (!tid) return;
+    var P = typeof kasLinked === 'function' ? kasLinked() : null;
+    if (!P || !Array.isArray(P.tx)) return;
+    var tx0 = P.tx.filter(function (x) { return x && String(x.id) === String(tid); })[0];
+    if (!tx0) return;
+    var trfGid = tx0.transferGroupId || '';
+    if (trfGid && typeof window.rkCancelTransferGroup === 'function') {
+      var resTrf = window.rkCancelTransferGroup(trfGid);
+      if (typeof window.renderP10Cards === 'function') window.renderP10Cards();
+      if (typeof renderAll === 'function') renderAll();
+      if (resTrf && resTrf.ok && typeof toast === 'function') {
+        toast('Pindah saldo dibatalkan · saldo semua kartu dipulihkan', resTrf.snapTs ? function () { if (typeof restoreSnap === 'function') restoreSnap(resTrf.snapTs); } : null);
+      }
+      return;
+    }
+    var sn = typeof snap === 'function' ? snap('Sebelum hapus transaksi') : null;
+    if (tx0.scheduleKey && typeof window.p12RevokeBillPaymentByKey === 'function') {
+      window.p12RevokeBillPaymentByKey(tx0.scheduleKey);
+    } else if (tx0.scheduleKey && typeof S !== 'undefined') {
+      if (S.paid) delete S.paid[tx0.scheduleKey];
+      if (S.real) delete S.real[tx0.scheduleKey];
+    }
+    P.tx = P.tx.filter(function (x) { return x && String(x.id) !== String(tid); });
+    if (typeof save === 'function') save();
+    if (typeof window.renderP10Cards === 'function') window.renderP10Cards();
+    if (typeof renderAll === 'function') renderAll();
+    if (typeof toast === 'function') {
+      toast('Transaksi dihapus · saldo kartu dikembalikan', sn ? function () { if (typeof restoreSnap === 'function') restoreSnap(sn.t); } : null);
+    }
+  }
+
+  function p20SyncKasHistoryUI() {
+    if (isMobShell()) return;
+    p20SyncKasRangeUI();
+    var listEl = document.getElementById('kas-history-list');
+    if (!listEl) return;
+    var dotsSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+    listEl.querySelectorAll('.upcoming-item').forEach(function (row) {
+      var right = row.querySelector('.upcoming-right');
+      if (!right) return;
+      var editBtn = right.querySelector('[data-kedit]');
+      var delBtn = right.querySelector('[data-kdel]');
+      var txId = (editBtn && editBtn.getAttribute('data-kedit')) || (delBtn && delBtn.getAttribute('data-kdel')) || '';
+      if (!txId) return;
+      if (editBtn) editBtn.remove();
+      if (delBtn) delBtn.remove();
+      if (!right.querySelector('.p20-tx-more-btn')) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'p20-tx-more-btn';
+        btn.setAttribute('data-p20-txid', txId);
+        btn.setAttribute('aria-haspopup', 'menu');
+        btn.setAttribute('aria-expanded', 'false');
+        btn.setAttribute('aria-label', 'Aksi transaksi');
+        btn.title = 'Aksi transaksi';
+        btn.innerHTML = dotsSvg;
+        right.appendChild(btn);
+      }
+    });
+  }
+
+  function p20BindEvents() {
+    if (window._rkDeskP20Bound) return;
+    window._rkDeskP20Bound = true;
+    document.addEventListener('click', function (e) {
+      if (isMobShell()) return;
+      var moreBtn = e.target && e.target.closest ? e.target.closest('#browser-shell #kas-history-list .p20-tx-more-btn') : null;
+      if (moreBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        p20OpenTxMenu(moreBtn.getAttribute('data-p20-txid'), moreBtn);
+        return;
+      }
+      if (p20MenuEl && p20MenuEl.classList.contains('open')) {
+        if (!e.target || !e.target.closest || !e.target.closest('#p20-tx-menu')) p20CloseTxMenu();
+      }
+      if (e.target && e.target.closest && (e.target.closest('[data-preset-pop]') || e.target.closest('#kas-filter-reset'))) {
+        setTimeout(p20SyncKasRangeUI, 0);
+      }
+    }, true);
+    document.addEventListener('keydown', function (e) {
+      if (isMobShell() || e.key !== 'Escape') return;
+      if (p20DelModalEl && p20DelModalEl.classList.contains('open')) p20CloseDeleteModal();
+      else if (p20MenuEl && p20MenuEl.classList.contains('open')) p20CloseTxMenu();
+    });
+    window.addEventListener('scroll', function () {
+      if (Date.now() - p20OpenedAt < 180) return;
+      p20CloseTxMenu();
+    }, true);
+    window.addEventListener('resize', p20CloseTxMenu);
+  }
+
+  /* ---------- 5D. TAHAP 22: Header Seragam & Anti-Duplikasi Tab Perjalanan ---------- */
+  function p22EnsureTripHeader() {
+    if (isMobShell() || typeof mode === 'undefined' || mode !== 'trip') return;
+    var h = document.getElementById('rk-head');
+    if (!h) return;
+    h.hidden = false;
+    h.style.display = 'flex';
+    var curT = typeof tp === 'function' ? tp() : null;
+    var fmtShort = typeof brFmtShortIndo === 'function' ? brFmtShortIndo : function (s) { return s; };
+    var sub = curT && typeof BR_STATE !== 'undefined' && BR_STATE.tripView === 'detail'
+      ? curT.name + (curT.start && curT.end ? ' · ' + fmtShort(curT.start) + ' s/d ' + fmtShort(curT.end) + ' ' + curT.end.slice(0, 4) : ' · tanggal belum diisi')
+      : 'Kelola perjalanan, anggaran, itinerary harian, pemesanan, checklist, catatan, dan target tabungan';
+    var h1 = h.querySelector('.rk-h1');
+    var sum = h.querySelector('.rk-sum');
+    if (!h1 || !sum || h1.textContent.trim() !== 'Mode Perjalanan') {
+      h.innerHTML = '<h1 class="rk-h1">Mode Perjalanan</h1><p class="rk-sum">' + escS(sub) + '</p>';
+    } else {
+      sum.textContent = sub;
+    }
+  }
+
+  function p22PolishTripUI() {
+    if (isMobShell()) return;
+    p22EnsureTripHeader();
+    var root = document.getElementById('trip-root');
+    if (!root) return;
+    var itPay = document.getElementById('it-pay');
+    if (itPay) {
+      var labelMap = {
+        cash: 'Bayar di tempat (Tunai / Kartu)',
+        ic: 'Kartu IC / E-Money',
+        on: 'Sudah dicatat di Pemesanan',
+        '': 'Belum ditentukan'
+      };
+      Array.prototype.forEach.call(itPay.options || [], function (opt) {
+        if (Object.prototype.hasOwnProperty.call(labelMap, opt.value)) opt.textContent = labelMap[opt.value];
+      });
+      if (typeof syncModernSelect === 'function') syncModernSelect(itPay);
+      var payField = itPay.closest('.field');
+      if (payField) {
+        var hint = document.getElementById('p22-it-pay-hint');
+        if (!hint) {
+          hint = document.createElement('div');
+          hint.id = 'p22-it-pay-hint';
+          hint.className = 'p22-it-pay-hint';
+          hint.textContent = 'Hanya pengingat jadwal — biaya dihitung dari tab Pemesanan agar tidak dobel.';
+          payField.appendChild(hint);
+        }
+        var syncPayHint = function () { hint.hidden = (itPay.value !== 'on'); };
+        syncPayHint();
+        if (!itPay._p22HintBound) { itPay._p22HintBound = true; itPay.addEventListener('change', syncPayHint); }
+      }
+    }
+    var curTr = typeof tp === 'function' ? tp() : null;
+    var itById = {};
+    if (curTr && Array.isArray(curTr.it)) {
+      curTr.it.forEach(function (x) { if (x && x.id) itById[x.id] = x; });
+    }
+    root.querySelectorAll('[data-it-row]').forEach(function (row) {
+      var itemObj = itById[row.getAttribute('data-it-row')];
+      var doneBtn = row.querySelector('[data-it-done]');
+      if (doneBtn) doneBtn.textContent = (itemObj && itemObj.done) ? '✓ Selesai' : 'Selesai';
+      if (itemObj && itemObj.pay === 'on') {
+        row.querySelectorAll('.upcoming-meta .badge-accent').forEach(function (b) {
+          b.textContent = 'Dari Pemesanan';
+          b.classList.add('p22-from-bk-badge');
+        });
+        var amtWrap = row.querySelector('.trip-card-amt');
+        if (amtWrap && !amtWrap.querySelector('.p22-from-bk-amt-note')) {
+          var noteSp = document.createElement('span');
+          noteSp.className = 'p22-from-bk-amt-note';
+          noteSp.textContent = 'Dihitung di Pemesanan';
+          amtWrap.appendChild(noteSp);
+        }
+      }
+    });
+    root.querySelectorAll('[data-bk-pay]').forEach(function (btn) {
+      if (/^tandai\s+lunas$/i.test(String(btn.textContent || '').trim())) btn.textContent = 'Tandai Lunas';
     });
   }
 
@@ -63348,12 +64292,33 @@ function renderBrowserApp() {
         var r = origKas.apply(this, arguments);
         if (!isMobShell()) {
           renderKasCardPicker();
+          p20SyncKasHistoryUI();
           if (typeof window.renderP10Cards === 'function') window.renderP10Cards();
         }
         return r;
       };
       wk._rkDeskK = true;
       window.renderKas = wk;
+    }
+    if (typeof window.brDrawKasRangeCal === 'function' && !window.brDrawKasRangeCal._rkDeskP20) {
+      var origDrawRng = window.brDrawKasRangeCal;
+      var wdRng = function () {
+        var r = origDrawRng.apply(this, arguments);
+        if (!isMobShell()) p20SyncKasRangeUI();
+        return r;
+      };
+      wdRng._rkDeskP20 = true;
+      window.brDrawKasRangeCal = wdRng;
+    }
+    if (typeof window.renderTrip === 'function' && !window.renderTrip._rkDeskP22) {
+      var origTr = window.renderTrip;
+      var wtr = function () {
+        var r = origTr.apply(this, arguments);
+        if (!isMobShell()) p22PolishTripUI();
+        return r;
+      };
+      wtr._rkDeskP22 = true;
+      window.renderTrip = wtr;
     }
     if (typeof window.renderList === 'function' && !window.renderList._rkDeskL) {
       var origList = window.renderList;
@@ -63372,11 +64337,15 @@ function renderBrowserApp() {
       var origSh = window.renderShell;
       var wsh = function () {
         var r = origSh.apply(this, arguments);
-        if (!isMobShell() && (typeof mode === 'undefined' || mode !== 'trip')) {
-          var tNow = typeof curTab !== 'undefined' ? curTab : '';
-          var h = document.getElementById('rk-head');
-          if (h && (tNow === 'jadwal' || tNow === 'item')) {
-            h.innerHTML = '<h1 class="rk-h1">Tagihan ' + curYear() + '</h1><p class="rk-sum">Kalender jatuh tempo, tabel matriks 12 bulan, dan pengelolaan item berulang</p>';
+        if (!isMobShell()) {
+          if (typeof mode !== 'undefined' && mode === 'trip') {
+            p22EnsureTripHeader();
+          } else {
+            var tNow = typeof curTab !== 'undefined' ? curTab : '';
+            var h = document.getElementById('rk-head');
+            if (h && (tNow === 'jadwal' || tNow === 'item')) {
+              h.innerHTML = '<h1 class="rk-h1">Tagihan ' + curYear() + '</h1><p class="rk-sum">Kalender jatuh tempo, tabel matriks 12 bulan, dan pengelolaan item berulang</p>';
+            }
           }
         }
         return r;
@@ -63410,8 +64379,12 @@ function renderBrowserApp() {
     mountTagihanBar();
     mountBackupV2();
     bindBackToTop();
+    p18InitModalMselectPortal();
+    p20BindEvents();
     wrapCoreDesktopFns();
     syncP6BarVisibility();
+    p20SyncKasHistoryUI();
+    p22PolishTripUI();
     stripHargaAwalText(document.getElementById('manage-items-list'));
     stripDesktopManageItemPrices();
     updateCounter('kas-note', 'kas-note-cnt', 40);
@@ -63426,6 +64399,10 @@ function renderBrowserApp() {
     wrapCoreDesktopFns();
     mountTagihanBar();
     mountBackupV2();
+    p18InitModalMselectPortal();
+    p20BindEvents();
+    p20SyncKasHistoryUI();
+    p22PolishTripUI();
     syncP6BarVisibility();
   });
 })();
@@ -69851,7 +70828,8 @@ function bindMobileShellEvents(root) {
     var mdp = e.target.closest('[data-mdebt-pay]');
     if (mdp) {
       var P0 = kasLinked(), kind = mdp.getAttribute('data-mkind'), nm = mdp.getAttribute('data-mdebt-pay'), amt = +mdp.getAttribute('data-mamt');
-      P0.tx.push({ id: 't' + Date.now().toString(36), d: todayISO(), t: kind === 'utang' ? '-' : '+', amt: amt, cat: kind === 'utang' ? 'Bayar Utang' : 'Terima Piutang', note: 'Pelunasan ' + nm, debt: true, debtName: nm, debtKind: kind === 'utang' ? 'bayar-utang' : 'bayar-piutang' });
+      var mDebtCid = typeof rkPrimaryActiveCardId === 'function' ? rkPrimaryActiveCardId(S && S.cards) : '';
+      P0.tx.push({ id: 't' + Date.now().toString(36), d: todayISO(), t: kind === 'utang' ? '-' : '+', amt: amt, cat: kind === 'utang' ? 'Bayar Utang' : 'Terima Piutang', note: 'Pelunasan ' + nm, cardId: mDebtCid, debt: true, debtName: nm, debtKind: kind === 'utang' ? 'bayar-utang' : 'bayar-piutang' });
       save();
       syncUI();
       showMobToast('Pembayaran dicatat');
@@ -72511,6 +73489,30 @@ function bindMobileShellEvents(root) {
   var ARROW_OUT_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>';
   var BACK_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>';
   var CHEV_R_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>';
+  var CAL_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2.5"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
+  var CLK_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>';
+  var WLT_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20"/></svg>';
+  var TAG_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>';
+  var BILL_MORE_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5.5" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="12" cy="18.5" r="1.75"/></svg>';
+  var BILL_CLOSE_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+  var BILL_PAID_CHECK_SVG = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+  var BILL_EDIT_ROW_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+  var BILL_TRASH_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
+  var TX_CAT_CHK_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+  var BILL_CONFETTI_SVG =
+    '<svg class="m-fsb-confetti" viewBox="0 0 360 220" fill="none" aria-hidden="true" preserveAspectRatio="xMidYMin slice">' +
+      '<circle cx="46" cy="44" r="4" fill="#3B82F6" fill-opacity="0.34"/>' +
+      '<circle cx="88" cy="24" r="2.5" fill="#60A5FA" fill-opacity="0.50"/>' +
+      '<rect x="28" y="88" width="9" height="4" rx="2" transform="rotate(-24 28 88)" fill="#0F52BA" fill-opacity="0.28"/>' +
+      '<rect x="112" y="64" width="6" height="6" rx="1.5" transform="rotate(28 112 64)" fill="#10B981" fill-opacity="0.34"/>' +
+      '<circle cx="268" cy="28" r="3.5" fill="#F59E0B" fill-opacity="0.40"/>' +
+      '<rect x="304" y="52" width="10" height="4" rx="2" transform="rotate(22 304 52)" fill="#3B82F6" fill-opacity="0.34"/>' +
+      '<rect x="242" y="72" width="6" height="6" rx="1.5" transform="rotate(45 242 72)" fill="#60A5FA" fill-opacity="0.42"/>' +
+      '<circle cx="326" cy="100" r="3" fill="#10B981" fill-opacity="0.34"/>' +
+      '<path d="M62 118l4-4 4 4-4 4Z" fill="#60A5FA" fill-opacity="0.40"/>' +
+      '<path d="M294 114l4-4 4 4-4 4Z" fill="#0F52BA" fill-opacity="0.26"/>' +
+    '</svg>';
+  var TRF_ICO_SVG = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9h14"/><path d="m15 5 4 4-4 4"/><path d="M19 15H5"/><path d="m9 11-4 4 4 4"/></svg>';
   var MON_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
   var billCtx = null;
@@ -72589,6 +73591,7 @@ function bindMobileShellEvents(root) {
 
   function calcYearlyTotals(y) {
     var P = typeof kasLinked === 'function' ? kasLinked() : null;
+    if (typeof rkUnifiedYearTotals === 'function') return rkUnifiedYearTotals(y, P);
     var inc = 0, out = 0;
     var yStr = String(y);
     if (P && Array.isArray(P.tx)) {
@@ -72632,10 +73635,12 @@ function bindMobileShellEvents(root) {
     var yr = (typeof S !== 'undefined' && S.year) ? +S.year : 2026;
     var P = typeof kasLinked === 'function' ? kasLinked() : null;
     var cards = yearCards(yr);
-    var tot = cards.reduce(function (s, c) {
+    var cardsTot = cards.reduce(function (s, c) {
       return c.active === false ? s : (s + curCardBal(c, yr, P));
     }, 0);
-    if (subEl) subEl.textContent = cards.length + ' kartu · Total ' + fmtRpH(tot);
+    var tot = (P && typeof kasBal === 'function') ? kasBal(P).bal : cardsTot;
+    var diffNote = (cards.length && tot !== cardsTot) ? ' (sinkron saldo realtime)' : '';
+    if (subEl) subEl.textContent = cards.length + ' kartu · Total ' + fmtRpH(tot) + diffNote;
     if (listEl) {
       listEl.innerHTML = cards.length
         ? cards.map(function (c) {
@@ -72694,9 +73699,11 @@ function bindMobileShellEvents(root) {
     var y = (typeof S !== 'undefined' && S.year) ? +S.year : 2026;
     var P = typeof kasLinked === 'function' ? kasLinked() : null;
     var cards = yearCards(y);
-    var curHeroBal = cards.length
-      ? cards.reduce(function (s, c) { return c.active === false ? s : (s + curCardBal(c, y, P)); }, 0)
-      : (P && typeof kasBal === 'function' ? kasBal(P).bal : (typeof S !== 'undefined' ? (+S.saldo || 0) : 0));
+    var curHeroBal = (P && typeof kasBal === 'function')
+      ? kasBal(P).bal
+      : (cards.length
+        ? cards.reduce(function (s, c) { return c.active === false ? s : (s + curCardBal(c, y, P)); }, 0)
+        : (typeof S !== 'undefined' ? (+S.saldo || 0) : 0));
     var saldoEl = hero.querySelector('#m-rincian-saldo');
     if (saldoEl) {
       saldoEl.style.removeProperty('color');
@@ -72884,7 +73891,206 @@ function bindMobileShellEvents(root) {
     }).join('');
   }
 
-  /* ---------------- 3. Bottom Sheet Detail Tagihan (#m-fs-bill) ---------------- */
+  /* ---------------- 3. Bottom Sheet Detail Tagihan (#m-fs-bill) — 1:1 Proto TAHAP 6 ---------------- */
+  function attachSheetSwipeDown(sheet, closeFn) {
+    if (!sheet || sheet.__rkSwipeCloseBound) return;
+    sheet.__rkSwipeCloseBound = true;
+    var startY = 0, curDy = 0, dragging = false;
+    sheet.addEventListener('touchstart', function (ev) {
+      var target = ev.target;
+      var body = sheet.querySelector('.m-fsb-body');
+      var inHead = target && target.closest ? !!target.closest('.ms-head, .m-fsb-unpaid-top, .m-fsb-paid-top, .ms-handle') : false;
+      if (!inHead && body && body.scrollTop > 2) return;
+      if (!ev.touches || !ev.touches[0]) return;
+      dragging = true;
+      startY = ev.touches[0].clientY;
+      curDy = 0;
+    }, { passive: true });
+    sheet.addEventListener('touchmove', function (ev) {
+      if (!dragging || !ev.touches || !ev.touches[0]) return;
+      curDy = ev.touches[0].clientY - startY;
+      if (curDy > 0) {
+        sheet.style.transition = 'none';
+        sheet.style.transform = 'translateY(' + Math.min(curDy, 260) + 'px)';
+      }
+    }, { passive: true });
+    function endSwipe() {
+      if (!dragging) return;
+      dragging = false;
+      sheet.style.transition = '';
+      sheet.style.transform = '';
+      if (curDy > 90) closeFn();
+      curDy = 0;
+    }
+    sheet.addEventListener('touchend', endSwipe, { passive: true });
+    sheet.addEventListener('touchcancel', endSwipe, { passive: true });
+  }
+
+  function fmtIndoFullDate(iso) {
+    if (!iso) return '—';
+    try {
+      var dt = new Date(String(iso).slice(0, 10) + 'T00:00:00');
+      return new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(dt);
+    } catch (_) {
+      return typeof fmtD === 'function' ? fmtD(iso) : iso;
+    }
+  }
+
+  function fmtIndoShortDateFull(iso) {
+    if (!iso) return '—';
+    var p = String(iso).slice(0, 10).split('-');
+    if (p.length < 3) return iso;
+    return parseInt(p[2], 10) + ' ' + (MON_ID[parseInt(p[1], 10) - 1] || '') + ' ' + p[0];
+  }
+
+  function fmtRpHeroHtml(n) {
+    var v = Math.abs(Math.round(+n || 0));
+    var pref = (+n < 0) ? '-Rp' : 'Rp';
+    return '<span class="m-fsb-rp">' + pref + '</span>' + v.toLocaleString('id-ID');
+  }
+
+  function fmtTxHeroHtml(amt, isIn) {
+    var v = Math.abs(Math.round(+amt || 0));
+    var pref = isIn ? '+Rp' : '-Rp';
+    return '<span class="m-fsb-rp">' + pref + '</span>' + v.toLocaleString('id-ID');
+  }
+
+  function apkCatPillHtml(cat) {
+    var k = String(cat || 'Tagihan rutin').trim();
+    var meta = null;
+    if (typeof window.APK_SOFT_CAT_META !== 'undefined' && window.APK_SOFT_CAT_META) {
+      meta = window.APK_SOFT_CAT_META[k] || window.APK_SOFT_CAT_META.Lainnya;
+    }
+    var ico = softCat(k, 16);
+    var styleAttr = meta ? (' style="--cp-bg:' + meta.bg + ';--cp-ink:' + meta.ink + ';--cp-dbg:' + meta.dbg + ';--cp-dink:' + meta.dink + '"') : '';
+    return '<span class="m-fsb-cat-pill"' + styleAttr + '>' + ico + '<span>' + escH(k) + '</span></span>';
+  }
+
+  function txDisplayTime(tx) {
+    if (tx && tx.time && /^\d{2}:\d{2}/.test(String(tx.time))) return String(tx.time).slice(0, 5);
+    if (tx && tx.apkRecordedAt) {
+      try {
+        var d = new Date(+tx.apkRecordedAt);
+        if (!isNaN(d.getTime())) return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      } catch (_) {}
+    }
+    return '—';
+  }
+
+  function computeNextBillDate(it, curIso) {
+    if (!it || !curIso || typeof occ !== 'function' || typeof isoD !== 'function') return null;
+    var yr = parseInt(String(curIso).slice(0, 4), 10) || (typeof S !== 'undefined' && +S.year) || 2026;
+    var list = occ(it, yr) || [];
+    for (var i = 0; i < list.length; i++) {
+      var ds = isoD(list[i]);
+      if (ds > curIso && !(typeof S !== 'undefined' && S.skip && S.skip[it.id + '|' + ds])) return ds;
+    }
+    if (typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[yr + 1]) {
+      var yrNext = ALL.data[yr + 1];
+      var nextIt = Array.isArray(yrNext.items) ? yrNext.items.find(function (x) { return String(x.id) === String(it.id); }) : null;
+      if (nextIt) {
+        var nl = occ(nextIt, yr + 1) || [];
+        for (var j = 0; j < nl.length; j++) {
+          var ds2 = isoD(nl[j]);
+          if (ds2 > curIso && !(yrNext.skip && yrNext.skip[nextIt.id + '|' + ds2])) return ds2;
+        }
+      }
+    }
+    return null;
+  }
+
+  function summarizeBillAdjustments(it, iso) {
+    if (!it) return { edited: false, text: 'Atur harga / jadwal' };
+    var ch = Array.isArray(it.ch) ? it.ch : [];
+    if (!ch.length) return { edited: false, text: 'Atur harga / jadwal' };
+    var curIso = String(iso || '');
+    var curOrig = (typeof origDate === 'function' && curIso) ? origDate(it, curIso) : curIso;
+    var entries = [];
+    for (var i = 0; i < ch.length; i++) {
+      var c = ch[i];
+      if (!c) continue;
+      if (c.mv && typeof c.mv === 'object') {
+        var ks = Object.keys(c.mv);
+        if (ks.length) {
+          var mk = ks.find(function (k) { return c.mv[k] === curIso || k === curIso || k === curOrig; }) || ks[ks.length - 1];
+          entries.push('Digeser ke ' + fmtShortDayMon(c.mv[mk]));
+        }
+      } else if (c.price != null && +c.price > 0) {
+        entries.push((c.dates ? 'Promo ' : 'Ubah ') + fmtShortAmt(c.price));
+      } else if (c.n || c.unit) {
+        entries.push('Siklus diubah');
+      }
+    }
+    if (!entries.length) return { edited: false, text: 'Atur harga / jadwal' };
+    return { edited: true, text: entries[0] + (entries.length > 1 ? (' · +' + (entries.length - 1)) : '') };
+  }
+
+  function openApkDelConfirmSheet(sheetId, opts) {
+    var ms = document.querySelector('#mobile-app-shell .mob-shell');
+    if (!ms || !opts) return;
+    var prefix = sheetId === 'm-sheet-tx-del-confirm' ? 'm-std' : 'm-sbd';
+    var sheet = ms.querySelector('#' + sheetId);
+    if (!sheet) {
+      sheet = document.createElement('div');
+      sheet.className = 'modal-backdrop';
+      sheet.id = sheetId;
+      sheet.innerHTML =
+        '<div class="modal-sheet"><div class="ms-handle"></div>' +
+        '<div class="ms-head"><div class="ms-title" id="' + prefix + '-title">Konfirmasi</div>' +
+        '<button type="button" class="m-fsb-ico-sm" id="' + prefix + '-close" aria-label="Tutup">' + BILL_CLOSE_SVG + '</button></div>' +
+        '<div class="ms-body" id="' + prefix + '-body"></div></div>';
+      ms.appendChild(sheet);
+      sheet.addEventListener('click', function (ev) { if (ev.target === sheet) sheet.classList.remove('open'); });
+      sheet.querySelector('#' + prefix + '-close').onclick = function () { sheet.classList.remove('open'); };
+    }
+    sheet.querySelector('#' + prefix + '-title').textContent = opts.title || 'Konfirmasi';
+    var body = sheet.querySelector('#' + prefix + '-body');
+    body.innerHTML =
+      '<div class="m-fsb-del-card">' + (opts.bodyHtml || '') + '</div>' +
+      '<div class="m-fsb-del-acts">' +
+        '<button type="button" class="m-fsb-del-cancel" id="' + prefix + '-cancel">' + escH(opts.cancelLabel || 'Batal') + '</button>' +
+        '<button type="button" class="m-fsb-del-confirm" id="' + prefix + '-confirm">' + escH(opts.confirmLabel || 'Ya, Hapus') + '</button>' +
+      '</div>';
+    body.querySelector('#' + prefix + '-cancel').onclick = function () { sheet.classList.remove('open'); };
+    body.querySelector('#' + prefix + '-confirm').onclick = function () {
+      sheet.classList.remove('open');
+      if (typeof opts.onConfirm === 'function') opts.onConfirm();
+    };
+    sheet.classList.add('open');
+  }
+
+  function openBillMoreSheet(opts) {
+    var ms = document.querySelector('#mobile-app-shell .mob-shell');
+    if (!ms || !opts) return;
+    var sheet = ms.querySelector('#m-sheet-bill-more');
+    if (!sheet) {
+      sheet = document.createElement('div');
+      sheet.className = 'modal-backdrop';
+      sheet.id = 'm-sheet-bill-more';
+      sheet.innerHTML =
+        '<div class="modal-sheet"><div class="ms-handle"></div>' +
+        '<div class="ms-head"><div class="ms-title">Opsi Tagihan</div>' +
+        '<button type="button" class="m-fsb-ico-sm" id="m-sbm-close" aria-label="Tutup">' + BILL_CLOSE_SVG + '</button></div>' +
+        '<div class="ms-body" id="m-sbm-body"></div></div>';
+      ms.appendChild(sheet);
+      sheet.addEventListener('click', function (ev) { if (ev.target === sheet) sheet.classList.remove('open'); });
+      sheet.querySelector('#m-sbm-close').onclick = function () { sheet.classList.remove('open'); };
+    }
+    var body = sheet.querySelector('#m-sbm-body');
+    body.innerHTML =
+      '<div class="m-fsb-menu-card">' +
+        (opts.onEditMeta ? '<button type="button" class="m-fsb-menu-row" id="m-fs-bill-edit-meta">' + BILL_EDIT_ROW_SVG + '<span>Ubah nama &amp; kategori tagihan</span></button>' : '') +
+        '<button type="button" class="m-fsb-menu-row is-danger" id="m-fs-bill-del-perm">' + BILL_TRASH_SVG + '<span>Hapus tagihan permanen</span></button>' +
+      '</div>' +
+      '<button type="button" class="m-fsb-menu-cancel" id="m-sbm-cancel">Batal</button>';
+    body.querySelector('#m-sbm-cancel').onclick = function () { sheet.classList.remove('open'); };
+    var em = body.querySelector('#m-fs-bill-edit-meta');
+    if (em && opts.onEditMeta) em.onclick = function () { sheet.classList.remove('open'); opts.onEditMeta(); };
+    var dl = body.querySelector('#m-fs-bill-del-perm');
+    if (dl && opts.onDelete) dl.onclick = function () { sheet.classList.remove('open'); opts.onDelete(); };
+    sheet.classList.add('open');
+  }
+
   function ensureBillHost() {
     var ms = document.querySelector('#mobile-app-shell .mob-shell');
     if (!ms) return null;
@@ -72900,6 +74106,8 @@ function bindMobileShellEvents(root) {
       ms.appendChild(host);
       host.addEventListener('click', function (ev) { if (ev.target === host) closeApkBillFs(); });
     }
+    var sheet = host.querySelector('#m-fsb-sheet') || host.querySelector('.m-fsb-sheet');
+    if (sheet) attachSheetSwipeDown(sheet, closeApkBillFs);
     return host;
   }
 
@@ -72908,8 +74116,10 @@ function bindMobileShellEvents(root) {
     if (!ms) return;
     var host = ms.querySelector('#m-fs-bill');
     if (host) host.classList.remove('is-open', 'open');
-    var csh = ms.querySelector('#m-sheet-bill-cards');
-    if (csh) csh.classList.remove('open');
+    ['#m-sheet-bill-cards', '#m-sheet-bill-more', '#m-sheet-bill-del-confirm'].forEach(function (sel) {
+      var s = ms.querySelector(sel);
+      if (s) s.classList.remove('open');
+    });
     if (typeof window.rkSyncMobFsOpenState === 'function') window.rkSyncMobFsOpenState();
   }
   window.closeApkBillFs = closeApkBillFs;
@@ -72927,8 +74137,8 @@ function bindMobileShellEvents(root) {
       sh.className = 'modal-backdrop';
       sh.innerHTML =
         '<div class="modal-sheet"><div class="ms-handle"></div>' +
-        '<div class="ms-head"><strong style="font-size:0.94rem">Pilih Kartu Sumber Dana</strong>' +
-        '<button type="button" class="btn btn-secondary btn-sm" id="m-bc-close">Tutup</button></div>' +
+        '<div class="ms-head"><div class="ms-title">Pilih Sumber Dana</div>' +
+        '<button type="button" class="m-fsb-ico-sm" id="m-bc-close" aria-label="Tutup">' + BILL_CLOSE_SVG + '</button></div>' +
         '<div class="ms-body" id="m-bc-list" style="gap:8px"></div></div>';
       ms.appendChild(sh);
       sh.addEventListener('click', function (ev) {
@@ -72938,16 +74148,16 @@ function bindMobileShellEvents(root) {
     var list = sh.querySelector('#m-bc-list');
     var price = Math.max(0, Math.round(+billCtx.price || 0));
     list.innerHTML = cards.length
-      ? cards.map(function (c) {
+      ? '<div class="m-fs-cards-list">' + cards.map(function (c) {
           var bal = curCardBal(c, yr, P);
           var insuff = bal < price;
           var sel = String(billCtx.selectedCardId || '') === String(c.id);
-          return '<button type="button" class="m-sc-row m-bc-row' + (insuff ? ' is-insufficient' : '') + (sel ? ' is-selected' : '') + '" data-bc-id="' + escH(c.id) + '" style="width:100%;text-align:left;cursor:pointer">' +
-            cardThumb(c, 'm-sc-thumb') +
-            '<div class="m-sc-meta"><div class="m-sc-name">' + escH(c.alias || c.bank || 'Kartu Debit') + '</div>' +
-            '<div class="m-sc-sub">' + escH(typeof fmtCardSubline === 'function' ? fmtCardSubline(c) : c.bank) + (insuff ? ' · Saldo kurang' : '') + '</div></div>' +
-            '<div class="m-sc-bal pv">' + escH(fmtRpH(bal)) + '</div></button>';
-        }).join('')
+          return '<button type="button" class="m-fs-card-opt m-bc-row' + (insuff ? ' is-insufficient' : '') + (sel ? ' is-selected' : '') + '" data-bc-id="' + escH(c.id) + '">' +
+            cardThumb(c, 'm-fs-card-thumb') +
+            '<span class="m-fs-card-meta"><div class="m-fs-card-name">' + escH(c.alias || c.bank || 'Kartu Debit') + '</div>' +
+            '<div class="m-fs-card-sub">' + escH(typeof fmtCardSubline === 'function' ? fmtCardSubline(c) : c.bank) + (insuff ? ' · Saldo kurang' : '') + '</div></span>' +
+            '<span class="m-fs-card-bal pv">' + escH(fmtRpH(bal)) + '</span></button>';
+        }).join('') + '</div>'
       : '<div style="text-align:center;padding:12px;color:var(--text-muted);font-size:0.82rem">Tambahkan kartu aktif terlebih dahulu di Saldo &amp; Kartu.</div>';
 
     list.querySelectorAll('[data-bc-id]').forEach(function (btn) {
@@ -72965,6 +74175,7 @@ function bindMobileShellEvents(root) {
           return;
         }
         billCtx.selectedCardId = card.id;
+        billCtx.err = '';
         sh.classList.remove('open');
         renderApkBillFs();
       });
@@ -72975,17 +74186,18 @@ function bindMobileShellEvents(root) {
   function renderApkBillFs() {
     var host = ensureBillHost();
     if (!host || !billCtx) return;
-    var sheet = host.querySelector('#m-fsb-sheet');
+    var sheet = host.querySelector('#m-fsb-sheet') || host.querySelector('.m-fsb-sheet');
     if (!sheet) return;
     var key = String(billCtx.id) + '|' + billCtx.iso;
     var yr = +(String(billCtx.iso || '').slice(0, 4)) || (typeof S !== 'undefined' ? +S.year : 2026);
     var P = typeof kasLinked === 'function' ? kasLinked() : null;
     var cards = yearCards(yr).filter(function (c) { return c.active !== false; });
     var isPaid = !!(typeof S !== 'undefined' && S.paid && S.paid[key]);
+    var isSkip = !!(typeof S !== 'undefined' && S.skip && S.skip[key]);
     var td = typeof todayISO === 'function' ? todayISO() : '';
     var st = typeof rkBillDueStatus === 'function'
       ? rkBillDueStatus(billCtx.iso, td)
-      : { diff: 0, relLabel: billCtx.iso, apkActionCls: '' };
+      : { diff: 0, isToday: false, relLabel: billCtx.iso, apkDotCls: '' };
 
     var selCard = cards.find(function (c) { return String(c.id) === String(billCtx.selectedCardId || ''); }) || null;
     if (!isPaid && !selCard && cards.length) {
@@ -72993,53 +74205,89 @@ function bindMobileShellEvents(root) {
       if (firstRich) { selCard = firstRich; billCtx.selectedCardId = firstRich.id; }
     }
 
-    var paidCardLbl = '—';
-    if (isPaid && S.real && S.real[key] && S.real[key].tx && P && Array.isArray(P.tx)) {
-      var pTx = P.tx.find(function (x) { return x && String(x.id) === String(S.real[key].tx); });
-      if (pTx && pTx.cardId) {
-        var pC = yearCards(yr).find(function (c) { return String(c.id) === String(pTx.cardId); });
-        if (pC) paidCardLbl = pC.alias || pC.bank || 'Kartu';
-      }
-    }
-
-    var itObj = billCtx.rawItem || { id: billCtx.id, name: billCtx.name, cat: billCtx.cat };
+    var itObj = (typeof S !== 'undefined' && Array.isArray(S.items) ? S.items.find(function (x) { return x && String(x.id) === String(billCtx.id); }) : null) ||
+      billCtx.rawItem || { id: billCtx.id, name: billCtx.name, cat: billCtx.cat };
     var dispNm = cleanName(itObj) || billCtx.name || 'Tagihan';
+    var catTxt = (itObj && itObj.cat) || billCtx.cat || 'Tagihan rutin';
+    var animateSuccess = !!billCtx.justPaid;
+    billCtx.justPaid = false;
 
-    sheet.innerHTML =
-      '<div class="ms-handle"></div>' +
-      '<div class="m-fsb-hd">' +
-        '<button type="button" class="m-fsb-back" id="m-fsb-back" aria-label="Tutup">' + BACK_SVG + '</button>' +
-        '<div class="m-fsb-htitle">' + (isPaid ? 'Pembayaran Berhasil!' : 'Detail Tagihan') + '</div>' +
-        '<div style="width:36px"></div>' +
-      '</div>' +
-      '<div class="m-fsb-body" style="padding:14px 18px 20px;display:flex;flex-direction:column;gap:14px;flex:1;overflow-y:auto">' +
-        '<div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:8px 0">' +
-          brandIcon(itObj, 50) +
-          '<div style="font-size:1.05rem;font-weight:800;color:var(--text-primary)">' + escH(dispNm) + '</div>' +
-          '<div class="pv" style="font-size:1.55rem;font-weight:800;letter-spacing:-0.03em;color:var(--text-primary)">' + escH(fmtRpH(billCtx.price)) + '</div>' +
-          '<div class="m-ba-due' + (st.apkActionCls ? (' ' + st.apkActionCls) : '') + '">' + escH(isPaid ? ('Lunas · ' + fmtShortDayMon(billCtx.iso)) : (st.relLabel + ' · ' + fmtShortDayMon(billCtx.iso))) + '</div>' +
+    if (isPaid) {
+      var pTx = (typeof realTx === 'function' ? realTx(key) : null) ||
+        (P && Array.isArray(P.tx) ? P.tx.find(function (x) { return x && x.scheduleKey === key; }) : null) ||
+        null;
+      var paidCardId = (pTx && pTx.cardId) || billCtx.selectedCardId || '';
+      var paidCardObj = paidCardId ? yearCards(yr).find(function (c) { return String(c.id) === String(paidCardId); }) : null;
+      var paidCardLbl = paidCardObj ? (paidCardObj.alias || paidCardObj.bank || 'Kartu Debit') : (paidCardId ? 'Kartu tidak tersedia' : 'Tanpa kartu');
+      var payDateIso = (pTx && pTx.d) ? String(pTx.d).slice(0, 10) : ((S.real && S.real[key] && S.real[key].d) || billCtx.iso);
+      var payTime = txDisplayTime(pTx || (S.real && S.real[key]));
+      var confettiHtml = BILL_CONFETTI_SVG.replace('class="m-fsb-confetti"', 'class="m-fsb-confetti' + (animateSuccess ? ' is-pop' : '') + '"');
+
+      sheet.innerHTML =
+        '<div class="m-fsb-paid-top ms-head">' +
+          confettiHtml +
+          '<div class="ms-handle m-fsb-handle" style="position:relative;z-index:2"></div>' +
+          '<button type="button" class="m-fsb-ico-sm m-fsb-paid-close m-fsb-back" id="m-fsb-back" aria-label="Tutup">' + BILL_CLOSE_SVG + '</button>' +
+          '<div class="m-fsb-ok-circle' + (animateSuccess ? ' is-pop' : '') + '" aria-hidden="true">' + BILL_PAID_CHECK_SVG + '</div>' +
+          '<div class="m-fsb-amt is-paid-amt pv">' + fmtRpHeroHtml(pTx && pTx.amt ? pTx.amt : billCtx.price) + '</div>' +
+          '<h2 class="m-fsb-ok-title">Pembayaran Berhasil!</h2>' +
+          '<div class="m-fsb-ok-sub">Tagihan <strong>' + escH(dispNm) + '</strong> telah tercatat lunas dan saldo kartu telah diperbarui.</div>' +
         '</div>' +
-        '<div class="m-fs-tx-card">' +
-          '<div class="m-fs-tx-row"><span class="m-fs-tx-lbl">Kategori</span><span class="m-fs-tx-val">' + escH(billCtx.cat || 'Tagihan rutin') + '</span></div>' +
-          '<div class="m-fs-tx-row"><span class="m-fs-tx-lbl">Jatuh Tempo</span><span class="m-fs-tx-val">' + escH(fmtShortDayMon(billCtx.iso) + ' ' + yr) + '</span></div>' +
-          '<div class="m-fs-tx-row"><span class="m-fs-tx-lbl">Sumber Dana</span><span class="m-fs-tx-val">' + escH(isPaid ? paidCardLbl : (selCard ? (selCard.alias || selCard.bank) : 'Pilih kartu')) + '</span></div>' +
+        '<div class="m-fsb-body ms-body">' +
+          '<div class="m-fsb-tx4-card">' +
+            '<div class="m-fsb-tx4-row"><span class="m-fsb-tx4-ico">' + CAL_SVG + '</span><span class="m-fsb-tx4-lbl">Tanggal</span><span class="m-fsb-tx4-val">' + escH(fmtIndoFullDate(payDateIso)) + '</span></div>' +
+            '<div class="m-fsb-tx4-row"><span class="m-fsb-tx4-ico">' + CLK_SVG + '</span><span class="m-fsb-tx4-lbl">Waktu</span><span class="m-fsb-tx4-val">' + escH(payTime) + '</span></div>' +
+            '<div class="m-fsb-tx4-row"><span class="m-fsb-tx4-ico">' + WLT_SVG + '</span><span class="m-fsb-tx4-lbl">Kartu</span><span class="m-fsb-tx4-val">' + escH(paidCardLbl) + '</span></div>' +
+            '<div class="m-fsb-tx4-row"><span class="m-fsb-tx4-ico">' + TAG_SVG + '</span><span class="m-fsb-tx4-lbl">Kategori</span><span class="m-fsb-tx4-val is-cat-val">' + apkCatPillHtml(catTxt) + '</span></div>' +
+          '</div>' +
+          '<div class="m-fsb-acts-stack">' +
+            '<button type="button" class="m-fsb-btn-unpaid" id="m-fsb-unpaid-btn">Tandai belum bayar</button>' +
+            '<button type="button" class="m-fsb-btn-close" id="m-fsb-done-btn">Tutup</button>' +
+          '</div>' +
+        '</div>';
+    } else {
+      var inlineDate = st.isToday ? 'Hari ini' : fmtShortDayMon(billCtx.iso);
+      var dotCls = isSkip ? 'is-skip' : (st.apkDotCls || '');
+      var dotTxt = isSkip ? 'Dilewati' : st.relLabel;
+      var nextIso = computeNextBillDate(itObj, billCtx.iso);
+      var nextTxt = nextIso ? fmtShortDayMon(nextIso) : 'Tidak ada';
+      var adj = summarizeBillAdjustments(itObj, billCtx.iso);
+      var adjPillHtml =
+        '<span class="m-fsb-adj-inline">' +
+          (adj.edited ? '<span class="m-fsb-adj-pill is-edited"><span class="m-fsb-adj-txt">' + escH(adj.text) + '</span></span>' : '') +
+          '<span class="m-fsb-chev" aria-hidden="true">›</span></span>';
+      var selThumb = selCard ? cardThumb(selCard, 'm-fsb-mini-thumb') : '';
+      var sumberRightHtml = selCard
+        ? '<span class="m-fsb-src-inline">' + selThumb + '<span class="m-fsb-src-lbl">' + escH(selCard.alias || selCard.bank || 'Kartu Debit') + '</span><span class="m-fsb-chev" aria-hidden="true">›</span></span>'
+        : '<span class="m-fsb-src-inline"><span class="m-fsb-src-lbl is-empty">Pilih kartu</span><span class="m-fsb-chev" aria-hidden="true">›</span></span>';
+
+      sheet.innerHTML =
+        '<div class="m-fsb-unpaid-top ms-head">' +
+          '<div class="ms-handle m-fsb-handle"></div>' +
+          '<button type="button" class="m-fsb-ico-sm m-fsb-top-left" id="m-fs-bill-more" aria-label="Opsi tagihan">' + BILL_MORE_SVG + '</button>' +
+          '<button type="button" class="m-fsb-ico-sm m-fsb-paid-close m-fsb-back" id="m-fsb-back" aria-label="Tutup">' + BILL_CLOSE_SVG + '</button>' +
+          '<div class="m-fsb-hero-logo" aria-hidden="true">' + brandIcon(itObj, 52) + '</div>' +
+          '<div class="m-fsb-amt is-paid-amt pv">' + fmtRpHeroHtml(billCtx.price) + '</div>' +
+          '<h2 class="m-fsb-ok-title">' + escH(dispNm) + '</h2>' +
+          '<div class="m-fsb-substatus"><span>' + escH(inlineDate) + '</span><span class="m-fsb-sep" aria-hidden="true">·</span>' +
+            '<span class="m-fsb-dot-status ' + escH(dotCls) + '"><span class="m-fsb-sdot" aria-hidden="true"></span><span>' + escH(dotTxt) + '</span></span></div>' +
         '</div>' +
-        (!isPaid
-          ? '<button type="button" class="m-sc-row" id="m-fsb-card-pick" style="width:100%;text-align:left;cursor:pointer">' +
-              (selCard ? cardThumb(selCard, 'm-sc-thumb') : '') +
-              '<div class="m-sc-meta"><div class="m-sc-name">' + escH(selCard ? (selCard.alias || selCard.bank) : 'Pilih Kartu Sumber Dana') + '</div>' +
-              '<div class="m-sc-sub">' + escH(selCard ? ('Saldo ' + fmtRpH(curCardBal(selCard, yr, P))) : 'Ketuk untuk memilih kartu') + '</div></div>' +
-              CHEV_R_SVG +
-            '</button>'
-          : '') +
-      '</div>' +
-      '<div class="m-fsb-foot" style="padding:12px 18px 18px;display:flex;flex-direction:column;gap:8px">' +
-        (!isPaid
-          ? '<button type="button" class="btn btn-primary" id="m-fsb-pay-btn" style="width:100%;min-height:48px;justify-content:center;font-weight:700">✓ Bayar Tagihan</button>' +
-            '<button type="button" class="btn btn-secondary" id="m-fsb-edit-sched" style="width:100%;min-height:44px;justify-content:center">Ubah Harga / Jadwal</button>'
-          : '<button type="button" class="btn btn-secondary" id="m-fsb-unpaid-btn" style="width:100%;min-height:44px;justify-content:center;color:var(--crimson)">Batalkan Lunas</button>' +
-            '<button type="button" class="btn btn-primary" id="m-fsb-done-btn" style="width:100%;min-height:46px;justify-content:center">Selesai</button>') +
-      '</div>';
+        '<div class="m-fsb-body ms-body">' +
+          '<div class="m-fsb-tx4-card">' +
+            '<div class="m-fsb-tx4-row"><span class="m-fsb-tx4-ico">' + CAL_SVG + '</span><span class="m-fsb-tx4-lbl">Tanggal Selanjutnya</span><span class="m-fsb-tx4-val is-strong-val">' + escH(nextTxt) + '</span></div>' +
+            '<div class="m-fsb-tx4-row"><span class="m-fsb-tx4-ico">' + TAG_SVG + '</span><span class="m-fsb-tx4-lbl">Kategori</span><span class="m-fsb-tx4-val is-cat-val">' + apkCatPillHtml(catTxt) + '</span></div>' +
+            '<button type="button" class="m-fsb-tx4-row m-fsb-tx4-btn" id="m-fsb-edit-sched">' +
+              '<span class="m-fsb-tx4-ico">' + BILL_EDIT_ROW_SVG + '</span><span class="m-fsb-tx4-lbl">Ubah Harga &amp; Jadwal</span>' + adjPillHtml + '</button>' +
+            '<button type="button" class="m-fsb-tx4-row m-fsb-tx4-btn" id="m-fsb-card-pick">' +
+              '<span class="m-fsb-tx4-ico">' + WLT_SVG + '</span><span class="m-fsb-tx4-lbl">Sumber Dana</span>' + sumberRightHtml + '</button>' +
+          '</div>' +
+          (billCtx.err ? '<div class="m-fsb-err" id="m-fs-bill-err" role="alert">' + escH(billCtx.err) + '</div>' : '') +
+          '<div class="m-fsb-acts-stack">' +
+            '<button type="button" class="m-fsb-btn-pri" id="m-fsb-pay-btn">Konfirmasi Lunas</button>' +
+            '<button type="button" class="m-fsb-btn-skip" id="m-fs-bill-skip">' + (isSkip ? 'Batalkan Lewati Tagihan' : 'Lewati Tagihan') + '</button>' +
+          '</div>' +
+        '</div>';
+    }
 
     var back = sheet.querySelector('#m-fsb-back');
     if (back) back.onclick = closeApkBillFs;
@@ -73047,6 +74295,66 @@ function bindMobileShellEvents(root) {
     if (done) done.onclick = closeApkBillFs;
     var pickBtn = sheet.querySelector('#m-fsb-card-pick');
     if (pickBtn) pickBtn.onclick = openBillCardPicker;
+    var errEl = sheet.querySelector('#m-fs-bill-err');
+    if (errEl) errEl.onclick = openBillCardPicker;
+
+    var moreBtn = sheet.querySelector('#m-fs-bill-more');
+    if (moreBtn) {
+      moreBtn.onclick = function () {
+        openBillMoreSheet({
+          onEditMeta: (typeof window.rkOpenApkBillForm === 'function')
+            ? function () { closeApkBillFs(); window.rkOpenApkBillForm({ editId: billCtx.id }); }
+            : null,
+          onDelete: function () {
+            openApkDelConfirmSheet('m-sheet-bill-del-confirm', {
+              title: 'Hapus Tagihan',
+              bodyHtml: 'Hapus tagihan <strong>' + escH(dispNm) + '</strong>? Jadwal tagihan ini akan dihapus dari daftar tahun aktif.',
+              cancelLabel: 'Batal',
+              confirmLabel: 'Ya, Hapus',
+              onConfirm: function () {
+                var targetId = String(billCtx.id);
+                if (typeof snap === 'function') snap('Sebelum hapus tagihan');
+                if (typeof S !== 'undefined') {
+                  var prefix = targetId + '|';
+                  [S.paid, S.real, S.skip].forEach(function (map) {
+                    if (!map) return;
+                    Object.keys(map).forEach(function (k) {
+                      if (k.indexOf(prefix) === 0) {
+                        if (typeof window.p12RevokeBillPaymentByKey === 'function') window.p12RevokeBillPaymentByKey(k);
+                        delete map[k];
+                      }
+                    });
+                  });
+                  if (Array.isArray(S.items)) S.items = S.items.filter(function (x) { return x && String(x.id) !== targetId; });
+                }
+                if (typeof save === 'function') save();
+                if (typeof renderAll === 'function') renderAll();
+                closeApkBillFs();
+                if (typeof showMobToast === 'function') showMobToast('Tagihan dihapus');
+              }
+            });
+          }
+        });
+      };
+    }
+
+    var skipBtn = sheet.querySelector('#m-fs-bill-skip');
+    if (skipBtn) {
+      skipBtn.onclick = function () {
+        if (isSkip) {
+          delete S.skip[key];
+          if (typeof showMobToast === 'function') showMobToast('Tagihan diaktifkan kembali');
+        } else {
+          if (typeof window.p12RevokeBillPaymentByKey === 'function') window.p12RevokeBillPaymentByKey(key);
+          delete S.paid[key];
+          S.skip[key] = 1;
+          if (typeof showMobToast === 'function') showMobToast('Tagihan dilewati');
+        }
+        if (typeof save === 'function') save();
+        if (typeof renderAll === 'function') renderAll();
+        renderApkBillFs();
+      };
+    }
 
     var editSched = sheet.querySelector('#m-fsb-edit-sched');
     if (editSched) {
@@ -73067,39 +74375,53 @@ function bindMobileShellEvents(root) {
         var targetCards = yearCards(yr).filter(function (c) { return c.active !== false; });
         var chosen = targetCards.find(function (c) { return String(c.id) === String(billCtx.selectedCardId || ''); });
         if (!chosen) {
+          billCtx.err = 'Pilih kartu debit terlebih dahulu';
+          renderApkBillFs();
           openBillCardPicker();
           return;
         }
         var bal = curCardBal(chosen, yr, P);
         var price = Math.max(0, Math.round(+billCtx.price || 0));
         if (bal < price) {
-          payBtn.classList.remove('is-shaking');
-          void payBtn.offsetWidth;
-          payBtn.classList.add('is-shaking');
+          billCtx.err = 'Saldo kartu tidak cukup (' + fmtRpH(bal) + ')';
+          renderApkBillFs();
+          var trigLow = sheet.querySelector('#m-fsb-card-pick');
+          if (trigLow) { trigLow.classList.remove('is-shaking'); void trigLow.offsetWidth; trigLow.classList.add('is-shaking'); }
           if (typeof rkHaptic === 'function') try { rkHaptic('edge'); } catch (_) {}
-          if (typeof showMobToast === 'function') showMobToast('Saldo kartu tidak cukup (' + fmtRpH(bal) + ')');
+          if (typeof showMobToast === 'function') showMobToast(billCtx.err);
           return;
         }
         if (typeof snap === 'function') snap('Sebelum bayar ' + dispNm);
-        var txId = typeof kid === 'function' ? kid('b') : ('b_' + Date.now());
+        var nowMs = Date.now();
+        var nowClock = new Date(nowMs).toTimeString().slice(0, 5);
+        var txId = typeof kid === 'function' ? kid('b') : ('b_' + nowMs);
+        var payDate = (typeof todayISO === 'function' && String(todayISO()).slice(0, 4) === String(yr))
+          ? todayISO()
+          : (billCtx.iso || (typeof todayISO === 'function' ? todayISO() : ''));
         if (P && Array.isArray(P.tx)) {
           P.tx.push({
             id: txId,
-            d: billCtx.iso,
+            d: payDate,
             t: '-',
             amt: price,
-            cat: billCtx.cat || 'Tagihan rutin',
+            cat: catTxt,
             note: dispNm,
+            time: nowClock,
             cardId: chosen.id,
             billItemId: String(billCtx.id),
+            billDateKey: String(billCtx.iso || payDate),
             scheduleKey: key,
             brandMode: (itObj && itObj.brandMode) || 'auto',
-            brandOnlineDomain: (itObj && itObj.brandOnlineDomain) || ''
+            brandOnlineDomain: (itObj && itObj.brandOnlineDomain) || '',
+            apkRecordedAt: nowMs
           });
         }
         S.paid[key] = 1;
+        if (S.skip) delete S.skip[key];
         S.real = S.real || {};
-        S.real[key] = { tx: txId };
+        S.real[key] = { tx: txId, amt: price, d: payDate, time: nowClock, apkRecordedAt: nowMs };
+        billCtx.err = '';
+        billCtx.justPaid = true;
         if (typeof save === 'function') save();
         if (typeof renderAll === 'function') renderAll();
         renderApkBillFs();
@@ -73133,7 +74455,9 @@ function bindMobileShellEvents(root) {
       cat: item.cat || 'Tagihan rutin',
       price: Math.max(0, Math.round(+item.price || 0)),
       rawItem: item.rawItem || null,
-      selectedCardId: item.selectedCardId || ''
+      selectedCardId: item.selectedCardId || '',
+      err: '',
+      justPaid: false
     };
     var host = ensureBillHost();
     if (!host) return;
@@ -73143,7 +74467,7 @@ function bindMobileShellEvents(root) {
   }
   window.openApkBillDetail = openApkBillDetail;
 
-  /* ---------------- 4. Bottom Sheet Detail Transaksi (#m-fs-tx) ---------------- */
+  /* ---------------- 4. Bottom Sheet Detail Transaksi (#m-fs-tx) — 1:1 Proto TAHAP 6 ---------------- */
   function ensureTxHost() {
     var ms = document.querySelector('#mobile-app-shell .mob-shell');
     if (!ms) return null;
@@ -73159,6 +74483,8 @@ function bindMobileShellEvents(root) {
       ms.appendChild(host);
       host.addEventListener('click', function (ev) { if (ev.target === host) closeApkTxFs(); });
     }
+    var sheet = host.querySelector('#m-fst-sheet') || host.querySelector('.m-fsb-sheet');
+    if (sheet) attachSheetSwipeDown(sheet, closeApkTxFs);
     return host;
   }
 
@@ -73167,74 +74493,303 @@ function bindMobileShellEvents(root) {
     if (!ms) return;
     var host = ms.querySelector('#m-fs-tx');
     if (host) host.classList.remove('is-open', 'open');
+    ['#m-sheet-tx-del-confirm', '#m-sheet-tx-cards', '#m-sheet-tx-cats'].forEach(function (sel) {
+      var s = ms.querySelector(sel);
+      if (s) s.classList.remove('open');
+    });
     if (typeof window.rkSyncMobFsOpenState === 'function') window.rkSyncMobFsOpenState();
   }
   window.closeApkTxFs = closeApkTxFs;
 
+  function detectApkTxMetaCopy(tx, hasCard) {
+    var isIn = tx.t === '+';
+    var dk = String(tx.debtKind || '').toLowerCase();
+    var map = {
+      utang: { t: 'Catatan Utang Tersimpan!', l: 'Catatan utang', v: 'telah tersimpan', del: 'Batal Transaksi', pill: 'Utang' },
+      'bayar-utang': { t: 'Pembayaran Utang Tercatat!', l: 'Pembayaran utang', v: 'telah tercatat', del: 'Batal Transaksi', pill: 'Bayar Utang' },
+      piutang: { t: 'Catatan Piutang Tersimpan!', l: 'Catatan piutang', v: 'telah tersimpan', del: 'Batal Transaksi', pill: 'Piutang' },
+      'bayar-piutang': { t: 'Penerimaan Piutang Tercatat!', l: 'Penerimaan piutang', v: 'telah tercatat', del: 'Batal Transaksi', pill: 'Terima Piutang' }
+    };
+    var cfg = map[dk] || (isIn
+      ? { t: 'Pemasukan Tercatat!', l: 'Pemasukan', v: 'telah berhasil dicatat', del: 'Hapus Transaksi', pill: tx.cat || 'Pemasukan' }
+      : { t: 'Pengeluaran Tercatat!', l: 'Pengeluaran', v: 'telah berhasil dicatat', del: 'Hapus Transaksi', pill: tx.cat || 'Lainnya' });
+    var rawNm = tx.debt ? (tx.debtName || tx.note || tx.cat || 'Transaksi') : (cleanName(tx) || tx.note || tx.cat || 'Transaksi');
+    var suffix = hasCard ? 'dan saldo kartu telah diperbarui.' : 'ke dalam riwayat keuanganmu.';
+    return {
+      title: cfg.t,
+      subHtml: cfg.l + ' <strong>' + escH(rawNm) + '</strong> ' + cfg.v + ' ' + suffix,
+      delLabel: cfg.del,
+      catPill: cfg.pill,
+      rawName: rawNm
+    };
+  }
+
+  function openTxInlinePicker(sheetId, titleTxt, rowsHtml, onPick) {
+    var ms = document.querySelector('#mobile-app-shell .mob-shell');
+    if (!ms) return;
+    var sh = ms.querySelector('#' + sheetId);
+    if (!sh) {
+      sh = document.createElement('div');
+      sh.className = 'modal-backdrop';
+      sh.id = sheetId;
+      sh.innerHTML =
+        '<div class="modal-sheet"><div class="ms-handle"></div>' +
+        '<div class="ms-head"><div class="ms-title"></div><button type="button" class="m-fsb-ico-sm" aria-label="Tutup">' + BILL_CLOSE_SVG + '</button></div>' +
+        '<div class="ms-body"></div></div>';
+      ms.appendChild(sh);
+      sh.addEventListener('click', function (ev) { if (ev.target === sh) sh.classList.remove('open'); });
+      sh.querySelector('.m-fsb-ico-sm').onclick = function () { sh.classList.remove('open'); };
+    }
+    sh.querySelector('.ms-title').textContent = titleTxt;
+    var body = sh.querySelector('.ms-body');
+    body.innerHTML = '<div class="m-fs-cards-list">' + rowsHtml + '</div>';
+    body.querySelectorAll('[data-pk-val]').forEach(function (b) {
+      b.onclick = function () {
+        sh.classList.remove('open');
+        onPick(b.getAttribute('data-pk-val') || '');
+      };
+    });
+    sh.classList.add('open');
+  }
+
+  function openApkTxEditInline(host, tx) {
+    var sheet = host.querySelector('#m-fst-sheet') || host.querySelector('.m-fsb-sheet');
+    if (!sheet) return;
+    var yr = parseInt(String(tx.d || '').slice(0, 4), 10) || (typeof S !== 'undefined' ? +S.year : 2026);
+    var isDebtTx = !!tx.debt;
+    var curCards = yearCards(yr);
+    var curCats = Array.from(new Set([tx.cat || 'Lainnya', 'Makan & Minum', 'Belanja', 'Transportasi', 'Tagihan rutin', 'Hiburan', 'Kesehatan', 'Gaji', 'Investasi', 'Lainnya']));
+    var initTitle = isDebtTx ? String(tx.debtName || tx.note || '').slice(0, 40) : String(cleanName(tx) || tx.note || tx.cat || '').slice(0, 40);
+
+    sheet.innerHTML =
+      '<div class="ms-handle m-fsb-handle"></div>' +
+      '<div class="m-fsb-edit-hd ms-head">' +
+        '<button type="button" class="m-fsb-ico-sm" id="m-fs-tx-edit-back" aria-label="Kembali">' + BACK_SVG + '</button>' +
+        '<div class="m-fsb-edit-title">Ubah Transaksi</div>' +
+        '<button type="button" class="m-fsb-ico-sm" id="m-fs-tx-edit-close" aria-label="Tutup">' + BILL_CLOSE_SVG + '</button>' +
+      '</div>' +
+      '<div class="m-fsb-body ms-body">' +
+        '<form class="kas-edit-form" id="m-tx-edit-form">' +
+          '<label><span class="rk-lbl-row"><span>' + (isDebtTx ? 'Nama Orang' : 'Nama Transaksi') + '</span><span class="kas-note-cnt" id="m-txe-cnt">' + initTitle.length + '/40</span></span>' +
+            '<input name="titleText" maxlength="40" value="' + escH(initTitle) + '" required></label>' +
+          '<label>Nominal (Rp)<input name="amount" inputmode="numeric" value="' + Math.round(+tx.amt || 0).toLocaleString('id-ID') + '" required></label>' +
+          '<label>Tanggal<input type="hidden" name="day" value="' + escH(tx.d) + '">' +
+            '<button type="button" class="m-awc-field-trig" id="m-txe-day-trig"><span class="m-awc-field-txt" id="m-txe-day-lbl">' + escH(fmtIndoShortDateFull(tx.d)) + '</span><span class="m-awc-field-ico">' + CAL_SVG + '</span></button></label>' +
+          '<label>Kategori<input type="hidden" name="category" value="' + escH(tx.cat || 'Lainnya') + '">' +
+            '<button type="button" class="m-tx-pick-trig" id="m-txe-cat-trig"></button></label>' +
+          '<label>Kartu<input type="hidden" name="card" value="' + escH(tx.cardId || '') + '">' +
+            '<button type="button" class="m-tx-pick-trig" id="m-txe-card-trig"></button></label>' +
+          '<div role="alert" style="color:var(--crimson);font-size:0.78rem;min-height:16px"></div>' +
+          '<button type="submit" class="m-fsb-btn-pri">Simpan Perubahan</button>' +
+          '<button type="button" class="m-fsb-del-cancel" id="m-txe-cancel">Batal</button>' +
+        '</form>' +
+      '</div>';
+
+    var form = sheet.querySelector('#m-tx-edit-form');
+    var fields = form.elements;
+    var paintCat = function () {
+      var cat = fields.category.value || 'Lainnya';
+      form.querySelector('#m-txe-cat-trig').innerHTML = '<span class="m-tx-pick-lead">' + softCat(cat, 26) + '<span class="m-tx-pick-txt">' + escH(cat) + '</span></span>' + CHEV_R_SVG;
+    };
+    var paintCard = function () {
+      var cid = fields.card.value || '';
+      var cObj = cid ? curCards.find(function (c) { return String(c.id) === String(cid); }) : null;
+      form.querySelector('#m-txe-card-trig').innerHTML = '<span class="m-tx-pick-lead">' + (cObj ? cardThumb(cObj, 'm-fs-mini-thumb') : '') + '<span class="m-tx-pick-txt">' + escH(cObj ? (cObj.alias || cObj.bank) : 'Tanpa kartu') + '</span></span>' + CHEV_R_SVG;
+    };
+    paintCat();
+    paintCard();
+
+    fields.titleText.addEventListener('input', function () {
+      var c = form.querySelector('#m-txe-cnt');
+      if (c) c.textContent = fields.titleText.value.length + '/40';
+    });
+    fields.amount.addEventListener('input', function () {
+      var d = fields.amount.value.replace(/\D+/g, '');
+      fields.amount.value = d ? Number(d).toLocaleString('id-ID') : '';
+    });
+    form.querySelector('#m-txe-day-trig').onclick = function () {
+      if (!window.rkApkWheelCal || typeof window.rkApkWheelCal.open !== 'function') return;
+      window.rkApkWheelCal.open({
+        title: 'Tanggal Transaksi',
+        value: fields.day.value || tx.d,
+        minDate: yr + '-01-01',
+        maxDate: yr + '-12-31',
+        onSelect: function (ds) {
+          fields.day.value = ds;
+          form.querySelector('#m-txe-day-lbl').textContent = fmtIndoShortDateFull(ds);
+        }
+      });
+    };
+    form.querySelector('#m-txe-cat-trig').onclick = function () {
+      var html = curCats.map(function (c) {
+        var on = fields.category.value === c;
+        return '<button type="button" class="m-fs-card-opt' + (on ? ' is-selected' : '') + '" data-pk-val="' + escH(c) + '">' + softCat(c, 32) + '<span class="m-fs-card-meta"><div class="m-fs-card-name">' + escH(c) + '</div></span>' + (on ? '<span class="m-tx-cat-chk">' + TX_CAT_CHK_SVG + '</span>' : '') + '</button>';
+      }).join('');
+      openTxInlinePicker('m-sheet-tx-cats', 'Pilih Kategori', html, function (v) { fields.category.value = v; paintCat(); });
+    };
+    form.querySelector('#m-txe-card-trig').onclick = function () {
+      var act = curCards.filter(function (c) { return c.active !== false; });
+      var html = act.map(function (c) {
+        var on = String(fields.card.value) === String(c.id);
+        return '<button type="button" class="m-fs-card-opt' + (on ? ' is-selected' : '') + '" data-pk-val="' + escH(c.id) + '">' + cardThumb(c, 'm-fs-card-thumb') +
+          '<span class="m-fs-card-meta"><div class="m-fs-card-name">' + escH(c.alias || c.bank) + '</div><div class="m-fs-card-sub">' + escH(typeof fmtCardSubline === 'function' ? fmtCardSubline(c) : c.bank) + '</div></span>' +
+          '<span class="m-fs-card-bal pv">' + escH(fmtRpH(curCardBal(c, yr, typeof kasLinked === 'function' ? kasLinked() : null))) + '</span></button>';
+      }).join('');
+      openTxInlinePicker('m-sheet-tx-cards', 'Pilih Sumber Dana', html, function (v) { fields.card.value = v; paintCard(); });
+    };
+    var restore = function () { openApkTxDetail(tx); };
+    sheet.querySelector('#m-fs-tx-edit-back').onclick = restore;
+    sheet.querySelector('#m-fs-tx-edit-close').onclick = closeApkTxFs;
+    form.querySelector('#m-txe-cancel').onclick = restore;
+    form.onsubmit = function (ev) {
+      ev.preventDefault();
+      var err = form.querySelector('[role="alert"]');
+      var nm = fields.titleText.value.trim().slice(0, 40);
+      var amt = Number(String(fields.amount.value || '').replace(/\./g, ''));
+      if (!nm) { err.textContent = isDebtTx ? 'Isi nama orang.' : 'Isi nama transaksi.'; return; }
+      if (!Number.isSafeInteger(amt) || amt <= 0) { err.textContent = 'Masukkan nominal yang valid.'; return; }
+      if (typeof snap === 'function') snap('Sebelum mengubah transaksi');
+      if (isDebtTx) { tx.debtName = nm; tx.note = nm; }
+      else tx.note = nm;
+      tx.amt = amt;
+      tx.d = fields.day.value || tx.d;
+      tx.cat = fields.category.value || tx.cat;
+      tx.cardId = fields.card.value || '';
+      if (typeof save === 'function') save();
+      if (typeof renderAll === 'function') renderAll();
+      restore();
+      if (typeof showMobToast === 'function') showMobToast('Transaksi diperbarui');
+    };
+  }
+
   function openApkTxDetail(tx) {
     if (!tx) return;
     txCtx = tx;
+    var P = typeof kasLinked === 'function' ? kasLinked() : null;
+    // Bila transaksi ini tertaut ke tagihan lunas, arahkan ke #m-fs-bill
+    var linkedKey = tx.scheduleKey || (tx.ro === 'tagihan' ? String(tx.id).slice(1) : '');
+    if (linkedKey && typeof S !== 'undefined' && S.paid && S.paid[linkedKey] && Array.isArray(S.items)) {
+      var bItem = S.items.find(function (it) { return String(it.id) === String(linkedKey).split('|')[0]; });
+      if (bItem) {
+        openApkBillDetail({ id: bItem.id, iso: String(linkedKey).split('|')[1], name: bItem.name, cat: bItem.cat, price: tx.amt, rawItem: bItem });
+        return;
+      }
+    }
     var host = ensureTxHost();
     if (!host) return;
-    var sheet = host.querySelector('#m-fst-sheet');
+    var sheet = host.querySelector('#m-fst-sheet') || host.querySelector('.m-fsb-sheet');
     var yr = parseInt(String(tx.d || '').slice(0, 4), 10) || (typeof S !== 'undefined' ? +S.year : 2026);
     var info = resolveTransfer(tx, yr);
+    var confettiHtml = BILL_CONFETTI_SVG.replace('class="m-fsb-confetti"', 'class="m-fsb-confetti is-pop"');
+
+    if ((info.isTrf || info.isFee) && info.groupId) {
+      var mainLeg = (info.isFee && P && Array.isArray(P.tx))
+        ? (P.tx.find(function (x) { return x && x.transferGroupId === info.groupId && x.transferRole === 'out'; }) || tx)
+        : tx;
+      var mainAmt = Math.abs(Math.round(+mainLeg.amt || 0));
+      var adminFee = info.isFee ? Math.abs(Math.round(+tx.amt || 0)) : (info.adminFee || 0);
+      sheet.innerHTML =
+        '<div class="m-fsb-paid-top ms-head">' +
+          confettiHtml +
+          '<div class="ms-handle m-fsb-handle" style="position:relative;z-index:2"></div>' +
+          '<button type="button" class="m-fsb-ico-sm m-fsb-paid-close" id="m-fst-back" aria-label="Tutup">' + BILL_CLOSE_SVG + '</button>' +
+          '<div class="m-fsb-ok-circle is-transfer is-pop" aria-hidden="true">' + TRF_ICO_SVG + '</div>' +
+          '<div class="m-fsb-amt is-paid-amt is-transfer-amt pv"><span class="m-fsb-rp">Rp</span>' + mainAmt.toLocaleString('id-ID') + '</div>' +
+          '<h2 class="m-fsb-ok-title">Detail Pindah Saldo</h2>' +
+          '<div class="m-fsb-ok-sub">' + escH(info.fromName + ' → ' + info.toName) + '</div>' +
+        '</div>' +
+        '<div class="m-fsb-body ms-body">' +
+          '<div class="m-fsb-tx4-card">' +
+            '<div class="m-fsb-tx4-row"><span class="m-fsb-tx4-ico">' + WLT_SVG + '</span><span class="m-fsb-tx4-lbl">Dari Kartu</span><span class="m-fsb-tx4-val">' + escH(info.fromName) + '</span></div>' +
+            '<div class="m-fsb-tx4-row"><span class="m-fsb-tx4-ico">' + WLT_SVG + '</span><span class="m-fsb-tx4-lbl">Ke Kartu</span><span class="m-fsb-tx4-val">' + escH(info.toName) + '</span></div>' +
+            '<div class="m-fsb-tx4-row"><span class="m-fsb-tx4-ico">' + TAG_SVG + '</span><span class="m-fsb-tx4-lbl">Biaya Admin</span><span class="m-fsb-tx4-val pv">' + escH(adminFee > 0 ? fmtRpH(adminFee) : 'Gratis (Rp 0)') + '</span></div>' +
+            '<div class="m-fsb-tx4-row"><span class="m-fsb-tx4-ico">' + CAL_SVG + '</span><span class="m-fsb-tx4-lbl">Tanggal</span><span class="m-fsb-tx4-val">' + escH(fmtIndoShortDateFull(mainLeg.d)) + '</span></div>' +
+          '</div>' +
+          '<div class="m-fsb-acts-stack">' +
+            '<button type="button" class="m-fsb-btn-unpaid" id="m-fst-del">Batalkan Pindah Saldo</button>' +
+            '<button type="button" class="m-fsb-btn-close" id="m-fst-done">Tutup</button>' +
+          '</div>' +
+        '</div>';
+      sheet.querySelector('#m-fst-back').onclick = closeApkTxFs;
+      sheet.querySelector('#m-fst-done').onclick = closeApkTxFs;
+      sheet.querySelector('#m-fst-del').onclick = function () {
+        openApkDelConfirmSheet('m-sheet-tx-del-confirm', {
+          title: 'Batalkan Pindah Saldo?',
+          bodyHtml: 'Mutasi keluar dari <strong>' + escH(info.fromName) + '</strong>, mutasi masuk ke <strong>' + escH(info.toName) + '</strong>' + (adminFee > 0 ? (', serta biaya admin <strong>' + escH(fmtRpH(adminFee)) + '</strong>') : '') + ' akan dihapus dan saldo semua kartu dikembalikan.',
+          cancelLabel: 'Kembali',
+          confirmLabel: 'Batalkan Pindah Saldo',
+          onConfirm: function () {
+            if (typeof window.rkCancelTransferGroup === 'function') window.rkCancelTransferGroup(info.groupId);
+            if (typeof save === 'function') save();
+            if (typeof renderAll === 'function') renderAll();
+            closeApkTxFs();
+            if (typeof showMobToast === 'function') showMobToast('Pindah saldo dibatalkan · saldo dipulihkan');
+          }
+        });
+      };
+      host.classList.add('is-open', 'open');
+      if (typeof window.rkSetMobFsOpen === 'function') window.rkSetMobFsOpen(true);
+      return;
+    }
+
     var isIn = tx.t === '+';
     var cards = yearCards(yr);
     var cardObj = tx.cardId ? cards.find(function (c) { return String(c.id) === String(tx.cardId); }) : null;
-    var cardLbl = cardObj ? (cardObj.alias || cardObj.bank) : '—';
-    var titleTxt = info.isTrf ? (info.fromName + ' → ' + info.toName) : (cleanName(tx) || tx.note || tx.cat || 'Transaksi');
-    var amtTxt = info.isTrf ? fmtRpH(tx.amt) : ((isIn ? '+' : '-') + fmtRpH(tx.amt));
-    var icoHtml = info.isTrf ? softCat('Pindah Saldo', 50) : (!tx.debt ? brandIcon(tx, 50) : softCat(typeof brDebtLogoKey === 'function' ? brDebtLogoKey(tx) : tx.cat, 50));
+    var cardLbl = cardObj ? (cardObj.alias || cardObj.bank) : 'Tanpa kartu';
+    var copy = detectApkTxMetaCopy(tx, !!cardObj);
+    var icoHtml = !tx.debt ? brandIcon(tx, 52) : softCat(typeof brDebtLogoKey === 'function' ? brDebtLogoKey(tx) : tx.cat, 52);
+    var canEdit = !tx.ro;
 
     sheet.innerHTML =
-      '<div class="ms-handle"></div>' +
-      '<div class="m-fsb-hd">' +
-        '<button type="button" class="m-fsb-back" id="m-fst-back" aria-label="Tutup">' + BACK_SVG + '</button>' +
-        '<div class="m-fsb-htitle">' + (info.isTrf ? 'Detail Pindah Saldo' : 'Detail Transaksi') + '</div>' +
-        '<div style="width:36px"></div>' +
+      '<div class="m-fsb-paid-top ms-head">' +
+        confettiHtml +
+        '<div class="ms-handle m-fsb-handle" style="position:relative;z-index:2"></div>' +
+        (canEdit ? '<button type="button" class="m-fsb-ico-sm m-fsb-top-left" id="m-fs-tx-edit" aria-label="Ubah transaksi">' + BILL_EDIT_ROW_SVG + '</button>' : '') +
+        '<button type="button" class="m-fsb-ico-sm m-fsb-paid-close" id="m-fst-back" aria-label="Tutup">' + BILL_CLOSE_SVG + '</button>' +
+        '<div class="m-fsb-hero-logo is-pop" aria-hidden="true">' + icoHtml + '</div>' +
+        '<div class="m-fsb-amt is-paid-amt pv">' + fmtTxHeroHtml(tx.amt, isIn) + '</div>' +
+        '<h2 class="m-fsb-ok-title">' + escH(copy.title) + '</h2>' +
+        '<div class="m-fsb-ok-sub">' + copy.subHtml + '</div>' +
       '</div>' +
-      '<div class="m-fsb-body" style="padding:14px 18px 20px;display:flex;flex-direction:column;gap:14px;flex:1;overflow-y:auto">' +
-        '<div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:8px 0">' +
-          icoHtml +
-          '<div style="font-size:1.05rem;font-weight:800;color:var(--text-primary)">' + escH(titleTxt) + '</div>' +
-          '<div class="pv" style="font-size:1.55rem;font-weight:800;letter-spacing:-0.03em;color:' + (info.isTrf ? 'var(--text-primary)' : (isIn ? 'var(--apk-income, #0F52BA)' : 'var(--crimson, #DC2626)')) + '">' + escH(amtTxt) + '</div>' +
-          '<div style="font-size:0.78rem;color:var(--text-muted)">' + escH(fmtShortDayMon(tx.d) + ' ' + yr) + '</div>' +
+      '<div class="m-fsb-body ms-body">' +
+        '<div class="m-fsb-tx4-card">' +
+          '<div class="m-fsb-tx4-row"><span class="m-fsb-tx4-ico">' + CAL_SVG + '</span><span class="m-fsb-tx4-lbl">Tanggal</span><span class="m-fsb-tx4-val">' + escH(fmtIndoFullDate(tx.d)) + '</span></div>' +
+          '<div class="m-fsb-tx4-row"><span class="m-fsb-tx4-ico">' + CLK_SVG + '</span><span class="m-fsb-tx4-lbl">Waktu</span><span class="m-fsb-tx4-val">' + escH(txDisplayTime(tx)) + '</span></div>' +
+          '<div class="m-fsb-tx4-row"><span class="m-fsb-tx4-ico">' + WLT_SVG + '</span><span class="m-fsb-tx4-lbl">Kartu</span><span class="m-fsb-tx4-val">' + escH(cardLbl) + '</span></div>' +
+          '<div class="m-fsb-tx4-row"><span class="m-fsb-tx4-ico">' + TAG_SVG + '</span><span class="m-fsb-tx4-lbl">Kategori</span><span class="m-fsb-tx4-val is-cat-val">' + apkCatPillHtml(copy.catPill) + '</span></div>' +
         '</div>' +
-        '<div class="m-fs-tx-card">' +
-          '<div class="m-fs-tx-row"><span class="m-fs-tx-lbl">Kategori</span><span class="m-fs-tx-val">' + escH(info.isTrf ? 'Pindah Saldo' : (tx.cat || 'Lainnya')) + '</span></div>' +
-          (info.isTrf
-            ? '<div class="m-fs-tx-row"><span class="m-fs-tx-lbl">Dari</span><span class="m-fs-tx-val">' + escH(info.fromName) + '</span></div>' +
-              '<div class="m-fs-tx-row"><span class="m-fs-tx-lbl">Ke</span><span class="m-fs-tx-val">' + escH(info.toName) + '</span></div>' +
-              (info.adminFee > 0 ? '<div class="m-fs-tx-row"><span class="m-fs-tx-lbl">Biaya Admin</span><span class="m-fs-tx-val pv">' + escH(fmtRpH(info.adminFee)) + '</span></div>' : '')
-            : '<div class="m-fs-tx-row"><span class="m-fs-tx-lbl">Kartu</span><span class="m-fs-tx-val">' + escH(cardLbl) + '</span></div>') +
+        '<div class="m-fsb-acts-stack">' +
+          (canEdit ? '<button type="button" class="m-fsb-btn-unpaid" id="m-fst-del">' + escH(copy.delLabel) + '</button>' : '') +
+          '<button type="button" class="m-fsb-btn-close" id="m-fst-done">Tutup</button>' +
         '</div>' +
-      '</div>' +
-      '<div class="m-fsb-foot" style="padding:12px 18px 18px;display:flex;flex-direction:column;gap:8px">' +
-        (!tx.ro ? '<button type="button" class="btn btn-secondary" id="m-fst-del" style="width:100%;min-height:44px;justify-content:center;color:var(--crimson)">Hapus Transaksi</button>' : '') +
-        '<button type="button" class="btn btn-primary" id="m-fst-done" style="width:100%;min-height:46px;justify-content:center">Tutup</button>' +
       '</div>';
 
     sheet.querySelector('#m-fst-back').onclick = closeApkTxFs;
     sheet.querySelector('#m-fst-done').onclick = closeApkTxFs;
+    var editBtn = sheet.querySelector('#m-fs-tx-edit');
+    if (editBtn) editBtn.onclick = function () { openApkTxEditInline(host, tx); };
     var delBtn = sheet.querySelector('#m-fst-del');
     if (delBtn) {
       delBtn.onclick = function () {
-        var P = typeof kasLinked === 'function' ? kasLinked() : null;
-        if (!P || !Array.isArray(P.tx)) return;
-        if (info.isTrf && info.groupId && typeof rkCancelTransferGroup === 'function') {
-          rkCancelTransferGroup(info.groupId);
-        } else {
-          P.tx = P.tx.filter(function (x) { return x && String(x.id) !== String(tx.id); });
-          if (tx.scheduleKey && typeof S !== 'undefined') {
-            delete S.paid[tx.scheduleKey];
-            if (S.real) delete S.real[tx.scheduleKey];
+        openApkDelConfirmSheet('m-sheet-tx-del-confirm', {
+          title: copy.delLabel,
+          bodyHtml: 'Hapus transaksi <strong>' + escH(copy.rawName) + '</strong>? Nominal ini akan dihapus dari riwayat dan saldo kartu disesuaikan.',
+          cancelLabel: 'Batal',
+          confirmLabel: 'Ya, Hapus',
+          onConfirm: function () {
+            if (!P || !Array.isArray(P.tx)) return;
+            if (typeof snap === 'function') snap('Sebelum hapus transaksi');
+            P.tx = P.tx.filter(function (x) { return x && String(x.id) !== String(tx.id); });
+            if (tx.scheduleKey && typeof S !== 'undefined') {
+              delete S.paid[tx.scheduleKey];
+              if (S.real) delete S.real[tx.scheduleKey];
+            }
+            if (typeof save === 'function') save();
+            if (typeof renderAll === 'function') renderAll();
+            closeApkTxFs();
+            if (typeof showMobToast === 'function') showMobToast('Transaksi dihapus');
           }
-        }
-        if (typeof save === 'function') save();
-        if (typeof renderAll === 'function') renderAll();
-        closeApkTxFs();
-        if (typeof showMobToast === 'function') showMobToast('Transaksi dihapus');
+        });
       };
     }
     host.classList.add('is-open', 'open');
@@ -73319,6 +74874,13 @@ function bindMobileShellEvents(root) {
 
   function init() {
     wrapHooks();
+    if (!window._rkApkHomeSyncEvBound) {
+      window._rkApkHomeSyncEvBound = true;
+      window.addEventListener('rk:state-synced', function () {
+        if (!isMobShell()) return;
+        refreshHomeAll();
+      });
+    }
     if (isMobShell()) refreshHomeAll();
   }
 
@@ -73360,7 +74922,12 @@ function bindMobileShellEvents(root) {
   var statsState = { year: 2026, month: 11, dir: '-', cardId: 'all', selectedCat: null };
   var FILTER_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>';
   var statsYearSynced = null;
-  var histState = { q: '', dir: 'all', cat: 'all' };
+  var histState = { q: '', dir: 'all', cat: 'all', cardId: 'all', dateMode: 'all', dateYm: '', dateIso: '' };
+  var histDraftFilter = { cardId: 'all', cat: 'all', dir: 'all' };
+  var histAllBound = false;
+  var histUnifiedRows = [];
+  var CLOSE_SVG_K = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+  var CAL_BTN_SVG_K = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2.5"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
 
   // State untuk #m-fs-periode
   var fsView = 'hub';
@@ -73504,22 +75071,30 @@ function bindMobileShellEvents(root) {
     var cash = cardCash(c);
     var img = cash ? '' : (safeImgSrc(c.customArt) || safeImgSrc(c.artImg));
     var light = c.isLight ? 1 : 0;
-    var attr = 'data-light="' + light + '" style="--p11-bg:' + escC(c.bg || 'linear-gradient(135deg,#0B3B8C,#071D46)') +
+    var bgVal = escC(c.bg || (cash ? 'linear-gradient(135deg,#C47D2B 0%,#9A5A1A 52%,#6B3A0E 100%)' : 'linear-gradient(135deg,#0B3B8C,#071D46)'));
+    var attr = 'data-light="' + light + '" style="background:' + bgVal + ';--p11-bg:' + bgVal +
       ';--p11-ink:' + (c.isLight ? '#0F172A' : '#FFFFFF') + ';--p11-muted:' + (c.isLight ? 'rgba(15,23,42,0.68)' : 'rgba(255,255,255,0.74)') + '"';
-    var numTxt = cash ? 'Kas Fisik · Tunai' : ('•••• ' + escC(c.last4 || '0000'));
+    var numTxt = cash ? 'Kas Fisik · Uang Tunai' : ('•••• ' + escC(c.last4 || '0000'));
     var aliasTxt = escC(c.alias || (cash ? 'Dompet Tunai' : 'Kartu Debit'));
     var inner;
     if (img) {
       inner = '<div class="p11-front-shell is-real-art' + (cash ? ' is-cash-card' : '') + '">' +
         '<img class="p11-real-art-bg" src="' + escC(img) + '" alt="" decoding="async">' +
-        '<div class="m-kas-real-scrim" style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:14px 16px;background:linear-gradient(180deg,rgba(2,6,23,0) 46%,rgba(2,6,23,0.62) 100%);color:#fff">' +
-          '<div style="font-size:0.86rem;font-weight:700;line-height:1.2">' + aliasTxt + '</div>' +
-          '<div style="font-size:0.74rem;opacity:0.88;font-variant-numeric:tabular-nums;margin-top:2px">' + numTxt + '</div>' +
+        '<div class="m-kas-real-scrim" style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:14px 72px 14px 16px;background:linear-gradient(180deg,rgba(2,6,23,0) 34%,rgba(2,6,23,0.48) 68%,rgba(2,6,23,0.84) 100%);color:var(--on-dark-ink, rgba(255,255,255,0.98))">' +
+          '<div style="font-size:0.86rem;font-weight:700;line-height:1.2;text-shadow:0 1px 3px rgba(0,0,0,0.45);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + aliasTxt + '</div>' +
+          '<div style="font-size:0.74rem;opacity:0.92;font-variant-numeric:tabular-nums;margin-top:2px;text-shadow:0 1px 3px rgba(0,0,0,0.5)">' + numTxt + '</div>' +
         '</div></div>';
     } else if (cash) {
-      inner = '<div class="p11-front-shell is-cash-card" style="padding:16px;display:flex;flex-direction:column;justify-content:space-between;height:100%;box-sizing:border-box;color:#fff">' +
-        '<div style="font-size:0.82rem;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;opacity:0.9">Dompet Tunai</div>' +
-        '<div><div style="font-size:0.96rem;font-weight:800">' + aliasTxt + '</div><div style="font-size:0.74rem;opacity:0.85;margin-top:2px">' + numTxt + '</div></div></div>';
+      inner = '<div class="p11-front-shell is-cash-card" style="position:relative;padding:14px 16px;display:flex;flex-direction:column;justify-content:space-between;height:100%;box-sizing:border-box;color:rgba(255,255,255,0.98)">' +
+        '<div style="display:flex;align-items:center;gap:8px;padding-right:112px;min-width:0">' +
+          '<span class="p11-cash-badge" style="flex:0 0 auto">TUN</span>' +
+          '<span style="font-size:0.82rem;font-weight:800;letter-spacing:0.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0.96">Dompet Tunai</span>' +
+        '</div>' +
+        '<div><span class="p11-cash-badge">KAS FISIK</span></div>' +
+        '<div style="padding-right:64px;min-width:0">' +
+          '<div style="font-size:0.96rem;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + aliasTxt + '</div>' +
+          '<div style="font-size:0.74rem;opacity:0.88;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + numTxt + '</div>' +
+        '</div></div>';
     } else {
       inner = '<div class="p11-front-shell" style="padding:16px;display:flex;flex-direction:column;justify-content:space-between;height:100%;box-sizing:border-box">' +
         '<div style="font-size:0.84rem;font-weight:800;letter-spacing:0.04em">' + escC(c.mark || c.bank || 'DEBIT') + '</div>' +
@@ -73530,7 +75105,8 @@ function bindMobileShellEvents(root) {
 
   function cardBackInner(c) {
     var cash = cardCash(c);
-    var attr = 'data-light="' + (c.isLight ? 1 : 0) + '" style="--p11-bg:' + escC(c.backBg || c.bg || 'linear-gradient(135deg,#0B3B8C,#071D46)') +
+    var bBg = escC(c.backBg || c.bg || (cash ? 'linear-gradient(135deg,#C47D2B 0%,#9A5A1A 52%,#6B3A0E 100%)' : 'linear-gradient(135deg,#0B3B8C,#071D46)'));
+    var attr = 'data-light="' + (c.isLight ? 1 : 0) + '" style="background:' + bBg + ';--p11-bg:' + bBg +
       ';--p11-ink:' + (c.isLight ? '#0F172A' : '#FFFFFF') + '"';
     var html = cash
       ? '<div class="p11-cash-back-strip">Tanpa nomor kartu &amp; CVV · Kas fisik</div>'
@@ -73718,7 +75294,8 @@ function bindMobileShellEvents(root) {
 
     var cntEl = document.querySelector('#mobile-app-shell #m-kas-card-cnt');
     var totEl = document.querySelector('#mobile-app-shell #m-kas-active-total');
-    var activeTotal = active.reduce(function (sum, c) { return sum + curBal(c, yr, P); }, 0);
+    var cardsSum = active.reduce(function (sum, c) { return sum + curBal(c, yr, P); }, 0);
+    var activeTotal = (P && typeof kasBal === 'function') ? kasBal(P).bal : cardsSum;
     if (cntEl) cntEl.textContent = String(cards.length);
     if (totEl) totEl.textContent = fmtRpC(activeTotal);
 
@@ -74132,69 +75709,532 @@ function bindMobileShellEvents(root) {
     if (typeof showMobToast === 'function') showMobToast('Layar pindah saldo belum siap');
   }
 
-  function openAllHistoryOverlay() {
+  function histDateFilterShortLabel() {
+    var m = histState.dateMode || 'all';
+    if (m === 'today') return 'Hari ini';
+    if (m === '7d') return '7 Hari Terakhir';
+    if (m === 'this_month') return 'Bulan ini';
+    if (m === 'month' && histState.dateYm) {
+      var p = histState.dateYm.split('-');
+      return (SHORT_MON[parseInt(p[1], 10) - 1] || '') + ' ' + p[0];
+    }
+    if (m === 'date' && histState.dateIso) {
+      var dp = histState.dateIso.split('-');
+      return parseInt(dp[2], 10) + ' ' + (SHORT_MON[parseInt(dp[1], 10) - 1] || '') + ' ' + dp[0];
+    }
+    return 'Semua Tanggal';
+  }
+
+  function histMatchesDateFilter(tx) {
+    var m = histState.dateMode || 'all';
+    if (m === 'all') return true;
+    var d = String((tx && tx.d) || '').slice(0, 10);
+    if (!d) return false;
+    var td = typeof todayISO === 'function' ? todayISO() : '2026-12-19';
+    if (m === 'today') return d === td;
+    if (m === '7d') {
+      var lo = typeof addDaysISO === 'function' ? addDaysISO(td, -6) : td;
+      return d >= lo && d <= td;
+    }
+    if (m === 'this_month') return d.slice(0, 7) === td.slice(0, 7);
+    if (m === 'month') return !histState.dateYm || d.slice(0, 7) === histState.dateYm;
+    if (m === 'date') return !histState.dateIso || d === histState.dateIso;
+    return true;
+  }
+
+  function histMatchesDirFilter(tx, dir) {
+    if (!dir || dir === 'all') return true;
+    var trf = typeof rkResolveTransferInfo === 'function' ? rkResolveTransferInfo(tx, curYear()) : { isTrf: false, isFee: false };
+    if (dir === 'transfer') return !!(trf.isTrf || trf.isFee);
+    if (dir === 'utang') return !!(tx.debt && (tx.debtKind === 'utang' || tx.debtKind === 'bayar-utang' || /utang/i.test(tx.cat || '')));
+    if (dir === 'piutang') return !!(tx.debt && (tx.debtKind === 'piutang' || tx.debtKind === 'bayar-piutang' || /piutang/i.test(tx.cat || '')));
+    if (trf.isTrf) return false;
+    return tx.t === dir;
+  }
+
+  function gatherHistCats() {
+    var P = typeof kasLinked === 'function' ? kasLinked() : null;
+    var set = {};
+    var yrStr = String(curYear());
+    if (P && Array.isArray(P.tx)) {
+      P.tx.forEach(function (x) {
+        if (x && String(x.d || '').slice(0, 4) === yrStr && x.cat) set[x.cat] = true;
+      });
+    }
+    ['Makan & Minum', 'Belanja', 'Transportasi', 'Tagihan rutin', 'Hiburan', 'Kesehatan', 'Gaji', 'Investasi', 'Pindah Saldo', 'Lainnya'].forEach(function (c) { set[c] = true; });
+    return Object.keys(set).sort();
+  }
+
+  function ensureAllHistoryHosts() {
     var ms = getMobShell();
-    if (!ms) return;
+    if (!ms) return null;
     var host = ms.querySelector('#m-fs-all-hist');
     if (!host) {
-      host = document.createElement('section');
+      host = document.createElement('div');
       host.id = 'm-fs-all-hist';
       host.className = 'm-fs-view';
-      host.setAttribute('aria-label', 'Semua Riwayat');
+      host.setAttribute('role', 'dialog');
+      host.setAttribute('aria-modal', 'true');
+      host.setAttribute('aria-labelledby', 'm-fsah-title');
+      host.innerHTML =
+        '<div class="m-fsn-shell">' +
+          '<header class="m-fsn-hd">' +
+            '<button type="button" class="m-fsn-back" id="m-fsah-back" aria-label="Kembali">' + BACK_SVG + '</button>' +
+            '<h2 class="m-fsn-title" id="m-fsah-title">Semua Riwayat</h2>' +
+            '<span class="m-fsah-cnt pv" id="m-fsah-cnt">0</span>' +
+          '</header>' +
+          '<div class="m-fsah-top">' +
+            '<div class="m-fsah-ctrl-row">' +
+              '<div class="m-fsah-search-slot" id="m-fsah-search-slot">' +
+                '<input class="input" id="m-ah-search" type="search" placeholder="Cari transaksi..." autocomplete="off">' +
+              '</div>' +
+              '<button type="button" class="m-fsah-date-btn" id="m-fsah-date-btn" aria-label="Filter tanggal" aria-haspopup="dialog">' +
+                CAL_BTN_SVG_K +
+                '<span class="m-fss-fdot" id="m-fsah-date-dot" hidden aria-hidden="true"></span>' +
+              '</button>' +
+              '<button type="button" class="m-fsah-flt-btn" id="m-fsah-flt-btn" aria-haspopup="dialog">' +
+                FILTER_SVG +
+                '<span>Filter</span>' +
+                '<span class="m-fsah-flt-cnt" id="m-fsah-flt-cnt" hidden>0</span>' +
+              '</button>' +
+            '</div>' +
+            '<div class="m-fsah-chips" id="m-fsah-chips" hidden></div>' +
+          '</div>' +
+          '<div class="m-fsah-body" id="m-fsah-body"><div id="m-ah-list"></div></div>' +
+        '</div>';
       ms.appendChild(host);
     }
+
+    var fltSheet = ms.querySelector('#m-sheet-hist-flt');
+    if (!fltSheet) {
+      fltSheet = document.createElement('div');
+      fltSheet.className = 'modal-backdrop';
+      fltSheet.id = 'm-sheet-hist-flt';
+      fltSheet.setAttribute('role', 'dialog');
+      fltSheet.setAttribute('aria-modal', 'true');
+      fltSheet.innerHTML =
+        '<div class="modal-sheet"><div class="ms-handle"></div>' +
+        '<div class="ms-head"><div class="ms-title">Filter Riwayat</div>' +
+        '<button type="button" class="m-fsb-ico-sm" id="m-hf-close" aria-label="Tutup">' + CLOSE_SVG_K + '</button></div>' +
+        '<div class="ms-body m-ssf-body">' +
+          '<div class="m-ssf-group"><div class="m-ssf-lbl">Kartu</div>' +
+            '<button type="button" class="m-ssf-pick-btn" id="m-hf-pick-card" aria-haspopup="dialog">' +
+              '<span class="m-ssf-pick-copy"><span class="m-ssf-pick-title" id="m-hf-card-val">Semua Kartu</span><span class="m-ssf-pick-sub" id="m-hf-card-sub">Gabungan seluruh kartu</span></span>' +
+              '<span class="m-ssf-chev" aria-hidden="true">' + CHEV_SVG + '</span></button></div>' +
+          '<div class="m-ssf-group"><div class="m-ssf-lbl">Kategori</div>' +
+            '<button type="button" class="m-ssf-pick-btn" id="m-hf-pick-cat" aria-haspopup="dialog">' +
+              '<span class="m-ssf-pick-copy"><span class="m-ssf-pick-title" id="m-hf-cat-val">Semua Kategori</span><span class="m-ssf-pick-sub" id="m-hf-cat-sub">Seluruh kategori transaksi</span></span>' +
+              '<span class="m-ssf-chev" aria-hidden="true">' + CHEV_SVG + '</span></button></div>' +
+          '<div class="m-ssf-group"><div class="m-ssf-lbl">Arah Transaksi</div>' +
+            '<div class="m-hf-dir-grid" role="group" aria-label="Arah Transaksi">' +
+              '<button type="button" class="m-hf-dir-btn" data-hfdir="all">Semua</button>' +
+              '<button type="button" class="m-hf-dir-btn" data-hfdir="+">Masuk</button>' +
+              '<button type="button" class="m-hf-dir-btn" data-hfdir="-">Keluar</button>' +
+              '<button type="button" class="m-hf-dir-btn" data-hfdir="transfer">Pindah Saldo</button>' +
+              '<button type="button" class="m-hf-dir-btn" data-hfdir="utang">Utang</button>' +
+              '<button type="button" class="m-hf-dir-btn" data-hfdir="piutang">Piutang</button>' +
+            '</div></div>' +
+        '</div>' +
+        '<div class="m-ssf-foot">' +
+          '<button type="button" class="m-ssf-btn is-sec" id="m-hf-reset">Reset</button>' +
+          '<button type="button" class="m-ssf-btn is-pri" id="m-hf-apply">Terapkan</button>' +
+        '</div></div>';
+      ms.appendChild(fltSheet);
+    }
+
+    var subSheet = ms.querySelector('#m-sheet-hist-sub');
+    if (!subSheet) {
+      subSheet = document.createElement('div');
+      subSheet.className = 'modal-backdrop';
+      subSheet.id = 'm-sheet-hist-sub';
+      subSheet.innerHTML =
+        '<div class="modal-sheet"><div class="ms-handle"></div>' +
+        '<div class="ms-head"><button type="button" class="m-fsb-ico-sm" id="m-hs-back" aria-label="Kembali">' + BACK_SVG + '</button>' +
+        '<div class="ms-title" id="m-hs-title">Pilih</div>' +
+        '<button type="button" class="m-fsb-ico-sm" id="m-hs-close" aria-label="Tutup">' + CLOSE_SVG_K + '</button></div>' +
+        '<div class="ms-body m-sss-body"><div class="m-sss-list" id="m-hs-list"></div></div></div>';
+      ms.appendChild(subSheet);
+    }
+
+    var dateSheet = ms.querySelector('#m-sheet-hist-date');
+    if (!dateSheet) {
+      dateSheet = document.createElement('div');
+      dateSheet.className = 'modal-backdrop';
+      dateSheet.id = 'm-sheet-hist-date';
+      dateSheet.innerHTML =
+        '<div class="modal-sheet"><div class="ms-handle"></div>' +
+        '<div class="ms-head"><div class="ms-title">Filter Tanggal</div>' +
+        '<button type="button" class="m-fsb-ico-sm" id="m-hd-close" aria-label="Tutup">' + CLOSE_SVG_K + '</button></div>' +
+        '<div class="ms-body m-ssf-body">' +
+          '<div class="m-ssf-group"><div class="m-ssf-lbl">Pintasan Cepat</div>' +
+            '<div class="m-hd-quick-grid">' +
+              '<button type="button" class="m-hd-qbtn" data-hdm="all">Semua Tanggal</button>' +
+              '<button type="button" class="m-hd-qbtn" data-hdm="today">Hari ini</button>' +
+              '<button type="button" class="m-hd-qbtn" data-hdm="7d">7 Hari Terakhir</button>' +
+              '<button type="button" class="m-hd-qbtn" data-hdm="this_month">Bulan ini</button>' +
+            '</div></div>' +
+          '<div class="m-ssf-group"><div class="m-ssf-lbl">Rentang Khusus</div>' +
+            '<button type="button" class="m-ssf-pick-btn" id="m-hd-pick-month">' +
+              '<span class="m-ssf-pick-copy"><span class="m-ssf-pick-title" id="m-hd-month-val">Pilih Bulan Tertentu</span><span class="m-ssf-pick-sub" id="m-hd-month-sub">Bulan tahun berjalan</span></span>' +
+              '<span class="m-ssf-chev">' + CHEV_SVG + '</span></button>' +
+            '<button type="button" class="m-ssf-pick-btn" id="m-hd-pick-date">' +
+              '<span class="m-ssf-pick-copy"><span class="m-ssf-pick-title" id="m-hd-date-val">Pilih Tanggal Spesifik</span><span class="m-ssf-pick-sub">Gunakan pemilih tanggal</span></span>' +
+              '<span class="m-ssf-chev">' + CHEV_SVG + '</span></button></div>' +
+          '<button type="button" class="m-hd-reset-btn" id="m-hd-reset" hidden>Reset ke Semua Tanggal</button>' +
+        '</div></div>';
+      ms.appendChild(dateSheet);
+    }
+
+    var dateSub = ms.querySelector('#m-sheet-hist-date-sub');
+    if (!dateSub) {
+      dateSub = document.createElement('div');
+      dateSub.className = 'modal-backdrop';
+      dateSub.id = 'm-sheet-hist-date-sub';
+      dateSub.innerHTML =
+        '<div class="modal-sheet"><div class="ms-handle"></div>' +
+        '<div class="ms-head"><button type="button" class="m-fsb-ico-sm" id="m-hds-back" aria-label="Kembali">' + BACK_SVG + '</button>' +
+        '<div class="ms-title" id="m-hds-title">Pilih Bulan</div>' +
+        '<button type="button" class="m-fsb-ico-sm" id="m-hds-close" aria-label="Tutup">' + CLOSE_SVG_K + '</button></div>' +
+        '<div class="ms-body m-sss-body" id="m-hds-body"></div></div>';
+      ms.appendChild(dateSub);
+    }
+
+    if (!histAllBound || !host.dataset.rkAhBound) {
+      histAllBound = true;
+      host.dataset.rkAhBound = '1';
+      host.querySelector('#m-fsah-back').onclick = closeAllHistoryOverlay;
+      host.querySelector('#m-fsah-flt-btn').onclick = function () {
+        histDraftFilter = { cardId: histState.cardId, cat: histState.cat, dir: histState.dir };
+        renderHistFilterSheet();
+        fltSheet.classList.add('open');
+      };
+      host.querySelector('#m-fsah-date-btn').onclick = function () {
+        renderHistDateSheet();
+        dateSheet.classList.add('open');
+      };
+      var sInp = host.querySelector('#m-ah-search');
+      if (sInp) {
+        sInp.addEventListener('input', function () {
+          histState.q = sInp.value || '';
+          refreshAllHistoryList();
+        });
+      }
+      var listWrap = host.querySelector('#m-ah-list');
+      if (listWrap) {
+        listWrap.addEventListener('click', function (ev) {
+          var btn = ev.target && ev.target.closest ? ev.target.closest('[data-ah-idx]') : null;
+          if (!btn) return;
+          var tx = histUnifiedRows[+btn.getAttribute('data-ah-idx')];
+          if (tx && typeof window.openApkTxDetail === 'function') window.openApkTxDetail(tx);
+        });
+      }
+
+      fltSheet.addEventListener('click', function (ev) { if (ev.target === fltSheet) fltSheet.classList.remove('open'); });
+      fltSheet.querySelector('#m-hf-close').onclick = function () { fltSheet.classList.remove('open'); };
+      fltSheet.querySelector('#m-hf-pick-card').onclick = function () { openHistSubSheet('card'); };
+      fltSheet.querySelector('#m-hf-pick-cat').onclick = function () { openHistSubSheet('cat'); };
+      fltSheet.querySelectorAll('[data-hfdir]').forEach(function (b) {
+        b.onclick = function () { histDraftFilter.dir = b.getAttribute('data-hfdir') || 'all'; renderHistFilterSheet(); };
+      });
+      fltSheet.querySelector('#m-hf-reset').onclick = function () {
+        histDraftFilter = { cardId: 'all', cat: 'all', dir: 'all' };
+        histState.cardId = 'all'; histState.cat = 'all'; histState.dir = 'all';
+        renderHistFilterSheet();
+        refreshAllHistoryList();
+      };
+      fltSheet.querySelector('#m-hf-apply').onclick = function () {
+        histState.cardId = histDraftFilter.cardId;
+        histState.cat = histDraftFilter.cat;
+        histState.dir = histDraftFilter.dir;
+        fltSheet.classList.remove('open');
+        refreshAllHistoryList();
+      };
+
+      subSheet.addEventListener('click', function (ev) { if (ev.target === subSheet) subSheet.classList.remove('open'); });
+      subSheet.querySelector('#m-hs-back').onclick = function () { subSheet.classList.remove('open'); };
+      subSheet.querySelector('#m-hs-close').onclick = function () { subSheet.classList.remove('open'); };
+
+      dateSheet.addEventListener('click', function (ev) { if (ev.target === dateSheet) dateSheet.classList.remove('open'); });
+      dateSheet.querySelector('#m-hd-close').onclick = function () { dateSheet.classList.remove('open'); };
+      dateSheet.querySelectorAll('[data-hdm]').forEach(function (b) {
+        b.onclick = function () {
+          histState.dateMode = b.getAttribute('data-hdm') || 'all';
+          if (histState.dateMode !== 'month') histState.dateYm = '';
+          if (histState.dateMode !== 'date') histState.dateIso = '';
+          dateSheet.classList.remove('open');
+          refreshAllHistoryList();
+        };
+      });
+      dateSheet.querySelector('#m-hd-pick-month').onclick = function () {
+        var yrStr = String(curYear());
+        dateSub.querySelector('#m-hds-title').textContent = 'Pilih Bulan Tertentu';
+        var bEl = dateSub.querySelector('#m-hds-body');
+        var rows = [];
+        for (var mo = 12; mo >= 1; mo--) {
+          var ym = yrStr + '-' + String(mo).padStart(2, '0');
+          var on = histState.dateMode === 'month' && histState.dateYm === ym;
+          rows.push('<button type="button" class="m-sss-opt' + (on ? ' is-active' : '') + '" data-hds-ym="' + ym + '"><span class="m-sss-opt-copy"><span class="m-sss-opt-title">' + escC(FULL_MON[mo - 1] + ' ' + yrStr) + '</span></span>' + (on ? '<span class="m-sss-chk">✓</span>' : '') + '</button>');
+        }
+        bEl.innerHTML = '<div class="m-sss-list">' + rows.join('') + '</div>';
+        bEl.querySelectorAll('[data-hds-ym]').forEach(function (mb) {
+          mb.onclick = function () {
+            histState.dateMode = 'month';
+            histState.dateYm = mb.getAttribute('data-hds-ym') || '';
+            histState.dateIso = '';
+            dateSub.classList.remove('open');
+            dateSheet.classList.remove('open');
+            refreshAllHistoryList();
+          };
+        });
+        dateSub.classList.add('open');
+      };
+      dateSheet.querySelector('#m-hd-pick-date').onclick = function () {
+        if (window.rkApkWheelCal && typeof window.rkApkWheelCal.open === 'function') {
+          var yrStr = String(curYear());
+          var initIso = (histState.dateMode === 'date' && histState.dateIso) ? histState.dateIso : (typeof todayISO === 'function' && todayISO().slice(0, 4) === yrStr ? todayISO() : yrStr + '-12-19');
+          window.rkApkWheelCal.open({
+            title: 'Filter Tanggal',
+            value: initIso,
+            minDate: yrStr + '-01-01',
+            maxDate: yrStr + '-12-31',
+            onSelect: function (iso) {
+              histState.dateMode = 'date';
+              histState.dateIso = iso;
+              histState.dateYm = '';
+              dateSheet.classList.remove('open');
+              refreshAllHistoryList();
+            }
+          });
+        }
+      };
+      dateSheet.querySelector('#m-hd-reset').onclick = function () {
+        histState.dateMode = 'all'; histState.dateYm = ''; histState.dateIso = '';
+        dateSheet.classList.remove('open');
+        refreshAllHistoryList();
+      };
+      dateSub.addEventListener('click', function (ev) { if (ev.target === dateSub) dateSub.classList.remove('open'); });
+      dateSub.querySelector('#m-hds-back').onclick = function () { dateSub.classList.remove('open'); };
+      dateSub.querySelector('#m-hds-close').onclick = function () { dateSub.classList.remove('open'); };
+    }
+    return host;
+  }
+
+  function renderHistFilterSheet() {
+    var fltSheet = document.querySelector('#mobile-app-shell #m-sheet-hist-flt');
+    if (!fltSheet) return;
+    var cards = yearCards(curYear());
+    var cObj = histDraftFilter.cardId === 'all' ? null : cards.find(function (c) { return String(c.id) === String(histDraftFilter.cardId); });
+    fltSheet.querySelector('#m-hf-card-val').textContent = cObj ? (cObj.alias || cObj.bank || 'Kartu Debit') : 'Semua Kartu';
+    fltSheet.querySelector('#m-hf-card-sub').textContent = cObj ? fmtCardSubline(cObj) : 'Gabungan seluruh kartu';
+    fltSheet.querySelector('#m-hf-cat-val').textContent = histDraftFilter.cat === 'all' ? 'Semua Kategori' : histDraftFilter.cat;
+    fltSheet.querySelector('#m-hf-cat-sub').textContent = histDraftFilter.cat === 'all' ? 'Seluruh kategori transaksi' : 'Hanya kategori terpilih';
+    fltSheet.querySelectorAll('[data-hfdir]').forEach(function (b) {
+      var on = b.getAttribute('data-hfdir') === histDraftFilter.dir;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function renderHistDateSheet() {
+    var s = document.querySelector('#mobile-app-shell #m-sheet-hist-date');
+    if (!s) return;
+    var m = histState.dateMode || 'all';
+    s.querySelectorAll('[data-hdm]').forEach(function (b) {
+      var on = b.getAttribute('data-hdm') === m;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var mVal = s.querySelector('#m-hd-month-val');
+    var dVal = s.querySelector('#m-hd-date-val');
+    if (mVal) mVal.textContent = (m === 'month' && histState.dateYm) ? histDateFilterShortLabel() : 'Pilih Bulan Tertentu';
+    if (dVal) dVal.textContent = (m === 'date' && histState.dateIso) ? histDateFilterShortLabel() : 'Pilih Tanggal Spesifik';
+    var rst = s.querySelector('#m-hd-reset');
+    if (rst) rst.hidden = m === 'all';
+  }
+
+  function openHistSubSheet(kind) {
+    var sub = document.querySelector('#mobile-app-shell #m-sheet-hist-sub');
+    if (!sub) return;
+    var listEl = sub.querySelector('#m-hs-list');
+    if (kind === 'card') {
+      sub.querySelector('#m-hs-title').textContent = 'Pilih Kartu';
+      var cards = yearCards(curYear());
+      var allOn = histDraftFilter.cardId === 'all';
+      listEl.innerHTML =
+        '<button type="button" class="m-sss-opt' + (allOn ? ' is-active' : '') + '" data-hs-type="card" data-hs-val="all">' +
+          '<span class="m-sss-opt-copy"><span class="m-sss-opt-title">Semua Kartu</span><span class="m-sss-opt-sub">Gabungan seluruh kartu</span></span>' +
+          (allOn ? '<span class="m-sss-chk">✓</span>' : '') + '</button>' +
+        cards.map(function (c) {
+          var on = String(histDraftFilter.cardId) === String(c.id);
+          return '<button type="button" class="m-sss-opt' + (on ? ' is-active' : '') + '" data-hs-type="card" data-hs-val="' + escC(c.id) + '">' +
+            '<span class="m-sss-opt-copy"><span class="m-sss-opt-title">' + escC(c.alias || c.bank || 'Kartu') + '</span><span class="m-sss-opt-sub">' + escC(fmtCardSubline(c)) + '</span></span>' +
+            (on ? '<span class="m-sss-chk">✓</span>' : '') + '</button>';
+        }).join('');
+    } else {
+      sub.querySelector('#m-hs-title').textContent = 'Pilih Kategori';
+      var cats = gatherHistCats();
+      var allCatOn = histDraftFilter.cat === 'all';
+      listEl.innerHTML =
+        '<button type="button" class="m-sss-opt' + (allCatOn ? ' is-active' : '') + '" data-hs-type="cat" data-hs-val="all">' +
+          '<span class="m-sss-opt-left">' + softCat('Semua Kategori', 28) + '<span class="m-sss-opt-copy"><span class="m-sss-opt-title">Semua Kategori</span></span></span>' +
+          (allCatOn ? '<span class="m-sss-chk">✓</span>' : '') + '</button>' +
+        cats.map(function (cat) {
+          var on = histDraftFilter.cat === cat;
+          return '<button type="button" class="m-sss-opt' + (on ? ' is-active' : '') + '" data-hs-type="cat" data-hs-val="' + escC(cat) + '">' +
+            '<span class="m-sss-opt-left">' + softCat(cat, 28) + '<span class="m-sss-opt-copy"><span class="m-sss-opt-title">' + escC(cat) + '</span></span></span>' +
+            (on ? '<span class="m-sss-chk">✓</span>' : '') + '</button>';
+        }).join('');
+    }
+    listEl.querySelectorAll('.m-sss-opt').forEach(function (b) {
+      b.onclick = function () {
+        var tp = b.getAttribute('data-hs-type');
+        var val = b.getAttribute('data-hs-val') || 'all';
+        if (tp === 'card') histDraftFilter.cardId = val;
+        else histDraftFilter.cat = val;
+        sub.classList.remove('open');
+        renderHistFilterSheet();
+      };
+    });
+    sub.classList.add('open');
+  }
+
+  function refreshAllHistoryList() {
+    var host = ensureAllHistoryHosts();
+    if (!host) return;
     var yr = curYear();
     var P = typeof kasLinked === 'function' ? kasLinked() : null;
-    var rows = (P && Array.isArray(P.tx))
+    var cards = yearCards(yr);
+    var raw = (P && Array.isArray(P.tx))
       ? P.tx.filter(function (x) { return x && String(x.d || '').slice(0, 4) === String(yr); })
-          .slice().sort(function (a, b) { return a.d < b.d ? 1 : (a.d > b.d ? -1 : 0); })
+          .slice().sort(function (a, b) { return a.d < b.d ? 1 : (a.d > b.d ? -1 : ((+b.apkRecordedAt || 0) - (+a.apkRecordedAt || 0))); })
       : [];
-    var filtered = rows.filter(function (x) {
-      if (histState.dir !== 'all' && x.t !== histState.dir) return false;
-      if (histState.q && ((x.note || '') + ' ' + (x.cat || '')).toLowerCase().indexOf(histState.q.toLowerCase()) < 0) return false;
+    var q = String(histState.q || '').trim().toLowerCase();
+    var filtered = raw.filter(function (x) {
+      if (histState.cardId !== 'all' && String(x.cardId || '') !== String(histState.cardId)) return false;
+      if (histState.cat !== 'all' && (x.cat || '') !== histState.cat) return false;
+      if (!histMatchesDirFilter(x, histState.dir)) return false;
+      if (!histMatchesDateFilter(x)) return false;
+      if (q && ((x.note || '') + ' ' + (x.cat || '') + ' ' + (x.debtName || '')).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+    // Kolaps pasangan transfer bila melihat semua kartu & tidak memfilter biaya saja
+    var seenGids = {};
+    histUnifiedRows = filtered.filter(function (tx) {
+      var trf = typeof rkResolveTransferInfo === 'function' ? rkResolveTransferInfo(tx, yr) : { isTrf: false, isFee: false };
+      if (histState.cardId === 'all' && trf.isFee) return false;
+      if (histState.cardId === 'all' && trf.isTrf) {
+        if (trf.role === 'in') return false;
+        if (trf.groupId) {
+          if (seenGids[trf.groupId]) return false;
+          seenGids[trf.groupId] = true;
+        }
+      }
       return true;
     });
 
-    host.innerHTML =
-      '<div class="m-fsn-shell">' +
-        '<div class="m-fsn-hd"><button type="button" class="m-fsn-back" id="m-ah-back" aria-label="Kembali">' + BACK_SVG + '</button>' +
-          '<h1 class="m-fsn-title">Semua Riwayat</h1><div class="m-fsn-spacer"></div></div>' +
-        '<div class="m-fsn-body" style="gap:10px">' +
-          '<input class="input" id="m-ah-search" type="search" placeholder="Cari transaksi..." value="' + escC(histState.q) + '">' +
-          '<div class="seg" style="width:100%">' +
-            '<button type="button" class="seg-btn' + (histState.dir === 'all' ? ' active' : '') + '" data-ahdir="all" style="flex:1">Semua</button>' +
-            '<button type="button" class="seg-btn' + (histState.dir === '-' ? ' active' : '') + '" data-ahdir="-" style="flex:1">Keluar</button>' +
-            '<button type="button" class="seg-btn' + (histState.dir === '+' ? ' active' : '') + '" data-ahdir="+" style="flex:1">Masuk</button>' +
-          '</div>' +
-          '<div class="m-fsn-card">' + (filtered.length
-            ? filtered.map(function (tx, i) {
-                var isIn = tx.t === '+';
-                return '<button type="button" class="m-cc-bill-row" data-ah-idx="' + i + '" style="padding:10px 12px">' +
-                  '<span class="m-cc-bill-ico">' + softCat(tx.cat, 32) + '</span>' +
-                  '<span class="m-cc-tx-copy"><span class="m-cc-bill-name">' + escC(tx.note || tx.cat) + '</span>' +
-                    '<span class="m-cc-tx-meta">' + escC(tx.d + ' · ' + (tx.cat || '')) + '</span></span>' +
-                  '<span class="m-cc-bill-amt pv' + (isIn ? ' is-in' : '') + '">' + escC((isIn ? '+' : '-') + fmtRpC(tx.amt)) + '</span>' +
-                '</button>';
-              }).join('')
-            : '<div style="text-align:center;padding:18px;color:var(--text-muted);font-size:0.82rem">Tidak ada transaksi.</div>') +
-          '</div>' +
-        '</div>' +
-      '</div>';
+    var cntEl = host.querySelector('#m-fsah-cnt');
+    if (cntEl) cntEl.textContent = String(histUnifiedRows.length);
+    var fltCount = (histState.cardId !== 'all' ? 1 : 0) + (histState.cat !== 'all' ? 1 : 0) + (histState.dir !== 'all' ? 1 : 0);
+    var dateActive = (histState.dateMode || 'all') !== 'all';
+    var fltBtn = host.querySelector('#m-fsah-flt-btn');
+    var fltBadge = host.querySelector('#m-fsah-flt-cnt');
+    var dateBtn = host.querySelector('#m-fsah-date-btn');
+    var dateDot = host.querySelector('#m-fsah-date-dot');
+    if (fltBtn) fltBtn.classList.toggle('is-active', fltCount > 0);
+    if (fltBadge) { fltBadge.textContent = String(fltCount); fltBadge.hidden = fltCount <= 0; }
+    if (dateBtn) dateBtn.classList.toggle('is-active', dateActive);
+    if (dateDot) dateDot.hidden = !dateActive;
 
-    host.querySelector('#m-ah-back').onclick = closeAllHistoryOverlay;
-    host.querySelector('#m-ah-search').addEventListener('input', function (ev) { histState.q = ev.target.value || ''; openAllHistoryOverlay(); });
-    host.querySelectorAll('[data-ahdir]').forEach(function (b) { b.onclick = function () { histState.dir = b.getAttribute('data-ahdir'); openAllHistoryOverlay(); }; });
-    host.querySelectorAll('[data-ah-idx]').forEach(function (b) {
-      b.onclick = function () {
-        var tx = filtered[+b.getAttribute('data-ah-idx')];
-        if (tx && typeof window.openApkTxDetail === 'function') window.openApkTxDetail(tx);
-      };
+    var chipsEl = host.querySelector('#m-fsah-chips');
+    if (chipsEl) {
+      var chips = [];
+      if (histState.cardId !== 'all') {
+        var cObj = cards.find(function (c) { return String(c.id) === String(histState.cardId); });
+        chips.push({ k: 'card', lbl: cObj ? (cObj.alias || cObj.bank || 'Kartu') : 'Kartu' });
+      }
+      if (histState.cat !== 'all') chips.push({ k: 'cat', lbl: histState.cat });
+      if (histState.dir !== 'all') {
+        var dMapL = { '+': 'Masuk', '-': 'Keluar', transfer: 'Pindah Saldo', utang: 'Utang', piutang: 'Piutang' };
+        chips.push({ k: 'dir', lbl: dMapL[histState.dir] || histState.dir });
+      }
+      if (dateActive) chips.push({ k: 'date', lbl: histDateFilterShortLabel() });
+      chipsEl.hidden = chips.length === 0;
+      chipsEl.innerHTML = chips.map(function (ch) {
+        return '<button type="button" class="m-fsah-chip" data-fchip="' + ch.k + '"><span>' + escC(ch.lbl) + '</span><span aria-hidden="true">✕</span></button>';
+      }).join('') + (chips.length >= 2 ? '<button type="button" class="m-fsah-chip is-reset" data-fchip="reset">Reset semua</button>' : '');
+      chipsEl.querySelectorAll('[data-fchip]').forEach(function (cb) {
+        cb.onclick = function () {
+          var ck = cb.getAttribute('data-fchip');
+          if (ck === 'card') histState.cardId = 'all';
+          else if (ck === 'cat') histState.cat = 'all';
+          else if (ck === 'dir') histState.dir = 'all';
+          else if (ck === 'date') { histState.dateMode = 'all'; histState.dateYm = ''; histState.dateIso = ''; }
+          else if (ck === 'reset') { histState.cardId = 'all'; histState.cat = 'all'; histState.dir = 'all'; histState.dateMode = 'all'; histState.dateYm = ''; histState.dateIso = ''; }
+          refreshAllHistoryList();
+        };
+      });
+    }
+
+    var listWrap = host.querySelector('#m-ah-list');
+    if (!listWrap) return;
+    if (!histUnifiedRows.length) {
+      listWrap.innerHTML = '<div class="m-fsn-card"><p class="m-kas-card-empty" style="text-align:center;padding:18px;color:var(--text-muted);font-size:0.82rem">' + ((fltCount || dateActive || q) ? 'Tidak ada transaksi yang cocok.' : 'Belum ada transaksi.') + '</p></div>';
+      return;
+    }
+    var groups = {};
+    var order = [];
+    histUnifiedRows.forEach(function (tx, i) {
+      var d = String(tx.d || '').slice(0, 10) || 'Lainnya';
+      if (!groups[d]) { groups[d] = []; order.push(d); }
+      groups[d].push({ tx: tx, i: i });
     });
+    listWrap.innerHTML = order.map(function (d) {
+      var lbl = typeof dayGroupLabel === 'function' ? dayGroupLabel(d) : d;
+      var itemsHtml = groups[d].map(function (entry) {
+        var tx = entry.tx;
+        var trf = typeof rkResolveTransferInfo === 'function' ? rkResolveTransferInfo(tx, yr) : { isTrf: false, isFee: false };
+        var isIn = tx.t === '+';
+        var ico = trf.isTrf
+          ? softCat('Pindah Saldo', 34)
+          : (!tx.debt && typeof window.rkBrandIconHtml === 'function' ? window.rkBrandIconHtml(tx, 34) : softCat(tx.cat, 34));
+        var nm = trf.isTrf
+          ? (trf.fromName + ' → ' + trf.toName)
+          : (!tx.debt && typeof window.rkCleanBrandDisplayName === 'function' ? (window.rkCleanBrandDisplayName(tx) || tx.note || tx.cat) : (tx.note || tx.cat || 'Transaksi'));
+        var cObj = tx.cardId ? cards.find(function (c) { return String(c.id) === String(tx.cardId); }) : null;
+        var cardLbl = cObj ? (cObj.alias || cObj.bank || '') : '';
+        var meta = trf.isTrf
+          ? ('Pindah Saldo' + (trf.adminFee > 0 ? (' · Admin ' + fmtRpC(trf.adminFee)) : ''))
+          : ((tx.cat || (isIn ? 'Pemasukan' : 'Pengeluaran')) + (cardLbl ? (' · ' + cardLbl) : ''));
+        var amtCls = trf.isTrf ? ' is-transfer' : (isIn ? ' is-in' : '');
+        var amtTxt = trf.isTrf ? fmtRpC(tx.amt) : ((isIn ? '+' : '-') + fmtRpC(tx.amt));
+        return '<button type="button" class="m-cc-bill-row" data-ah-idx="' + entry.i + '" style="padding:10px 14px;width:100%;text-align:left">' +
+          '<span class="m-cc-bill-ico">' + ico + '</span>' +
+          '<span class="m-cc-tx-copy"><span class="m-cc-bill-name">' + escC(nm) + '</span>' +
+          '<span class="m-cc-tx-meta">' + escC(meta) + '</span></span>' +
+          '<span class="m-cc-bill-amt pv' + amtCls + '">' + escC(amtTxt) + '</span></button>';
+      }).join('');
+      return '<div style="margin-bottom:10px"><div style="font-size:0.74rem;font-weight:700;color:var(--text-muted);padding:0 4px 6px">' + escC(lbl) + '</div><div class="m-fsn-card">' + itemsHtml + '</div></div>';
+    }).join('');
+  }
+
+  function openAllHistoryOverlay() {
+    var host = ensureAllHistoryHosts();
+    if (!host) return;
+    var sInp = host.querySelector('#m-ah-search');
+    if (sInp && sInp.value !== histState.q) sInp.value = histState.q || '';
+    refreshAllHistoryList();
     host.classList.add('is-open');
     if (typeof window.rkSetMobFsOpen === 'function') window.rkSetMobFsOpen(true);
   }
 
   function closeAllHistoryOverlay() {
+    var ms = getMobShell();
+    if (ms) {
+      ['#m-sheet-hist-flt', '#m-sheet-hist-sub', '#m-sheet-hist-date', '#m-sheet-hist-date-sub'].forEach(function (sel) {
+        var s = ms.querySelector(sel);
+        if (s) s.classList.remove('open');
+      });
+    }
     var host = document.querySelector('#mobile-app-shell #m-fs-all-hist');
     if (host) host.classList.remove('is-open');
     if (typeof window.rkSyncMobFsOpenState === 'function') window.rkSyncMobFsOpenState();
@@ -74209,22 +76249,116 @@ function bindMobileShellEvents(root) {
       sh = document.createElement('div');
       sh.id = 'm-sheet-kas-debt';
       sh.className = 'modal-backdrop';
-      sh.innerHTML = '<div class="modal-sheet"><div class="ms-handle"></div>' +
-        '<div class="ms-head"><strong class="card-title">Utang &amp; Piutang Aktif</strong><button type="button" class="btn btn-secondary btn-sm" id="m-kd-close">Tutup</button></div>' +
-        '<div class="ms-body" id="m-kd-body" style="gap:8px"></div></div>';
+      sh.setAttribute('role', 'dialog');
+      sh.setAttribute('aria-modal', 'true');
+      sh.innerHTML =
+        '<div class="modal-sheet"><div class="ms-handle"></div>' +
+        '<div class="ms-head"><div class="ms-title">Utang &amp; Piutang Aktif</div>' +
+        '<button type="button" class="m-fsb-ico-sm" id="m-kd-close" aria-label="Tutup">' + CLOSE_SVG_K + '</button></div>' +
+        '<div class="ms-body" id="m-kd-body" style="gap:10px"></div></div>';
       ms.appendChild(sh);
       sh.addEventListener('click', function (ev) { if (ev.target === sh || ev.target.closest('#m-kd-close')) sh.classList.remove('open'); });
     }
+    var yr = curYear();
+    var actCards = yearCards(yr).filter(cardActive);
     var dMap = (P && typeof debtStatusMap === 'function') ? debtStatusMap(P) : {};
     var list = Object.keys(dMap).map(function (k) { return dMap[k]; }).filter(function (x) { return x.sisaU > 0 || x.sisaP > 0; });
-    sh.querySelector('#m-kd-body').innerHTML = list.length
-      ? list.map(function (x) {
-          var rows = '';
-          if (x.sisaU > 0) rows += '<div class="list-row" style="justify-content:space-between"><span><strong>' + escC(x.name) + '</strong> <span class="badge b-cr">Utang</span></span><strong class="mono pv">' + escC(fmtRpC(x.sisaU)) + '</strong></div>';
-          if (x.sisaP > 0) rows += '<div class="list-row" style="justify-content:space-between"><span><strong>' + escC(x.name) + '</strong> <span class="badge b-em">Piutang</span></span><strong class="mono pv">' + escC(fmtRpC(x.sisaP)) + '</strong></div>';
-          return rows;
-        }).join('')
-      : '<div style="text-align:center;padding:12px;color:var(--text-muted);font-size:0.82rem">Tidak ada utang atau piutang aktif.</div>';
+    var totU = list.reduce(function (s, x) { return s + (x.sisaU || 0); }, 0);
+    var totP = list.reduce(function (s, x) { return s + (x.sisaP || 0); }, 0);
+    var pickedCid = (actCards[0] && actCards[0].id) || '';
+
+    function paintDebtBody() {
+      var body = sh.querySelector('#m-kd-body');
+      if (!body) return;
+      var cardSelectHtml = actCards.length
+        ? '<div class="m-ssf-group"><div class="m-ssf-lbl">Kartu Pembayaran / Penerimaan</div>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+              actCards.map(function (c) {
+                var on = String(pickedCid) === String(c.id);
+                return '<button type="button" class="btn btn-sm ' + (on ? 'btn-primary' : 'btn-secondary') + '" data-kd-card="' + escC(c.id) + '">' +
+                  escC(c.alias || c.bank) + ' (' + escC(fmtRpC(curBal(c, yr, P))) + ')</button>';
+              }).join('') +
+            '</div></div>'
+        : '';
+      var sumHtml =
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
+          '<div class="m-fsn-card" style="padding:10px 12px"><div style="font-size:0.7rem;color:var(--text-muted)">Saya Berutang</div><strong class="pv" style="font-size:0.95rem;color:var(--crimson)">' + escC(fmtRpC(totU)) + '</strong></div>' +
+          '<div class="m-fsn-card" style="padding:10px 12px"><div style="font-size:0.7rem;color:var(--text-muted)">Orang Berutang</div><strong class="pv" style="font-size:0.95rem;color:var(--emerald)">' + escC(fmtRpC(totP)) + '</strong></div>' +
+        '</div>';
+      var rowsHtml = list.length
+        ? list.map(function (x) {
+            var r = '';
+            if (x.sisaU > 0) {
+              r += '<div class="m-fsn-card" style="padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px">' +
+                '<div style="min-width:0"><div style="font-size:0.86rem;font-weight:700">' + escC(x.name) + ' <span class="badge b-cr">Utang</span></div><div class="pv" style="font-size:0.8rem;color:var(--crimson);font-weight:700">' + escC(fmtRpC(x.sisaU)) + '</div></div>' +
+                '<button type="button" class="btn btn-primary btn-sm" data-kd-settle="utang" data-kd-name="' + escC(x.name) + '" data-kd-amt="' + x.sisaU + '">Bayar</button></div>';
+            }
+            if (x.sisaP > 0) {
+              r += '<div class="m-fsn-card" style="padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px">' +
+                '<div style="min-width:0"><div style="font-size:0.86rem;font-weight:700">' + escC(x.name) + ' <span class="badge b-em">Piutang</span></div><div class="pv" style="font-size:0.8rem;color:var(--emerald);font-weight:700">' + escC(fmtRpC(x.sisaP)) + '</div></div>' +
+                '<button type="button" class="btn btn-secondary btn-sm" data-kd-settle="piutang" data-kd-name="' + escC(x.name) + '" data-kd-amt="' + x.sisaP + '">Terima</button></div>';
+            }
+            return r;
+          }).join('')
+        : '<div style="text-align:center;padding:12px;color:var(--text-muted);font-size:0.82rem">Tidak ada utang atau piutang aktif.</div>';
+
+      body.innerHTML = sumHtml + (list.length ? cardSelectHtml : '') + rowsHtml +
+        '<button type="button" class="btn btn-primary" id="m-kd-add-new" style="width:100%;min-height:46px;justify-content:center;margin-top:4px">+ Catat Utang / Piutang</button>';
+
+      body.querySelectorAll('[data-kd-card]').forEach(function (cb) {
+        cb.onclick = function () { pickedCid = cb.getAttribute('data-kd-card') || ''; paintDebtBody(); };
+      });
+      body.querySelectorAll('[data-kd-settle]').forEach(function (sb) {
+        sb.onclick = function () {
+          if (!P || !Array.isArray(P.tx)) return;
+          var kind = sb.getAttribute('data-kd-settle');
+          var nm = sb.getAttribute('data-kd-name') || '';
+          var amt = Math.max(0, Math.round(+sb.getAttribute('data-kd-amt') || 0));
+          var chosen = actCards.find(function (c) { return String(c.id) === String(pickedCid); }) || null;
+          if (kind === 'utang' && chosen) {
+            var bal = curBal(chosen, yr, P);
+            if (bal < amt) {
+              sb.classList.remove('is-shaking');
+              void sb.offsetWidth;
+              sb.classList.add('is-shaking');
+              if (typeof rkHaptic === 'function') try { rkHaptic('edge'); } catch (_) {}
+              if (typeof showMobToast === 'function') showMobToast('Saldo kartu ' + (chosen.alias || chosen.bank) + ' tidak cukup (' + fmtRpC(bal) + ')');
+              return;
+            }
+          }
+          var cid = chosen ? chosen.id : (typeof rkPrimaryActiveCardId === 'function' ? rkPrimaryActiveCardId(yearCards(yr)) : '');
+          if (typeof snap === 'function') snap('Sebelum pelunasan ' + nm);
+          var nowIso = typeof todayISO === 'function' && todayISO().slice(0, 4) === String(yr) ? todayISO() : (yr + '-12-19');
+          P.tx.push({
+            id: typeof kid === 'function' ? kid('d') : ('d_' + Date.now().toString(36)),
+            d: nowIso,
+            t: kind === 'utang' ? '-' : '+',
+            amt: amt,
+            cat: kind === 'utang' ? 'Bayar Utang' : 'Terima Piutang',
+            note: 'Pelunasan ' + nm,
+            cardId: cid,
+            debt: true,
+            debtName: nm,
+            debtKind: kind === 'utang' ? 'bayar-utang' : 'bayar-piutang',
+            apkRecordedAt: Date.now()
+          });
+          if (typeof save === 'function') save();
+          if (typeof renderAll === 'function') renderAll();
+          sh.classList.remove('open');
+          if (typeof showMobToast === 'function') showMobToast((kind === 'utang' ? 'Utang ' : 'Piutang ') + nm + ' dilunasi');
+        };
+      });
+      var addBtn = body.querySelector('#m-kd-add-new');
+      if (addBtn) {
+        addBtn.onclick = function () {
+          sh.classList.remove('open');
+          if (typeof MOB_STATE !== 'undefined') MOB_STATE.kasType = 'debt';
+          if (typeof window.rkOpenApkKasForm === 'function') window.rkOpenApkKasForm();
+        };
+      }
+    }
+
+    paintDebtBody();
     sh.classList.add('open');
   }
 
@@ -74726,8 +76860,12 @@ function bindMobileShellEvents(root) {
     refreshStats: renderStatsPane
   };
 
+  var _mobRenderDepth = 0;
+  var _mobRenderCardsDone = false;
+
   function refreshCardsAll() {
     if (!isMobShell()) return;
+    if (_mobRenderDepth > 0) _mobRenderCardsDone = true;
     bindTabKartuControls();
     setKartuView(kartuView);
   }
@@ -74755,9 +76893,15 @@ function bindMobileShellEvents(root) {
     if (typeof window.renderMobileApp === 'function' && !window.renderMobileApp.__rkApkKasWrapped) {
       var origMob = window.renderMobileApp;
       var wMob = function () {
-        var r = origMob.apply(this, arguments);
-        refreshCardsAll();
-        return r;
+        _mobRenderDepth++;
+        if (_mobRenderDepth === 1) _mobRenderCardsDone = false;
+        try {
+          var r = origMob.apply(this, arguments);
+          if (_mobRenderDepth === 1 && !_mobRenderCardsDone) refreshCardsAll();
+          return r;
+        } finally {
+          _mobRenderDepth--;
+        }
       };
       wMob.__rkApkKasWrapped = true;
       window.renderMobileApp = wMob;
@@ -74766,6 +76910,14 @@ function bindMobileShellEvents(root) {
 
   function init() {
     wrapHooks();
+    if (!window._rkApkCardsSyncEvBound) {
+      window._rkApkCardsSyncEvBound = true;
+      window.addEventListener('rk:state-synced', function () {
+        stackOrderYear = null;
+        statsYearSynced = null;
+        if (isMobShell()) refreshCardsAll();
+      });
+    }
     if (isMobShell()) refreshCardsAll();
   }
 
@@ -75504,6 +77656,7 @@ function bindMobileShellEvents(root) {
     }
 
     function ensureDom() {
+      if (rootEl && rootEl.isConnected) return rootEl;
       var ms = getMobShell();
       if (!ms) return null;
       var el = ms.querySelector('#m-apk-numpad');

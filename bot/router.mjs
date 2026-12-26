@@ -73,12 +73,36 @@ export function bind(all) {
   return s;
 }
 
-// Samakan dengan kartu Rincian: hanya transaksi s.d. bulan saldo efektif, bukan seluruh tahun.
+// Samakan dengan kartu Rincian Web & APK: hormati kartu aktif, tanggal hari ini, dan bulan saldo efektif.
 function kasBal() {
-  const S = state().s, P = kasLinked(), sm = smEff();
+  const S = state().s, P = kasLinked(), sm = smEff(), today = todayISO();
   if (!P) return null;
-  const rows = kasRows(P).filter((x) => +x.d.slice(5, 7) - 1 <= sm);
-  return { bal: kasBase(P) + kasSum(rows).i - kasSum(rows).o, A: kasSum(rows), mName: FULL_MON[sm] };
+  const cards = Array.isArray(S.cards) ? S.cards : [];
+  const hasCards = !!(P.link && cards.length > 0);
+  let rows = kasRows(P).filter((x) => {
+    if (!x || !x.d) return false;
+    if (today && x.d <= today) return true;
+    return +x.d.slice(5, 7) - 1 <= sm;
+  });
+  let base = kasBase(P);
+  if (hasCards) {
+    const activeMap = {};
+    cards.forEach((c) => {
+      if (c && c.id != null) activeMap[String(c.id)] = isCardActive(c);
+    });
+    rows = rows.filter((x) => {
+      if (!x) return false;
+      if (x.ro === 'tagihan') return true;
+      const cid = x.cardId != null && x.cardId !== '' ? String(x.cardId) : '';
+      if (!cid) return true;
+      return activeMap[cid] !== false;
+    });
+    const cardsInit = cards.reduce((s, c) => (c && isCardActive(c) ? s + Math.max(0, Math.round(+c.bal || 0)) : s), 0);
+    const onlyDefault = cards.every((c) => c && c.id === 'dompet-utama');
+    base = (onlyDefault && (+S.saldo || 0) !== cardsInit) ? kasBase(P) : cardsInit;
+  }
+  const sum = kasSum(rows);
+  return { bal: base + sum.i - sum.o, A: sum, mName: FULL_MON[sm] };
 }
 
 // Angka satu bulan persis seperti kartu "Pemasukan vs pengeluaran" (jadwal + kas).

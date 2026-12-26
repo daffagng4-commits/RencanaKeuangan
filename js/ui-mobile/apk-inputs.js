@@ -95,6 +95,7 @@
     }
 
     function ensureDom() {
+      if (rootEl && rootEl.isConnected) return rootEl;
       var ms = getMobShell();
       if (!ms) return null;
       var el = ms.querySelector('#m-apk-numpad');

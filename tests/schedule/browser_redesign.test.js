@@ -415,13 +415,15 @@ const { boot } = require('./ui.js');
   w.renderAll();
   w.tab('kas');
   $('tt').hidden = true;
-  click(shell.querySelector('[data-kdel="desk_del_tx1"]'));
-  assert(w.document.querySelector('.modal.cfm.open') && $('tt').hidden === true, 'desktop hapus transaksi membuka konfirmasi tanpa toast prematur');
+  click(shell.querySelector('.p20-tx-more-btn[data-p20-txid="desk_del_tx1"]'));
+  click(w.document.querySelector('#p20-tx-menu [data-p20-act="delete"]'));
+  assert(w.document.querySelector('#p20-del-modal.open') && $('tt').hidden === true, 'desktop hapus transaksi membuka modal konfirmasi glass tanpa toast prematur');
   assert(w.kasLinked().tx.some((x) => x.id === 'desk_del_tx1'), 'desktop transaksi belum terhapus sebelum konfirmasi');
-  click(w.document.querySelector('.modal.cfm [data-cf-n]'));
+  click(w.document.querySelector('#p20-del-cancel'));
   assert(w.kasLinked().tx.some((x) => x.id === 'desk_del_tx1') && $('tt').hidden === true, 'desktop batal hapus transaksi membiarkan data utuh tanpa toast');
-  click(shell.querySelector('[data-kdel="desk_del_tx1"]'));
-  click(w.document.querySelector('.modal.cfm [data-cf-y]'));
+  click(shell.querySelector('.p20-tx-more-btn[data-p20-txid="desk_del_tx1"]'));
+  click(w.document.querySelector('#p20-tx-menu [data-p20-act="delete"]'));
+  click(w.document.querySelector('#p20-del-confirm'));
   assert(!w.kasLinked().tx.some((x) => x.id === 'desk_del_tx1') && $('tt').hidden === false, 'desktop konfirmasi hapus transaksi menghapus data & menampilkan toast sekali');
 
   // Desktop item delete confirm check

@@ -9,7 +9,74 @@ var sb = null,
 
 var syncBlocked = false,
   syncSchemaBlocked = false,
-  cfRow = null;
+  cfRow = null,
+  rtChannel = null,
+  lastFocusPullAt = 0;
+
+/** Hentikan langganan Realtime aktif (mis. saat logout / ganti akun). */
+function rkStopRealtime() {
+  var ch = rtChannel;
+  rtChannel = null;
+  if (ch && sb && typeof sb.removeChannel === 'function') {
+    try { sb.removeChannel(ch); } catch (e) {}
+  }
+}
+
+/** Aktifkan langganan Supabase Realtime postgres_changes untuk sinkron instan antar perangkat. */
+function rkStartRealtime() {
+  rkStopRealtime();
+  if (!sb || !sbUser || !sbUser.id || typeof sb.channel !== 'function') return;
+  var uid = String(sbUser.id);
+  try {
+    var ch = sb.channel('rk-state-' + uid);
+    if (!ch || typeof ch.on !== 'function') return;
+    rtChannel = ch
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'rk_state', filter: 'user_id=eq.' + uid },
+        function (payload) {
+          if (!sbUser || String(sbUser.id) !== uid) return;
+          if (syncBlocked || syncSchemaBlocked) return;
+          var nr = payload && payload.new;
+          if (!nr || nr.rev == null) return;
+          var nRev = +nr.rev || 0;
+          if (ALL && nRev && nRev === +ALL.rev) return;
+          var lsNow = getSync();
+          if (lsNow !== null && nRev <= lsNow) return;
+          if (pushT) return;
+          pull();
+        }
+      )
+      .subscribe();
+  } catch (e) {}
+}
+
+/** Paksa sinkron manual sekarang (tombol status sinkron Desktop & APK). */
+function rkForceSyncNow() {
+  if (!sb || !sbUser) {
+    if (typeof toast === 'function') toast('Mode lokal · masuk akun untuk sinkron cloud.');
+    return Promise.resolve(false);
+  }
+  if (syncSchemaBlocked) {
+    if (typeof toast === 'function') toast(rkSchemaBlockMessage());
+    return Promise.resolve(false);
+  }
+  if (pushT) {
+    clearTimeout(pushT);
+    pushT = null;
+    sbStat('Menyimpan ke cloud...');
+    return Promise.resolve(push()).then(function () {
+      if (typeof toast === 'function') toast('Data dikirim ke cloud');
+      return true;
+    });
+  }
+  sbStat('Menyinkronkan...');
+  return Promise.resolve(pull()).then(function () {
+    if (typeof toast === 'function') toast('Sinkronisasi selesai');
+    return true;
+  });
+}
+if (typeof window !== 'undefined') window.rkForceSyncNow = rkForceSyncNow;
 
 function rkRemoteSchemaVer(data) {
   var raw = data && data.sv != null ? Number(data.sv) : 1;
@@ -149,6 +216,7 @@ function acctUI(u) {
 
 /** Reset state ke kosong total & hapus cache lokal lama saat logout/ganti akun agar data tidak bocor. */
 function rkResetToEmptyState(prevUid) {
+  rkStopRealtime();
   clearTimeout(pushT);
   pushT = null;
   if (typeof window !== 'undefined') {
@@ -200,6 +268,7 @@ function setUser(s) {
     sbStat('Menyinkronkan...');
     pull();
     toolsPull();
+    rkStartRealtime();
   } else sbStat('Belum masuk. Masuk akun untuk melihat & menyimpan data.');
 }
 
@@ -281,11 +350,15 @@ function isPristine() {
   return sig === dataSig(norm(null)) || (typeof emptyAllState === 'function' && sig === dataSig(emptyAllState(ALL && ALL.year)));
 }
 
-/** Pakai data cloud di perangkat ini (data lokal dicadangkan dulu). */
+/** Pakai data cloud di perangkat ini (data lokal dicadangkan dulu). Tahun tampilan perangkat tetap dijaga bila masih ada. */
 function applyRemote(row, label) {
+  clearTimeout(pushT);
+  pushT = null;
   var sn = snap(label || 'Sebelum memuat data cloud'),
+    prevYear = (typeof ALL !== 'undefined' && ALL && ALL.year) ? +ALL.year : 0,
     rr = +row.rev || 0;
   ALL = norm(JSON.parse(JSON.stringify(row.data)));
+  if (prevYear && ALL.data && ALL.data[prevYear]) ALL.year = prevYear;
   ALL.rev = rr;
   S = ALL.data[ALL.year];
   lastData = dsig();
@@ -371,11 +444,31 @@ function pull() {
       }
       var localChanged = !isPristine() && ls !== null && lr > ls;
       if (typeof brCloseModal === 'function' && $('cf')) brCloseModal('cf');
-    else if ($('cf')) $('cf').hidden = true;
-      if (!localChanged || rr >= lr) {
+      else if ($('cf')) $('cf').hidden = true;
+      if (!localChanged) {
         applyRemote(row);
         finishSync(true);
         return;
+      }
+      if (rr > ls) {
+        // Edit konkuren sesungguhnya di dua perangkat sejak sync terakhir (ls):
+        // gabungkan dengan mergeAll() agar tidak ada perubahan lokal maupun cloud yang tertimpa.
+        clearTimeout(pushT);
+        pushT = null;
+        var prevYearM = (typeof ALL !== 'undefined' && ALL && ALL.year) ? +ALL.year : 0;
+        if (typeof mergeAll === 'function') mergeAll(row.data);
+        if (prevYearM && ALL.data && ALL.data[prevYearM]) ALL.year = prevYearM;
+        S = ALL.data[ALL.year];
+        ALL.rev = lr > rr ? lr : (rr + 1);
+        lastData = dsig();
+        try {
+          if (typeof rkWriteCache === 'function') rkWriteCache(ALL);
+          else localStorage.setItem(KEY, JSON.stringify(ALL));
+        } catch (e) {}
+        setSync(rr);
+        syncUI();
+        finishSync(!window._rkBootDataAnimated);
+        return push();
       }
       setSync(rr);
       finishSync(!window._rkBootDataAnimated);
@@ -597,6 +690,18 @@ function rkInitCapacitorAuth() {
       }
     });
   }
+  appPlugin.addListener('appStateChange', function (st) {
+    if (!st || !st.isActive) {
+      flushPush();
+      return;
+    }
+    var now = Date.now();
+    if (sbUser && !pushT && !syncBlocked && !syncSchemaBlocked && (now - lastFocusPullAt >= 2000)) {
+      lastFocusPullAt = now;
+      if (typeof refreshToday === 'function') refreshToday();
+      pull();
+    }
+  });
 }
 
 if (typeof window !== 'undefined') {
@@ -788,11 +893,25 @@ function bindSync() {
       if (sbUser && !pushT && !syncBlocked && !syncSchemaBlocked) pull();
     });
     window.addEventListener('pagehide', flushPush);
+    window.addEventListener('focus', function () {
+      var now = Date.now();
+      if (sbUser && !pushT && !syncBlocked && !syncSchemaBlocked && (now - lastFocusPullAt >= 2000)) {
+        lastFocusPullAt = now;
+        if (typeof refreshToday === 'function') refreshToday();
+        pull();
+      }
+    });
     window.addEventListener('online', function () {
       if (sbUser && !syncBlocked && !syncSchemaBlocked) {
         sbStat('Koneksi pulih, menyelaraskan...');
         pull();
       }
+    });
+    document.addEventListener('click', function (ev) {
+      var trg = ev.target && ev.target.closest ? ev.target.closest('#tsync, #m-sync-lbl') : null;
+      if (!trg) return;
+      ev.preventDefault();
+      rkForceSyncNow();
     });
   }
   $('acct').onclick = function () {

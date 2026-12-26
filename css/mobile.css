@@ -4980,11 +4980,18 @@ body[data-shell="mobile-app"] #mobile-app-shell .m-cc-bill-name {
     overflow: hidden;
     text-overflow: ellipsis;
 }
-body[data-shell="mobile-app"] #mobile-app-shell .m-cc-bill-row[data-mcc-tx] {
+body[data-shell="mobile-app"] #mobile-app-shell .m-cc-bill-row[data-mcc-tx],
+body[data-shell="mobile-app"] #mobile-app-shell .m-cc-bill-row[data-ah-idx] {
 
     padding-block: 9px !important;
 }
-body[data-shell="mobile-app"] #mobile-app-shell [data-mcc-tx] .m-cc-tx-copy {
+body[data-shell="mobile-app"] #mobile-app-shell #m-ah-list .m-cc-bill-row[data-ah-idx] {
+
+    padding: 10px 14px !important;
+    gap: 10px !important;
+}
+body[data-shell="mobile-app"] #mobile-app-shell [data-mcc-tx] .m-cc-tx-copy,
+body[data-shell="mobile-app"] #mobile-app-shell [data-ah-idx] .m-cc-tx-copy {
 
     flex: 1 1 0;
     min-width: 0;
@@ -10280,6 +10287,7 @@ body[data-shell="mobile-app"] #mobile-app-shell .m-bank-dot {
 body[data-shell="mobile-app"] #mobile-app-shell .m-per-prev-face.is-p11-face {
 
     padding: 0;
+    background: var(--p11-bg, var(--c-bg));
     color: var(--c-ink, #FFFFFF);
     display: flex;
     flex-direction: column;

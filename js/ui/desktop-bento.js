@@ -353,7 +353,9 @@
       });
     }
     var curB = cardBal(cur);
-    var totB = list.reduce(function (s, c) { return s + Math.max(0, cardBal(c)); }, 0);
+    var P = typeof kasLinked === 'function' ? kasLinked() : null;
+    var sumB = list.reduce(function (s, c) { return s + Math.max(0, cardBal(c)); }, 0);
+    var totB = (P && typeof kasBal === 'function') ? Math.max(0, kasBal(P).bal) : sumB;
     if (lbl) lbl.textContent = (cur.alias || cur.bank) + ' · saldo kartu';
     if (val) val.textContent = fmtRp(curB);
     if (lim) lim.textContent = fmtRp(totB);
@@ -719,11 +721,59 @@
     }
   }
 
+  /* ---------- TAHAP 17A: Tambatkan #notif-popover presisi ke #btn-notif ---------- */
+  function p16PositionPopover(popEl, anchorBtn) {
+    if (!popEl || !anchorBtn) return;
+    var rect = anchorBtn.getBoundingClientRect();
+    if (!rect.width && !rect.height) return;
+    var popW = popEl.offsetWidth || 340;
+    var vw = window.innerWidth || 1440;
+    var vh = window.innerHeight || 900;
+    var left = Math.max(12, Math.min(vw - popW - 12, rect.right - popW));
+    var top = Math.min(vh - 80, rect.bottom + 8);
+    popEl.style.left = Math.round(left) + 'px';
+    popEl.style.right = 'auto';
+    popEl.style.top = Math.round(top) + 'px';
+  }
+
+  function p16SyncOpenPopovers() {
+    if (isMobShell()) return;
+    var notifPop = document.getElementById('notif-popover');
+    var bellBtn = document.getElementById('btn-notif');
+    if (notifPop && bellBtn && notifPop.classList.contains('open')) {
+      p16PositionPopover(notifPop, bellBtn);
+    }
+  }
+
+  function bindNotifPopoverAnchor() {
+    if (window._rkDeskNotifAnchorBound) return;
+    window._rkDeskNotifAnchorBound = true;
+    var bell = document.getElementById('btn-notif');
+    var pop = document.getElementById('notif-popover');
+    if (bell && pop) {
+      bell.addEventListener('click', function () {
+        if (isMobShell()) return;
+        requestAnimationFrame(function () {
+          p16PositionPopover(pop, bell);
+        });
+      });
+    }
+    window.addEventListener('resize', p16SyncOpenPopovers);
+    var sbBtn = document.getElementById('sb-toggle');
+    if (sbBtn) {
+      sbBtn.addEventListener('click', function () {
+        setTimeout(p16SyncOpenPopovers, 310);
+      });
+    }
+    window.p16PositionPopover = p16PositionPopover;
+  }
+
   function init() {
     if (isMobShell()) return;
     wrapBrCatLogo();
     mountTopbarThemeBtn();
     mountRincianBento();
+    bindNotifPopoverAnchor();
     wrapRenderHooks();
     refreshBento();
   }
@@ -733,6 +783,7 @@
   window.addEventListener('load', function () {
     if (isMobShell()) return;
     wrapBrCatLogo();
+    bindNotifPopoverAnchor();
     wrapRenderHooks();
     refreshBento();
   });

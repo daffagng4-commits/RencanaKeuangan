@@ -84,6 +84,19 @@ function refreshToday() {
   if (typeof checkDueNotifications === 'function') checkDueNotifications(false);
 }
 
+/** Beritahu seluruh modul UI Desktop & APK bahwa state aktif baru disinkronkan / berpindah. */
+function rkNotifyStateSynced(reason) {
+  if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;
+  try {
+    var detail = { reason: reason || 'sync', year: typeof S !== 'undefined' && S ? S.year : 2026 };
+    var ev = typeof CustomEvent === 'function'
+      ? new CustomEvent('rk:state-synced', { detail: detail })
+      : null;
+    if (ev) window.dispatchEvent(ev);
+  } catch (e) {}
+}
+if (typeof window !== 'undefined') window.rkNotifyStateSynced = rkNotifyStateSynced;
+
 /** Segarkan semua kontrol dan tampilan dari state (setelah ganti tahun, muat data, dsb). */
 function syncUI() {
   $('saldo').value = (+S.saldo || 0).toLocaleString('id-ID');
@@ -92,4 +105,5 @@ function syncUI() {
   openRows = {};
   renderAll();
   resetForm();
+  rkNotifyStateSynced('syncUI');
 }

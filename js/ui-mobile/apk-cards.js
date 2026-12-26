@@ -30,7 +30,12 @@
   var statsState = { year: 2026, month: 11, dir: '-', cardId: 'all', selectedCat: null };
   var FILTER_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>';
   var statsYearSynced = null;
-  var histState = { q: '', dir: 'all', cat: 'all' };
+  var histState = { q: '', dir: 'all', cat: 'all', cardId: 'all', dateMode: 'all', dateYm: '', dateIso: '' };
+  var histDraftFilter = { cardId: 'all', cat: 'all', dir: 'all' };
+  var histAllBound = false;
+  var histUnifiedRows = [];
+  var CLOSE_SVG_K = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+  var CAL_BTN_SVG_K = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2.5"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
 
   // State untuk #m-fs-periode
   var fsView = 'hub';
@@ -174,22 +179,30 @@
     var cash = cardCash(c);
     var img = cash ? '' : (safeImgSrc(c.customArt) || safeImgSrc(c.artImg));
     var light = c.isLight ? 1 : 0;
-    var attr = 'data-light="' + light + '" style="--p11-bg:' + escC(c.bg || 'linear-gradient(135deg,#0B3B8C,#071D46)') +
+    var bgVal = escC(c.bg || (cash ? 'linear-gradient(135deg,#C47D2B 0%,#9A5A1A 52%,#6B3A0E 100%)' : 'linear-gradient(135deg,#0B3B8C,#071D46)'));
+    var attr = 'data-light="' + light + '" style="background:' + bgVal + ';--p11-bg:' + bgVal +
       ';--p11-ink:' + (c.isLight ? '#0F172A' : '#FFFFFF') + ';--p11-muted:' + (c.isLight ? 'rgba(15,23,42,0.68)' : 'rgba(255,255,255,0.74)') + '"';
-    var numTxt = cash ? 'Kas Fisik · Tunai' : ('•••• ' + escC(c.last4 || '0000'));
+    var numTxt = cash ? 'Kas Fisik · Uang Tunai' : ('•••• ' + escC(c.last4 || '0000'));
     var aliasTxt = escC(c.alias || (cash ? 'Dompet Tunai' : 'Kartu Debit'));
     var inner;
     if (img) {
       inner = '<div class="p11-front-shell is-real-art' + (cash ? ' is-cash-card' : '') + '">' +
         '<img class="p11-real-art-bg" src="' + escC(img) + '" alt="" decoding="async">' +
-        '<div class="m-kas-real-scrim" style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:14px 16px;background:linear-gradient(180deg,rgba(2,6,23,0) 46%,rgba(2,6,23,0.62) 100%);color:#fff">' +
-          '<div style="font-size:0.86rem;font-weight:700;line-height:1.2">' + aliasTxt + '</div>' +
-          '<div style="font-size:0.74rem;opacity:0.88;font-variant-numeric:tabular-nums;margin-top:2px">' + numTxt + '</div>' +
+        '<div class="m-kas-real-scrim" style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:14px 72px 14px 16px;background:linear-gradient(180deg,rgba(2,6,23,0) 34%,rgba(2,6,23,0.48) 68%,rgba(2,6,23,0.84) 100%);color:var(--on-dark-ink, rgba(255,255,255,0.98))">' +
+          '<div style="font-size:0.86rem;font-weight:700;line-height:1.2;text-shadow:0 1px 3px rgba(0,0,0,0.45);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + aliasTxt + '</div>' +
+          '<div style="font-size:0.74rem;opacity:0.92;font-variant-numeric:tabular-nums;margin-top:2px;text-shadow:0 1px 3px rgba(0,0,0,0.5)">' + numTxt + '</div>' +
         '</div></div>';
     } else if (cash) {
-      inner = '<div class="p11-front-shell is-cash-card" style="padding:16px;display:flex;flex-direction:column;justify-content:space-between;height:100%;box-sizing:border-box;color:#fff">' +
-        '<div style="font-size:0.82rem;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;opacity:0.9">Dompet Tunai</div>' +
-        '<div><div style="font-size:0.96rem;font-weight:800">' + aliasTxt + '</div><div style="font-size:0.74rem;opacity:0.85;margin-top:2px">' + numTxt + '</div></div></div>';
+      inner = '<div class="p11-front-shell is-cash-card" style="position:relative;padding:14px 16px;display:flex;flex-direction:column;justify-content:space-between;height:100%;box-sizing:border-box;color:rgba(255,255,255,0.98)">' +
+        '<div style="display:flex;align-items:center;gap:8px;padding-right:112px;min-width:0">' +
+          '<span class="p11-cash-badge" style="flex:0 0 auto">TUN</span>' +
+          '<span style="font-size:0.82rem;font-weight:800;letter-spacing:0.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0.96">Dompet Tunai</span>' +
+        '</div>' +
+        '<div><span class="p11-cash-badge">KAS FISIK</span></div>' +
+        '<div style="padding-right:64px;min-width:0">' +
+          '<div style="font-size:0.96rem;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + aliasTxt + '</div>' +
+          '<div style="font-size:0.74rem;opacity:0.88;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + numTxt + '</div>' +
+        '</div></div>';
     } else {
       inner = '<div class="p11-front-shell" style="padding:16px;display:flex;flex-direction:column;justify-content:space-between;height:100%;box-sizing:border-box">' +
         '<div style="font-size:0.84rem;font-weight:800;letter-spacing:0.04em">' + escC(c.mark || c.bank || 'DEBIT') + '</div>' +
@@ -200,7 +213,8 @@
 
   function cardBackInner(c) {
     var cash = cardCash(c);
-    var attr = 'data-light="' + (c.isLight ? 1 : 0) + '" style="--p11-bg:' + escC(c.backBg || c.bg || 'linear-gradient(135deg,#0B3B8C,#071D46)') +
+    var bBg = escC(c.backBg || c.bg || (cash ? 'linear-gradient(135deg,#C47D2B 0%,#9A5A1A 52%,#6B3A0E 100%)' : 'linear-gradient(135deg,#0B3B8C,#071D46)'));
+    var attr = 'data-light="' + (c.isLight ? 1 : 0) + '" style="background:' + bBg + ';--p11-bg:' + bBg +
       ';--p11-ink:' + (c.isLight ? '#0F172A' : '#FFFFFF') + '"';
     var html = cash
       ? '<div class="p11-cash-back-strip">Tanpa nomor kartu &amp; CVV · Kas fisik</div>'
@@ -388,7 +402,8 @@
 
     var cntEl = document.querySelector('#mobile-app-shell #m-kas-card-cnt');
     var totEl = document.querySelector('#mobile-app-shell #m-kas-active-total');
-    var activeTotal = active.reduce(function (sum, c) { return sum + curBal(c, yr, P); }, 0);
+    var cardsSum = active.reduce(function (sum, c) { return sum + curBal(c, yr, P); }, 0);
+    var activeTotal = (P && typeof kasBal === 'function') ? kasBal(P).bal : cardsSum;
     if (cntEl) cntEl.textContent = String(cards.length);
     if (totEl) totEl.textContent = fmtRpC(activeTotal);
 
@@ -802,69 +817,532 @@
     if (typeof showMobToast === 'function') showMobToast('Layar pindah saldo belum siap');
   }
 
-  function openAllHistoryOverlay() {
+  function histDateFilterShortLabel() {
+    var m = histState.dateMode || 'all';
+    if (m === 'today') return 'Hari ini';
+    if (m === '7d') return '7 Hari Terakhir';
+    if (m === 'this_month') return 'Bulan ini';
+    if (m === 'month' && histState.dateYm) {
+      var p = histState.dateYm.split('-');
+      return (SHORT_MON[parseInt(p[1], 10) - 1] || '') + ' ' + p[0];
+    }
+    if (m === 'date' && histState.dateIso) {
+      var dp = histState.dateIso.split('-');
+      return parseInt(dp[2], 10) + ' ' + (SHORT_MON[parseInt(dp[1], 10) - 1] || '') + ' ' + dp[0];
+    }
+    return 'Semua Tanggal';
+  }
+
+  function histMatchesDateFilter(tx) {
+    var m = histState.dateMode || 'all';
+    if (m === 'all') return true;
+    var d = String((tx && tx.d) || '').slice(0, 10);
+    if (!d) return false;
+    var td = typeof todayISO === 'function' ? todayISO() : '2026-12-19';
+    if (m === 'today') return d === td;
+    if (m === '7d') {
+      var lo = typeof addDaysISO === 'function' ? addDaysISO(td, -6) : td;
+      return d >= lo && d <= td;
+    }
+    if (m === 'this_month') return d.slice(0, 7) === td.slice(0, 7);
+    if (m === 'month') return !histState.dateYm || d.slice(0, 7) === histState.dateYm;
+    if (m === 'date') return !histState.dateIso || d === histState.dateIso;
+    return true;
+  }
+
+  function histMatchesDirFilter(tx, dir) {
+    if (!dir || dir === 'all') return true;
+    var trf = typeof rkResolveTransferInfo === 'function' ? rkResolveTransferInfo(tx, curYear()) : { isTrf: false, isFee: false };
+    if (dir === 'transfer') return !!(trf.isTrf || trf.isFee);
+    if (dir === 'utang') return !!(tx.debt && (tx.debtKind === 'utang' || tx.debtKind === 'bayar-utang' || /utang/i.test(tx.cat || '')));
+    if (dir === 'piutang') return !!(tx.debt && (tx.debtKind === 'piutang' || tx.debtKind === 'bayar-piutang' || /piutang/i.test(tx.cat || '')));
+    if (trf.isTrf) return false;
+    return tx.t === dir;
+  }
+
+  function gatherHistCats() {
+    var P = typeof kasLinked === 'function' ? kasLinked() : null;
+    var set = {};
+    var yrStr = String(curYear());
+    if (P && Array.isArray(P.tx)) {
+      P.tx.forEach(function (x) {
+        if (x && String(x.d || '').slice(0, 4) === yrStr && x.cat) set[x.cat] = true;
+      });
+    }
+    ['Makan & Minum', 'Belanja', 'Transportasi', 'Tagihan rutin', 'Hiburan', 'Kesehatan', 'Gaji', 'Investasi', 'Pindah Saldo', 'Lainnya'].forEach(function (c) { set[c] = true; });
+    return Object.keys(set).sort();
+  }
+
+  function ensureAllHistoryHosts() {
     var ms = getMobShell();
-    if (!ms) return;
+    if (!ms) return null;
     var host = ms.querySelector('#m-fs-all-hist');
     if (!host) {
-      host = document.createElement('section');
+      host = document.createElement('div');
       host.id = 'm-fs-all-hist';
       host.className = 'm-fs-view';
-      host.setAttribute('aria-label', 'Semua Riwayat');
+      host.setAttribute('role', 'dialog');
+      host.setAttribute('aria-modal', 'true');
+      host.setAttribute('aria-labelledby', 'm-fsah-title');
+      host.innerHTML =
+        '<div class="m-fsn-shell">' +
+          '<header class="m-fsn-hd">' +
+            '<button type="button" class="m-fsn-back" id="m-fsah-back" aria-label="Kembali">' + BACK_SVG + '</button>' +
+            '<h2 class="m-fsn-title" id="m-fsah-title">Semua Riwayat</h2>' +
+            '<span class="m-fsah-cnt pv" id="m-fsah-cnt">0</span>' +
+          '</header>' +
+          '<div class="m-fsah-top">' +
+            '<div class="m-fsah-ctrl-row">' +
+              '<div class="m-fsah-search-slot" id="m-fsah-search-slot">' +
+                '<input class="input" id="m-ah-search" type="search" placeholder="Cari transaksi..." autocomplete="off">' +
+              '</div>' +
+              '<button type="button" class="m-fsah-date-btn" id="m-fsah-date-btn" aria-label="Filter tanggal" aria-haspopup="dialog">' +
+                CAL_BTN_SVG_K +
+                '<span class="m-fss-fdot" id="m-fsah-date-dot" hidden aria-hidden="true"></span>' +
+              '</button>' +
+              '<button type="button" class="m-fsah-flt-btn" id="m-fsah-flt-btn" aria-haspopup="dialog">' +
+                FILTER_SVG +
+                '<span>Filter</span>' +
+                '<span class="m-fsah-flt-cnt" id="m-fsah-flt-cnt" hidden>0</span>' +
+              '</button>' +
+            '</div>' +
+            '<div class="m-fsah-chips" id="m-fsah-chips" hidden></div>' +
+          '</div>' +
+          '<div class="m-fsah-body" id="m-fsah-body"><div id="m-ah-list"></div></div>' +
+        '</div>';
       ms.appendChild(host);
     }
+
+    var fltSheet = ms.querySelector('#m-sheet-hist-flt');
+    if (!fltSheet) {
+      fltSheet = document.createElement('div');
+      fltSheet.className = 'modal-backdrop';
+      fltSheet.id = 'm-sheet-hist-flt';
+      fltSheet.setAttribute('role', 'dialog');
+      fltSheet.setAttribute('aria-modal', 'true');
+      fltSheet.innerHTML =
+        '<div class="modal-sheet"><div class="ms-handle"></div>' +
+        '<div class="ms-head"><div class="ms-title">Filter Riwayat</div>' +
+        '<button type="button" class="m-fsb-ico-sm" id="m-hf-close" aria-label="Tutup">' + CLOSE_SVG_K + '</button></div>' +
+        '<div class="ms-body m-ssf-body">' +
+          '<div class="m-ssf-group"><div class="m-ssf-lbl">Kartu</div>' +
+            '<button type="button" class="m-ssf-pick-btn" id="m-hf-pick-card" aria-haspopup="dialog">' +
+              '<span class="m-ssf-pick-copy"><span class="m-ssf-pick-title" id="m-hf-card-val">Semua Kartu</span><span class="m-ssf-pick-sub" id="m-hf-card-sub">Gabungan seluruh kartu</span></span>' +
+              '<span class="m-ssf-chev" aria-hidden="true">' + CHEV_SVG + '</span></button></div>' +
+          '<div class="m-ssf-group"><div class="m-ssf-lbl">Kategori</div>' +
+            '<button type="button" class="m-ssf-pick-btn" id="m-hf-pick-cat" aria-haspopup="dialog">' +
+              '<span class="m-ssf-pick-copy"><span class="m-ssf-pick-title" id="m-hf-cat-val">Semua Kategori</span><span class="m-ssf-pick-sub" id="m-hf-cat-sub">Seluruh kategori transaksi</span></span>' +
+              '<span class="m-ssf-chev" aria-hidden="true">' + CHEV_SVG + '</span></button></div>' +
+          '<div class="m-ssf-group"><div class="m-ssf-lbl">Arah Transaksi</div>' +
+            '<div class="m-hf-dir-grid" role="group" aria-label="Arah Transaksi">' +
+              '<button type="button" class="m-hf-dir-btn" data-hfdir="all">Semua</button>' +
+              '<button type="button" class="m-hf-dir-btn" data-hfdir="+">Masuk</button>' +
+              '<button type="button" class="m-hf-dir-btn" data-hfdir="-">Keluar</button>' +
+              '<button type="button" class="m-hf-dir-btn" data-hfdir="transfer">Pindah Saldo</button>' +
+              '<button type="button" class="m-hf-dir-btn" data-hfdir="utang">Utang</button>' +
+              '<button type="button" class="m-hf-dir-btn" data-hfdir="piutang">Piutang</button>' +
+            '</div></div>' +
+        '</div>' +
+        '<div class="m-ssf-foot">' +
+          '<button type="button" class="m-ssf-btn is-sec" id="m-hf-reset">Reset</button>' +
+          '<button type="button" class="m-ssf-btn is-pri" id="m-hf-apply">Terapkan</button>' +
+        '</div></div>';
+      ms.appendChild(fltSheet);
+    }
+
+    var subSheet = ms.querySelector('#m-sheet-hist-sub');
+    if (!subSheet) {
+      subSheet = document.createElement('div');
+      subSheet.className = 'modal-backdrop';
+      subSheet.id = 'm-sheet-hist-sub';
+      subSheet.innerHTML =
+        '<div class="modal-sheet"><div class="ms-handle"></div>' +
+        '<div class="ms-head"><button type="button" class="m-fsb-ico-sm" id="m-hs-back" aria-label="Kembali">' + BACK_SVG + '</button>' +
+        '<div class="ms-title" id="m-hs-title">Pilih</div>' +
+        '<button type="button" class="m-fsb-ico-sm" id="m-hs-close" aria-label="Tutup">' + CLOSE_SVG_K + '</button></div>' +
+        '<div class="ms-body m-sss-body"><div class="m-sss-list" id="m-hs-list"></div></div></div>';
+      ms.appendChild(subSheet);
+    }
+
+    var dateSheet = ms.querySelector('#m-sheet-hist-date');
+    if (!dateSheet) {
+      dateSheet = document.createElement('div');
+      dateSheet.className = 'modal-backdrop';
+      dateSheet.id = 'm-sheet-hist-date';
+      dateSheet.innerHTML =
+        '<div class="modal-sheet"><div class="ms-handle"></div>' +
+        '<div class="ms-head"><div class="ms-title">Filter Tanggal</div>' +
+        '<button type="button" class="m-fsb-ico-sm" id="m-hd-close" aria-label="Tutup">' + CLOSE_SVG_K + '</button></div>' +
+        '<div class="ms-body m-ssf-body">' +
+          '<div class="m-ssf-group"><div class="m-ssf-lbl">Pintasan Cepat</div>' +
+            '<div class="m-hd-quick-grid">' +
+              '<button type="button" class="m-hd-qbtn" data-hdm="all">Semua Tanggal</button>' +
+              '<button type="button" class="m-hd-qbtn" data-hdm="today">Hari ini</button>' +
+              '<button type="button" class="m-hd-qbtn" data-hdm="7d">7 Hari Terakhir</button>' +
+              '<button type="button" class="m-hd-qbtn" data-hdm="this_month">Bulan ini</button>' +
+            '</div></div>' +
+          '<div class="m-ssf-group"><div class="m-ssf-lbl">Rentang Khusus</div>' +
+            '<button type="button" class="m-ssf-pick-btn" id="m-hd-pick-month">' +
+              '<span class="m-ssf-pick-copy"><span class="m-ssf-pick-title" id="m-hd-month-val">Pilih Bulan Tertentu</span><span class="m-ssf-pick-sub" id="m-hd-month-sub">Bulan tahun berjalan</span></span>' +
+              '<span class="m-ssf-chev">' + CHEV_SVG + '</span></button>' +
+            '<button type="button" class="m-ssf-pick-btn" id="m-hd-pick-date">' +
+              '<span class="m-ssf-pick-copy"><span class="m-ssf-pick-title" id="m-hd-date-val">Pilih Tanggal Spesifik</span><span class="m-ssf-pick-sub">Gunakan pemilih tanggal</span></span>' +
+              '<span class="m-ssf-chev">' + CHEV_SVG + '</span></button></div>' +
+          '<button type="button" class="m-hd-reset-btn" id="m-hd-reset" hidden>Reset ke Semua Tanggal</button>' +
+        '</div></div>';
+      ms.appendChild(dateSheet);
+    }
+
+    var dateSub = ms.querySelector('#m-sheet-hist-date-sub');
+    if (!dateSub) {
+      dateSub = document.createElement('div');
+      dateSub.className = 'modal-backdrop';
+      dateSub.id = 'm-sheet-hist-date-sub';
+      dateSub.innerHTML =
+        '<div class="modal-sheet"><div class="ms-handle"></div>' +
+        '<div class="ms-head"><button type="button" class="m-fsb-ico-sm" id="m-hds-back" aria-label="Kembali">' + BACK_SVG + '</button>' +
+        '<div class="ms-title" id="m-hds-title">Pilih Bulan</div>' +
+        '<button type="button" class="m-fsb-ico-sm" id="m-hds-close" aria-label="Tutup">' + CLOSE_SVG_K + '</button></div>' +
+        '<div class="ms-body m-sss-body" id="m-hds-body"></div></div>';
+      ms.appendChild(dateSub);
+    }
+
+    if (!histAllBound || !host.dataset.rkAhBound) {
+      histAllBound = true;
+      host.dataset.rkAhBound = '1';
+      host.querySelector('#m-fsah-back').onclick = closeAllHistoryOverlay;
+      host.querySelector('#m-fsah-flt-btn').onclick = function () {
+        histDraftFilter = { cardId: histState.cardId, cat: histState.cat, dir: histState.dir };
+        renderHistFilterSheet();
+        fltSheet.classList.add('open');
+      };
+      host.querySelector('#m-fsah-date-btn').onclick = function () {
+        renderHistDateSheet();
+        dateSheet.classList.add('open');
+      };
+      var sInp = host.querySelector('#m-ah-search');
+      if (sInp) {
+        sInp.addEventListener('input', function () {
+          histState.q = sInp.value || '';
+          refreshAllHistoryList();
+        });
+      }
+      var listWrap = host.querySelector('#m-ah-list');
+      if (listWrap) {
+        listWrap.addEventListener('click', function (ev) {
+          var btn = ev.target && ev.target.closest ? ev.target.closest('[data-ah-idx]') : null;
+          if (!btn) return;
+          var tx = histUnifiedRows[+btn.getAttribute('data-ah-idx')];
+          if (tx && typeof window.openApkTxDetail === 'function') window.openApkTxDetail(tx);
+        });
+      }
+
+      fltSheet.addEventListener('click', function (ev) { if (ev.target === fltSheet) fltSheet.classList.remove('open'); });
+      fltSheet.querySelector('#m-hf-close').onclick = function () { fltSheet.classList.remove('open'); };
+      fltSheet.querySelector('#m-hf-pick-card').onclick = function () { openHistSubSheet('card'); };
+      fltSheet.querySelector('#m-hf-pick-cat').onclick = function () { openHistSubSheet('cat'); };
+      fltSheet.querySelectorAll('[data-hfdir]').forEach(function (b) {
+        b.onclick = function () { histDraftFilter.dir = b.getAttribute('data-hfdir') || 'all'; renderHistFilterSheet(); };
+      });
+      fltSheet.querySelector('#m-hf-reset').onclick = function () {
+        histDraftFilter = { cardId: 'all', cat: 'all', dir: 'all' };
+        histState.cardId = 'all'; histState.cat = 'all'; histState.dir = 'all';
+        renderHistFilterSheet();
+        refreshAllHistoryList();
+      };
+      fltSheet.querySelector('#m-hf-apply').onclick = function () {
+        histState.cardId = histDraftFilter.cardId;
+        histState.cat = histDraftFilter.cat;
+        histState.dir = histDraftFilter.dir;
+        fltSheet.classList.remove('open');
+        refreshAllHistoryList();
+      };
+
+      subSheet.addEventListener('click', function (ev) { if (ev.target === subSheet) subSheet.classList.remove('open'); });
+      subSheet.querySelector('#m-hs-back').onclick = function () { subSheet.classList.remove('open'); };
+      subSheet.querySelector('#m-hs-close').onclick = function () { subSheet.classList.remove('open'); };
+
+      dateSheet.addEventListener('click', function (ev) { if (ev.target === dateSheet) dateSheet.classList.remove('open'); });
+      dateSheet.querySelector('#m-hd-close').onclick = function () { dateSheet.classList.remove('open'); };
+      dateSheet.querySelectorAll('[data-hdm]').forEach(function (b) {
+        b.onclick = function () {
+          histState.dateMode = b.getAttribute('data-hdm') || 'all';
+          if (histState.dateMode !== 'month') histState.dateYm = '';
+          if (histState.dateMode !== 'date') histState.dateIso = '';
+          dateSheet.classList.remove('open');
+          refreshAllHistoryList();
+        };
+      });
+      dateSheet.querySelector('#m-hd-pick-month').onclick = function () {
+        var yrStr = String(curYear());
+        dateSub.querySelector('#m-hds-title').textContent = 'Pilih Bulan Tertentu';
+        var bEl = dateSub.querySelector('#m-hds-body');
+        var rows = [];
+        for (var mo = 12; mo >= 1; mo--) {
+          var ym = yrStr + '-' + String(mo).padStart(2, '0');
+          var on = histState.dateMode === 'month' && histState.dateYm === ym;
+          rows.push('<button type="button" class="m-sss-opt' + (on ? ' is-active' : '') + '" data-hds-ym="' + ym + '"><span class="m-sss-opt-copy"><span class="m-sss-opt-title">' + escC(FULL_MON[mo - 1] + ' ' + yrStr) + '</span></span>' + (on ? '<span class="m-sss-chk">✓</span>' : '') + '</button>');
+        }
+        bEl.innerHTML = '<div class="m-sss-list">' + rows.join('') + '</div>';
+        bEl.querySelectorAll('[data-hds-ym]').forEach(function (mb) {
+          mb.onclick = function () {
+            histState.dateMode = 'month';
+            histState.dateYm = mb.getAttribute('data-hds-ym') || '';
+            histState.dateIso = '';
+            dateSub.classList.remove('open');
+            dateSheet.classList.remove('open');
+            refreshAllHistoryList();
+          };
+        });
+        dateSub.classList.add('open');
+      };
+      dateSheet.querySelector('#m-hd-pick-date').onclick = function () {
+        if (window.rkApkWheelCal && typeof window.rkApkWheelCal.open === 'function') {
+          var yrStr = String(curYear());
+          var initIso = (histState.dateMode === 'date' && histState.dateIso) ? histState.dateIso : (typeof todayISO === 'function' && todayISO().slice(0, 4) === yrStr ? todayISO() : yrStr + '-12-19');
+          window.rkApkWheelCal.open({
+            title: 'Filter Tanggal',
+            value: initIso,
+            minDate: yrStr + '-01-01',
+            maxDate: yrStr + '-12-31',
+            onSelect: function (iso) {
+              histState.dateMode = 'date';
+              histState.dateIso = iso;
+              histState.dateYm = '';
+              dateSheet.classList.remove('open');
+              refreshAllHistoryList();
+            }
+          });
+        }
+      };
+      dateSheet.querySelector('#m-hd-reset').onclick = function () {
+        histState.dateMode = 'all'; histState.dateYm = ''; histState.dateIso = '';
+        dateSheet.classList.remove('open');
+        refreshAllHistoryList();
+      };
+      dateSub.addEventListener('click', function (ev) { if (ev.target === dateSub) dateSub.classList.remove('open'); });
+      dateSub.querySelector('#m-hds-back').onclick = function () { dateSub.classList.remove('open'); };
+      dateSub.querySelector('#m-hds-close').onclick = function () { dateSub.classList.remove('open'); };
+    }
+    return host;
+  }
+
+  function renderHistFilterSheet() {
+    var fltSheet = document.querySelector('#mobile-app-shell #m-sheet-hist-flt');
+    if (!fltSheet) return;
+    var cards = yearCards(curYear());
+    var cObj = histDraftFilter.cardId === 'all' ? null : cards.find(function (c) { return String(c.id) === String(histDraftFilter.cardId); });
+    fltSheet.querySelector('#m-hf-card-val').textContent = cObj ? (cObj.alias || cObj.bank || 'Kartu Debit') : 'Semua Kartu';
+    fltSheet.querySelector('#m-hf-card-sub').textContent = cObj ? fmtCardSubline(cObj) : 'Gabungan seluruh kartu';
+    fltSheet.querySelector('#m-hf-cat-val').textContent = histDraftFilter.cat === 'all' ? 'Semua Kategori' : histDraftFilter.cat;
+    fltSheet.querySelector('#m-hf-cat-sub').textContent = histDraftFilter.cat === 'all' ? 'Seluruh kategori transaksi' : 'Hanya kategori terpilih';
+    fltSheet.querySelectorAll('[data-hfdir]').forEach(function (b) {
+      var on = b.getAttribute('data-hfdir') === histDraftFilter.dir;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function renderHistDateSheet() {
+    var s = document.querySelector('#mobile-app-shell #m-sheet-hist-date');
+    if (!s) return;
+    var m = histState.dateMode || 'all';
+    s.querySelectorAll('[data-hdm]').forEach(function (b) {
+      var on = b.getAttribute('data-hdm') === m;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var mVal = s.querySelector('#m-hd-month-val');
+    var dVal = s.querySelector('#m-hd-date-val');
+    if (mVal) mVal.textContent = (m === 'month' && histState.dateYm) ? histDateFilterShortLabel() : 'Pilih Bulan Tertentu';
+    if (dVal) dVal.textContent = (m === 'date' && histState.dateIso) ? histDateFilterShortLabel() : 'Pilih Tanggal Spesifik';
+    var rst = s.querySelector('#m-hd-reset');
+    if (rst) rst.hidden = m === 'all';
+  }
+
+  function openHistSubSheet(kind) {
+    var sub = document.querySelector('#mobile-app-shell #m-sheet-hist-sub');
+    if (!sub) return;
+    var listEl = sub.querySelector('#m-hs-list');
+    if (kind === 'card') {
+      sub.querySelector('#m-hs-title').textContent = 'Pilih Kartu';
+      var cards = yearCards(curYear());
+      var allOn = histDraftFilter.cardId === 'all';
+      listEl.innerHTML =
+        '<button type="button" class="m-sss-opt' + (allOn ? ' is-active' : '') + '" data-hs-type="card" data-hs-val="all">' +
+          '<span class="m-sss-opt-copy"><span class="m-sss-opt-title">Semua Kartu</span><span class="m-sss-opt-sub">Gabungan seluruh kartu</span></span>' +
+          (allOn ? '<span class="m-sss-chk">✓</span>' : '') + '</button>' +
+        cards.map(function (c) {
+          var on = String(histDraftFilter.cardId) === String(c.id);
+          return '<button type="button" class="m-sss-opt' + (on ? ' is-active' : '') + '" data-hs-type="card" data-hs-val="' + escC(c.id) + '">' +
+            '<span class="m-sss-opt-copy"><span class="m-sss-opt-title">' + escC(c.alias || c.bank || 'Kartu') + '</span><span class="m-sss-opt-sub">' + escC(fmtCardSubline(c)) + '</span></span>' +
+            (on ? '<span class="m-sss-chk">✓</span>' : '') + '</button>';
+        }).join('');
+    } else {
+      sub.querySelector('#m-hs-title').textContent = 'Pilih Kategori';
+      var cats = gatherHistCats();
+      var allCatOn = histDraftFilter.cat === 'all';
+      listEl.innerHTML =
+        '<button type="button" class="m-sss-opt' + (allCatOn ? ' is-active' : '') + '" data-hs-type="cat" data-hs-val="all">' +
+          '<span class="m-sss-opt-left">' + softCat('Semua Kategori', 28) + '<span class="m-sss-opt-copy"><span class="m-sss-opt-title">Semua Kategori</span></span></span>' +
+          (allCatOn ? '<span class="m-sss-chk">✓</span>' : '') + '</button>' +
+        cats.map(function (cat) {
+          var on = histDraftFilter.cat === cat;
+          return '<button type="button" class="m-sss-opt' + (on ? ' is-active' : '') + '" data-hs-type="cat" data-hs-val="' + escC(cat) + '">' +
+            '<span class="m-sss-opt-left">' + softCat(cat, 28) + '<span class="m-sss-opt-copy"><span class="m-sss-opt-title">' + escC(cat) + '</span></span></span>' +
+            (on ? '<span class="m-sss-chk">✓</span>' : '') + '</button>';
+        }).join('');
+    }
+    listEl.querySelectorAll('.m-sss-opt').forEach(function (b) {
+      b.onclick = function () {
+        var tp = b.getAttribute('data-hs-type');
+        var val = b.getAttribute('data-hs-val') || 'all';
+        if (tp === 'card') histDraftFilter.cardId = val;
+        else histDraftFilter.cat = val;
+        sub.classList.remove('open');
+        renderHistFilterSheet();
+      };
+    });
+    sub.classList.add('open');
+  }
+
+  function refreshAllHistoryList() {
+    var host = ensureAllHistoryHosts();
+    if (!host) return;
     var yr = curYear();
     var P = typeof kasLinked === 'function' ? kasLinked() : null;
-    var rows = (P && Array.isArray(P.tx))
+    var cards = yearCards(yr);
+    var raw = (P && Array.isArray(P.tx))
       ? P.tx.filter(function (x) { return x && String(x.d || '').slice(0, 4) === String(yr); })
-          .slice().sort(function (a, b) { return a.d < b.d ? 1 : (a.d > b.d ? -1 : 0); })
+          .slice().sort(function (a, b) { return a.d < b.d ? 1 : (a.d > b.d ? -1 : ((+b.apkRecordedAt || 0) - (+a.apkRecordedAt || 0))); })
       : [];
-    var filtered = rows.filter(function (x) {
-      if (histState.dir !== 'all' && x.t !== histState.dir) return false;
-      if (histState.q && ((x.note || '') + ' ' + (x.cat || '')).toLowerCase().indexOf(histState.q.toLowerCase()) < 0) return false;
+    var q = String(histState.q || '').trim().toLowerCase();
+    var filtered = raw.filter(function (x) {
+      if (histState.cardId !== 'all' && String(x.cardId || '') !== String(histState.cardId)) return false;
+      if (histState.cat !== 'all' && (x.cat || '') !== histState.cat) return false;
+      if (!histMatchesDirFilter(x, histState.dir)) return false;
+      if (!histMatchesDateFilter(x)) return false;
+      if (q && ((x.note || '') + ' ' + (x.cat || '') + ' ' + (x.debtName || '')).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+    // Kolaps pasangan transfer bila melihat semua kartu & tidak memfilter biaya saja
+    var seenGids = {};
+    histUnifiedRows = filtered.filter(function (tx) {
+      var trf = typeof rkResolveTransferInfo === 'function' ? rkResolveTransferInfo(tx, yr) : { isTrf: false, isFee: false };
+      if (histState.cardId === 'all' && trf.isFee) return false;
+      if (histState.cardId === 'all' && trf.isTrf) {
+        if (trf.role === 'in') return false;
+        if (trf.groupId) {
+          if (seenGids[trf.groupId]) return false;
+          seenGids[trf.groupId] = true;
+        }
+      }
       return true;
     });
 
-    host.innerHTML =
-      '<div class="m-fsn-shell">' +
-        '<div class="m-fsn-hd"><button type="button" class="m-fsn-back" id="m-ah-back" aria-label="Kembali">' + BACK_SVG + '</button>' +
-          '<h1 class="m-fsn-title">Semua Riwayat</h1><div class="m-fsn-spacer"></div></div>' +
-        '<div class="m-fsn-body" style="gap:10px">' +
-          '<input class="input" id="m-ah-search" type="search" placeholder="Cari transaksi..." value="' + escC(histState.q) + '">' +
-          '<div class="seg" style="width:100%">' +
-            '<button type="button" class="seg-btn' + (histState.dir === 'all' ? ' active' : '') + '" data-ahdir="all" style="flex:1">Semua</button>' +
-            '<button type="button" class="seg-btn' + (histState.dir === '-' ? ' active' : '') + '" data-ahdir="-" style="flex:1">Keluar</button>' +
-            '<button type="button" class="seg-btn' + (histState.dir === '+' ? ' active' : '') + '" data-ahdir="+" style="flex:1">Masuk</button>' +
-          '</div>' +
-          '<div class="m-fsn-card">' + (filtered.length
-            ? filtered.map(function (tx, i) {
-                var isIn = tx.t === '+';
-                return '<button type="button" class="m-cc-bill-row" data-ah-idx="' + i + '" style="padding:10px 12px">' +
-                  '<span class="m-cc-bill-ico">' + softCat(tx.cat, 32) + '</span>' +
-                  '<span class="m-cc-tx-copy"><span class="m-cc-bill-name">' + escC(tx.note || tx.cat) + '</span>' +
-                    '<span class="m-cc-tx-meta">' + escC(tx.d + ' · ' + (tx.cat || '')) + '</span></span>' +
-                  '<span class="m-cc-bill-amt pv' + (isIn ? ' is-in' : '') + '">' + escC((isIn ? '+' : '-') + fmtRpC(tx.amt)) + '</span>' +
-                '</button>';
-              }).join('')
-            : '<div style="text-align:center;padding:18px;color:var(--text-muted);font-size:0.82rem">Tidak ada transaksi.</div>') +
-          '</div>' +
-        '</div>' +
-      '</div>';
+    var cntEl = host.querySelector('#m-fsah-cnt');
+    if (cntEl) cntEl.textContent = String(histUnifiedRows.length);
+    var fltCount = (histState.cardId !== 'all' ? 1 : 0) + (histState.cat !== 'all' ? 1 : 0) + (histState.dir !== 'all' ? 1 : 0);
+    var dateActive = (histState.dateMode || 'all') !== 'all';
+    var fltBtn = host.querySelector('#m-fsah-flt-btn');
+    var fltBadge = host.querySelector('#m-fsah-flt-cnt');
+    var dateBtn = host.querySelector('#m-fsah-date-btn');
+    var dateDot = host.querySelector('#m-fsah-date-dot');
+    if (fltBtn) fltBtn.classList.toggle('is-active', fltCount > 0);
+    if (fltBadge) { fltBadge.textContent = String(fltCount); fltBadge.hidden = fltCount <= 0; }
+    if (dateBtn) dateBtn.classList.toggle('is-active', dateActive);
+    if (dateDot) dateDot.hidden = !dateActive;
 
-    host.querySelector('#m-ah-back').onclick = closeAllHistoryOverlay;
-    host.querySelector('#m-ah-search').addEventListener('input', function (ev) { histState.q = ev.target.value || ''; openAllHistoryOverlay(); });
-    host.querySelectorAll('[data-ahdir]').forEach(function (b) { b.onclick = function () { histState.dir = b.getAttribute('data-ahdir'); openAllHistoryOverlay(); }; });
-    host.querySelectorAll('[data-ah-idx]').forEach(function (b) {
-      b.onclick = function () {
-        var tx = filtered[+b.getAttribute('data-ah-idx')];
-        if (tx && typeof window.openApkTxDetail === 'function') window.openApkTxDetail(tx);
-      };
+    var chipsEl = host.querySelector('#m-fsah-chips');
+    if (chipsEl) {
+      var chips = [];
+      if (histState.cardId !== 'all') {
+        var cObj = cards.find(function (c) { return String(c.id) === String(histState.cardId); });
+        chips.push({ k: 'card', lbl: cObj ? (cObj.alias || cObj.bank || 'Kartu') : 'Kartu' });
+      }
+      if (histState.cat !== 'all') chips.push({ k: 'cat', lbl: histState.cat });
+      if (histState.dir !== 'all') {
+        var dMapL = { '+': 'Masuk', '-': 'Keluar', transfer: 'Pindah Saldo', utang: 'Utang', piutang: 'Piutang' };
+        chips.push({ k: 'dir', lbl: dMapL[histState.dir] || histState.dir });
+      }
+      if (dateActive) chips.push({ k: 'date', lbl: histDateFilterShortLabel() });
+      chipsEl.hidden = chips.length === 0;
+      chipsEl.innerHTML = chips.map(function (ch) {
+        return '<button type="button" class="m-fsah-chip" data-fchip="' + ch.k + '"><span>' + escC(ch.lbl) + '</span><span aria-hidden="true">✕</span></button>';
+      }).join('') + (chips.length >= 2 ? '<button type="button" class="m-fsah-chip is-reset" data-fchip="reset">Reset semua</button>' : '');
+      chipsEl.querySelectorAll('[data-fchip]').forEach(function (cb) {
+        cb.onclick = function () {
+          var ck = cb.getAttribute('data-fchip');
+          if (ck === 'card') histState.cardId = 'all';
+          else if (ck === 'cat') histState.cat = 'all';
+          else if (ck === 'dir') histState.dir = 'all';
+          else if (ck === 'date') { histState.dateMode = 'all'; histState.dateYm = ''; histState.dateIso = ''; }
+          else if (ck === 'reset') { histState.cardId = 'all'; histState.cat = 'all'; histState.dir = 'all'; histState.dateMode = 'all'; histState.dateYm = ''; histState.dateIso = ''; }
+          refreshAllHistoryList();
+        };
+      });
+    }
+
+    var listWrap = host.querySelector('#m-ah-list');
+    if (!listWrap) return;
+    if (!histUnifiedRows.length) {
+      listWrap.innerHTML = '<div class="m-fsn-card"><p class="m-kas-card-empty" style="text-align:center;padding:18px;color:var(--text-muted);font-size:0.82rem">' + ((fltCount || dateActive || q) ? 'Tidak ada transaksi yang cocok.' : 'Belum ada transaksi.') + '</p></div>';
+      return;
+    }
+    var groups = {};
+    var order = [];
+    histUnifiedRows.forEach(function (tx, i) {
+      var d = String(tx.d || '').slice(0, 10) || 'Lainnya';
+      if (!groups[d]) { groups[d] = []; order.push(d); }
+      groups[d].push({ tx: tx, i: i });
     });
+    listWrap.innerHTML = order.map(function (d) {
+      var lbl = typeof dayGroupLabel === 'function' ? dayGroupLabel(d) : d;
+      var itemsHtml = groups[d].map(function (entry) {
+        var tx = entry.tx;
+        var trf = typeof rkResolveTransferInfo === 'function' ? rkResolveTransferInfo(tx, yr) : { isTrf: false, isFee: false };
+        var isIn = tx.t === '+';
+        var ico = trf.isTrf
+          ? softCat('Pindah Saldo', 34)
+          : (!tx.debt && typeof window.rkBrandIconHtml === 'function' ? window.rkBrandIconHtml(tx, 34) : softCat(tx.cat, 34));
+        var nm = trf.isTrf
+          ? (trf.fromName + ' → ' + trf.toName)
+          : (!tx.debt && typeof window.rkCleanBrandDisplayName === 'function' ? (window.rkCleanBrandDisplayName(tx) || tx.note || tx.cat) : (tx.note || tx.cat || 'Transaksi'));
+        var cObj = tx.cardId ? cards.find(function (c) { return String(c.id) === String(tx.cardId); }) : null;
+        var cardLbl = cObj ? (cObj.alias || cObj.bank || '') : '';
+        var meta = trf.isTrf
+          ? ('Pindah Saldo' + (trf.adminFee > 0 ? (' · Admin ' + fmtRpC(trf.adminFee)) : ''))
+          : ((tx.cat || (isIn ? 'Pemasukan' : 'Pengeluaran')) + (cardLbl ? (' · ' + cardLbl) : ''));
+        var amtCls = trf.isTrf ? ' is-transfer' : (isIn ? ' is-in' : '');
+        var amtTxt = trf.isTrf ? fmtRpC(tx.amt) : ((isIn ? '+' : '-') + fmtRpC(tx.amt));
+        return '<button type="button" class="m-cc-bill-row" data-ah-idx="' + entry.i + '" style="padding:10px 14px;width:100%;text-align:left">' +
+          '<span class="m-cc-bill-ico">' + ico + '</span>' +
+          '<span class="m-cc-tx-copy"><span class="m-cc-bill-name">' + escC(nm) + '</span>' +
+          '<span class="m-cc-tx-meta">' + escC(meta) + '</span></span>' +
+          '<span class="m-cc-bill-amt pv' + amtCls + '">' + escC(amtTxt) + '</span></button>';
+      }).join('');
+      return '<div style="margin-bottom:10px"><div style="font-size:0.74rem;font-weight:700;color:var(--text-muted);padding:0 4px 6px">' + escC(lbl) + '</div><div class="m-fsn-card">' + itemsHtml + '</div></div>';
+    }).join('');
+  }
+
+  function openAllHistoryOverlay() {
+    var host = ensureAllHistoryHosts();
+    if (!host) return;
+    var sInp = host.querySelector('#m-ah-search');
+    if (sInp && sInp.value !== histState.q) sInp.value = histState.q || '';
+    refreshAllHistoryList();
     host.classList.add('is-open');
     if (typeof window.rkSetMobFsOpen === 'function') window.rkSetMobFsOpen(true);
   }
 
   function closeAllHistoryOverlay() {
+    var ms = getMobShell();
+    if (ms) {
+      ['#m-sheet-hist-flt', '#m-sheet-hist-sub', '#m-sheet-hist-date', '#m-sheet-hist-date-sub'].forEach(function (sel) {
+        var s = ms.querySelector(sel);
+        if (s) s.classList.remove('open');
+      });
+    }
     var host = document.querySelector('#mobile-app-shell #m-fs-all-hist');
     if (host) host.classList.remove('is-open');
     if (typeof window.rkSyncMobFsOpenState === 'function') window.rkSyncMobFsOpenState();
@@ -879,22 +1357,116 @@
       sh = document.createElement('div');
       sh.id = 'm-sheet-kas-debt';
       sh.className = 'modal-backdrop';
-      sh.innerHTML = '<div class="modal-sheet"><div class="ms-handle"></div>' +
-        '<div class="ms-head"><strong class="card-title">Utang &amp; Piutang Aktif</strong><button type="button" class="btn btn-secondary btn-sm" id="m-kd-close">Tutup</button></div>' +
-        '<div class="ms-body" id="m-kd-body" style="gap:8px"></div></div>';
+      sh.setAttribute('role', 'dialog');
+      sh.setAttribute('aria-modal', 'true');
+      sh.innerHTML =
+        '<div class="modal-sheet"><div class="ms-handle"></div>' +
+        '<div class="ms-head"><div class="ms-title">Utang &amp; Piutang Aktif</div>' +
+        '<button type="button" class="m-fsb-ico-sm" id="m-kd-close" aria-label="Tutup">' + CLOSE_SVG_K + '</button></div>' +
+        '<div class="ms-body" id="m-kd-body" style="gap:10px"></div></div>';
       ms.appendChild(sh);
       sh.addEventListener('click', function (ev) { if (ev.target === sh || ev.target.closest('#m-kd-close')) sh.classList.remove('open'); });
     }
+    var yr = curYear();
+    var actCards = yearCards(yr).filter(cardActive);
     var dMap = (P && typeof debtStatusMap === 'function') ? debtStatusMap(P) : {};
     var list = Object.keys(dMap).map(function (k) { return dMap[k]; }).filter(function (x) { return x.sisaU > 0 || x.sisaP > 0; });
-    sh.querySelector('#m-kd-body').innerHTML = list.length
-      ? list.map(function (x) {
-          var rows = '';
-          if (x.sisaU > 0) rows += '<div class="list-row" style="justify-content:space-between"><span><strong>' + escC(x.name) + '</strong> <span class="badge b-cr">Utang</span></span><strong class="mono pv">' + escC(fmtRpC(x.sisaU)) + '</strong></div>';
-          if (x.sisaP > 0) rows += '<div class="list-row" style="justify-content:space-between"><span><strong>' + escC(x.name) + '</strong> <span class="badge b-em">Piutang</span></span><strong class="mono pv">' + escC(fmtRpC(x.sisaP)) + '</strong></div>';
-          return rows;
-        }).join('')
-      : '<div style="text-align:center;padding:12px;color:var(--text-muted);font-size:0.82rem">Tidak ada utang atau piutang aktif.</div>';
+    var totU = list.reduce(function (s, x) { return s + (x.sisaU || 0); }, 0);
+    var totP = list.reduce(function (s, x) { return s + (x.sisaP || 0); }, 0);
+    var pickedCid = (actCards[0] && actCards[0].id) || '';
+
+    function paintDebtBody() {
+      var body = sh.querySelector('#m-kd-body');
+      if (!body) return;
+      var cardSelectHtml = actCards.length
+        ? '<div class="m-ssf-group"><div class="m-ssf-lbl">Kartu Pembayaran / Penerimaan</div>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+              actCards.map(function (c) {
+                var on = String(pickedCid) === String(c.id);
+                return '<button type="button" class="btn btn-sm ' + (on ? 'btn-primary' : 'btn-secondary') + '" data-kd-card="' + escC(c.id) + '">' +
+                  escC(c.alias || c.bank) + ' (' + escC(fmtRpC(curBal(c, yr, P))) + ')</button>';
+              }).join('') +
+            '</div></div>'
+        : '';
+      var sumHtml =
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
+          '<div class="m-fsn-card" style="padding:10px 12px"><div style="font-size:0.7rem;color:var(--text-muted)">Saya Berutang</div><strong class="pv" style="font-size:0.95rem;color:var(--crimson)">' + escC(fmtRpC(totU)) + '</strong></div>' +
+          '<div class="m-fsn-card" style="padding:10px 12px"><div style="font-size:0.7rem;color:var(--text-muted)">Orang Berutang</div><strong class="pv" style="font-size:0.95rem;color:var(--emerald)">' + escC(fmtRpC(totP)) + '</strong></div>' +
+        '</div>';
+      var rowsHtml = list.length
+        ? list.map(function (x) {
+            var r = '';
+            if (x.sisaU > 0) {
+              r += '<div class="m-fsn-card" style="padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px">' +
+                '<div style="min-width:0"><div style="font-size:0.86rem;font-weight:700">' + escC(x.name) + ' <span class="badge b-cr">Utang</span></div><div class="pv" style="font-size:0.8rem;color:var(--crimson);font-weight:700">' + escC(fmtRpC(x.sisaU)) + '</div></div>' +
+                '<button type="button" class="btn btn-primary btn-sm" data-kd-settle="utang" data-kd-name="' + escC(x.name) + '" data-kd-amt="' + x.sisaU + '">Bayar</button></div>';
+            }
+            if (x.sisaP > 0) {
+              r += '<div class="m-fsn-card" style="padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px">' +
+                '<div style="min-width:0"><div style="font-size:0.86rem;font-weight:700">' + escC(x.name) + ' <span class="badge b-em">Piutang</span></div><div class="pv" style="font-size:0.8rem;color:var(--emerald);font-weight:700">' + escC(fmtRpC(x.sisaP)) + '</div></div>' +
+                '<button type="button" class="btn btn-secondary btn-sm" data-kd-settle="piutang" data-kd-name="' + escC(x.name) + '" data-kd-amt="' + x.sisaP + '">Terima</button></div>';
+            }
+            return r;
+          }).join('')
+        : '<div style="text-align:center;padding:12px;color:var(--text-muted);font-size:0.82rem">Tidak ada utang atau piutang aktif.</div>';
+
+      body.innerHTML = sumHtml + (list.length ? cardSelectHtml : '') + rowsHtml +
+        '<button type="button" class="btn btn-primary" id="m-kd-add-new" style="width:100%;min-height:46px;justify-content:center;margin-top:4px">+ Catat Utang / Piutang</button>';
+
+      body.querySelectorAll('[data-kd-card]').forEach(function (cb) {
+        cb.onclick = function () { pickedCid = cb.getAttribute('data-kd-card') || ''; paintDebtBody(); };
+      });
+      body.querySelectorAll('[data-kd-settle]').forEach(function (sb) {
+        sb.onclick = function () {
+          if (!P || !Array.isArray(P.tx)) return;
+          var kind = sb.getAttribute('data-kd-settle');
+          var nm = sb.getAttribute('data-kd-name') || '';
+          var amt = Math.max(0, Math.round(+sb.getAttribute('data-kd-amt') || 0));
+          var chosen = actCards.find(function (c) { return String(c.id) === String(pickedCid); }) || null;
+          if (kind === 'utang' && chosen) {
+            var bal = curBal(chosen, yr, P);
+            if (bal < amt) {
+              sb.classList.remove('is-shaking');
+              void sb.offsetWidth;
+              sb.classList.add('is-shaking');
+              if (typeof rkHaptic === 'function') try { rkHaptic('edge'); } catch (_) {}
+              if (typeof showMobToast === 'function') showMobToast('Saldo kartu ' + (chosen.alias || chosen.bank) + ' tidak cukup (' + fmtRpC(bal) + ')');
+              return;
+            }
+          }
+          var cid = chosen ? chosen.id : (typeof rkPrimaryActiveCardId === 'function' ? rkPrimaryActiveCardId(yearCards(yr)) : '');
+          if (typeof snap === 'function') snap('Sebelum pelunasan ' + nm);
+          var nowIso = typeof todayISO === 'function' && todayISO().slice(0, 4) === String(yr) ? todayISO() : (yr + '-12-19');
+          P.tx.push({
+            id: typeof kid === 'function' ? kid('d') : ('d_' + Date.now().toString(36)),
+            d: nowIso,
+            t: kind === 'utang' ? '-' : '+',
+            amt: amt,
+            cat: kind === 'utang' ? 'Bayar Utang' : 'Terima Piutang',
+            note: 'Pelunasan ' + nm,
+            cardId: cid,
+            debt: true,
+            debtName: nm,
+            debtKind: kind === 'utang' ? 'bayar-utang' : 'bayar-piutang',
+            apkRecordedAt: Date.now()
+          });
+          if (typeof save === 'function') save();
+          if (typeof renderAll === 'function') renderAll();
+          sh.classList.remove('open');
+          if (typeof showMobToast === 'function') showMobToast((kind === 'utang' ? 'Utang ' : 'Piutang ') + nm + ' dilunasi');
+        };
+      });
+      var addBtn = body.querySelector('#m-kd-add-new');
+      if (addBtn) {
+        addBtn.onclick = function () {
+          sh.classList.remove('open');
+          if (typeof MOB_STATE !== 'undefined') MOB_STATE.kasType = 'debt';
+          if (typeof window.rkOpenApkKasForm === 'function') window.rkOpenApkKasForm();
+        };
+      }
+    }
+
+    paintDebtBody();
     sh.classList.add('open');
   }
 
@@ -1396,8 +1968,12 @@
     refreshStats: renderStatsPane
   };
 
+  var _mobRenderDepth = 0;
+  var _mobRenderCardsDone = false;
+
   function refreshCardsAll() {
     if (!isMobShell()) return;
+    if (_mobRenderDepth > 0) _mobRenderCardsDone = true;
     bindTabKartuControls();
     setKartuView(kartuView);
   }
@@ -1425,9 +2001,15 @@
     if (typeof window.renderMobileApp === 'function' && !window.renderMobileApp.__rkApkKasWrapped) {
       var origMob = window.renderMobileApp;
       var wMob = function () {
-        var r = origMob.apply(this, arguments);
-        refreshCardsAll();
-        return r;
+        _mobRenderDepth++;
+        if (_mobRenderDepth === 1) _mobRenderCardsDone = false;
+        try {
+          var r = origMob.apply(this, arguments);
+          if (_mobRenderDepth === 1 && !_mobRenderCardsDone) refreshCardsAll();
+          return r;
+        } finally {
+          _mobRenderDepth--;
+        }
       };
       wMob.__rkApkKasWrapped = true;
       window.renderMobileApp = wMob;
@@ -1436,6 +2018,14 @@
 
   function init() {
     wrapHooks();
+    if (!window._rkApkCardsSyncEvBound) {
+      window._rkApkCardsSyncEvBound = true;
+      window.addEventListener('rk:state-synced', function () {
+        stackOrderYear = null;
+        statsYearSynced = null;
+        if (isMobShell()) refreshCardsAll();
+      });
+    }
     if (isMobShell()) refreshCardsAll();
   }
 

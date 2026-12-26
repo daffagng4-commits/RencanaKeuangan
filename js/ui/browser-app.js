@@ -4703,7 +4703,8 @@ function brBindEvents() {
       var P0 = kasLinked(), nm = dpBtn.dataset.debtPay, dkind = dpBtn.dataset.dk, damt = +dpBtn.dataset.damt || 0;
       if (P0 && damt > 0) {
         var dmPay = brDebtKindMeta(dkind);
-        P0.tx.push({ id: kid('k'), d: todayISO(), t: dmPay.dir, amt: damt, cat: dmPay.cat, note: 'Pelunasan ' + nm, pay: '', debt: true, debtKind: dkind, debtName: nm });
+        var payCid = typeof rkPrimaryActiveCardId === 'function' ? rkPrimaryActiveCardId(S && S.cards) : '';
+        P0.tx.push({ id: kid('k'), d: todayISO(), t: dmPay.dir, amt: damt, cat: dmPay.cat, note: 'Pelunasan ' + nm, pay: '', cardId: payCid, debt: true, debtKind: dkind, debtName: nm });
         save(); renderAll(); toast('Utang/piutang ' + nm + ' dilunasi');
       }
       return;
@@ -5365,7 +5366,8 @@ function brBindEvents() {
       var Pq = kasLinked(), amtQ = getRpVal('qtx-amt'), catQ = $('qtx-cat') ? $('qtx-cat').value : 'Lainnya',
         noteQ = ($('qtx-note') && $('qtx-note').value || '').trim(), dQ = todayISO();
       if (!Pq || !(amtQ > 0)) { rkShakeInvalid($('qtx-amt')); return; }
-      Pq.tx.push({ id: kid('q'), d: dQ, t: BR_STATE.quickTxType, amt: amtQ, cat: catQ, note: noteQ || catQ, pay: '' });
+      var qCid = typeof rkPrimaryActiveCardId === 'function' ? rkPrimaryActiveCardId(S && S.cards) : '';
+      Pq.tx.push({ id: kid('q'), d: dQ, t: BR_STATE.quickTxType, amt: amtQ, cat: catQ, note: noteQ || catQ, pay: '', cardId: qCid });
       f.reset(); brCloseModal('modal-quick-tx'); save(); renderAll(); toast('Transaksi kilat tersimpan');
     } else if (f.id === 'item-form') {
       e.preventDefault();

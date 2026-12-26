@@ -297,7 +297,7 @@ const { boot } = require('./ui.js');
 
   // C: Urutan tombol pada kartu Itinerary ([Tandai/Selesai], Harga Aktual, Ubah, Hapus)
   const itBtnLabels = [...rowFx.querySelectorAll('.trip-card-actions button')].map((b) => b.textContent.replace(/✓\s*/g, '').trim());
-  assert.deepStrictEqual(itBtnLabels, ['Tandai', 'Harga Aktual', 'Ubah', 'Hapus'], 'C2 C Desktop Itin: urutan 4 tombol persis');
+  assert.deepStrictEqual(itBtnLabels, ['Selesai', 'Harga Aktual', 'Ubah', 'Hapus'], 'C2 C Desktop Itin: urutan 4 tombol persis (paritas Proto TAHAP 22: Tandai -> Selesai)');
 
   // Buka popup FX & uji pratinjau + validasi + simpan
   let curScrollY = 0;

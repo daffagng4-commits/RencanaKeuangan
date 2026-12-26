@@ -904,9 +904,10 @@
     var P = typeof kasLinked === 'function' ? kasLinked() : null;
     var badge = document.getElementById('p10-cards-badge');
     if (badge) badge.textContent = String(list.length);
-    var actTotal = typeof totalCardsCurrentBal === 'function'
+    var cardsTotal = typeof totalCardsCurrentBal === 'function'
       ? totalCardsCurrentBal(list, y, P, true)
       : list.reduce(function (s, c) { return cardActive(c) ? s + cardCurBal(c, y, P) : s; }, 0);
+    var actTotal = (P && typeof kasBal === 'function') ? kasBal(P).bal : cardsTotal;
     var totSpent = list.reduce(function (s, c) { return s + cardMonthSpent(c, y, P); }, 0);
     var actCnt = list.filter(cardActive).length;
     var inactCnt = list.length - actCnt;
@@ -1823,7 +1824,50 @@
     }, true);
   }
 
+  var _rkInDeskCardSync = false;
+  function wrapDeskSyncHooks() {
+    ['renderAll', 'syncUI', 'switchYear'].forEach(function (fnName) {
+      if (typeof window[fnName] === 'function' && !window[fnName]._rkDeskCardsWrapped) {
+        var orig = window[fnName];
+        var wrapped = function () {
+          var res = orig.apply(this, arguments);
+          if (!isMobShell() && !_rkInDeskCardSync) {
+            _rkInDeskCardSync = true;
+            try {
+              renderP10Cards();
+              var yp = document.getElementById('yr-panel');
+              if (yp && yp.hidden === false && typeof buildYrPanelCardsUi === 'function') {
+                yrDraftYear = curYear();
+                yrDraftCards = yearCards(yrDraftYear).slice();
+                buildYrPanelCardsUi();
+              }
+            } finally {
+              _rkInDeskCardSync = false;
+            }
+          }
+          return res;
+        };
+        wrapped._rkDeskCardsWrapped = true;
+        window[fnName] = wrapped;
+      }
+    });
+    if (!window._rkDeskCardsEvBound) {
+      window._rkDeskCardsEvBound = true;
+      window.addEventListener('rk:state-synced', function () {
+        if (isMobShell() || _rkInDeskCardSync) return;
+        _rkInDeskCardSync = true;
+        try {
+          mountP10KasShell();
+          renderP10Cards();
+        } finally {
+          _rkInDeskCardSync = false;
+        }
+      });
+    }
+  }
+
   function init() {
+    wrapDeskSyncHooks();
     if (isMobShell()) return;
     mountP10KasShell();
     mountCardModals();
@@ -1835,6 +1879,7 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
   window.addEventListener('load', function () {
+    wrapDeskSyncHooks();
     if (isMobShell()) return;
     mountP10KasShell();
     mountCardModals();

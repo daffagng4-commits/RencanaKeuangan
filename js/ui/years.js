@@ -39,7 +39,7 @@ function renderYears() {
 function switchYear(v) {
   save();
   var n = ALL.data[v];
-  if (!n) n = ALL.data[v] = { year: v, saldo: 0, startMonth: 0, items: [], paid: {}, skip: {}, adj: [] };
+  if (!n) n = ALL.data[v] = { year: v, saldo: 0, startMonth: 0, items: [], paid: {}, skip: {}, real: {}, adj: [], cards: [] };
   S = n;
   ALL.year = v;
   save();
@@ -72,7 +72,7 @@ function delYear() {
     if (n == null) n = ks[0];
   } else {
     n = new Date().getFullYear();
-    ALL.data[n] = { year: n, saldo: 0, startMonth: 0, items: [], paid: {}, skip: {}, adj: [] };
+    ALL.data[n] = { year: n, saldo: 0, startMonth: 0, items: [], paid: {}, skip: {}, real: {}, adj: [], cards: [] };
   }
   S = ALL.data[n];
   ALL.year = n;
