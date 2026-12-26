@@ -11221,6 +11221,53 @@ body[data-shell="mobile-app"] #mobile-app-shell {
   body[data-shell="browser"] #browser-shell .sidebar { top: var(--p1-bar-h); }
   body[data-shell="browser"] #browser-shell .topbar { top: var(--p1-bar-h); }
   body[data-shell="mobile-app"] #mobile-app-shell .phone-preview-bar { display: none !important; }
+  body[data-shell="mobile-app"] #mobile-app-shell .m-ext-web-bar {
+    display: none !important;
+  }
+  body[data-shell="mobile-app"][data-native-shell="1"] #mobile-app-shell .m-ext-web-bar,
+  body[data-shell="mobile-app"][data-native-shell="1"] #mobile-app-shell #m-card-settings-desktop,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-desktop[hidden] {
+    display: none !important;
+  }
+  @media (min-width: 640px) {
+    body[data-shell="mobile-app"]:not([data-native-shell="1"]) #mobile-app-shell .m-ext-web-bar:not([hidden]) {
+      display: flex !important;
+      justify-content: center;
+      align-items: center;
+      width: 100%;
+      padding: 12px 16px 0;
+      box-sizing: border-box;
+      position: relative;
+      z-index: 120;
+    }
+    body[data-shell="mobile-app"]:not([data-native-shell="1"]) #mobile-app-shell .m-ext-web-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      background: var(--bg-hud, var(--bg-surface));
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-sm);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      cursor: pointer;
+      transition: transform 140ms ease, background 140ms ease, border-color 140ms ease;
+      white-space: nowrap;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      body[data-shell="mobile-app"]:not([data-native-shell="1"]) #mobile-app-shell .m-ext-web-pill:hover {
+        background: var(--bg-surface);
+        transform: translateY(-1px);
+      }
+    }
+    body[data-shell="mobile-app"]:not([data-native-shell="1"]) #mobile-app-shell .m-ext-web-pill:active {
+      transform: scale(0.97);
+    }
+  }
   @media (max-width: 520px) {
     html.p2-logged-out body[data-shell="mobile-app"] #mobile-app-shell .mob-shell {
       height: calc(100dvh - var(--p1-bar-h)) !important;
@@ -18659,6 +18706,12 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
+    cursor: default !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell .wallet-hero.m-hero-sage:hover,
+  body[data-shell="mobile-app"] #mobile-app-shell .wallet-hero.m-hero-sage:active {
+    cursor: default !important;
+    transform: none !important;
   }
   html[data-theme="dark"] body[data-shell="mobile-app"] #mobile-app-shell .wallet-hero.m-hero-sage {
     background: var(--bg-surface, #161E2E);
@@ -18917,6 +18970,10 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     scroll-snap-type: none !important;
     padding: 0 !important;
     margin: 0 !important;
+    cursor: default !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-kpi-slider.is-dragging {
+    cursor: default !important;
   }
   body[data-shell="mobile-app"] #mobile-app-shell #m-kpi-slider > .m-tile {
     width: auto !important;
@@ -18931,6 +18988,7 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     justify-content: center !important;
     gap: 4px !important;
     border-radius: 16px !important;
+    cursor: default !important;
   }
   body[data-shell="mobile-app"] #mobile-app-shell #m-kpi-slider .m-tile-k {
     font-size: 11px !important;
@@ -33569,6 +33627,12 @@ function smStored() {
 
 /** Simpan state ke localStorage (terisolasi per user saat cloud aktif; tidak menulis lokal jika belum login). */
 function rkCloudActive() {
+  try {
+    if (typeof location !== 'undefined') {
+      if (location.protocol === 'file:') return false;
+      if (/[?&]local=1(?:&|$)/.test(String(location.search || ''))) return false;
+    }
+  } catch (e) {}
   return typeof SB_URL === 'string' && !!SB_URL && typeof SB_KEY === 'string' && !!SB_KEY && typeof window !== 'undefined' && !!window.supabase;
 }
 
@@ -59313,10 +59377,23 @@ function mobPaintAllSliders(scope) {
   (scope || $('mobile-app-shell') || document).querySelectorAll('.modern-slider').forEach(mobPaintSlider);
 }
 
+function syncMobDesktopSwitchVisibility() {
+  var isNat = typeof isNativeShellEnv === 'function' && isNativeShellEnv();
+  if (typeof document !== 'undefined' && document.body) {
+    if (isNat) document.body.setAttribute('data-native-shell', '1');
+    else document.body.removeAttribute('data-native-shell');
+  }
+  var extBar = $('m-ext-web-bar');
+  if (extBar) extBar.hidden = isNat;
+  var setCard = $('m-card-settings-desktop');
+  if (setCard) setCard.hidden = isNat;
+}
+
 function initMobDragSliders(scope) {
   var root = scope || $('mobile-app-shell');
   if (!root) return;
   root.querySelectorAll('.pill-slider, .card-slider').forEach(function (el) {
+    if (el.id === 'm-kpi-slider') return;
     if (el.dataset.dragInit === '1') return;
     el.dataset.dragInit = '1';
     var isDown = false, startX = 0, scrollStart = 0, moved = 0;
@@ -59348,15 +59425,6 @@ function initMobDragSliders(scope) {
       }
     }, { passive: false });
   });
-  var kpi = $('m-kpi-slider');
-  if (kpi && kpi.dataset.dotsInit !== '1') {
-    kpi.dataset.dotsInit = '1';
-    kpi.addEventListener('scroll', function () {
-      var mx = Math.max(1, kpi.scrollWidth - kpi.clientWidth);
-      var idx = Math.min(2, Math.round((kpi.scrollLeft / mx) * 2));
-      document.querySelectorAll('#m-rincian-kpi-dots .slider-dot').forEach(function (d, i) { d.classList.toggle('active', i === idx); });
-    });
-  }
 }
 
 function showMobToast(msg, undo, opts) {
@@ -59771,6 +59839,7 @@ function mobOsNotifHtml() {
 }
 
 function mobShellTemplate() {
+  var isNatMob = typeof isNativeShellEnv === 'function' && isNativeShellEnv();
   return (
     '<div class="phone-preview-bar" id="m-phone-preview-bar" role="toolbar" aria-label="Ukuran Pratinjau HP">' +
     '<span class="pp-lbl">📱 Aplikasi HP</span>' +
@@ -59782,6 +59851,7 @@ function mobShellTemplate() {
     '<button type="button" class="pp-btn" id="m-bar-theme-btn">🌙 Tema</button>' +
     '<button type="button" class="pp-btn" data-shell-switch="browser">🌐 Browser</button>' +
     '</div>' +
+    '<div class="m-ext-web-bar" id="m-ext-web-bar"' + (isNatMob ? ' hidden' : '') + '><button type="button" class="m-ext-web-pill" id="m-btn-ext-desktop" data-shell-switch="browser" aria-label="Buka Versi Web Desktop">🌐 Versi Web Desktop</button></div>' +
     '<div class="phone-stage"><div class="phone-device-frame">' +
     '<div class="phone-hw-btn vol-up" aria-hidden="true"></div>' +
     '<div class="phone-hw-btn vol-dn" aria-hidden="true"></div>' +
@@ -60011,6 +60081,7 @@ function mobShellTemplate() {
     '<button type="button" class="p-chip" data-mrep="d">Hari ini</button><button type="button" class="p-chip" data-mrep="w">Minggu ini</button><button type="button" class="p-chip active" data-mrep="m">Bulan ini</button><button type="button" class="p-chip" data-mrep="y">Tahun ini</button></div>' +
     '<div id="m-report-preview" class="stack" style="gap:10px"></div></div>' +
     '<div class="card" id="m-card-settings-update"><div class="card-hd" style="margin-bottom:8px"><div><h2 class="card-title">Pembaruan Aplikasi</h2><div style="font-size:0.71rem;color:var(--text-muted)">Rilis APK Android via GitHub Releases</div></div></div><div class="m-upd-status">Pembaruan hanya tersedia di aplikasi Android</div></div>' +
+    '<div class="card" id="m-card-settings-desktop"' + (isNatMob ? ' hidden' : '') + '><div class="card-hd" style="margin-bottom:0"><div><h2 class="card-title">Versi Web Desktop</h2><div style="font-size:0.71rem;color:var(--text-muted)">Kembali ke tampilan web layar lebar di browser</div></div><button type="button" class="btn btn-secondary btn-sm" id="m-btn-settings-desktop" data-shell-switch="browser">Buka Versi Web Desktop</button></div></div>' +
     '<div class="m-set-build-ver" id="m-set-build-ver">Versi build: ' + esc((typeof window !== 'undefined' && window.RK_BUILD && window.RK_BUILD.id) ? window.RK_BUILD.id : 'dev') + '</div>' +
     '</div></section>' +
     '</main>' +
@@ -63039,6 +63110,7 @@ function renderMobSettings() {
   }
   if ($('m-btn-mark-late')) $('m-btn-mark-late').style.display = due.some(function (x) { return x.diff < 0; }) ? 'block' : 'none';
   if ($('m-set-build-ver')) $('m-set-build-ver').textContent = 'Versi build: ' + ((typeof window !== 'undefined' && window.RK_BUILD && window.RK_BUILD.id) ? window.RK_BUILD.id : 'dev');
+  syncMobDesktopSwitchVisibility();
   renderMobUpdateCard();
   renderMobReportPreview(MOB_STATE.repKind);
 }
@@ -63108,6 +63180,7 @@ function renderMobileApp() {
   if (typeof getShellMode === 'function' && getShellMode() !== 'mobile-app') return;
   if (!ensureMobileShell()) return;
   if (typeof brSanitizeItems === 'function') brSanitizeItems();
+  syncMobDesktopSwitchVisibility();
   syncMobileCloudUI();
   renderMobMetaMenus();
   renderMobSettings();
@@ -78214,9 +78287,8 @@ var ID_DEBIT_CATALOG = [
           '</div>' +
         '</div>';
 
-      hero.setAttribute('role', 'button');
-      hero.setAttribute('tabindex', '0');
-      hero.addEventListener('click', openApkCardsSheet);
+      hero.removeAttribute('role');
+      hero.removeAttribute('tabindex');
       syncApkHeroYearlyTotals();
     }
 

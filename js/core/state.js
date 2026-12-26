@@ -597,6 +597,12 @@ function smStored() {
 
 /** Simpan state ke localStorage (terisolasi per user saat cloud aktif; tidak menulis lokal jika belum login). */
 function rkCloudActive() {
+  try {
+    if (typeof location !== 'undefined') {
+      if (location.protocol === 'file:') return false;
+      if (/[?&]local=1(?:&|$)/.test(String(location.search || ''))) return false;
+    }
+  } catch (e) {}
   return typeof SB_URL === 'string' && !!SB_URL && typeof SB_KEY === 'string' && !!SB_KEY && typeof window !== 'undefined' && !!window.supabase;
 }
 

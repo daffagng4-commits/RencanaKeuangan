@@ -508,10 +508,23 @@ function mobPaintAllSliders(scope) {
   (scope || $('mobile-app-shell') || document).querySelectorAll('.modern-slider').forEach(mobPaintSlider);
 }
 
+function syncMobDesktopSwitchVisibility() {
+  var isNat = typeof isNativeShellEnv === 'function' && isNativeShellEnv();
+  if (typeof document !== 'undefined' && document.body) {
+    if (isNat) document.body.setAttribute('data-native-shell', '1');
+    else document.body.removeAttribute('data-native-shell');
+  }
+  var extBar = $('m-ext-web-bar');
+  if (extBar) extBar.hidden = isNat;
+  var setCard = $('m-card-settings-desktop');
+  if (setCard) setCard.hidden = isNat;
+}
+
 function initMobDragSliders(scope) {
   var root = scope || $('mobile-app-shell');
   if (!root) return;
   root.querySelectorAll('.pill-slider, .card-slider').forEach(function (el) {
+    if (el.id === 'm-kpi-slider') return;
     if (el.dataset.dragInit === '1') return;
     el.dataset.dragInit = '1';
     var isDown = false, startX = 0, scrollStart = 0, moved = 0;
@@ -543,15 +556,6 @@ function initMobDragSliders(scope) {
       }
     }, { passive: false });
   });
-  var kpi = $('m-kpi-slider');
-  if (kpi && kpi.dataset.dotsInit !== '1') {
-    kpi.dataset.dotsInit = '1';
-    kpi.addEventListener('scroll', function () {
-      var mx = Math.max(1, kpi.scrollWidth - kpi.clientWidth);
-      var idx = Math.min(2, Math.round((kpi.scrollLeft / mx) * 2));
-      document.querySelectorAll('#m-rincian-kpi-dots .slider-dot').forEach(function (d, i) { d.classList.toggle('active', i === idx); });
-    });
-  }
 }
 
 function showMobToast(msg, undo, opts) {
@@ -966,6 +970,7 @@ function mobOsNotifHtml() {
 }
 
 function mobShellTemplate() {
+  var isNatMob = typeof isNativeShellEnv === 'function' && isNativeShellEnv();
   return (
     '<div class="phone-preview-bar" id="m-phone-preview-bar" role="toolbar" aria-label="Ukuran Pratinjau HP">' +
     '<span class="pp-lbl">📱 Aplikasi HP</span>' +
@@ -977,6 +982,7 @@ function mobShellTemplate() {
     '<button type="button" class="pp-btn" id="m-bar-theme-btn">🌙 Tema</button>' +
     '<button type="button" class="pp-btn" data-shell-switch="browser">🌐 Browser</button>' +
     '</div>' +
+    '<div class="m-ext-web-bar" id="m-ext-web-bar"' + (isNatMob ? ' hidden' : '') + '><button type="button" class="m-ext-web-pill" id="m-btn-ext-desktop" data-shell-switch="browser" aria-label="Buka Versi Web Desktop">🌐 Versi Web Desktop</button></div>' +
     '<div class="phone-stage"><div class="phone-device-frame">' +
     '<div class="phone-hw-btn vol-up" aria-hidden="true"></div>' +
     '<div class="phone-hw-btn vol-dn" aria-hidden="true"></div>' +
@@ -1206,6 +1212,7 @@ function mobShellTemplate() {
     '<button type="button" class="p-chip" data-mrep="d">Hari ini</button><button type="button" class="p-chip" data-mrep="w">Minggu ini</button><button type="button" class="p-chip active" data-mrep="m">Bulan ini</button><button type="button" class="p-chip" data-mrep="y">Tahun ini</button></div>' +
     '<div id="m-report-preview" class="stack" style="gap:10px"></div></div>' +
     '<div class="card" id="m-card-settings-update"><div class="card-hd" style="margin-bottom:8px"><div><h2 class="card-title">Pembaruan Aplikasi</h2><div style="font-size:0.71rem;color:var(--text-muted)">Rilis APK Android via GitHub Releases</div></div></div><div class="m-upd-status">Pembaruan hanya tersedia di aplikasi Android</div></div>' +
+    '<div class="card" id="m-card-settings-desktop"' + (isNatMob ? ' hidden' : '') + '><div class="card-hd" style="margin-bottom:0"><div><h2 class="card-title">Versi Web Desktop</h2><div style="font-size:0.71rem;color:var(--text-muted)">Kembali ke tampilan web layar lebar di browser</div></div><button type="button" class="btn btn-secondary btn-sm" id="m-btn-settings-desktop" data-shell-switch="browser">Buka Versi Web Desktop</button></div></div>' +
     '<div class="m-set-build-ver" id="m-set-build-ver">Versi build: ' + esc((typeof window !== 'undefined' && window.RK_BUILD && window.RK_BUILD.id) ? window.RK_BUILD.id : 'dev') + '</div>' +
     '</div></section>' +
     '</main>' +
@@ -4234,6 +4241,7 @@ function renderMobSettings() {
   }
   if ($('m-btn-mark-late')) $('m-btn-mark-late').style.display = due.some(function (x) { return x.diff < 0; }) ? 'block' : 'none';
   if ($('m-set-build-ver')) $('m-set-build-ver').textContent = 'Versi build: ' + ((typeof window !== 'undefined' && window.RK_BUILD && window.RK_BUILD.id) ? window.RK_BUILD.id : 'dev');
+  syncMobDesktopSwitchVisibility();
   renderMobUpdateCard();
   renderMobReportPreview(MOB_STATE.repKind);
 }
@@ -4303,6 +4311,7 @@ function renderMobileApp() {
   if (typeof getShellMode === 'function' && getShellMode() !== 'mobile-app') return;
   if (!ensureMobileShell()) return;
   if (typeof brSanitizeItems === 'function') brSanitizeItems();
+  syncMobDesktopSwitchVisibility();
   syncMobileCloudUI();
   renderMobMetaMenus();
   renderMobSettings();

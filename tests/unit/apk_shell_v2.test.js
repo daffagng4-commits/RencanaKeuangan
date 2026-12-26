@@ -240,10 +240,11 @@ test('4. Tab Home: Sagewell Hero bebas double-count transfer, 2 KPI ringkas, sem
     assert.equal($('m-hs-inc-yr').textContent.trim(), 'Rp 2.000.000', 'Total Pemasukan tahun aktif tidak menghitung ganda transfer');
     assert.equal($('m-hs-out-yr').textContent.trim(), 'Rp 150.000', 'Total Pengeluaran tahun aktif tidak menghitung ganda transfer');
 
-    // Ketuk hero -> #m-sheet-cards terbuka
+    // Hero non-interaktif: ketuk hero tidak lagi membuka #m-sheet-cards
+    assert.equal(hero.getAttribute('role'), null, 'hero tidak memiliki role button');
+    assert.equal(hero.getAttribute('tabindex'), null, 'hero tidak memiliki tabindex');
     click(hero);
-    assert.ok($('m-sheet-cards') && $('m-sheet-cards').classList.contains('open'), 'ketuk hero membuka #m-sheet-cards');
-    click($('m-sc-close'));
+    assert.ok(!($('m-sheet-cards') && $('m-sheet-cards').classList.contains('open')), 'ketuk hero tidak membuka #m-sheet-cards');
 
     // KPI 2 kotak ringkas
     assert.equal($('m-metric-end-lbl').textContent.trim(), 'Saldo akhir (inc tagihan)');

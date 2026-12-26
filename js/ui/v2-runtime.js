@@ -11798,9 +11798,8 @@ var ID_DEBIT_CATALOG = [
           '</div>' +
         '</div>';
 
-      hero.setAttribute('role', 'button');
-      hero.setAttribute('tabindex', '0');
-      hero.addEventListener('click', openApkCardsSheet);
+      hero.removeAttribute('role');
+      hero.removeAttribute('tabindex');
       syncApkHeroYearlyTotals();
     }
 
