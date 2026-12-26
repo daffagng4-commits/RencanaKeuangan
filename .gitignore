@@ -10,3 +10,5 @@ android/.gradle/
 android/build/
 android/app/build/
 tests/visual/out/
+tests/browser/out/
+proto/

@@ -72002,11 +72002,63 @@ function bindMobileShellEvents(root) {
     return bd;
   }
 
+  var nfcListenerHandles = [];
+  var nfcScanGen = 0;
+
+  function detachNfcListeners() {
+    var handles = nfcListenerHandles;
+    nfcListenerHandles = [];
+    var jobs = [];
+    for (var i = 0; i < handles.length; i++) {
+      var h = handles[i];
+      if (!h) continue;
+      if (typeof h.remove === 'function') {
+        try { jobs.push(Promise.resolve(h.remove()).catch(function () {})); } catch (_) {}
+      } else if (typeof h.then === 'function') {
+        jobs.push(h.then(function (resolved) {
+          if (resolved && typeof resolved.remove === 'function') {
+            try { return Promise.resolve(resolved.remove()).catch(function () {}); } catch (_) {}
+          }
+        }).catch(function () {}));
+      }
+    }
+    return jobs.length ? Promise.all(jobs) : Promise.resolve();
+  }
+
   function stopNativeNfcQuiet() {
+    nfcScanGen++;
+    detachNfcListeners();
     var pl = getNativeNfcPlugin();
     if (pl && typeof pl.stopScan === 'function') {
-      try { pl.stopScan(); } catch (_) {}
+      try { Promise.resolve(pl.stopScan()).catch(function () {}); } catch (_) {}
     }
+  }
+
+  function handleNfcTagRead(tag) {
+    if (!nfcState.open || !tag) return;
+    var rawNum = String(tag.rawNumber || tag.cardNumber || '').replace(/\D+/g, '');
+    var fmtNum = tag.cardNumber || rawNum.replace(/(\d{4})(?=\d)/g, '$1 - ');
+    var now = new Date();
+    var mon = (typeof MON !== 'undefined' && Array.isArray(MON)) ? MON : ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    nfcState.status = 'result';
+    nfcState.lastResult = {
+      id: tag.id || 'emoney',
+      brand: tag.brand || '',
+      cardNumber: fmtNum,
+      rawNumber: rawNum || fmtNum,
+      balance: Math.max(0, Math.round(Number(tag.balance) || 0)),
+      checkedAt: now.getDate() + ' ' + (mon[now.getMonth()] || 'Des') + ' ' + now.getFullYear() + ', ' +
+        String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0')
+    };
+    nfcState.errorMsg = '';
+    renderNfcSheet();
+  }
+
+  function handleNfcScanErr(err) {
+    if (!nfcState.open) return;
+    nfcState.status = 'error';
+    nfcState.errorMsg = (err && err.message) ? String(err.message) : 'Gagal membaca kartu.';
+    renderNfcSheet();
   }
 
   function renderNfcSheet() {
@@ -72019,7 +72071,7 @@ function bindMobileShellEvents(root) {
     var bodyHtml = '';
     var badgeHtml = '';
 
-    if (!hasNative) {
+    if (!hasNative || !nfcState.hardwareSupported) {
       badgeHtml = '<span class="m-nfc-badge is-off"><span class="m-nfc-dot" aria-hidden="true"></span>Non-NFC</span>';
       bodyHtml =
         '<div class="m-nfc-nonnative">' +
@@ -72039,7 +72091,7 @@ function bindMobileShellEvents(root) {
           '<div class="m-nfc-stage-copy"><h4 class="m-nfc-stage-title">NFC Belum Aktif</h4>' +
           '<p class="m-nfc-stage-desc">Aktifkan NFC di pengaturan HP agar aplikasi bisa membaca saldo kartu e-Money secara instan.</p></div>' +
           '<div class="m-nfc-off-acts">' +
-            '<button type="button" class="m-nfc-btn-pri" id="m-nfc-enable-btn">Aktifkan NFC</button>' +
+            '<button type="button" class="m-nfc-btn-pri" id="m-nfc-enable-btn">Buka Pengaturan NFC</button>' +
             '<button type="button" class="m-nfc-btn-sec" id="m-nfc-retry-btn">Coba Lagi</button>' +
           '</div>' +
         '</div>';
@@ -72084,7 +72136,7 @@ function bindMobileShellEvents(root) {
     if (cl) cl.onclick = closeNfcSheet;
     var enBtn = box.querySelector('#m-nfc-enable-btn');
     if (enBtn && pl && typeof pl.openNfcSettings === 'function') {
-      enBtn.onclick = function () { try { pl.openNfcSettings(); } catch (_) {} };
+      enBtn.onclick = function () { try { Promise.resolve(pl.openNfcSettings()).catch(function () {}); } catch (_) {} };
     }
     var retryBtn = box.querySelector('#m-nfc-retry-btn');
     if (retryBtn) retryBtn.onclick = function () { openNfcSheet(); };
@@ -72107,35 +72159,28 @@ function bindMobileShellEvents(root) {
   function startNativeScan() {
     var pl = getNativeNfcPlugin();
     if (!pl || typeof pl.startScan !== 'function' || !nfcState.enabled || !nfcState.open) return;
+    var gen = ++nfcScanGen;
     try {
-      pl.startScan(function (tag) {
-        if (!nfcState.open || !tag) return;
-        var rawNum = String(tag.rawNumber || tag.cardNumber || '').replace(/\D+/g, '');
-        var fmtNum = tag.cardNumber || rawNum.replace(/(\d{4})(?=\d)/g, '$1 - ');
-        var now = new Date();
-        var mon = (typeof MON !== 'undefined' && Array.isArray(MON)) ? MON : ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-        nfcState.status = 'result';
-        nfcState.lastResult = {
-          id: tag.id || 'emoney',
-          cardNumber: fmtNum,
-          rawNumber: rawNum || fmtNum,
-          balance: Math.max(0, Math.round(Number(tag.balance) || 0)),
-          checkedAt: now.getDate() + ' ' + (mon[now.getMonth()] || 'Des') + ' ' + now.getFullYear() + ', ' +
-            String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0')
-        };
-        nfcState.errorMsg = '';
-        renderNfcSheet();
-      }, function (err) {
-        if (!nfcState.open) return;
-        nfcState.status = 'error';
-        nfcState.errorMsg = (err && err.message) ? String(err.message) : 'Gagal membaca kartu.';
-        renderNfcSheet();
-      });
-    } catch (_) {}
+      if (typeof pl.addListener === 'function') {
+        if (!nfcListenerHandles.length) {
+          var hRead = pl.addListener('nfcCardRead', function (tag) { if (nfcState.open) handleNfcTagRead(tag); });
+          var hErr = pl.addListener('nfcScanError', function (err) { if (nfcState.open) handleNfcScanErr(err); });
+          nfcListenerHandles.push(hRead, hErr);
+        }
+        Promise.resolve(pl.startScan()).catch(function (err) {
+          if (gen === nfcScanGen && nfcState.open) handleNfcScanErr(err);
+        });
+      } else {
+        pl.startScan(handleNfcTagRead, handleNfcScanErr);
+      }
+    } catch (ex) {
+      handleNfcScanErr(ex);
+    }
   }
 
   function openNfcSheet() {
     var pl = getNativeNfcPlugin();
+    detachNfcListeners();
     nfcState.open = true;
     nfcState.status = 'ready';
     nfcState.lastResult = null;
@@ -72143,6 +72188,7 @@ function bindMobileShellEvents(root) {
     var bd = ensureNfcSheet();
     if (!bd) return;
     if (!pl) {
+      nfcState.hardwareSupported = false;
       nfcState.enabled = false;
       renderNfcSheet();
       bd.classList.add('open');
@@ -72152,6 +72198,9 @@ function bindMobileShellEvents(root) {
     pSup.then(function (rSup) {
       nfcState.hardwareSupported = typeof rSup === 'boolean' ? rSup : !(rSup && rSup.supported === false);
       if (!nfcState.hardwareSupported) {
+        nfcState.enabled = false;
+        renderNfcSheet();
+        bd.classList.add('open');
         if (typeof showMobToast === 'function') showMobToast('NFC hanya tersedia di perangkat Android dengan dukungan NFC');
         return;
       }
@@ -72163,6 +72212,8 @@ function bindMobileShellEvents(root) {
         if (nfcState.enabled) startNativeScan();
       });
     }).catch(function () {
+      nfcState.hardwareSupported = false;
+      nfcState.enabled = false;
       renderNfcSheet();
       bd.classList.add('open');
     });

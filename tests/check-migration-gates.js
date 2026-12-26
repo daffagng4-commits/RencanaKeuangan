@@ -33,6 +33,10 @@ const FORBIDDEN_PROTO_TOKENS = [
 ];
 
 const prodTargets = ['index.html', 'dist/index.html'];
+const androidIdxRel = 'android/app/src/main/assets/public/index.html';
+if (fs.existsSync(path.join(ROOT, androidIdxRel))) {
+  prodTargets.push(androidIdxRel);
+}
 for (const rel of prodTargets) {
   const full = path.join(ROOT, rel);
   if (!fs.existsSync(full)) {
@@ -48,11 +52,27 @@ for (const rel of prodTargets) {
   }
 }
 
-// 2. Card Assets Integrity Check
+// 2. Card Assets Integrity & Size Budget Check (Fase 6: 152 file, RIFF/WEBP valid, total <= 15 MB)
+const EXPECTED_CARD_COUNT = 152;
+const MAX_CARDS_TOTAL_BYTES = 15 * 1024 * 1024;
 const srcCardsDir = path.join(ROOT, 'assets', 'cards');
 const dstCardsDir = path.join(ROOT, 'dist', 'assets', 'cards');
 let dstCardCount = 0;
 let dstCardBytes = 0;
+
+function isValidWebpFile(filePath) {
+  try {
+    const fd = fs.openSync(filePath, 'r');
+    const hdr = Buffer.alloc(12);
+    const n = fs.readSync(fd, hdr, 0, 12, 0);
+    fs.closeSync(fd);
+    return n === 12 &&
+      hdr.toString('ascii', 0, 4) === 'RIFF' &&
+      hdr.toString('ascii', 8, 12) === 'WEBP';
+  } catch (_) {
+    return false;
+  }
+}
 
 if (!fs.existsSync(srcCardsDir)) {
   fail('Card Assets Integrity', 'Folder assets/cards/ tidak ditemukan.');
@@ -70,26 +90,31 @@ if (!fs.existsSync(srcCardsDir)) {
       const sp = path.join(srcCardsDir, f);
       const dp = path.join(dstCardsDir, f);
       const sst = fs.statSync(sp);
-      if (sst.size <= 0) corrupt.push('src:' + f);
+      if (sst.size <= 0 || !isValidWebpFile(sp)) corrupt.push('src:' + f);
       if (!fs.existsSync(dp)) {
         missing.push(f);
         continue;
       }
       const dst = fs.statSync(dp);
-      if (dst.size <= 0) corrupt.push('dist:' + f);
+      if (dst.size <= 0 || !isValidWebpFile(dp)) corrupt.push('dist:' + f);
       if (dst.size !== sst.size) mismatch.push(f);
       dstCardCount++;
       dstCardBytes += dst.size;
     }
+    const mbTxt = (dstCardBytes / (1024 * 1024)).toFixed(2) + ' MB';
     if (missing.length || corrupt.length || mismatch.length) {
       fail(
         'Card Assets Integrity',
         'missing=' + missing.length + ' corrupt=' + corrupt.length + ' mismatch=' + mismatch.length,
       );
+    } else if (srcFiles.length !== EXPECTED_CARD_COUNT) {
+      fail('Card Assets Integrity', 'Jumlah file berubah: ' + srcFiles.length + ' (wajib ' + EXPECTED_CARD_COUNT + ')');
+    } else if (dstCardBytes > MAX_CARDS_TOTAL_BYTES) {
+      fail('Card Assets Budget', 'Total ukuran ' + mbTxt + ' melebihi batas 15.00 MB');
     } else {
       pass(
         'Card Assets Integrity',
-        srcFiles.length + ' file .webp tersalin utuh (' + (dstCardBytes / (1024 * 1024)).toFixed(2) + ' MB)',
+        srcFiles.length + ' file .webp RIFF/WEBP valid tersalin utuh (' + mbTxt + ', <= 15.00 MB)',
       );
     }
   }
@@ -125,5 +150,5 @@ console.log('INFO   Gate #12 Bundle Size Baseline — ' +
   'dist/index.html=' + (distIdxSize / 1024).toFixed(1) + ' KB, ' +
   'dist/assets/cards=' + dstCardCount + ' file (' + (dstCardBytes / (1024 * 1024)).toFixed(2) + ' MB)');
 
-console.log(failed ? '\n' + failed + ' gate migrasi GAGAL.' : '\nSemua gate migrasi Fase 0 LULUS.');
+console.log(failed ? '\n' + failed + ' gate migrasi GAGAL.' : '\nSemua gate migrasi Fase 0–6 LULUS.');
 process.exit(failed ? 1 : 0);
