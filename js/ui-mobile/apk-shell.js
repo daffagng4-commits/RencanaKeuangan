@@ -1013,10 +1013,28 @@
     window.__rkApkShellKeysBound = true;
     document.addEventListener('keydown', function (ev) {
       if (ev.key !== 'Escape' || !isMobShell()) return;
+      if (window.rkApkNumpad && window.rkApkNumpad.isOpen()) { window.rkApkNumpad.close(false); return; }
+      if (window.rkApkWheelCal && window.rkApkWheelCal.isOpen()) { window.rkApkWheelCal.close(true); return; }
       if (window.rkApkNfc && window.rkApkNfc.isOpen()) { window.rkApkNfc.closeSheet(); return; }
       if (window.rkApkFab && window.rkApkFab.isOpen()) { window.rkApkFab.close(); return; }
       var ms = getMobShellEl();
       if (!ms) return;
+      var scanSh = ms.querySelector('#m-sheet-catat-scan.open');
+      if (scanSh && typeof window.rkCloseApkCatatSubSheets === 'function') { window.rkCloseApkCatatSubSheets(); return; }
+      var voiceSh = ms.querySelector('#m-sheet-catat-voice.open');
+      if (voiceSh && typeof window.rkCloseApkCatatSubSheets === 'function') { window.rkCloseApkCatatSubSheets(); return; }
+      var bfSub = ms.querySelector('#m-sheet-bf-quick.open, #m-sheet-bf-cats.open, #m-sheet-bf-cycle.open');
+      if (bfSub && typeof window.rkCloseApkBfSubSheets === 'function') { window.rkCloseApkBfSubSheets(); return; }
+      var trfCards = ms.querySelector('#m-sheet-trf-cards.open');
+      if (trfCards && typeof window.rkCloseApkTrfCards === 'function') { window.rkCloseApkTrfCards(); return; }
+      var entryOv = ms.querySelector('.entry-overlay:not([hidden])');
+      if (entryOv) { entryOv.hidden = true; return; }
+      var catatFs = ms.querySelector('#m-fs-catat.is-open');
+      if (catatFs && typeof window.rkCloseApkKasForm === 'function') { window.rkCloseApkKasForm(); return; }
+      var bfFs = ms.querySelector('#m-fs-bill-form.is-open');
+      if (bfFs && typeof window.rkCloseApkBillForm === 'function') { window.rkCloseApkBillForm(); return; }
+      var trfFs = ms.querySelector('#m-fs-transfer.is-open');
+      if (trfFs && typeof window.rkCloseApkTransfer === 'function') { window.rkCloseApkTransfer(); return; }
       var spot = ms.querySelector('#m-kas-spotlight.is-open');
       if (spot && window.rkApkKas && window.rkApkKas.closeSpotlight) { window.rkApkKas.closeSpotlight(); return; }
       var billCards = ms.querySelector('#m-sheet-bill-cards.open');
@@ -1139,10 +1157,20 @@
       var origBack = window.rkHandleAndroidBack;
       var wrappedBack = function () {
         if (isMobShell()) {
+          if (window.rkApkNumpad && window.rkApkNumpad.isOpen()) { window.rkApkNumpad.close(false); return 'numpad'; }
+          if (window.rkApkWheelCal && window.rkApkWheelCal.isOpen()) { window.rkApkWheelCal.close(true); return 'wheel-cal'; }
           if (window.rkApkNfc && window.rkApkNfc.isOpen()) { window.rkApkNfc.closeSheet(); return 'nfc'; }
           if (window.rkApkFab && window.rkApkFab.isOpen()) { window.rkApkFab.close(); return 'fab'; }
           var ms = getMobShellEl();
           if (ms) {
+            if (ms.querySelector('#m-sheet-catat-scan.open, #m-sheet-catat-voice.open') && typeof window.rkCloseApkCatatSubSheets === 'function') { window.rkCloseApkCatatSubSheets(); return 'catat-sub'; }
+            if (ms.querySelector('#m-sheet-bf-quick.open, #m-sheet-bf-cats.open, #m-sheet-bf-cycle.open') && typeof window.rkCloseApkBfSubSheets === 'function') { window.rkCloseApkBfSubSheets(); return 'bf-sub'; }
+            if (ms.querySelector('#m-sheet-trf-cards.open') && typeof window.rkCloseApkTrfCards === 'function') { window.rkCloseApkTrfCards(); return 'trf-cards'; }
+            var eOv = ms.querySelector('.entry-overlay:not([hidden])');
+            if (eOv) { eOv.hidden = true; return 'entry-ov'; }
+            if (ms.querySelector('#m-fs-catat.is-open') && typeof window.rkCloseApkKasForm === 'function') { window.rkCloseApkKasForm(); return 'catat'; }
+            if (ms.querySelector('#m-fs-bill-form.is-open') && typeof window.rkCloseApkBillForm === 'function') { window.rkCloseApkBillForm(); return 'bill-form'; }
+            if (ms.querySelector('#m-fs-transfer.is-open') && typeof window.rkCloseApkTransfer === 'function') { window.rkCloseApkTransfer(); return 'transfer'; }
             if (ms.querySelector('#m-kas-spotlight.is-open') && window.rkApkKas) { window.rkApkKas.closeSpotlight(); return 'spotlight'; }
             if (ms.querySelector('#m-fs-bill.is-open') && typeof window.closeApkBillFs === 'function') { window.closeApkBillFs(); return 'bill'; }
             if (ms.querySelector('#m-fs-tx.is-open') && typeof window.closeApkTxFs === 'function') { window.closeApkTxFs(); return 'tx'; }

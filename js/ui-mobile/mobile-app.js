@@ -5138,7 +5138,7 @@ function bindMobileShellEvents(root) {
     function hasOpenOverlay() {
       if (typeof _rkForceUpdateActive !== 'undefined' && (_rkForceUpdateActive || _rkForceUpdateLocked)) return true;
       if (root.querySelector('.mob-shell.m-fs-open, .mob-shell.m-fab-open')) return true;
-      if (root.querySelector('.m-fs-view.open, .m-fs-view.is-open, #m-kas-spotlight.is-open, #m-sheet-nfc-emoney.open, #m-apk-numpad.is-open, .entry-overlay:not([hidden]), #p2-auth-apk:not([hidden])')) return true;
+      if (root.querySelector('.m-fs-view.open, .m-fs-view.is-open, #m-fs-catat.is-open, #m-fs-bill-form.is-open, #m-fs-transfer.is-open, #m-kas-spotlight.is-open, #m-sheet-nfc-emoney.open, #m-apk-numpad.is-open, #m-apk-wheel-cal.open, .entry-overlay:not([hidden]), #p2-auth-apk:not([hidden])')) return true;
       var fsViews = root.querySelectorAll('.m-fs-view:not([hidden])');
       for (var fi = 0; fi < fsViews.length; fi++) {
         var fv = fsViews[fi];
@@ -5150,7 +5150,7 @@ function bindMobileShellEvents(root) {
     function isExcludedTarget(t) {
       if (!t || !t.closest) return true;
       if (!t.closest('.mob-shell')) return true;
-      if (t.closest('.mob-bottom-nav, input, textarea, select, [contenteditable], .modal-backdrop.open, .modal:not([hidden]), .acct-popover.open, .notif-popover.open, .phone-os-notif.show, .mcal-pop.open, .picker-popover.open, .mselect.open .mselect-menu, .ms-body, .m-fs-view, .m-fsp-body, #m-sheet-nfc-emoney, .m-nfc-sheet, #m-kas-spotlight, .entry-overlay, #m-apk-numpad, #p2-auth-apk')) return true;
+      if (t.closest('.mob-bottom-nav, input, textarea, select, [contenteditable], .modal-backdrop.open, .modal:not([hidden]), .acct-popover.open, .notif-popover.open, .phone-os-notif.show, .mcal-pop.open, .picker-popover.open, .mselect.open .mselect-menu, .ms-body, .m-fs-view, .m-fsp-body, #m-fs-catat, #m-fs-bill-form, #m-fs-transfer, #m-sheet-nfc-emoney, .m-nfc-sheet, #m-kas-spotlight, .entry-overlay, #m-apk-numpad, #m-apk-wheel-cal, .m-awc-drum, #p2-auth-apk')) return true;
       var cur = t;
       var shellEl = root.querySelector('.mob-shell') || root;
       var mainEl = $('m-main');

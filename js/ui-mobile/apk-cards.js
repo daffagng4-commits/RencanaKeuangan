@@ -795,50 +795,11 @@
 
   /* ---------------- 5. Pindah Saldo, Semua Riwayat & Utang Sheet ---------------- */
   function openTransferSheet() {
-    var ms = getMobShell();
-    if (!ms) return;
-    var yr = curYear();
-    var P = typeof kasLinked === 'function' ? kasLinked() : null;
-    var cards = yearCards(yr).filter(cardActive);
-    if (cards.length < 2) {
-      if (typeof showMobToast === 'function') showMobToast('Tambahkan minimal 2 kartu aktif untuk pindah saldo');
+    if (typeof window.rkOpenApkTransfer === 'function') {
+      window.rkOpenApkTransfer();
       return;
     }
-    var sh = ms.querySelector('#m-sheet-trf-quick');
-    if (!sh) {
-      sh = document.createElement('div');
-      sh.id = 'm-sheet-trf-quick';
-      sh.className = 'modal-backdrop';
-      sh.innerHTML = '<div class="modal-sheet"><div class="ms-handle"></div>' +
-        '<div class="ms-head"><strong class="card-title">Pindah Saldo Antar Kartu</strong><button type="button" class="btn btn-secondary btn-sm" id="m-trfq-close">✕</button></div>' +
-        '<div class="ms-body" id="m-trfq-body" style="gap:10px"></div></div>';
-      ms.appendChild(sh);
-      sh.addEventListener('click', function (ev) { if (ev.target === sh || ev.target.closest('#m-trfq-close')) sh.classList.remove('open'); });
-    }
-    var opts = cards.map(function (c) { return '<option value="' + escC(c.id) + '">' + escC((c.alias || c.bank) + ' (' + fmtRpC(curBal(c, yr, P)) + ')') + '</option>'; }).join('');
-    sh.querySelector('#m-trfq-body').innerHTML =
-      '<div class="field"><label class="field-label" for="m-trfq-from">Dari Kartu</label><select class="input" id="m-trfq-from">' + opts + '</select></div>' +
-      '<div class="field"><label class="field-label" for="m-trfq-to">Ke Kartu</label><select class="input" id="m-trfq-to">' + opts + '</select></div>' +
-      '<div class="field"><label class="field-label" for="m-trfq-amt">Nominal (Rp)</label><input class="input mono" id="m-trfq-amt" type="text" inputmode="numeric" placeholder="100.000"></div>' +
-      '<div class="field"><label class="field-label" for="m-trfq-note">Catatan</label><input class="input" id="m-trfq-note" maxlength="40" placeholder="mis. Top up belanja"></div>' +
-      '<button type="button" class="btn btn-primary" id="m-trfq-save" style="width:100%">Pindahkan Saldo</button>';
-    sh.querySelector('#m-trfq-to').selectedIndex = 1;
-    sh.querySelector('#m-trfq-save').onclick = function () {
-      var fromId = sh.querySelector('#m-trfq-from').value;
-      var toId = sh.querySelector('#m-trfq-to').value;
-      var amt = Math.max(0, parseInt(String(sh.querySelector('#m-trfq-amt').value || '').replace(/\D+/g, ''), 10) || 0);
-      var note = sh.querySelector('#m-trfq-note').value.trim();
-      if (fromId === toId || !(amt > 0)) { if (typeof showMobToast === 'function') showMobToast('Pilih 2 kartu berbeda & nominal > 0'); return; }
-      if (typeof rkCreateTransferPair === 'function') {
-        var res = rkCreateTransferPair({ fromCardId: fromId, toCardId: toId, amount: amt, adminFee: 0, date: (typeof todayISO === 'function' ? todayISO() : '2026-12-19'), note: note, year: yr });
-        if (res && res.ok === false) { if (typeof showMobToast === 'function') showMobToast(res.error || 'Gagal pindah saldo'); return; }
-        if (typeof save === 'function') save();
-        if (typeof renderAll === 'function') renderAll();
-        sh.classList.remove('open');
-        if (typeof showMobToast === 'function') showMobToast('Pindah saldo berhasil');
-      }
-    };
-    sh.classList.add('open');
+    if (typeof showMobToast === 'function') showMobToast('Layar pindah saldo belum siap');
   }
 
   function openAllHistoryOverlay() {
@@ -1362,16 +1323,26 @@
       host.querySelectorAll('[data-preset-val]').forEach(function (b) {
         b.onclick = function () { fsBalDigits = b.getAttribute('data-preset-val'); fsBalNum = Number(fsBalDigits) || 0; renderFsPreview(host); };
       });
-      host.querySelectorAll('[data-ikp]').forEach(function (b) {
-        b.onclick = function () {
-          var k = b.getAttribute('data-ikp');
-          if (k === 'back') fsBalDigits = fsBalDigits.slice(0, -1);
-          else if (k === '000') { if (fsBalDigits) fsBalDigits = (fsBalDigits + '000').slice(0, 15); }
-          else if (k !== '0' || fsBalDigits) fsBalDigits = (fsBalDigits + k).slice(0, 15);
-          fsBalNum = fsBalDigits ? Number(fsBalDigits) : 0;
-          renderFsPreview(host);
-        };
-      });
+      var kpHostEl = host.querySelector('#m-fsp-inline-kp');
+      if (kpHostEl && typeof window.rkMountApkInlineKeypad === 'function') {
+        window.rkMountApkInlineKeypad(kpHostEl, {
+          keyAttr: 'data-ikp',
+          maxLen: 15,
+          getDigits: function () { return fsBalDigits; },
+          applyDigits: function (d) { fsBalDigits = d; fsBalNum = d ? Number(d) : 0; renderFsPreview(host); }
+        });
+      } else {
+        host.querySelectorAll('[data-ikp]').forEach(function (b) {
+          b.onclick = function () {
+            var k = b.getAttribute('data-ikp');
+            if (k === 'back') fsBalDigits = fsBalDigits.slice(0, -1);
+            else if (k === '000') { if (fsBalDigits) fsBalDigits = (fsBalDigits + '000').slice(0, 15); }
+            else if (k !== '0' || fsBalDigits) fsBalDigits = (fsBalDigits + k).slice(0, 15);
+            fsBalNum = fsBalDigits ? Number(fsBalDigits) : 0;
+            renderFsPreview(host);
+          };
+        });
+      }
       host.querySelector('#m-fsp-cta').onclick = function () {
         var valid = validateFsStep1(host);
         if (!valid) return;

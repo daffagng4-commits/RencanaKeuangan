@@ -1,6 +1,6 @@
 /**
  * Verifikasi visual Playwright Chromium untuk Proto APK yang dimigrasikan ke Produksi (#mobile-app-shell).
- * Output: 14 PNG di tests/visual/out/apk/ + manifest.json
+ * Output: 20 PNG di tests/visual/out/apk/ + manifest.json
  * Jalankan: node tests/visual/verify-apk.js
  */
 const fs = require('fs');
@@ -361,6 +361,52 @@ async function captureApkTheme(browser, baseUrl, theme, manifest, pageErrors, co
   await waitStable(page, 240);
   await snap('apk-fab-open');
 
+  // 8. Overlay Tambah Transaksi (#m-fs-catat) — single-screen check
+  await resetFab();
+  await page.evaluate(() => { if (typeof window.rkOpenApkKasForm === 'function') window.rkOpenApkKasForm(); });
+  await page.waitForSelector('#mobile-app-shell #m-fs-catat.is-open', { state: 'visible', timeout: 10000 });
+  await waitStable(page, 240);
+  const catatFit = await page.evaluate(() => {
+    const sc = document.querySelector('#mobile-app-shell #m-fs-catat .m-fsc-scroll');
+    return sc ? { sh: sc.scrollHeight, ch: sc.clientHeight } : { sh: 0, ch: 0 };
+  });
+  if (catatFit.sh > catatFit.ch + 2) {
+    console.warn('WARN apk-overlay-catat-' + theme + ': scrollHeight=' + catatFit.sh + ' > clientHeight=' + catatFit.ch);
+  }
+  await snap('apk-overlay-catat');
+  await page.evaluate(() => { if (typeof window.rkCloseApkKasForm === 'function') window.rkCloseApkKasForm(); });
+  await waitStable(page, 180);
+
+  // 9. Overlay Tambah Tagihan (#m-fs-bill-form) — single-screen check
+  await page.evaluate(() => { if (typeof window.rkOpenApkBillForm === 'function') window.rkOpenApkBillForm(); });
+  await page.waitForSelector('#mobile-app-shell #m-fs-bill-form.is-open', { state: 'visible', timeout: 10000 });
+  await waitStable(page, 240);
+  const billFit = await page.evaluate(() => {
+    const sc = document.querySelector('#mobile-app-shell #m-fs-bill-form .m-bf-scroll');
+    return sc ? { sh: sc.scrollHeight, ch: sc.clientHeight } : { sh: 0, ch: 0 };
+  });
+  if (billFit.sh > billFit.ch + 2) {
+    console.warn('WARN apk-overlay-bill-' + theme + ': scrollHeight=' + billFit.sh + ' > clientHeight=' + billFit.ch);
+  }
+  await snap('apk-overlay-bill');
+  await page.evaluate(() => { if (typeof window.rkCloseApkBillForm === 'function') window.rkCloseApkBillForm(); });
+  await waitStable(page, 180);
+
+  // 10. Full-Screen Pindah Saldo (#m-fs-transfer) — single-screen check
+  await page.evaluate(() => { if (typeof window.rkOpenApkTransfer === 'function') window.rkOpenApkTransfer(); });
+  await page.waitForSelector('#mobile-app-shell #m-fs-transfer.is-open', { state: 'visible', timeout: 10000 });
+  await waitStable(page, 240);
+  const trfFit = await page.evaluate(() => {
+    const sc = document.querySelector('#mobile-app-shell #m-fs-transfer .m-trf-scroll');
+    return sc ? { sh: sc.scrollHeight, ch: sc.clientHeight } : { sh: 0, ch: 0 };
+  });
+  if (trfFit.sh > trfFit.ch + 2) {
+    console.warn('WARN apk-fs-transfer-' + theme + ': scrollHeight=' + trfFit.sh + ' > clientHeight=' + trfFit.ch);
+  }
+  await snap('apk-fs-transfer');
+  await page.evaluate(() => { if (typeof window.rkCloseApkTransfer === 'function') window.rkCloseApkTransfer(); });
+  await waitStable(page, 160);
+
   await ctx.close();
 }
 
@@ -396,7 +442,7 @@ async function main() {
     }, null, 2) + '\n', 'utf8');
 
     console.log('\nDONE:', manifest.length, 'PNGs,', pageErrors.length, 'pageErrors,', consoleErrors.length, 'consoleErrors');
-    if (manifest.length !== 14 || pageErrors.length > 0 || consoleErrors.length > 0) {
+    if (manifest.length !== 20 || pageErrors.length > 0 || consoleErrors.length > 0) {
       if (pageErrors.length) console.error('PAGE ERRORS:', JSON.stringify(pageErrors, null, 2));
       if (consoleErrors.length) console.error('CONSOLE ERRORS:', JSON.stringify(consoleErrors, null, 2));
       process.exitCode = 1;
