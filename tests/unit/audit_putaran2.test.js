@@ -204,15 +204,19 @@ test('BUG-19: repCollect memakai nominal realisasi (rtx.amt) untuk tagihan yang 
   assert.equal(col.bil[0].amt, 205000);
 });
 
-test('Migrasi skema: localStorage kosong, rusak, v1, dan v2 aman dimigrasikan ke v3', () => {
+test('Migrasi skema: localStorage kosong, rusak, v1, v2, dan v3 aman dimigrasikan ke v4', () => {
   const cEmpty = loadCore();
-  assert.equal(cEmpty.norm(null).sv, 3);
+  assert.equal(cEmpty.norm(null).sv, 4);
   const v1 = cEmpty.norm({ sv: 1, year: 2025, data: { 2025: { saldo: 5000000, items: [{ id: 1, name: 'Kos', price: 1000000, n: 1, unit: 'bulan', start: '2025-01-01' }], paid: { '1|2025-01-01': true } } } });
-  assert.equal(v1.sv, 3);
+  assert.equal(v1.sv, 4);
   assert.equal(v1.data[2025].saldo, 5000000);
   assert.ok(v1.kas && v1.kas.pr && Object.keys(v1.kas.pr).length >= 1);
   const v2 = cEmpty.norm({ sv: 2, year: 2026, data: { 2026: { saldo: 2000000, items: [], paid: {}, skip: {}, real: {}, adj: [] } }, kas: { cur: 'k1', pr: { k1: { id: 'k1', name: 'Utama', link: true, tx: [{ id: 't1', d: '2026-01-05', t: '-', amt: 15000, cat: 'Makan', note: 'kopi' }] } } } });
-  assert.equal(v2.sv, 3);
+  assert.equal(v2.sv, 4);
   assert.equal(v2.kas.pr.k1.tx.length, 1);
   assert.equal(v2.kas.pr.k1.tx[0].amt, 15000);
+  const v3 = cEmpty.norm({ sv: 3, year: 2026, data: { 2026: { saldo: 1500000, items: [], paid: {}, skip: {}, real: {}, adj: [] } }, kas: { pr: { k1: { id: 'k1', name: 'Utama', link: true, tx: [{ id: 't3', d: '2026-02-01', t: '-', amt: 25000, cat: 'Makan', note: 'soto' }] } } } });
+  assert.equal(v3.sv, 4);
+  assert.equal(v3.data[2026].cards[0].id, 'legacy-main');
+  assert.equal(v3.kas.pr.k1.tx[0].cardId, 'legacy-main');
 });

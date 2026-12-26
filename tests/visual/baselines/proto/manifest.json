@@ -1,0 +1,298 @@
+{
+  "generatedAt": "2026-12-19T09:54:15.541Z",
+  "frozenDate": "2026-12-19T09:00:00+07:00",
+  "source": "proto/app-proto.html",
+  "browser": "chrome.exe",
+  "totalScreenshots": 36,
+  "pageErrors": [],
+  "entries": [
+    {
+      "screen": "desktop-home",
+      "shell": "desktop",
+      "theme": "light",
+      "viewport": "1440x900",
+      "file": "desktop-home-light.png",
+      "bytes": 616326
+    },
+    {
+      "screen": "desktop-kartu-tx",
+      "shell": "desktop",
+      "theme": "light",
+      "viewport": "1440x900",
+      "file": "desktop-kartu-tx-light.png",
+      "bytes": 526154
+    },
+    {
+      "screen": "desktop-kartu-cards",
+      "shell": "desktop",
+      "theme": "light",
+      "viewport": "1440x900",
+      "file": "desktop-kartu-cards-light.png",
+      "bytes": 708377
+    },
+    {
+      "screen": "desktop-jadwal",
+      "shell": "desktop",
+      "theme": "light",
+      "viewport": "1440x900",
+      "file": "desktop-jadwal-light.png",
+      "bytes": 495605
+    },
+    {
+      "screen": "desktop-item",
+      "shell": "desktop",
+      "theme": "light",
+      "viewport": "1440x900",
+      "file": "desktop-item-light.png",
+      "bytes": 514303
+    },
+    {
+      "screen": "desktop-modal-transfer",
+      "shell": "desktop",
+      "theme": "light",
+      "viewport": "1440x900",
+      "file": "desktop-modal-transfer-light.png",
+      "bytes": 329456
+    },
+    {
+      "screen": "desktop-modal-pdf",
+      "shell": "desktop",
+      "theme": "light",
+      "viewport": "1440x900",
+      "file": "desktop-modal-pdf-light.png",
+      "bytes": 361374
+    },
+    {
+      "screen": "desktop-modal-backup",
+      "shell": "desktop",
+      "theme": "light",
+      "viewport": "1440x900",
+      "file": "desktop-modal-backup-light.png",
+      "bytes": 381236
+    },
+    {
+      "screen": "apk-home",
+      "shell": "apk",
+      "theme": "light",
+      "viewport": "390x844",
+      "file": "apk-home-light.png",
+      "bytes": 101457
+    },
+    {
+      "screen": "apk-kartu-stack",
+      "shell": "apk",
+      "theme": "light",
+      "viewport": "390x844",
+      "file": "apk-kartu-stack-light.png",
+      "bytes": 207498
+    },
+    {
+      "screen": "apk-kartu-stats",
+      "shell": "apk",
+      "theme": "light",
+      "viewport": "390x844",
+      "file": "apk-kartu-stats-light.png",
+      "bytes": 66106
+    },
+    {
+      "screen": "apk-tagihan-cal",
+      "shell": "apk",
+      "theme": "light",
+      "viewport": "390x844",
+      "file": "apk-tagihan-cal-light.png",
+      "bytes": 111157
+    },
+    {
+      "screen": "apk-tagihan-list",
+      "shell": "apk",
+      "theme": "light",
+      "viewport": "390x844",
+      "file": "apk-tagihan-list-light.png",
+      "bytes": 158950
+    },
+    {
+      "screen": "apk-settings",
+      "shell": "apk",
+      "theme": "light",
+      "viewport": "390x844",
+      "file": "apk-settings-light.png",
+      "bytes": 63190
+    },
+    {
+      "screen": "apk-fab-open",
+      "shell": "apk",
+      "theme": "light",
+      "viewport": "390x844",
+      "file": "apk-fab-open-light.png",
+      "bytes": 124765
+    },
+    {
+      "screen": "apk-overlay-catat",
+      "shell": "apk",
+      "theme": "light",
+      "viewport": "390x844",
+      "file": "apk-overlay-catat-light.png",
+      "bytes": 45603
+    },
+    {
+      "screen": "apk-overlay-bill",
+      "shell": "apk",
+      "theme": "light",
+      "viewport": "390x844",
+      "file": "apk-overlay-bill-light.png",
+      "bytes": 42826
+    },
+    {
+      "screen": "apk-sheet-nfc",
+      "shell": "apk",
+      "theme": "light",
+      "viewport": "390x844",
+      "file": "apk-sheet-nfc-light.png",
+      "bytes": 87590
+    },
+    {
+      "screen": "desktop-home",
+      "shell": "desktop",
+      "theme": "dark",
+      "viewport": "1440x900",
+      "file": "desktop-home-dark.png",
+      "bytes": 757116
+    },
+    {
+      "screen": "desktop-kartu-tx",
+      "shell": "desktop",
+      "theme": "dark",
+      "viewport": "1440x900",
+      "file": "desktop-kartu-tx-dark.png",
+      "bytes": 663200
+    },
+    {
+      "screen": "desktop-kartu-cards",
+      "shell": "desktop",
+      "theme": "dark",
+      "viewport": "1440x900",
+      "file": "desktop-kartu-cards-dark.png",
+      "bytes": 755534
+    },
+    {
+      "screen": "desktop-jadwal",
+      "shell": "desktop",
+      "theme": "dark",
+      "viewport": "1440x900",
+      "file": "desktop-jadwal-dark.png",
+      "bytes": 531885
+    },
+    {
+      "screen": "desktop-item",
+      "shell": "desktop",
+      "theme": "dark",
+      "viewport": "1440x900",
+      "file": "desktop-item-dark.png",
+      "bytes": 651324
+    },
+    {
+      "screen": "desktop-modal-transfer",
+      "shell": "desktop",
+      "theme": "dark",
+      "viewport": "1440x900",
+      "file": "desktop-modal-transfer-dark.png",
+      "bytes": 340244
+    },
+    {
+      "screen": "desktop-modal-pdf",
+      "shell": "desktop",
+      "theme": "dark",
+      "viewport": "1440x900",
+      "file": "desktop-modal-pdf-dark.png",
+      "bytes": 377058
+    },
+    {
+      "screen": "desktop-modal-backup",
+      "shell": "desktop",
+      "theme": "dark",
+      "viewport": "1440x900",
+      "file": "desktop-modal-backup-dark.png",
+      "bytes": 391913
+    },
+    {
+      "screen": "apk-home",
+      "shell": "apk",
+      "theme": "dark",
+      "viewport": "390x844",
+      "file": "apk-home-dark.png",
+      "bytes": 97172
+    },
+    {
+      "screen": "apk-kartu-stack",
+      "shell": "apk",
+      "theme": "dark",
+      "viewport": "390x844",
+      "file": "apk-kartu-stack-dark.png",
+      "bytes": 204561
+    },
+    {
+      "screen": "apk-kartu-stats",
+      "shell": "apk",
+      "theme": "dark",
+      "viewport": "390x844",
+      "file": "apk-kartu-stats-dark.png",
+      "bytes": 65526
+    },
+    {
+      "screen": "apk-tagihan-cal",
+      "shell": "apk",
+      "theme": "dark",
+      "viewport": "390x844",
+      "file": "apk-tagihan-cal-dark.png",
+      "bytes": 107082
+    },
+    {
+      "screen": "apk-tagihan-list",
+      "shell": "apk",
+      "theme": "dark",
+      "viewport": "390x844",
+      "file": "apk-tagihan-list-dark.png",
+      "bytes": 150436
+    },
+    {
+      "screen": "apk-settings",
+      "shell": "apk",
+      "theme": "dark",
+      "viewport": "390x844",
+      "file": "apk-settings-dark.png",
+      "bytes": 62151
+    },
+    {
+      "screen": "apk-fab-open",
+      "shell": "apk",
+      "theme": "dark",
+      "viewport": "390x844",
+      "file": "apk-fab-open-dark.png",
+      "bytes": 122690
+    },
+    {
+      "screen": "apk-overlay-catat",
+      "shell": "apk",
+      "theme": "dark",
+      "viewport": "390x844",
+      "file": "apk-overlay-catat-dark.png",
+      "bytes": 45117
+    },
+    {
+      "screen": "apk-overlay-bill",
+      "shell": "apk",
+      "theme": "dark",
+      "viewport": "390x844",
+      "file": "apk-overlay-bill-dark.png",
+      "bytes": 42462
+    },
+    {
+      "screen": "apk-sheet-nfc",
+      "shell": "apk",
+      "theme": "dark",
+      "viewport": "390x844",
+      "file": "apk-sheet-nfc-dark.png",
+      "bytes": 86250
+    }
+  ]
+}

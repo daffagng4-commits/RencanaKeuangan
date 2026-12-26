@@ -15,8 +15,8 @@ const { boot } = require('./ui.js');
   // =========================================================================
   // P2 + P3 DATA & RUMUS: normKas(au), RK_SCHEMA_VER=3, tripActualRp, tripVsPlan
   // =========================================================================
-  assert.strictEqual(w.RK_SCHEMA_VER, 3, 'P3 Schema: RK_SCHEMA_VER harus naik ke 3');
-  assert.strictEqual(w.norm(null).sv, 3, 'P3 Schema: norm(null).sv === 3');
+  assert.strictEqual(w.RK_SCHEMA_VER, 4, 'P3 Schema: RK_SCHEMA_VER harus naik ke 4');
+  assert.strictEqual(w.norm(null).sv, 4, 'P3 Schema: norm(null).sv === 4');
 
   // normKas untuk au valid vs berbahaya
   const normAu = w.normKas({

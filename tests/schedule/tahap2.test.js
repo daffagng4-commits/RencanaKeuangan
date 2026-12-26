@@ -25,7 +25,7 @@ const { boot } = require('./ui.js');
   w.S.skip = {};
   w.kasLinked().tx = [{ id: 'g1', d: '2026-12-01', t: '+', amt: 8000000, cat: 'Gaji', note: 'Gaji Des' }];
   w.renderAll();
-  const hero = txt($('tab-rincian').querySelector('.stack > .card'));
+  const hero = txt($('tab-rincian').querySelector('.p7-hero-card'));
   assert(!/Investasi \(aset\)/.test(hero), 'statistik investasi terpisah dihapus');
   assert(!/Di luar investasi/.test(hero), 'pengeluaran di luar investasi dihapus');
   assert($('tab-rincian').querySelector('#svg-cashflow'), 'grafik arus saldo tampil');
@@ -44,14 +44,15 @@ const { boot } = require('./ui.js');
 
   const bar = w.document.querySelector('.mobile-bottom-nav'), btn = (k) => bar.querySelector('button[data-tab="' + k + '"]');
   const moreBtn = $('btn-mobile-more');
-  assert.strictEqual(bar.querySelectorAll('button').length, 5, 'lima tujuan di bilah bawah');
+  assert.strictEqual(bar.querySelectorAll('button').length, 4, 'empat tujuan di bilah bawah');
   assert(btn('rincian').classList.contains('active'), 'Rincian aktif awalnya');
   click(btn('kas'));
   assert.strictEqual(w.curTab, 'kas');
   assert(!$('tab-kas').hidden && btn('kas').classList.contains('active'), 'tab Kas aktif');
-  click(btn('item'));
+  click(btn('jadwal'));
+  click(w.document.querySelector('#p6-tagihan-bar [data-p6-sub="kelola"]'));
   assert.strictEqual(w.curTab, 'item');
-  assert(!$('tab-item').hidden && btn('item').classList.contains('active'), 'tab Kelola Item aktif');
+  assert(!$('tab-item').hidden, 'sub-tab Kelola Item Tagihan aktif');
   const sheet = $('mobile-more-sheet');
   click(moreBtn);
   assert(sheet.classList.contains('open'), 'lembar Lainnya terbuka');
@@ -70,7 +71,7 @@ const { boot } = require('./ui.js');
   w.brCloseModal('modal-backup');
   click(btn('rincian'));
 
-  // ---------- 3. Modal Skenario (#modal-scenario): Harga sementara & Berhenti bayar ----------
+  // ---------- 3. Modal Skenario (#modal-scenario): Harga sementara (mode Berhenti bayar dihapus) ----------
   w.S.items = [it({ id: 'm', name: 'Langganan', price: 100000, unit: 'bulan', start: '2026-01-01' })];
   w.S.startMonth = 0;
   w.S.smManual = true;
@@ -79,13 +80,15 @@ const { boot } = require('./ui.js');
   w.renderAll();
   w.openPm('m');
   const sc = (k) => $('scenario-cards-grid').querySelector('button[data-scen="' + k + '"]');
-  assert(sc('temp_price') && sc('stop'), 'kartu Harga sementara dan Berhenti bayar ada');
-  click(sc('stop'));
-  $('scen-month').value = '6'; // berhenti mulai Jul
+  assert(sc('temp_price') && !sc('stop'), 'kartu Harga sementara ada dan Berhenti bayar sudah dihapus');
+  click(sc('temp_price'));
+  $('scen-month').value = '5'; // Jun
+  $('scen-month-end').value = '7'; // Agu
+  $('scen-new-price').value = '150000';
   click($('btn-save-scenario'));
   const m = w.S.items.find((x) => x.id === 'm');
-  assert.strictEqual(m.end, '2026-06-30', 'berhenti mulai Jul menandai end 2026-06-30');
-  assert.strictEqual(w.occ(m, 2026).length, 6, 'tinggal 6 tagihan di 2026');
+  assert(m.ch.some((c) => c.price === 150000 && c.from === '2026-06-01'), 'harga sementara Jun-Agu tersimpan');
+  assert.strictEqual(w.occ(m, 2026).length, 12, '12 tagihan tetap utuh di 2026');
   assert($('modal-scenario').hidden, 'modal tertutup setelah simpan');
 
   assert.strictEqual(errs.length, 0, 'tidak ada galat JavaScript: ' + errs.slice(0, 2));

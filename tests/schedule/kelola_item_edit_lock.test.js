@@ -48,7 +48,7 @@ const { boot } = require('./ui.js');
 
   const deskNote = $('item-edit-lock-note');
   assert(deskNote && !deskNote.hidden, 'Desktop: banner keterangan edit-lock harus tampil');
-  assert(deskNote.textContent.includes(expectNote), 'Desktop: banner harus memuat keterangan ganti lewat tab Jadwal Tagihan');
+  assert(deskNote.textContent.includes('Kalender') && deskNote.textContent.includes('Tabel') && deskNote.textContent.includes('"Ubah harga"'), 'Desktop: banner harus memuat keterangan ganti lewat sub-tab Kalender / Tabel');
 
   // Ubah Nama & Kategori (sementara paksa nilai input lain di DOM tidak mengubah data asli)
   $('item-name').value = 'WiFi Biznet Baru';

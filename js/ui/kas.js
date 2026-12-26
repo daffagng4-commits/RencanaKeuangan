@@ -22,7 +22,7 @@ var kasAct = (function () {
   kasT = '-',
   kpMode = 'new';
 var KAS_IN = ['Gaji', 'Bonus', 'Freelance', 'Usaha', 'Investasi', 'Hadiah', 'Refund', 'Transfer', 'Lainnya'],
-  KAS_OUT = ['Makanan', 'Transport', 'Belanja', 'Hiburan', 'Penginapan', 'Lainnya'];
+  KAS_OUT = ['Makanan', 'Transport', 'Belanja', 'Tagihan rutin', 'Investasi', 'Kesehatan', 'Hiburan', 'Penginapan', 'Lainnya'];
 
 /** Profil yang sedang dipakai: perjalanan terpilih (mode Perjalanan) atau profil Rencana. */
 function kas() {
@@ -36,6 +36,7 @@ function kasEl() {
 function kasSum(tx) {
   var r = { i: 0, o: 0, n: 0 };
   tx.forEach(function (x) {
+    if (typeof isTransferTx === 'function' && isTransferTx(x)) return;
     r.n++;
     if (x.t === '+') r.i += x.amt;
     else r.o += x.amt;

@@ -13,9 +13,12 @@ const { boot } = require('./ui.js');
   // =========================================================================
   w.setShellMode('browser');
   const itemTabBtn = doc.querySelector('#browser-shell .nav-btn[data-tab="item"]');
-  assert(itemTabBtn, 'Tab item Desktop harus ada');
-  assert.strictEqual(itemTabBtn.querySelector('.nav-label').textContent.trim(), 'Kelola Item Tagihan', 'Label tab item Desktop harus "Kelola Item Tagihan"');
-  assert.strictEqual(itemTabBtn.getAttribute('title'), 'Kelola Item Tagihan', 'Title tab item Desktop harus "Kelola Item Tagihan"');
+  assert.strictEqual(itemTabBtn, null, 'Tab item standalone Desktop sudah dilebur ke Tagihan');
+  const jadwalTabBtn = doc.querySelector('#browser-shell .nav-btn[data-tab="jadwal"]');
+  assert(jadwalTabBtn, 'Tab Tagihan Desktop harus ada');
+  assert.strictEqual(jadwalTabBtn.querySelector('.nav-label').textContent.trim(), 'Tagihan', 'Label tab jadwal Desktop harus "Tagihan"');
+  const kelolaSubBtn = doc.querySelector('#p6-tagihan-bar [data-p6-sub="kelola"]');
+  assert(kelolaSubBtn && kelolaSubBtn.textContent.trim() === 'Kelola Item Tagihan', 'Sub-tab kelola di Tagihan harus bernama "Kelola Item Tagihan"');
 
   // =========================================================================
   // Setup skenario waktu: today = 2026-12-01 (smEff = 11 / Des), item punya histori Nov lunas + Des aktif
@@ -111,9 +114,10 @@ const { boot } = require('./ui.js');
 
   // Item sudah semua lunas: mode harga/siklus/geser/berhenti disabled, otomatis fallback ke Atur manual
   w.openPm(702);
-  for (const sc of ['change_price', 'temp_price', 'cycle', 'shift', 'stop']) {
+  for (const sc of ['change_price', 'temp_price', 'cycle', 'shift']) {
     assert.strictEqual(doc.querySelector(`#scenario-cards-grid [data-scen="${sc}"]`).disabled, true, `Desktop 3: mode ${sc} disabled saat semua tagihan lunas`);
   }
+  assert.strictEqual(doc.querySelector('#scenario-cards-grid [data-scen="stop"]'), null, 'Desktop v2: mode stop dihapus');
   assert.strictEqual(w.BR_STATE.scenType, 'manual', 'Desktop 3: otomatis fallback ke mode manual bila semua tagihan lunas');
   click($('modal-scenario').querySelector('[data-close-modal="modal-scenario"]'));
 
@@ -139,7 +143,7 @@ const { boot } = require('./ui.js');
   // Item sekali: temp_price & stop disabled
   w.openPm(704);
   assert.strictEqual(doc.querySelector('#scenario-cards-grid [data-scen="temp_price"]').disabled, true, 'Desktop 3: Harga sementara disabled untuk item sekali');
-  assert.strictEqual(doc.querySelector('#scenario-cards-grid [data-scen="stop"]').disabled, true, 'Desktop 3: Berhenti bayar disabled untuk item sekali');
+  assert.strictEqual(doc.querySelector('#scenario-cards-grid [data-scen="stop"]'), null, 'Desktop v2: Berhenti bayar sudah dihapus');
   click($('modal-scenario').querySelector('[data-close-modal="modal-scenario"]'));
 
   // =========================================================================
@@ -159,19 +163,36 @@ const { boot } = require('./ui.js');
   w.setShellMode('mobile-app', true);
   w.switchMobileTab('jadwal');
 
-  // 1.5 APK: tombol Ubah di bawah/header kartu jadwal dihapus
-  assert.strictEqual(doc.querySelectorAll('#m-jadwal-list [data-medit-it]').length, 0, 'APK 1.5: tombol Ubah per kartu di Jadwal Tagihan harus dihapus');
+  const gotoMobMonth = (mIdx) => {
+    const listBtn = doc.querySelector('#m-jad-v2 [data-jmode="list"]');
+    if (listBtn) click(listBtn);
+    let guard = 15;
+    while (guard-- > 0) {
+      const p = doc.querySelector('#m-jad-prev-m');
+      if (!p || p.disabled) break;
+      click(p);
+    }
+    for (let i = 0; i < mIdx; i++) {
+      const n = doc.querySelector('#m-jad-next-m');
+      if (n && !n.disabled) click(n);
+    }
+  };
 
-  // 1.1 APK: tagihan lunas bulan sebelum sekarang tetap muncul hijau & kartu done
-  const mobPastChip = doc.querySelector('#m-jadwal-list [data-mchip="801|2026-11-10"]');
-  assert(mobPastChip && mobPastChip.classList.contains('paid'), 'APK 1.1: chip lunas Nov tetap tampil hijau');
-  const mobCardPast = doc.querySelector('#m-jadwal-list [data-rit="802"]');
-  assert(mobCardPast && mobCardPast.classList.contains('done'), 'APK 1.1: item yang hanya lunas di bulan sebelumnya tetap berstatus done');
+  // 1.5 APK: tombol Ubah per kartu di Jadwal Tagihan tidak ada
+  assert.strictEqual(doc.querySelectorAll('#m-jad-v2 [data-medit-it]').length, 0, 'APK 1.5: tombol Ubah per kartu di Jadwal Tagihan harus dihapus');
 
-  // Buka sheet Ubah Harga / Jadwal APK via klik chip Desember (2026-12-10)
-  click(doc.querySelector('#m-jadwal-list [data-mchip="801|2026-12-10"]'));
-  click(doc.querySelector('#m-sheet-chip [data-cp-act="edit"]'));
-  assert($('m-sheet-scenario').classList.contains('open'), 'APK: sheet scenario terbuka lewat chip tanggal');
+  // 1.1 APK: tagihan lunas bulan sebelum sekarang tetap muncul (.is-paid)
+  gotoMobMonth(10); // Nov 2026
+  const mobPastCard = doc.querySelector('#m-jad-v2 .m-jad-bcard[data-jcard="801|2026-11-10"]');
+  assert(mobPastCard && mobPastCard.classList.contains('is-paid'), 'APK 1.1: kartu lunas Nov tetap tampil dengan .is-paid');
+  const mobCardPast = doc.querySelector('#m-jad-v2 .m-jad-bcard[data-jcard="802|2026-11-08"]');
+  assert(mobCardPast && mobCardPast.classList.contains('is-paid'), 'APK 1.1: item yang hanya lunas di bulan sebelumnya tetap berstatus .is-paid');
+
+  // Buka sheet Ubah Harga / Jadwal APK via klik kartu Desember (2026-12-10) -> #m-fs-bill -> #m-fsb-edit-sched
+  gotoMobMonth(11); // Des 2026
+  click(doc.querySelector('#m-jad-v2 .m-jad-bcard[data-jcard="801|2026-12-10"]'));
+  click(doc.querySelector('#m-fs-bill #m-fsb-edit-sched'));
+  assert($('m-sheet-scenario').classList.contains('open'), 'APK: sheet scenario terbuka lewat Detail Tagihan');
 
   // 1.2 APK: label "Pada Bulan" & dropdown hanya berisi Des (11)
   const mCpLbl = $('m-scen-fields').querySelector('label[for="m-sc-month"]');
@@ -189,8 +210,9 @@ const { boot } = require('./ui.js');
   for (const dDay of [14, 22]) {
     if (!$('m-sheet-scenario').classList.contains('open')) {
       const pIso = dDay === 14 ? '2026-12-10' : '2026-12-14';
-      click(doc.querySelector(`#m-jadwal-list [data-mchip="801|${pIso}"]`));
-      click(doc.querySelector('#m-sheet-chip [data-cp-act="edit"]'));
+      gotoMobMonth(11);
+      click(doc.querySelector(`#m-jad-v2 .m-jad-bcard[data-jcard="801|${pIso}"]`));
+      click(doc.querySelector('#m-fs-bill #m-fsb-edit-sched'));
     }
     click(doc.querySelector('#m-scen-tabs [data-mscen="shift"]'));
     assert.deepStrictEqual(Array.from($('m-sc-month').options).map((o) => +o.value), [11], 'APK 1.4: dropdown Bulan geser tanggal hanya berisi bulan belum lunas');

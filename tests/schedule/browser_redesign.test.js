@@ -234,9 +234,10 @@ const { boot } = require('./ui.js');
 
   w.openPm('j1');
   assert(!$('modal-scenario').hidden, '#modal-scenario terbuka');
-  for (const sc of ['change_price', 'temp_price', 'cycle', 'shift', 'stop', 'manual']) {
+  for (const sc of ['change_price', 'temp_price', 'cycle', 'shift', 'manual']) {
     click($('scenario-cards-grid').querySelector('[data-scen="' + sc + '"]'));
   }
+  assert.strictEqual($('scenario-cards-grid').querySelector('[data-scen="stop"]'), null, 'mode stop sudah dihapus di Desktop v2');
   click($('modal-scenario').querySelector('[data-close-modal="modal-scenario"]'));
   assert($('modal-scenario').hidden, '#modal-scenario tertutup');
 
@@ -247,6 +248,9 @@ const { boot } = require('./ui.js');
   assert($('chip-popover').classList.contains('open'), '#chip-popover terbuka saat klik chip');
   click($('chip-popover').querySelector('[data-cp-act="paid"]'));
   assert(!$('chip-popover').classList.contains('open'), '#chip-popover tertutup setelah Lunas');
+  if ($('p12-pay-modal') && !$('p12-pay-modal').hidden) {
+    click($('p12-pay-modal').querySelector('[data-close-modal="p12-pay-modal"]'));
+  }
 
   w.tab('kas');
   click($('kas-date-trigger'));

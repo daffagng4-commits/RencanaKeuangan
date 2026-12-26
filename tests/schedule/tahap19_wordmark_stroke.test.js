@@ -603,7 +603,7 @@ function extractWordmarkCssRules(cssSrc) {
 
   const swMatch = swSrc.match(/CACHE_NAME\s*=\s*['"]rk-cache-v(\d+)['"]/);
   assert(swMatch && Number(swMatch[1]) >= 42, 'sw.js CACHE_NAME dinaikkan ke >= rk-cache-v42');
-  assert.strictEqual(w.RK_SCHEMA_VER, 3, 'RK_SCHEMA_VER tetap 3');
+  assert.strictEqual(w.RK_SCHEMA_VER, 4, 'RK_SCHEMA_VER tetap 4');
 
   assert.strictEqual(errs.length, 0, 'Tidak ada runtime error jsdom: ' + errs.join('; '));
   console.log('OK: Semua asersi Tahap 19 (+2pt, SVG Stroke + Glowing Trail, A1-A4) lulus.');

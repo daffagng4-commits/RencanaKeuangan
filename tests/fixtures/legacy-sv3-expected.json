@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 3,
+  "sourceFixture": "tests/fixtures/legacy-sv3-user.json",
+  "years": [
+    2026,
+    2027
+  ],
+  "totalRawTxAllYears": 16,
+  "totalLinkedRealKeys": 2,
+  "byYear": {
+    "2026": {
+      "year": 2026,
+      "saldoAwal": 12500000,
+      "startMonth": 0,
+      "itemCount": 9,
+      "paidCount": 4,
+      "skipCount": 2,
+      "realCount": 2,
+      "totalTagihanTahunan": 35605000,
+      "saldoAwalEfektif": 21290000,
+      "saldoAkhirDesember": -8380000,
+      "invest": 6000000,
+      "kasPemasukan": 17600000,
+      "kasPengeluaran": 4845000,
+      "kasTxCount": 16,
+      "kasRawTxCount": 14,
+      "saldoKasRealtime": 25255000
+    },
+    "2027": {
+      "year": 2027,
+      "saldoAwal": 18000000,
+      "startMonth": 0,
+      "itemCount": 8,
+      "paidCount": 1,
+      "skipCount": 1,
+      "realCount": 0,
+      "totalTagihanTahunan": 33495000,
+      "saldoAwalEfektif": 27500000,
+      "saldoAkhirDesember": -6405000,
+      "invest": 6000000,
+      "kasPemasukan": 9500000,
+      "kasPengeluaran": 625000,
+      "kasTxCount": 3,
+      "kasRawTxCount": 2,
+      "saldoKasRealtime": 26875000
+    }
+  },
+  "debtActive": [
+    {
+      "name": "Andi",
+      "utang": 600000,
+      "bayarU": 0,
+      "sisaU": 600000,
+      "piutang": 0,
+      "bayarP": 0,
+      "sisaP": 0
+    },
+    {
+      "name": "Budi",
+      "utang": 2000000,
+      "bayarU": 750000,
+      "sisaU": 1250000,
+      "piutang": 0,
+      "bayarP": 0,
+      "sisaP": 0
+    },
+    {
+      "name": "Siti",
+      "utang": 0,
+      "bayarU": 0,
+      "sisaU": 0,
+      "piutang": 1500000,
+      "bayarP": 500000,
+      "sisaP": 1000000
+    }
+  ],
+  "totalSisaUtang": 1850000,
+  "totalSisaPiutang": 1000000,
+  "profiles": {
+    "profileCount": 2,
+    "linkedProfileId": "p_main",
+    "tripProfiles": [
+      {
+        "id": "trip_jp_2026",
+        "name": "Liburan Jepang 2026",
+        "cur": "JPY",
+        "rate": 105,
+        "budget": 25000000,
+        "start": "2026-11-10",
+        "end": "2026-11-15",
+        "itCount": 2,
+        "bkCount": 2,
+        "fxsCount": 1,
+        "acCount": 2
+      }
+    ]
+  }
+}

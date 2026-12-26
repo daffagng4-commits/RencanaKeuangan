@@ -86,7 +86,7 @@ const { boot } = require('./ui.js');
   w.S.items = [];
   w.tab('rincian');
   w.renderAll();
-  assert(/Semua tagihan sudah lunas/.test(txt($('upcoming-bills-list'))), 'pesan saat belum ada tagihan jatuh tempo');
+  assert(/Semua tagihan.*sudah lunas/.test(txt($('upcoming-bills-list'))), 'pesan saat belum ada tagihan jatuh tempo');
 
   assert.strictEqual(errs.length, 0, 'tidak ada galat JavaScript: ' + errs.slice(0, 2));
   console.log('Semua pengecekan tahap3_chart lulus');

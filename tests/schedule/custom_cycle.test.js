@@ -134,7 +134,7 @@ const { boot } = require('./ui.js');
   // =========================================================================
   w.setShellMode('mobile-app', true);
   w.switchMobileTab('jadwal');
-  click(doc.querySelector('#m-jadwal-subnav [data-mjsub="add"]'));
+  w.rkOpenApkBillForm();
 
   assert.strictEqual($('m-item-cycle-custom-row').hidden, true, 'APK: baris custom tersembunyi awalnya');
   const mobUnitOpts = [...$('m-item-cycle-custom-unit').options].map((o) => o.value);

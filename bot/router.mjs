@@ -3,6 +3,7 @@
 import {
   setS, state, calc, occ, priceAt, isoD, rp, MON, FULL_MON, parseQuickItem,
   kasLinked, kasBase, kasRows, kasSum, todayISO, mNorm, esc, parseRp, smEff,
+  isTransferTx, isCardActive,
 } from './core.mjs';
 
 const HELP = [
@@ -64,6 +65,7 @@ export function bind(all) {
   s.skip = s.skip || {};
   s.adj = s.adj || [];
   s.real = s.real || {};
+  s.cards = Array.isArray(s.cards) ? s.cards : [];
   all.kas = all.kas || { pr: {} };
   all.kas.pr = all.kas.pr || {};
   setS(all, s);
@@ -84,6 +86,7 @@ function monthKas(mi) {
   const S = state().s, P = kasLinked(), y = +S.year;
   let masuk = 0, keluar = 0;
   if (P) kasRows(P).forEach((x) => {
+    if (isTransferTx(x)) return;
     if (x.d.slice(0, 7) !== y + '-' + String(mi + 1).padStart(2, '0')) return;
     if (x.t === '+') masuk += x.amt; else keluar += x.amt;
   });
@@ -251,11 +254,15 @@ function rekapBody(mi, y) {
 function newTx(o) {
   const P = kasLinked();
   if (!P) return { err: '⚠️ Belum ada profil Catatan Kas.' };
+  const S = state().s;
+  const firstCard = Array.isArray(S && S.cards) ? S.cards.find(isCardActive) : null;
   P.tx = P.tx || [];
-  P.tx.push(Object.assign({
+  const tx = Object.assign({
     id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
     d: todayISO(), cat: '', note: '',
-  }, o));
+  }, o);
+  if (!tx.cardId && firstCard && firstCard.id != null) tx.cardId = String(firstCard.id);
+  P.tx.push(tx);
   const KB = kasBal(), ty = todayISO().slice(0, 4), ay = String(state().s.year);
   return { ok: '✅ ' + (o.t === '+' ? 'Masuk' : 'Keluar') + ' ' + rp(o.amt) +
     (o.note ? ' · ' + o.note : '') + '\n💰 Saldo realtime ' + (KB ? rp(KB.bal) : '-') +

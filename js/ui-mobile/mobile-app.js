@@ -20,7 +20,7 @@ var MOB_STATE = {
   whereLock: null,
   bsPeriod: 'y',
   txDir: 'all',
-  kasSub: 'all',
+  kasSub: 'cards',
   kasType: '-',
   kasCat: 'Makanan',
   kasDebtKind: 'utang',
@@ -1059,13 +1059,31 @@ function mobShellTemplate() {
     '<div class="seg"><button type="button" class="seg-btn active" data-mtxf="all">Semua</button><button type="button" class="seg-btn" data-mtxf="-">Keluar</button><button type="button" class="seg-btn" data-mtxf="+">Masuk</button></div></div>' +
     '<div class="stack" style="gap:7px" id="m-recent-tx"></div></div>' +
     '</div></section>' +
-    // TAB 2: KAS
+    // TAB 2: KAS (KARTU & STATISTIK)
     '<section class="tab-panel" id="m-tab-kas"><div class="stack">' +
+    '<div class="m-apk-subtabs" id="m-kas-top-subtabs" role="tablist" aria-label="Menu Kartu dan Statistik">' +
+    '<button type="button" class="m-apk-subtab is-active" role="tab" aria-selected="true" data-kview="cards"><svg class="m-apk-subtab-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><line x1="2" y1="10" x2="22" y2="10"/></svg><span>Kartu</span><span class="m-apk-subtab-cnt" id="m-kas-card-cnt">0</span></button>' +
+    '<button type="button" class="m-apk-subtab" role="tab" aria-selected="false" data-kview="stats"><svg class="m-apk-subtab-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg><span>Statistik</span></button>' +
+    '</div>' +
+    '<div id="m-kas-pane-cards" class="m-kas-pane">' +
+    '<div class="m-kas-wallet-hero" id="m-kas-wallet-hero">' +
+    '<div class="m-kas-hero-meta"><span class="m-kas-hero-k">Total Saldo Kartu Aktif</span><strong class="m-kas-hero-v pv" id="m-kas-active-total">Rp 0</strong></div>' +
+    '<div class="m-kas-hero-acts">' +
+    '<button type="button" class="m-kas-hero-ico" id="m-kas-btn-privacy" aria-label="Sembunyikan saldo kartu" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button>' +
+    '<button type="button" class="m-kas-hero-ico" id="m-kas-btn-transfer" aria-label="Pindah Saldo Antar Kartu" aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9h14"/><path d="m15 5 4 4-4 4"/><path d="M19 15H5"/><path d="m9 11-4 4 4 4"/></svg></button>' +
+    '<button type="button" class="m-kas-hero-ico" id="m-kas-btn-all-hist" aria-label="Semua Riwayat" aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></button>' +
+    '<button type="button" class="m-kas-hero-ico" id="m-kas-btn-debt" aria-label="Utang dan Piutang" aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="m-kas-qbadge" id="m-kas-debt-badge" hidden>0</span></button>' +
+    '</div></div>' +
+    '<div class="card stack" id="m-kas-cards-empty" hidden><p class="m-kas-card-empty">Belum ada kartu debit tersimpan.</p><button type="button" class="btn btn-primary" id="m-kas-manage-cards">Tambah Kartu Pertama</button></div>' +
+    '<div id="m-kas-cards-ready" hidden><div class="m-kas-wallet-stack" id="m-kas-wallet-stack" role="list" aria-label="Tumpukan kartu debit"></div></div>' +
+    '</div>' +
+    '<div id="m-kas-pane-stats" class="m-kas-pane" hidden></div>' +
+    '<div id="m-kas-pane-form" class="m-kas-pane stack" hidden>' +
     '<div class="bento-3"><div class="m-tile"><div class="m-tile-k">Saldo Kas</div><div class="rk-skel-wrap"><div class="m-tile-v pv" id="m-kas-saldo" style="color:var(--accent-ink)">Rp 0</div></div></div>' +
     '<div class="m-tile"><div class="m-tile-k">Masuk</div><div class="rk-skel-wrap"><div class="m-tile-v pv" id="m-kas-in" style="color:var(--emerald)">0</div></div></div>' +
     '<div class="m-tile"><div class="m-tile-k">Keluar</div><div class="rk-skel-wrap"><div class="m-tile-v pv" id="m-kas-out" style="color:var(--crimson)">0</div></div></div></div>' +
     '<div class="pill-slider" id="m-kas-subnav"><button type="button" class="p-chip active" data-ksub="all">Semua</button><button type="button" class="p-chip" data-ksub="form">+ Catat</button><button type="button" class="p-chip" data-ksub="hist">Riwayat</button><button type="button" class="p-chip" data-ksub="debt">Utang</button></div>' +
-    '<div class="card" id="m-kas-card-form"><div class="card-hd"><h2 class="card-title">Catat Transaksi</h2></div>' +
+    '<div class="card" id="m-kas-card-form"><div class="card-hd"><h2 class="card-title">Catat Transaksi</h2><button type="button" class="btn btn-secondary btn-sm" id="m-kas-form-back">← Kartu</button></div>' +
     '<form id="m-kas-form" class="stack" style="gap:10px" novalidate>' +
     '<div class="seg" style="width:100%"><button type="button" class="seg-btn active" data-mktype="-" style="flex:1">&minus; Keluar</button><button type="button" class="seg-btn" data-mktype="+" style="flex:1">+ Masuk</button><button type="button" class="seg-btn" data-mktype="debt" style="flex:1">Utang</button></div>' +
     '<div class="stack" id="m-kas-debt-top" style="gap:10px;display:none">' +
@@ -1090,32 +1108,22 @@ function mobShellTemplate() {
     '<div class="seg" style="width:100%"><button type="button" class="seg-btn active" data-mkfdir="all" style="flex:1">Semua</button><button type="button" class="seg-btn" data-mkfdir="+" style="flex:1">+</button><button type="button" class="seg-btn" data-mkfdir="-" style="flex:1">&minus;</button></div></div>' +
     '<input class="input" id="m-kas-search" type="search" placeholder="Cari transaksi..." /></div>' +
     '<div class="stack" style="gap:7px" id="m-kas-hist-list"></div></div>' +
-    '</div></section>' +
-    // TAB 3: JADWAL & KELOLA ITEM TERPADU
+    '</div></div></section>' +
+    // TAB 3: TAGIHAN & DAFTAR TAGIHAN TERPADU
     '<section class="tab-panel" id="m-tab-jadwal"><div class="stack">' +
-    '<div class="pill-slider" id="m-jadwal-subnav">' +
-    '<button type="button" class="p-chip active" data-mjsub="list">Jadwal Tagihan</button>' +
-    '<button type="button" class="p-chip" data-mjsub="add">+ Tambah Item</button>' +
-    '<button type="button" class="p-chip" data-mjsub="manage">Daftar Item (<span id="m-item-cnt">0</span>)</button></div>' +
-    '<div id="m-jad-pane-list" class="stack">' +
-    '<div class="bento-2"><div class="m-tile"><div class="m-tile-k">Sudah Dibayar</div><div class="m-tile-v pv" id="m-jad-paid-amt" style="color:var(--emerald)">Rp 0</div><div class="m-tile-s" id="m-jad-paid-cnt">0/0 lunas</div></div>' +
-    '<div class="m-tile"><div class="m-tile-k">Belum Dibayar</div><div class="m-tile-v pv" id="m-jad-unpaid-amt" style="color:var(--amber)">Rp 0</div><div class="m-tile-s" id="m-jad-unpaid-cnt">0 sisa</div></div></div>' +
-    '<div class="pill-slider" id="m-jadwal-months"></div>' +
-    '<div class="seg" style="width:100%" role="group" aria-label="Filter status item">' +
-    '<button type="button" class="seg-btn active" data-mjfilter="all" style="flex:1">Semua <span id="m-jf-all">0</span></button>' +
-    '<button type="button" class="seg-btn" data-mjfilter="unpaid" style="flex:1">Belum <span id="m-jf-unpaid">0</span></button>' +
-    '<button type="button" class="seg-btn" data-mjfilter="paid" style="flex:1">Lunas <span id="m-jf-paid">0</span></button></div>' +
-    '<div class="stack" style="gap:8px" id="m-jadwal-list"></div>' +
-    '<div class="card" id="m-jadwal-tfoot" style="background:var(--bg-subtle)"></div></div>' +
+    '<div class="m-apk-subtabs m-jad-subtabs" id="m-jadwal-subnav" role="tablist" aria-label="Menu Tagihan">' +
+    '<button type="button" class="m-apk-subtab active" role="tab" data-mjsub="list"><svg class="m-apk-subtab-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2.5"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><span>Jadwal Tagihan</span></button>' +
+    '<button type="button" class="m-apk-subtab" role="tab" data-mjsub="manage"><svg class="m-apk-subtab-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg><span>Daftar Tagihan</span><span class="m-apk-subtab-cnt" id="m-item-cnt">0</span></button></div>' +
+    '<div id="m-jad-pane-list" class="stack"><div id="m-jad-v2" class="m-jad-v2"></div></div>' +
     '<div id="m-jad-pane-add" class="stack sec-hidden">' +
     '<div class="card" style="background:linear-gradient(135deg, var(--accent-soft), var(--emerald-soft))"><div class="card-hd"><h2 class="card-title">⚡ Tambah Cepat</h2></div>' +
     '<div class="pill-slider" style="margin-bottom:8px"><button type="button" class="p-chip m-qp-ex" data-qp="Netflix 186k tiap tgl 15">Netflix 186k tgl 15</button><button type="button" class="p-chip m-qp-ex" data-qp="Listrik 450k tiap tgl 20">Listrik 450k tgl 20</button><button type="button" class="p-chip m-qp-ex" data-qp="Gym 300k tiap 2 minggu">Gym 300k/2mg</button></div>' +
     '<div style="display:flex;gap:6px"><input class="input" id="m-qp-input" placeholder="Netflix 186k tiap tgl 15" style="flex:1" /><button type="button" class="btn btn-primary" id="m-qp-submit">＋</button></div>' +
     '<div id="m-qp-prev" style="font-size:0.72rem;margin-top:7px;color:var(--text-secondary)"></div></div>' +
-    '<div class="card"><div class="card-hd"><h2 class="card-title" id="m-item-form-title">Tambah Item Berulang</h2>' +
+    '<div class="card"><div class="card-hd"><h2 class="card-title" id="m-item-form-title">Tambah Tagihan Berulang</h2>' +
     '<button type="button" class="btn btn-secondary btn-sm" id="m-item-cancel" hidden>Batal</button></div>' +
     '<form id="m-item-form" class="stack" style="gap:10px" novalidate>' +
-    '<div class="bento-2"><div class="field"><label class="field-label" for="m-item-name">Nama Item</label><input class="input" id="m-item-name" placeholder="WiFi Biznet" /></div>' +
+    '<div class="bento-2"><div class="field"><label class="field-label" for="m-item-name">Nama Tagihan</label><input class="input" id="m-item-name" placeholder="WiFi Biznet" /></div>' +
     '<div class="field"><label class="field-label" for="m-item-price">Nominal (Rp)</label><input class="input mono" id="m-item-price" type="text" inputmode="numeric" data-num-fmt="rp" data-slider-sync="m-item-price-slider" placeholder="375.000" /></div></div>' +
     '<div class="slider-wrap"><div class="slider-hd"><span style="font-weight:700">Atur Cepat Harga</span><span class="slider-val-pill pv" id="m-item-price-ro">Rp 0</span></div>' +
     '<input type="range" class="modern-slider" id="m-item-price-slider" min="25000" max="5000000" step="25000" value="375000" data-num-target="m-item-price" data-haptic="slider" /></div>' +
@@ -1126,12 +1134,12 @@ function mobShellTemplate() {
     '<input class="input mono custom-cycle-num" id="m-item-cycle-custom-n" type="number" inputmode="numeric" enterkeyhint="done" min="1" max="1000" step="1" placeholder="5" value="2" aria-label="Jumlah interval siklus" />' +
     '<select class="input custom-cycle-unit" id="m-item-cycle-custom-unit" aria-label="Satuan siklus"><option value="hari">Hari</option><option value="minggu">Minggu</option><option value="bulan" selected>Bulan</option><option value="tahun">Tahun</option></select></div></div>' +
     '<div class="bento-2" id="m-item-cat-pills"></div>' +
-    '<div class="item-edit-lock-note" id="m-item-edit-lock-note" hidden>Nominal, siklus pembayaran, dan tanggal terkunci saat ubah item. Silahkan ganti lewat tab <strong>Jadwal Tagihan</strong>, klik tanggal tertentu -&gt; lalu pilih <strong>&quot;Ubah harga&quot;</strong>.</div>' +
+    '<div class="item-edit-lock-note" id="m-item-edit-lock-note" hidden>Nominal, siklus pembayaran, dan tanggal terkunci saat ubah tagihan. Silahkan ganti lewat tab <strong>Jadwal Tagihan</strong>, klik tanggal tertentu -&gt; lalu pilih <strong>&quot;Ubah harga&quot;</strong>.</div>' +
     '<div id="m-item-form-err" style="color:var(--crimson);font-size:0.74rem;font-weight:600"></div>' +
-    '<button type="submit" class="btn btn-primary" id="m-item-save-btn">Simpan Item</button></form></div>' +
+    '<button type="submit" class="btn btn-primary" id="m-item-save-btn">Simpan Tagihan</button></form></div>' +
     '</div>' +
     '<div id="m-jad-pane-manage" class="stack sec-hidden">' +
-    '<div class="card"><div class="card-hd"><h2 class="card-title">Daftar Item Aktif</h2><button type="button" class="btn btn-secondary btn-sm" id="m-btn-copy-next">Salin Tahun +1</button></div><div class="stack" style="gap:7px" id="m-manage-items"></div></div>' +
+    '<div class="card"><div class="card-hd"><h2 class="card-title">Daftar Tagihan Aktif</h2><button type="button" class="btn btn-secondary btn-sm" id="m-btn-copy-next">Salin Tahun +1</button></div><div class="stack" style="gap:7px" id="m-manage-items"></div></div>' +
     '</div>' +
     '</div></section>' +
     // TAB 5: SIMULASI
@@ -1167,9 +1175,6 @@ function mobShellTemplate() {
     '<label class="switch-row"><span>Tagihan terlewat belum dibayar</span><input type="checkbox" id="m-set-notif-late" checked /></label>' +
     '<label class="switch-row"><span><strong>Getaran sentuh</strong><div style="font-size:0.71rem;color:var(--text-muted);font-weight:400">Umpan balik getar saat tarik, ketuk tab, grafik, dan slider</div></span><input type="checkbox" id="m-set-haptic-enabled"' + (rkIsHapticsEnabled() ? ' checked' : '') + ' /></label>' +
     '<button type="button" class="btn btn-primary" id="m-btn-test-notif">🔔 Tes Notif Bar HP &amp; Izin Browser</button></div></div>' +
-    '<div class="card"><div class="card-hd" style="margin-bottom:8px"><div><h2 class="card-title">Pengingat Tagihan</h2><div style="font-size:0.71rem;color:var(--text-muted)">Hari ini &amp; mendekati tempo</div></div><span class="badge b-am mono" id="m-rem-cnt-badge">0 item</span></div>' +
-    '<div class="stack" style="gap:7px" id="m-settings-rem-list"></div>' +
-    '<button type="button" class="btn btn-secondary btn-sm" id="m-btn-mark-late" style="width:100%;margin-top:9px;display:none">✓ Tandai semua yang lewat sebagai lunas</button></div>' +
     '<div class="card" id="m-card-settings-backup"><div class="card-hd" style="margin-bottom:8px"><div><h2 class="card-title">Cadangan &amp; Ekspor Data</h2><div style="font-size:0.71rem;color:var(--text-muted)">Simpan salinan data ke perangkat</div></div></div>' +
     '<div class="bento-2" style="gap:8px">' +
     '<button type="button" class="list-row" style="justify-content:space-between;padding:9px 10px" data-mexp="json"><span>Cadangan</span><span class="badge b-ac">.JSON</span></button>' +
@@ -1195,7 +1200,7 @@ function mobShellTemplate() {
     '<button type="button" class="bn-btn" data-mtab="kas" aria-label="Transaksi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/></svg></button>' +
     '<div class="bn-center-slot"><button type="button" class="bn-plus-fab" id="m-yr-btn-center" aria-label="Tahun, bulan saldo, dan saldo awal" title="Tahun, bulan saldo, dan saldo awal"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>' +
     '<button type="button" class="bn-btn" data-mtab="jadwal" aria-label="Jadwal"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></button>' +
-    '<button type="button" class="bn-btn" id="m-btn-more" aria-label="Menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg><span class="m-upd-dot" id="m-more-upd-dot" style="display:none" aria-hidden="true"></span></button>' +
+    '<button type="button" class="bn-btn" id="m-btn-more" aria-label="Lainnya"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg><span class="m-upd-dot" id="m-more-upd-dot" style="display:none" aria-hidden="true"></span></button>' +
     '</nav>' +
     '<div class="phone-home-indicator" aria-hidden="true"></div>' +
     // SHEETS & POPOVERS (tidak memakai kelas .modal agar tidak bercampur dengan modal Browser Mode)
@@ -2636,8 +2641,8 @@ function mobSetItemEditLock(locked) {
 function resetMobItemForm() {
   MOB_STATE.itemEditId = null;
   mobSetItemEditLock(false);
-  if ($('m-item-form-title')) $('m-item-form-title').textContent = 'Tambah Item Berulang';
-  if ($('m-item-save-btn')) $('m-item-save-btn').textContent = 'Simpan Item';
+  if ($('m-item-form-title')) $('m-item-form-title').textContent = 'Tambah Tagihan Berulang';
+  if ($('m-item-save-btn')) $('m-item-save-btn').textContent = 'Simpan Tagihan';
   if ($('m-item-cancel')) $('m-item-cancel').hidden = true;
   if ($('m-item-name')) $('m-item-name').value = '';
   if ($('m-item-price')) $('m-item-price').value = '';
@@ -2670,12 +2675,18 @@ function renderMobItems() {
   if (list) {
     list.innerHTML = S.items.length
       ? S.items.map(function (it) {
-          return '<div class="list-row"><div style="display:flex;align-items:center;gap:9px;min-width:0">' + mobCatLogo(it.cat || 'Tagihan rutin', 26) + '<div style="min-width:0"><div style="font-size:0.82rem;font-weight:700">' + esc(it.name) + '</div><div style="font-size:0.69rem;color:var(--text-muted)">' + esc(every(effectiveCycle(it))) + ' &middot; Mulai ' + fmtD(it.start) + '</div></div></div>' +
-            '<div style="display:flex;align-items:center;gap:5px;flex-shrink:0"><strong class="mono pv" style="font-size:0.78rem">' + mobFmtShort(it.price) + '</strong>' +
+          var iconH = (typeof window.rkBrandIconHtml === 'function')
+            ? window.rkBrandIconHtml(it, 28)
+            : mobCatLogo(it.cat || 'Tagihan rutin', 26);
+          var dispNm = (typeof window.rkCleanBrandDisplayName === 'function')
+            ? window.rkCleanBrandDisplayName(it)
+            : it.name;
+          return '<div class="list-row"><div style="display:flex;align-items:center;gap:9px;min-width:0">' + iconH + '<div style="min-width:0"><div style="font-size:0.82rem;font-weight:700">' + esc(dispNm) + '</div><div style="font-size:0.69rem;color:var(--text-muted)">' + esc(every(effectiveCycle(it))) + ' &middot; Mulai ' + fmtD(it.start) + '</div></div></div>' +
+            '<div style="display:flex;align-items:center;gap:5px;flex-shrink:0">' +
             '<button type="button" class="btn btn-secondary btn-sm" data-medit-form-it="' + esc(it.id) + '">Ubah</button>' +
             '<button type="button" class="btn btn-secondary btn-sm" style="color:var(--crimson)" data-mdel-it="' + esc(it.id) + '">Hapus</button></div></div>';
         }).join('')
-      : '<div style="font-size:0.78rem;color:var(--text-muted);text-align:center;padding:8px">Belum ada item di tahun ' + S.year + '.</div>';
+      : '<div style="font-size:0.78rem;color:var(--text-muted);text-align:center;padding:8px">Belum ada tagihan di tahun ' + S.year + '.</div>';
   }
   mobPaintAllSliders();
 }
@@ -3348,7 +3359,7 @@ function rkSyncUpdateDots() {
   if ($('m-upd-dot')) $('m-upd-dot').style.display = show ? 'inline-block' : 'none';
   if ($('m-more-upd-dot')) $('m-more-upd-dot').style.display = show ? 'inline-block' : 'none';
   var moreBtn = $('m-btn-more');
-  if (moreBtn) moreBtn.setAttribute('aria-label', show ? 'Menu, ada pembaruan aplikasi' : 'Menu');
+  if (moreBtn) moreBtn.setAttribute('aria-label', show ? 'Lainnya, ada pembaruan aplikasi' : 'Lainnya');
 }
 if (typeof window !== 'undefined') {
   window.rkSyncUpdateDots = rkSyncUpdateDots;
@@ -5125,13 +5136,29 @@ function bindMobileShellEvents(root) {
     }
 
     function hasOpenOverlay() {
+      if (typeof _rkForceUpdateActive !== 'undefined' && (_rkForceUpdateActive || _rkForceUpdateLocked)) return true;
+      if (root.querySelector('.mob-shell.m-fs-open, .mob-shell.m-fab-open')) return true;
+      if (root.querySelector('.m-fs-view.open, .m-fs-view.is-open, #m-fs-catat.is-open, #m-fs-bill-form.is-open, #m-fs-transfer.is-open, #m-kas-spotlight.is-open, #m-sheet-nfc-emoney.open, #m-apk-numpad.is-open, #m-apk-wheel-cal.open, .entry-overlay:not([hidden]), #p2-auth-apk:not([hidden])')) return true;
+      var fsViews = root.querySelectorAll('.m-fs-view:not([hidden])');
+      for (var fi = 0; fi < fsViews.length; fi++) {
+        var fv = fsViews[fi];
+        if (fv.classList.contains('open') || fv.classList.contains('is-open') || fv.offsetWidth > 0 || fv.offsetHeight > 0) return true;
+      }
       return !!document.querySelector('#m-acct-popover.open, #m-notif-popover.open, #mobile-app-shell .modal-backdrop.open, #cf:not([hidden]), #lg:not([hidden]), .modal:not([hidden]), #mobile-app-shell .mcal-pop.open, #mobile-app-shell .picker-popover.open, #mobile-app-shell .mselect.open');
     }
 
     function isExcludedTarget(t) {
       if (!t || !t.closest) return true;
       if (!t.closest('.mob-shell')) return true;
-      return !!t.closest('.mob-bottom-nav, input, textarea, select, [contenteditable], .modal-backdrop.open, .modal:not([hidden]), .acct-popover.open, .notif-popover.open, .phone-os-notif.show, .mcal-pop.open, .picker-popover.open, .mselect.open .mselect-menu, .ms-body');
+      if (t.closest('.mob-bottom-nav, input, textarea, select, [contenteditable], .modal-backdrop.open, .modal:not([hidden]), .acct-popover.open, .notif-popover.open, .phone-os-notif.show, .mcal-pop.open, .picker-popover.open, .mselect.open .mselect-menu, .ms-body, .m-fs-view, .m-fsp-body, #m-fs-catat, #m-fs-bill-form, #m-fs-transfer, #m-sheet-nfc-emoney, .m-nfc-sheet, #m-kas-spotlight, .entry-overlay, #m-apk-numpad, #m-apk-wheel-cal, .m-awc-drum, #p2-auth-apk')) return true;
+      var cur = t;
+      var shellEl = root.querySelector('.mob-shell') || root;
+      var mainEl = $('m-main');
+      while (cur && cur !== shellEl && cur !== mainEl && cur !== document.body) {
+        if (cur.scrollTop > TOP_TOLERANCE_PX && cur.scrollHeight > cur.clientHeight + 1) return true;
+        cur = cur.parentElement;
+      }
+      return false;
     }
 
     var hdrSnapTimer = null;
@@ -6385,7 +6412,7 @@ function bindMobileShellEvents(root) {
         }
       });
       save(); syncUI();
-      showMobToast(cp ? cp + ' item disalin ke ' + ty : 'Semua item sudah ada di ' + ty);
+      showMobToast(cp ? cp + ' tagihan disalin ke ' + ty : 'Semua tagihan sudah ada di ' + ty);
       return;
     }
     var mdit = e.target.closest('[data-mdel-it]');
@@ -6393,15 +6420,15 @@ function bindMobileShellEvents(root) {
       var did = mdit.getAttribute('data-mdel-it');
       var itDel = (S.items || []).find(function (x) { return x && String(x.id) === did; });
       askConfirm(
-        'Hapus item <b>' + esc(itDel ? itDel.name : 'ini') + '</b>?',
+        'Hapus tagihan <b>' + esc(itDel ? itDel.name : 'ini') + '</b>?',
         function () {
           var rowEl = mdit.closest('.list-row, .upcoming-item');
           var doDelIt = function () {
-            var sn = snap('Sebelum hapus item');
+            var sn = snap('Sebelum hapus tagihan');
             S.items = (S.items || []).filter(function (x) { return x && String(x.id) !== did; });
             save();
             syncUI();
-            toast('Item dihapus', function () { restoreSnap(sn.t); });
+            toast('Tagihan dihapus', function () { restoreSnap(sn.t); });
           };
           if (typeof rkAnimateRowExit === 'function') rkAnimateRowExit(rowEl, doDelIt);
           else doDelIt();
@@ -7132,14 +7159,16 @@ function bindMobileShellEvents(root) {
       var nm = ($('m-item-name') && $('m-item-name').value || '').trim();
       if (MOB_STATE.itemEditId) {
         if (!nm) {
-          if ($('m-item-form-err')) $('m-item-form-err').textContent = 'Nama item belum diisi.';
+          if ($('m-item-form-err')) $('m-item-form-err').textContent = 'Nama tagihan belum diisi.';
           if (typeof rkShakeInvalid === 'function') rkShakeInvalid($('m-item-name'));
-          showMobToast('Lengkapi nama item');
+          showMobToast('Lengkapi nama tagihan');
           return;
         }
         S.items = S.items.map(function (x) {
           if (x.id != MOB_STATE.itemEditId) return x;
-          return Object.assign({}, x, { name: nm, cat: MOB_STATE.itemCat || 'Tagihan rutin' });
+          var updIt = Object.assign({}, x, { name: nm, cat: MOB_STATE.itemCat || 'Tagihan rutin' });
+          if (typeof window.rkSyncPaidTxsForBillItem === 'function') window.rkSyncPaidTxsForBillItem(updIt);
+          return updIt;
         });
         resetMobItemForm();
         save();
@@ -7153,7 +7182,7 @@ function bindMobileShellEvents(root) {
           : { n: 1, unit: 'bulan', error: '' },
         st = $('m-item-start') && ISO_RE.test($('m-item-start').value) ? $('m-item-start').value : mobDefaultItemStart();
       if (!nm || !(pr > 0) || cycResM.error) {
-        var mErr = !nm ? 'Nama item belum diisi.' : !(pr > 0) ? 'Nominal harus lebih dari Rp 0.' : cycResM.error;
+        var mErr = !nm ? 'Nama tagihan belum diisi.' : !(pr > 0) ? 'Nominal harus lebih dari Rp 0.' : cycResM.error;
         var mTarget = !nm ? $('m-item-name') : !(pr > 0) ? $('m-item-price') : (cycResM.field === 'unit' ? cycResM.uEl : cycResM.nEl);
         if ($('m-item-form-err')) $('m-item-form-err').textContent = mErr;
         if (typeof rkShakeInvalid === 'function') rkShakeInvalid(mTarget);

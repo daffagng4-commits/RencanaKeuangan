@@ -96,6 +96,16 @@ var BR_CAT_META = {
     grad: ['#14B8A6', '#0284C7'],
     svg: '<path d="M5 9h14M15 5l4 4-4 4M19 15H5M9 11l-4 4 4 4" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>',
   },
+  'Pindah Saldo': {
+    hex: '#0F52BA',
+    grad: ['#3B82F6', '#0F52BA'],
+    svg: '<path d="M5 9h14M15 5l4 4-4 4M19 15H5M9 11l-4 4 4 4" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  },
+  'Biaya Admin': {
+    hex: '#D97706',
+    grad: ['#F59E0B', '#D97706'],
+    svg: '<path d="M6 4h12v16l-2-1.4L14 20l-2-1.4L10 20l-2-1.4L6 20V4z" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linejoin="round"/><path d="M9 9h6M9 13h4" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round"/>',
+  },
   Utang: {
     hex: '#DC2626',
     grad: ['#F43F5E', '#BE123C'],
@@ -2333,6 +2343,27 @@ function renderRincianCharts() {
   renderWhereMoney();
 }
 
+function brTxVisualMeta(tx, size) {
+  var sz = size || 28;
+  var yr = typeof S !== 'undefined' && S ? +S.year : 2026;
+  var info = typeof rkResolveTransferInfo === 'function' ? rkResolveTransferInfo(tx, yr) : { isTrf: false, isFee: false };
+  if (info.isFee || (tx && (tx.isTransferFee || tx.cat === 'Biaya Admin'))) {
+    return { icon: brCatLogo('Biaya Admin', sz), name: (tx && tx.note) || 'Biaya Admin', isTrf: false };
+  }
+  if (info.isTrf || (typeof isTransferTx === 'function' && isTransferTx(tx))) {
+    var trfNm = tx && tx.t === '+' ? ('Terima dari ' + (info.fromName || 'Kartu')) : ('Pindah ke ' + (info.toName || 'Kartu'));
+    return { icon: brCatLogo('Pindah Saldo', sz), name: trfNm, isTrf: true };
+  }
+  if (tx && tx.debt) {
+    return { icon: brCatLogo(brDebtLogoKey(tx), sz), name: tx.note || tx.cat || 'Utang/Piutang', isTrf: false };
+  }
+  return {
+    icon: typeof window.rkBrandIconHtml === 'function' ? window.rkBrandIconHtml(tx, sz) : brCatLogo((tx && tx.cat) || 'Lainnya', sz),
+    name: typeof window.rkCleanBrandDisplayName === 'function' ? window.rkCleanBrandDisplayName(tx) : ((tx && (tx.note || tx.cat)) || 'Transaksi'),
+    isTrf: false,
+  };
+}
+
 function renderRincian() {
   rkSnapshotCuPrev($('rincian-saldo-now'));
   rkSnapshotCuPrev($('metric-end-bal'));
@@ -2350,7 +2381,7 @@ function renderRincian() {
   document.querySelectorAll('#browser-shell .lbl-year').forEach(function (el) { el.textContent = S.year; });
   if ($('rincian-saldo-now')) $('rincian-saldo-now').textContent = rp(balNow);
 
-  if ($('metric-end-lbl')) $('metric-end-lbl').textContent = 'Sisa saldo akhir Des ' + S.year + ' (inc jadwal tagihan)';
+  if ($('metric-end-lbl')) $('metric-end-lbl').textContent = 'Saldo akhir Des (inc tagihan)';
   if ($('metric-end-bal')) {
     $('metric-end-bal').textContent = rp(endBal);
     $('metric-end-bal').style.color = endBal < 0 ? 'var(--crimson)' : 'var(--emerald)';
@@ -2359,7 +2390,7 @@ function renderRincian() {
     $('metric-end-hint').textContent = negDate ? 'Defisit mulai ' + fmtD(negDate.date) : (endBal < 0 ? 'Proyeksi saldo minus' : 'Aman hingga akhir tahun');
   }
 
-  if ($('metric-daily-lbl')) $('metric-daily-lbl').textContent = da.label;
+  if ($('metric-daily-lbl')) $('metric-daily-lbl').textContent = 'Jatah harian';
   if ($('metric-daily-val')) {
     $('metric-daily-val').textContent = da.available ? (rp(da.daily) + ' / hr') : 'Tidak ada';
     $('metric-daily-val').style.color = da.available ? 'var(--emerald)' : 'var(--crimson)';
@@ -2440,12 +2471,15 @@ function renderRincian() {
       grpMap[x.d].push(x);
     });
     txGroupsEl.innerHTML = grpOrder.length ? grpOrder.slice(0, 4).map(function (d) {
-      var list = grpMap[d], net = list.reduce(function (a, x) { return a + (x.t === '+' ? x.amt : -x.amt); }, 0);
+      var list = grpMap[d], net = list.reduce(function (a, x) { return (typeof isTransferTx === 'function' && isTransferTx(x)) ? a : (a + (x.t === '+' ? x.amt : -x.amt)); }, 0);
       return '<div class="tx-day-group"><div class="tx-day-head"><span>' + brFmtDateLabel(d) + '</span><span class="mono pv" style="color:' + (net >= 0 ? 'var(--emerald)' : 'var(--crimson)') + ';">' + (net >= 0 ? '+' : '-') + rp(Math.abs(net)) + '</span></div>' +
         list.map(function (x) {
-          return '<div class="tx-item"><div style="display:flex;align-items:center;gap:10px;">' + brCatLogo(brDebtLogoKey(x), 28) +
-            '<div><div style="font-weight:600;font-size:0.84rem;">' + esc(x.note || x.cat || 'Transaksi') + '</div><div style="font-size:0.72rem;color:var(--text-muted);">' + esc(x.cat || 'Lainnya') + '</div></div></div>' +
-            '<span class="mono pv" style="font-weight:700;color:' + (x.t === '+' ? 'var(--emerald)' : 'var(--text-primary)') + ';">' + (x.t === '+' ? '+' : '-') + rp(x.amt) + '</span></div>';
+          var vm = brTxVisualMeta(x, 28);
+          var amtColor = vm.isTrf ? 'var(--text-secondary)' : (x.t === '+' ? 'var(--emerald)' : 'var(--text-primary)');
+          var amtSign = vm.isTrf ? '' : (x.t === '+' ? '+' : '-');
+          return '<div class="tx-item"><div style="display:flex;align-items:center;gap:10px;min-width:0;">' + vm.icon +
+            '<div style="min-width:0;"><div style="font-weight:600;font-size:0.84rem;">' + esc(vm.name) + '</div><div style="font-size:0.72rem;color:var(--text-muted);">' + esc(x.cat || 'Lainnya') + '</div></div></div>' +
+            '<span class="mono pv" style="font-weight:700;color:' + amtColor + ';">' + amtSign + rp(x.amt) + '</span></div>';
         }).join('') + '</div>';
     }).join('') : '<div style="padding:18px;text-align:center;color:var(--text-muted);">Belum ada transaksi kas.</div>';
   }
@@ -2622,10 +2656,13 @@ function renderKas() {
             : ' <span class="badge badge-emerald">Lunas ✓</span>';
         }
       }
-      return '<div class="upcoming-item"><div style="display:flex;align-items:center;gap:10px;min-width:0;">' + brCatLogo(brDebtLogoKey(t), 30) +
-        '<div style="min-width:0;"><div class="upcoming-name">' + esc(t.note || t.cat || 'Transaksi') + '</div>' +
+      var vmH = brTxVisualMeta(t, 30);
+      var hColor = vmH.isTrf ? 'var(--text-secondary)' : (t.t === '+' ? 'var(--emerald)' : 'var(--crimson)');
+      var hSign = vmH.isTrf ? '' : (t.t === '+' ? '+' : '-');
+      return '<div class="upcoming-item"><div style="display:flex;align-items:center;gap:10px;min-width:0;">' + vmH.icon +
+        '<div style="min-width:0;"><div class="upcoming-name">' + esc(vmH.name) + '</div>' +
         '<div class="upcoming-meta">' + brFmtDateLabel(t.d) + ' · <span class="badge badge-neutral">' + esc(t.cat || 'Lainnya') + '</span>' + dBadge + chip + '</div></div></div>' +
-        '<div class="upcoming-right"><span class="mono pv" style="font-weight:700;color:' + (t.t === '+' ? 'var(--emerald)' : 'var(--crimson)') + ';">' + (t.t === '+' ? '+' : '-') + rp(t.amt) + '</span>' +
+        '<div class="upcoming-right"><span class="mono pv" style="font-weight:700;color:' + hColor + ';">' + hSign + rp(t.amt) + '</span>' +
         '<button type="button" class="btn btn-secondary btn-sm" data-kedit="' + esc(t.id) + '">Ubah</button>' +
         '<button type="button" class="btn btn-secondary btn-sm" style="color:var(--crimson);" data-kdel="' + esc(t.id) + '">Hapus</button></div></div>';
     }).join('') : '<div style="padding:24px;text-align:center;color:var(--text-muted);">Tidak ada transaksi pada filter ini.</div>';
@@ -2741,7 +2778,7 @@ function renderJadwal() {
     var flashCls = window._rkPaidFlashItem && String(window._rkPaidFlashItem) === String(it.id) ? ' is-paid-flash' : '';
     var lunasSub = st.billCnt ? (st.paidCnt + '/' + st.billCnt + ' lunas') : (st.pastPaidCnt ? (st.pastPaidCnt + ' lunas lalu') : '0/0 lunas');
     return '<tr class="' + (st.allPaid ? 'done' : '') + flashCls + '" data-r="' + esc(it.id) + '"' + rowStyle + '><td>' +
-      '<div class="item-cell-head">' + brCatLogo(it.cat || 'Tagihan rutin', 26) + '<div><div class="item-cell-name">' + doneIcon + esc(it.name) + '</div>' +
+      '<div class="item-cell-head">' + (typeof window.rkBrandIconHtml === 'function' ? window.rkBrandIconHtml(it, 26) : brCatLogo(it.cat || 'Tagihan rutin', 26)) + '<div><div class="item-cell-name">' + doneIcon + esc(typeof window.rkCleanBrandDisplayName === 'function' ? window.rkCleanBrandDisplayName(it) : it.name) + '</div>' +
       (badges.length ? '<div class="item-tags">' + badges.join('') + '</div>' : '') +
       '<div class="item-sub">' + esc(subText) + '</div></div></div></td>' +
       '<td><div class="price-main pv">' + rp(it.price) + '</div>' + (it.ch && it.ch.length ? '<div class="price-sub">' + it.ch.length + ' perubahan</div>' : '') + '</td>' +
@@ -2758,7 +2795,7 @@ function renderJadwal() {
 /* ==========================================================================
    TAB 4: KELOLA ITEM (REAL parseQuickItem() + S.items + carryFromYear())
    ========================================================================== */
-var BR_ITEM_CATS = ['Tagihan rutin', 'Investasi', 'Kesehatan', 'Hiburan', 'Makanan', 'Transport', 'Lainnya'];
+var BR_ITEM_CATS = ['Tagihan rutin', 'Investasi', 'Kesehatan', 'Hiburan', 'Belanja', 'Makanan', 'Transport', 'Lainnya'];
 
 var BR_CUSTOM_CYCLE_UNITS = [
   { val: 'hari', label: 'Hari' },
@@ -2878,25 +2915,45 @@ function renderList() {
   if (!listEl) return;
   listEl.innerHTML = items.length ? items.map(function (it) {
     var cat = it.cat || 'Tagihan rutin';
-    return '<div class="upcoming-item"><div style="display:flex;align-items:center;gap:10px;min-width:0;">' + brCatLogo(cat, 30) +
-      '<div style="min-width:0;"><div class="upcoming-name">' + esc(it.name) + '</div><div class="upcoming-meta">' + esc(every(effectiveCycle(it))) + ' · Mulai ' + fmtD(it.start) + ' · <span class="badge badge-neutral">' + esc(cat) + '</span></div></div></div>' +
-      '<div class="upcoming-right"><strong class="mono pv">' + rp(it.price) + '</strong>' +
+    return '<div class="upcoming-item"><div style="display:flex;align-items:center;gap:10px;min-width:0;">' + (typeof window.rkBrandIconHtml === 'function' ? window.rkBrandIconHtml(it, 26) : brCatLogo(cat, 30)) +
+      '<div style="min-width:0;"><div class="upcoming-name">' + esc(typeof window.rkCleanBrandDisplayName === 'function' ? window.rkCleanBrandDisplayName(it) : it.name) + '</div><div class="upcoming-meta">' + esc(every(effectiveCycle(it))) + ' · Mulai ' + fmtD(it.start) + ' · <span class="badge badge-neutral">' + esc(cat) + '</span></div></div></div>' +
+      '<div class="upcoming-right">' +
       '<button type="button" class="btn btn-secondary btn-sm" data-it-edit="' + esc(it.id) + '">Ubah</button>' +
       '<button type="button" class="btn btn-secondary btn-sm" style="color:var(--crimson);" data-it-del="' + esc(it.id) + '">Hapus</button></div></div>';
   }).join('') : '<div style="padding:20px;text-align:center;color:var(--text-muted);">Belum ada item. Tambahkan melalui Tambah Cepat atau formulir di samping.</div>';
 }
 
 function brQuickBuildItem(r) {
+  var qExtB = (typeof rkStripBrandDomain === 'function')
+    ? rkStripBrandDomain(r.name)
+    : ((window.rkBrandEngine && typeof window.rkBrandEngine.extractDomainAndCleanName === 'function')
+      ? window.rkBrandEngine.extractDomainAndCleanName(r.name)
+      : { domain: '', cleanName: r.name });
+  var qCleanB = String((qExtB && qExtB.cleanName) || r.name || '').trim().slice(0, 40);
+  if (qExtB && qExtB.domain) {
+    if (typeof rkSaveBrandOnlineCache === 'function') rkSaveBrandOnlineCache(qCleanB, qExtB.domain);
+    else if (window.rkBrandEngine && typeof window.rkBrandEngine.saveCache === 'function') window.rkBrandEngine.saveCache(qCleanB, qExtB.domain);
+  }
+  var qCat = BR_STATE.itemCat || 'Tagihan rutin';
+  if (typeof window.rkResolveItemBrand === 'function' && typeof window.rkMapBrandCatToAllowed === 'function') {
+    var qb = window.rkResolveItemBrand({ name: r.name, cat: qCat, brandMode: 'auto', brandOnlineDomain: (qExtB && qExtB.domain) || '' }, { ignoreOverride: true });
+    if (qb && qb.cat) {
+      var qm = window.rkMapBrandCatToAllowed(qb.cat, BR_ITEM_CATS);
+      if (qm) qCat = qm;
+    }
+  }
   return {
     id: Date.now() + Math.floor(Math.random() * 1000),
-    name: r.name,
+    name: qCleanB,
     price: r.price,
     n: r.n || 1,
     unit: r.unit || 'bulan',
     start: r.start,
     end: '',
     cnt: 0,
-    cat: BR_STATE.itemCat || 'Tagihan rutin',
+    cat: qCat,
+    brandMode: 'auto',
+    brandOnlineDomain: (qExtB && qExtB.domain) || '',
     ch: [],
   };
 }

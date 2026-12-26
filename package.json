@@ -17,12 +17,14 @@
     "test:rebalance": "node tests/rebalance/features.test.js",
     "test:schedule": "node tests/run-schedule.js",
     "check": "node tests/check-bundle.js",
+    "test:gates": "node tests/check-migration-gates.js",
     "cap:sync": "node build.js && npx cap sync android",
     "android:debug": "npm run cap:sync && node -e \"require('child_process').execSync(process.platform==='win32'?'gradlew.bat assembleDebug':'./gradlew assembleDebug',{cwd:'android',stdio:'inherit'})\""
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.2",
-    "jsdom": "^24.0.0"
+    "jsdom": "^24.0.0",
+    "playwright-core": "^1.66.1"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",
