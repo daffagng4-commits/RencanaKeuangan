@@ -8,7 +8,7 @@ var RK_BACKUP_TX_EXTRAS = [
   'cardId', 'apkCardSource', 'isTransfer', 'isTransferFee',
   'transferGroupId', 'transferRole', 'transferFromCardId', 'transferToCardId',
   'transferAdminFee', 'time', 'apkRecordedAt',
-  'billItemId', 'billDateKey', 'scheduleKey', 'protoPayKey',
+  'billItemId', 'billDateKey', 'scheduleKey', 'protoPayKey', 'batchGroupId',
   'brandMode', 'brandOnlineDomain', 'pay', 'realized'
 ];
 

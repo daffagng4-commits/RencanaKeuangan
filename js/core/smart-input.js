@@ -3,8 +3,21 @@
  * 100% murni: tanpa DOM, tanpa fetch, tanpa localStorage.
  */
 
+function rkNormalizeSpokenQuickText(raw) {
+  var s = String(raw || '').trim();
+  if (!s) return '';
+  for (var i = 0; i < 4; i++) {
+    s = s.replace(/(\d)\s+([.,]\d{3}\b)/g, '$1$2');
+    s = s.replace(/(\d[.,])\s+(\d{3}\b)/g, '$1$2');
+  }
+  s = s.replace(/(\d),(\d{3})(?=\b|[.,])/g, '$1.$2');
+  s = s.replace(/\brp\.?\s+(\d)/gi, 'Rp$1');
+  s = s.replace(/\brp\.(\d)/gi, 'Rp$1');
+  return s;
+}
+
 function rkSplitQuickMultiEntries(rawText) {
-  var src = String(rawText || '').trim();
+  var src = rkNormalizeSpokenQuickText(rawText);
   if (!src) return [];
   function stripDatesAndCycles(seg) {
     return String(seg || '')
@@ -13,44 +26,115 @@ function rkSplitQuickMultiEntries(rawText) {
       .replace(/(?:(?:tgl|tanggal)\.?\s*)?\b\d{1,2}\s+(?:jan|januari|feb|februari|mar|maret|apr|april|mei|jun|juni|jul|juli|agu|agt|agustus|sep|september|okt|oktober|nov|november|des|desember)(?:\s+\d{4})?\b/gi, ' ')
       .replace(/\btiap\s+(?:tgl|tanggal)\.?\s*\d{1,2}\b/gi, ' ')
       .replace(/\b(?:tgl|tanggal)\.?\s*\d{1,2}\b/gi, ' ')
-      .replace(/\btiap\s+\d+\s*(?:hari|minggu|bulan|thn|tahun)\b/gi, ' ');
+      .replace(/\btiap\s+\d+\s*(?:hari|minggu|bulan|thn|tahun)\b/gi, ' ')
+      .replace(/\b(?:tahun|thn)\s*(?:19|20)\d{2}\b/gi, ' ');
   }
   function segmentHasNominal(seg) {
     var cleaned = stripDatesAndCycles(seg);
     if (/(?:rp\.?\s*)?\d+(?:[.,]\d+)?\s*(?:rb|ribu|k|jt|juta|m|miliar|milyar|perak|rupiah)\b/i.test(cleaned)) return true;
     if (/\brp\.?\s*(?:\d{1,3}(?:[.,]\d{3})+|\d{3,})\b/i.test(cleaned)) return true;
     if (/\b\d{1,3}(?:\.\d{3})+\b/.test(cleaned)) return true;
-    var withoutYear = cleaned.replace(/\b(?:tahun|thn)\s*(?:19|20)\d{2}\b/gi, ' ');
-    if (/\b[1-9]\d{2,}\b/.test(withoutYear)) return true;
+    if (/\b[1-9]\d{2,}\b/.test(cleaned)) return true;
     if (/\b(?:ribu|seribu|juta|sejuta)\b/i.test(cleaned)) return true;
     return false;
   }
   function segmentHasLabel(seg) {
     var stripped = stripDatesAndCycles(seg)
-      .replace(/\b(?:rp|rb|ribu|jt|juta|m|miliar|milyar|perak|rupiah|k|tiap|mulai|sekali|harian|mingguan|bulanan|tahunan|dan|sama|terus|trus|lalu|plus)\b/gi, ' ')
+      .replace(/\b(?:rp|rb|ribu|jt|juta|m|miliar|milyar|perak|rupiah|k|tiap|mulai|sekali|harian|mingguan|bulanan|tahunan|dan|sama|terus|trus|lalu|kemudian|habis|abis|itu|lanjut|selanjutnya|berikutnya|selain|ditambah|tambah|serta|koma|plus)\b/gi, ' ')
       .replace(/\d+/g, ' ');
     return /[a-zA-Z]{2,}/.test(stripped);
   }
-  var delimRe = /(\r?\n+|;+|,(?!\d)|\s+(?:dan|sama|terus|trus|lalu|plus)\s+|\s+[+&]\s+)/gi;
-  var tokens = src.split(delimRe);
-  if (tokens.length < 3) return [src];
-  var out = [];
-  var cur = tokens[0] || '';
-  for (var i = 1; i < tokens.length; i += 2) {
-    var sep = tokens[i] || '';
-    var nxt = tokens[i + 1] || '';
-    var tail = nxt;
-    for (var j = i + 2; j < tokens.length; j++) tail += tokens[j] || '';
-    var leftOk = segmentHasNominal(cur) && segmentHasLabel(cur);
-    var rightOk = segmentHasNominal(tail) && segmentHasLabel(tail);
-    if (leftOk && rightOk) {
-      if (cur.trim()) out.push(cur.trim());
-      cur = nxt;
-    } else {
-      cur = cur + sep + nxt;
-    }
+  function buildMaskedRanges(seg) {
+    var ranges = [];
+    var maskPatterns = [
+      /\b\d{1,2}[-/]\d{1,2}[-/]\d{2,4}\b/g,
+      /\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b/g,
+      /(?:(?:tgl|tanggal)\.?\s*)?\b\d{1,2}\s+(?:jan|januari|feb|februari|mar|maret|apr|april|mei|jun|juni|jul|juli|agu|agt|agustus|sep|september|okt|oktober|nov|november|des|desember)(?:\s+\d{4})?\b/gi,
+      /\btiap\s+(?:tgl|tanggal)\.?\s*\d{1,2}\b/gi,
+      /\b(?:tgl|tanggal)\.?\s*\d{1,2}\b/gi,
+      /\btiap\s+\d+\s*(?:hari|minggu|bulan|thn|tahun)\b/gi,
+      /\b(?:tahun|thn)\s*(?:19|20)\d{2}\b/gi
+    ];
+    maskPatterns.forEach(function (re) {
+      re.lastIndex = 0;
+      var m;
+      while ((m = re.exec(seg)) !== null) {
+        ranges.push([m.index, m.index + m[0].length]);
+      }
+    });
+    return ranges;
   }
-  if (cur.trim()) out.push(cur.trim());
+  function overlapsMask(start, end, ranges) {
+    for (var ri = 0; ri < ranges.length; ri++) {
+      if (start < ranges[ri][1] && end > ranges[ri][0]) return true;
+    }
+    return false;
+  }
+  function splitByStrongNominal(seg) {
+    var s = String(seg || '').trim();
+    if (!s) return [];
+    var masked = buildMaskedRanges(s);
+    var strongRe = /(?:rp\.?\s*(?:\d{1,3}(?:\.\d{3})+|\d{3,})|\b\d+(?:[.,]\d+)?\s*(?:rb|ribu|k|jt|juta|m|miliar|milyar|perak|rupiah)\b|\b\d{1,3}(?:\.\d{3})+\b|\b[1-9]\d{3,}\b)/gi;
+    var matches = [];
+    var m;
+    while ((m = strongRe.exec(s)) !== null) {
+      if (!overlapsMask(m.index, m.index + m[0].length, masked)) {
+        matches.push({ start: m.index, end: m.index + m[0].length });
+      }
+    }
+    if (matches.length <= 1) return [s];
+    var parts = [];
+    var cursor = 0;
+    var tailRe = /^(?:\s+(?:tiap\s+(?:(?:tgl|tanggal)\.?\s*\d{1,2}|\d*\s*(?:hari|minggu|bulan|thn|tahun))|mulai\s+(?:\d{1,2}[-/]\d{1,2}[-/]\d{2,4}|\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}\s+(?:jan|januari|feb|februari|mar|maret|apr|april|mei|jun|juni|jul|juli|agu|agt|agustus|sep|september|okt|oktober|nov|november|des|desember)(?:\s+\d{4})?|(?:tgl|tanggal)\.?\s*\d{1,2})|(?:tgl|tanggal)\.?\s*\d{1,2}|bulanan|mingguan|harian|tahunan|sekali))+/i;
+    for (var k = 0; k < matches.length - 1; k++) {
+      var endPos = matches[k].end;
+      var between = s.slice(endPos, matches[k + 1].start);
+      var tailM = between.match(tailRe);
+      if (tailM) endPos += tailM[0].length;
+      var piece = s.slice(cursor, endPos).trim();
+      var rest = s.slice(endPos).trim();
+      if (piece && rest && segmentHasLabel(piece) && segmentHasLabel(rest)) {
+        parts.push(piece);
+        cursor = endPos;
+      }
+    }
+    var last = s.slice(cursor).trim();
+    if (last) parts.push(last);
+    return parts.length >= 2 ? parts : [s];
+  }
+
+  // Lapis 1: kamus penghubung natural bahasa Indonesia + tanda baca
+  var delimRe = /(\r?\n+|;+|,(?!\d)|\s+(?:lalu|terus|trus|kemudian|habis\s+itu|abis\s+itu|lanjut|selanjutnya|berikutnya|selain\s+itu|ditambah|tambah|sama|plus|dan|serta|koma)\s+|\s+[+&]\s+)/gi;
+  var tokens = src.split(delimRe);
+  var layer1 = [];
+  if (tokens.length < 3) {
+    layer1.push(src);
+  } else {
+    var cur = tokens[0] || '';
+    for (var i = 1; i < tokens.length; i += 2) {
+      var sep = tokens[i] || '';
+      var nxt = tokens[i + 1] || '';
+      var tail = nxt;
+      for (var j = i + 2; j < tokens.length; j++) tail += tokens[j] || '';
+      var leftOk = segmentHasNominal(cur) && segmentHasLabel(cur);
+      var rightOk = segmentHasNominal(tail) && segmentHasLabel(tail);
+      if (leftOk && rightOk) {
+        if (cur.trim()) layer1.push(cur.trim());
+        cur = nxt;
+      } else {
+        cur = cur + sep + nxt;
+      }
+    }
+    if (cur.trim()) layer1.push(cur.trim());
+  }
+
+  // Lapis 2: auto-split tanpa penghubung berdasarkan batas nominal kuat
+  var out = [];
+  layer1.forEach(function (seg) {
+    splitByStrongNominal(seg).forEach(function (p) {
+      if (p && p.trim()) out.push(p.trim());
+    });
+  });
   return out.length >= 2 ? out : [src];
 }
 
@@ -134,7 +218,7 @@ function scoreTxNaiveBayes(groupName, rawText) {
 
 function rkParseQuickTxSingle(text, opts) {
   opts = opts || {};
-  var raw = String(text || '').trim();
+  var raw = rkNormalizeSpokenQuickText(text);
   var low = raw.toLowerCase();
   var amt = 0;
   var matchedSpans = [];
@@ -1133,6 +1217,7 @@ if (candIso.slice(0, 4) === _baseToday.slice(0, 4)) dateIso = candIso;
 
 if (typeof window !== 'undefined') {
   window.RK_TX_ML_WEIGHTS = RK_TX_ML_WEIGHTS;
+  window.rkNormalizeSpokenQuickText = rkNormalizeSpokenQuickText;
   window.rkSplitQuickMultiEntries = rkSplitQuickMultiEntries;
   window.rkParseQuickTxSingle = rkParseQuickTxSingle;
   window.rkParseQuickTxMulti = rkParseQuickTxMulti;

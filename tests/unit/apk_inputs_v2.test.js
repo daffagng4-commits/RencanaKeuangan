@@ -128,7 +128,11 @@ test('2. apk-catat.js: #m-fs-catat 1-layar, shake validation, Auto Brand Logo, m
     assert.match(typeDd.textContent, /Keluar/i, 'default dropdown Keluar');
     assert.ok(fs.querySelector('#m-kas-card-open') && fs.querySelector('#m-kas-cat-open'), '2 baris kartu Sumber Dana & Kategori tersedia');
     assert.ok(fs.querySelector('.m-fsc-split-row #m-kas-note-wrap') && fs.querySelector('.m-fsc-split-row .m-fsc-date-box'), 'baris split Note & Tanggal terpisah tersedia');
-    assert.match($('m-kas-date-lbl').textContent.trim(), /^\d{1,2}\s+[A-Za-z]{3}$/, 'label tanggal ringkas (mis. 19 Des)');
+    assert.match($('m-kas-date-lbl').textContent.trim(), /^\d{1,2}\s+[A-Za-z]{3}\s+\d{2}$/, 'label tanggal ringkas 2 digit tahun (mis. 28 Des 27)');
+    w.mobSetDateVal('m-kas-date', '2027-12-28');
+    assert.equal($('m-kas-date-lbl').textContent.trim(), '28 Des 27', 'mobSetDateVal m-kas-date -> 28 Des 27');
+    w.mobSetDateVal('m-item-start', '2027-12-28');
+    if ($('m-item-start-lbl')) assert.equal($('m-item-start-lbl').textContent.trim(), '28 Des 27', 'mobSetDateVal m-item-start -> 28 Des 27');
 
     // Ganti mode ke Utang/Piutang lalu kembali ke Keluar via #m-sheet-catat-type
     click(typeDd);
@@ -152,6 +156,15 @@ test('2. apk-catat.js: #m-fs-catat 1-layar, shake validation, Auto Brand Logo, m
     assert.equal($('m-kas-sched-only'), null, '#m-kas-sched-only sudah dihapus');
     const noteEl = $('m-kas-note');
     assert.equal(noteEl.hasAttribute('required'), false, '#m-kas-note tidak boleh memiliki atribut required');
+    const noteWrap = $('m-kas-note-wrap');
+    assert.equal(noteWrap.classList.contains('has-val'), false, 'saat kosong #m-kas-note-wrap tidak punya kelas has-val');
+    noteEl.value = 'Kopi susu';
+    fire(noteEl, 'input');
+    assert.equal(noteWrap.classList.contains('has-val'), true, 'saat berisi teks #m-kas-note-wrap punya kelas has-val');
+    assert.match($('m-fsc-note-cnt').textContent, /9\/40/, 'counter #m-fsc-note-cnt tampil 9/40');
+    noteEl.value = '';
+    fire(noteEl, 'input');
+    assert.equal(noteWrap.classList.contains('has-val'), false, 'saat dikosongkan kembali has-val terhapus');
 
     // Ketik nominal 500.000 (melebihi saldo kartu 100.000) -> validasi shake saat submit
     click(fs.querySelector('[data-ikp="5"]'));

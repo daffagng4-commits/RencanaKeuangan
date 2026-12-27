@@ -508,6 +508,7 @@ function normKas(k) {
               apkRecordedAt: recAt,
             };
             if (x.protoPayKey) txObj.protoPayKey = String(x.protoPayKey).trim().slice(0, 60);
+            if (x.batchGroupId) txObj.batchGroupId = String(x.batchGroupId).trim().slice(0, 60);
             if (x.realized === true) txObj.realized = true;
             return txObj;
           }),

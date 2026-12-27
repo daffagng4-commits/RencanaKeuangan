@@ -103,15 +103,24 @@ function mobFmtCalLbl(ds) {
   return +ds.slice(8, 10) + ' ' + MON[+ds.slice(5, 7) - 1] + ' ' + ds.slice(0, 4);
 }
 
+function mobFmtShortDatePill(ds) {
+  if (!ds || !ISO_RE.test(ds)) return 'Pilih tanggal';
+  var yy = ds.slice(2, 4);
+  var mon = (typeof MON !== 'undefined' && MON[+ds.slice(5, 7) - 1]) || '';
+  return ((+ds.slice(8, 10)) + ' ' + mon + ' ' + yy).trim();
+}
+
 function mobDateFieldHtml(id, val, rightAlign, opts) {
   var v = ISO_RE.test(val || '') ? val : '';
   var isSheet = !!(opts && opts.sheet);
   var titleAttr = isSheet && opts.title ? ' data-pk-title="' + esc(opts.title) + '"' : '';
+  var isShortApkPill = (id === 'm-kas-date' || id === 'm-item-start') && v && typeof document !== 'undefined' && document.body && document.body.dataset.shell === 'mobile-app';
+  var initLbl = v ? (isShortApkPill ? mobFmtShortDatePill(v) : mobFmtCalLbl(v)) : 'Pilih tanggal';
   return (
     '<div class="picker-wrap">' +
     '<input type="hidden" id="' + esc(id) + '" value="' + esc(v) + '"' + (isSheet ? ' data-pk-sheet="1"' + titleAttr : '') + ' />' +
     '<button type="button" class="cal-trigger" id="' + esc(id) + '-trig" data-mcal-trig="' + esc(id) + '">' +
-    '<span id="' + esc(id) + '-lbl">' + esc(v ? mobFmtCalLbl(v) : 'Pilih tanggal') + '</span>' +
+    '<span id="' + esc(id) + '-lbl">' + esc(initLbl) + '</span>' +
     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>' +
     '</button>' +
     (isSheet ? '' : '<div class="picker-popover' + (rightAlign ? ' align-right' : '') + '" id="' + esc(id) + '-cal"></div>') +
@@ -124,8 +133,7 @@ function mobSetDateVal(id, ds) {
   if (inp) inp.value = ds || '';
   if (lbl) {
     if ((id === 'm-kas-date' || id === 'm-item-start') && document.body.dataset.shell === 'mobile-app' && ds && ISO_RE.test(ds)) {
-      var shortM = (+ds.slice(8, 10)) + ' ' + ((typeof MON !== 'undefined' && MON[+ds.slice(5, 7) - 1]) || '');
-      lbl.textContent = shortM.trim();
+      lbl.textContent = mobFmtShortDatePill(ds);
     } else {
       lbl.textContent = ds ? mobFmtCalLbl(ds) : 'Pilih tanggal';
     }
@@ -1492,7 +1500,7 @@ function rkSetHapticsEnabled(on) {
 // Di Android, Haptics.vibrate({ duration: 12 }) dipilih untuk tick karena HapticsSelectionType
 // pada @capacitor/haptics berdurasi 100ms dan mensyaratkan selectionStart().
 function rkHaptic(kind) {
-  if (kind !== 'arm' && kind !== 'refresh' && kind !== 'tick' && kind !== 'edge') return false;
+  if (kind !== 'arm' && kind !== 'refresh' && kind !== 'tick' && kind !== 'edge' && kind !== 'success' && kind !== 'error') return false;
   if (typeof getShellMode === 'function' && getShellMode() !== 'mobile-app') return false;
   if (!rkIsHapticsEnabled()) return false;
   if (kind === 'tick') {
@@ -1509,6 +1517,12 @@ function rkHaptic(kind) {
         if (typeof hp.impact === 'function') { called = true; res = hp.impact({ style: 'LIGHT' }); }
       } else if (kind === 'refresh' || kind === 'edge') {
         if (typeof hp.impact === 'function') { called = true; res = hp.impact({ style: 'MEDIUM' }); }
+      } else if (kind === 'success') {
+        if (typeof hp.notification === 'function') { called = true; res = hp.notification({ type: 'SUCCESS' }); }
+        else if (typeof hp.impact === 'function') { called = true; res = hp.impact({ style: 'MEDIUM' }); }
+      } else if (kind === 'error') {
+        if (typeof hp.notification === 'function') { called = true; res = hp.notification({ type: 'ERROR' }); }
+        else if (typeof hp.vibrate === 'function') { called = true; res = hp.vibrate({ duration: 60 }); }
       } else if (kind === 'tick') {
         if (typeof hp.vibrate === 'function') { called = true; res = hp.vibrate({ duration: 12 }); }
         else if (typeof hp.impact === 'function') { called = true; res = hp.impact({ style: 'LIGHT' }); }
@@ -1520,9 +1534,9 @@ function rkHaptic(kind) {
     }
   }
   if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-    var ms = kind === 'arm' ? 14 : kind === 'refresh' ? 22 : kind === 'edge' ? 24 : 8;
+    var pattern = kind === 'success' ? 32 : kind === 'error' ? [45, 55, 70] : kind === 'arm' ? 14 : kind === 'refresh' ? 22 : kind === 'edge' ? 24 : 8;
     try {
-      navigator.vibrate(ms);
+      navigator.vibrate(pattern);
       return true;
     } catch (e) {
       return false;

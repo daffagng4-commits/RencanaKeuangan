@@ -135,15 +135,20 @@ test('2. Header Tema 1-Klik (#m-btn-theme), Notifikasi Full-Screen (#m-fs-notif)
     assert.equal($('mobile-app-shell').getAttribute('data-refreshing'), null, 'PTR diblokir saat #m-fs-notif terbuka');
     assert.equal(hapticCount, 0, 'PTR tidak memicu haptic saat overlay terbuka');
 
-    // Klik item di #m-fs-notif membuka #m-fs-bill
+    // Klik item di #m-fs-notif hanya menandai dibaca tanpa membuka #m-fs-bill
     const lateRow = notifFs.querySelector('.m-fsn-item-wrap[data-fsn-key^="201|"] .m-fsn-row');
     assert.ok(lateRow, 'baris notifikasi item 201 harus ada');
+    assert.equal(/Ketuk untuk meninjau atau melunasi/i.test(lateRow.textContent), false, 'deskripsi notifikasi tanpa kalimat ketuk untuk meninjau');
+    const countBefore = (notifFs.querySelector('#m-fsn-count') || {}).textContent || '';
     click(lateRow);
+    const lateDot = lateRow.querySelector('.m-fsn-dot');
+    assert.ok(lateDot && lateDot.classList.contains('is-read'), 'titik notifikasi berubah menjadi .is-read');
     const billFs = $('m-fs-bill');
-    assert.ok(billFs && billFs.classList.contains('is-open'), 'ketuk item di #m-fs-notif membuka #m-fs-bill');
+    assert.equal(!!(billFs && billFs.classList.contains('is-open')), false, 'ketuk item di #m-fs-notif tidak boleh membuka #m-fs-bill');
+    const countAfter = (notifFs.querySelector('#m-fsn-count') || {}).textContent || '';
+    assert.notEqual(countAfter, countBefore, 'penghitung #m-fsn-count berkurang setelah ditandai dibaca');
 
     // Tutup overlay, uji PTR scroll guard pada kontainer dalam dengan scrollTop > 2
-    click(billFs.querySelector('#m-fs-bill-back'));
     click(notifFs.querySelector('#m-fsn-back'));
     assert.equal(notifFs.classList.contains('is-open'), false, '#m-fs-notif tertutup');
 

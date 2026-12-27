@@ -10381,16 +10381,25 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-cc-bill-row[data-mcc-tx] {
+  body[data-shell="mobile-app"] #mobile-app-shell .m-cc-bill-row:is([data-mcc-tx], [data-mcc-batch-gid]) {
     padding-block: 9px !important;
   }
-  body[data-shell="mobile-app"] #mobile-app-shell [data-mcc-tx] .m-cc-tx-copy {
+  body[data-shell="mobile-app"] #mobile-app-shell :is([data-mcc-tx], [data-mcc-batch-gid]) .m-cc-tx-copy {
     flex: 1 1 0;
     min-width: 0;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 3px;
     text-align: left;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell [data-mcc-batch-gid] .m-cc-bill-ico {
+    overflow: visible !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell [data-mcc-batch-gid] .m-cc-bill-amt {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 2px;
   }
   body[data-shell="mobile-app"] #mobile-app-shell .m-cc-tx-meta {
     color: var(--text-secondary);
@@ -18598,6 +18607,23 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     color: var(--text-primary) !important;
     padding: 0 !important;
   }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat #m-kas-note-wrap {
+    padding: 0 10px;
+    gap: 6px;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat #m-kas-note::placeholder {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat #m-kas-note-wrap #m-fsc-note-cnt {
+    display: none;
+    flex-shrink: 0;
+    font-size: 11px;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat #m-kas-note-wrap:is(:focus-within, .has-val) #m-fsc-note-cnt {
+    display: inline-flex;
+    align-items: center;
+  }
   body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-date-box,
   body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-date-box {
     flex-shrink: 0;
@@ -18620,7 +18646,7 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     width: auto !important;
     height: 100% !important;
     min-height: 0 !important;
-    padding: 0 13px !important;
+    padding: 0 11px !important;
     border: 0 !important;
     border-radius: 16px !important;
     background: transparent !important;
@@ -18628,7 +18654,7 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
-    gap: 6px !important;
+    gap: 5px !important;
     font: 800 12.5px/1 var(--font-sans) !important;
     color: var(--text-primary) !important;
     white-space: nowrap !important;
@@ -21290,6 +21316,16 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     60% { transform: translateX(-4px); }
     80% { transform: translateX(4px); }
   }
+  @keyframes m-nfc-success-pop {
+    0% { opacity: 0.72; transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.36); }
+    45% { opacity: 1; transform: scale(1.015); box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.24); }
+    100% { opacity: 1; transform: scale(1); box-shadow: 0 8px 22px -12px rgba(15, 23, 42, 0.18); }
+  }
+  @keyframes m-nfc-error-flash {
+    0% { border-color: #DC2626; box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.32); }
+    35% { border-color: #DC2626; box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.24); }
+    100% { border-color: rgba(220, 38, 38, 0.34); box-shadow: none; }
+  }
   body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-nfc-emoney {
     z-index: 1040 !important;
   }
@@ -21483,14 +21519,69 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     line-height: 1.4;
     text-align: left;
     box-sizing: border-box;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-nfc-emoney .m-nfc-err-ico {
+    display: inline-flex;
+    flex-shrink: 0;
+    margin-top: 1px;
+    color: #DC2626;
   }
   html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-nfc-emoney .m-nfc-err-box {
     color: #FCA5A5;
+  }
+  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-nfc-emoney .m-nfc-err-ico {
+    color: #F87171;
   }
   body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-nfc-emoney .m-nfc-shake {
     animation: m-nfc-shake 360ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
     border-color: #DC2626 !important;
     box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18) !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-nfc-emoney .m-nfc-error-flash {
+    animation: m-nfc-error-flash 680ms ease both;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-nfc-emoney .m-nfc-shake.m-nfc-error-flash {
+    animation: m-nfc-shake 360ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both, m-nfc-error-flash 680ms ease both;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-nfc-emoney .m-nfc-ok-banner {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    width: 100%;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: #ECFDF5;
+    border: 1px solid #A7F3D0;
+    color: #047857;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.3;
+    box-sizing: border-box;
+  }
+  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-nfc-emoney .m-nfc-ok-banner {
+    background: rgba(16, 185, 129, 0.16);
+    border-color: rgba(52, 211, 153, 0.35);
+    color: #6EE7B7;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-nfc-emoney .m-nfc-ok-ico {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-nfc-emoney .m-nfc-res-card.m-nfc-success-pop {
+    animation: m-nfc-success-pop 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-nfc-emoney .m-nfc-res-card,
+    body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-nfc-emoney .m-nfc-res-card.m-nfc-success-pop,
+    body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-nfc-emoney .m-nfc-shake,
+    body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-nfc-emoney .m-nfc-error-flash,
+    body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-nfc-emoney .m-nfc-ring {
+      animation: none !important;
+    }
   }
   body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-nfc-emoney .m-nfc-off-acts {
     width: 100%;
@@ -23101,5 +23192,477 @@ body[data-shell="mobile-app"] #mobile-app-shell .rk-empty-import-cta {
   .rk-sync-pill,
   .rk-empty-import-cta {
     transition: none !important;
+  }
+}
+
+/* =====================================================================
+   Tambah Cepat APK (2-Tab Segmented Ketik/Suara + Source Sheet)
+   & Batch Transaction Grouping (APK & Desktop)
+   ===================================================================== */
+body[data-shell="mobile-app"] #mobile-app-shell .m-qp-seg-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: var(--bg-subtle, #f1f5f9);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-qp-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-secondary, #475569);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-qp-seg-btn:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent, #0F52BA);
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-qp-seg-btn.is-active {
+  background: var(--accent, #0F52BA);
+  color: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(15, 82, 186, 0.28);
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-qp-seg-btn.is-active svg {
+  color: #FFFFFF;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-qp-pane[hidden] {
+  display: none !important;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-qp-voice-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 12px 10px;
+  gap: 10px;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-qp-mic-ring-wrap {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  display: grid;
+  place-items: center;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-qp-mic-pulse {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent, #0f52ba) 16%, transparent);
+  opacity: 0;
+  transform: scale(0.92);
+  pointer-events: none;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-qp-mic-ring-wrap.is-listening .m-qp-mic-pulse {
+  opacity: 1;
+  animation: rkQpMicPulse 1.5s ease-out infinite;
+}
+@keyframes rkQpMicPulse {
+  0% { transform: scale(0.9); opacity: 0.7; }
+  70% { transform: scale(1.24); opacity: 0.08; }
+  100% { transform: scale(1.3); opacity: 0; }
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-qp-mic-big {
+  position: relative;
+  z-index: 1;
+  width: 58px;
+  height: 58px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle, #dbe4f0);
+  background: var(--bg-surface, #ffffff);
+  color: var(--accent, #0f52ba);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.09);
+  cursor: pointer;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-qp-mic-big svg {
+  width: 24px;
+  height: 24px;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-qp-mic-big.is-listening {
+  background: var(--accent, #0f52ba);
+  border-color: var(--accent, #0f52ba);
+  color: #ffffff;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-qp-mic-caption {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary, #475569);
+  text-align: center;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-qp-transcript-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle, #cbd5e1);
+  background: var(--bg-surface, #ffffff);
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-qp-transcript-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-muted, #64748b);
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-qp-transcript-box textarea {
+  width: 100%;
+  min-height: 54px;
+  border: 0;
+  outline: none;
+  resize: vertical;
+  background: transparent;
+  color: var(--text-primary, #0f172a);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.45;
+  padding: 0;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-qp-src-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle, #dbe4f0);
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-primary, #0f172a);
+  text-align: left;
+  cursor: pointer;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-qp-src-row.is-low-bal {
+  border-color: var(--crimson, #dc2626);
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-qp-src-thumb {
+  position: relative;
+  width: 40px;
+  height: 26px;
+  border-radius: 6px;
+  flex-shrink: 0;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-qp-src-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-scv-cards .m-fs-card-thumb {
+  position: relative;
+  width: 42px;
+  height: 27px;
+  border-radius: 6px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-qp-src-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-qp-src-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-qp-src-bal {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted, #64748b);
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-qp-src-chev {
+  color: var(--text-muted, #64748b);
+  display: inline-flex;
+  flex-shrink: 0;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-scv-cards {
+  z-index: 975 !important;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-scv-cards .m-scv-cards-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: min(60vh, 440px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-scv-cards .m-fs-card-bal {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+/* Batch group icon & badge (APK + Desktop) */
+.m-bg-ico-wrap,
+.rk-desk-bg-ico {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--accent, #0f52ba) 12%, transparent);
+  color: var(--accent, #0f52ba);
+}
+.m-bg-ico-wrap.is-in,
+.rk-desk-bg-ico.is-in {
+  background: color-mix(in srgb, #10b981 14%, transparent);
+  color: #059669;
+}
+.m-bg-cnt-badge,
+.rk-desk-bg-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent, #0f52ba);
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 16px;
+  text-align: center;
+  border: 1.5px solid var(--bg-surface, #ffffff);
+}
+.m-bg-ico-wrap.is-in .m-bg-cnt-badge,
+.rk-desk-bg-ico.is-in .rk-desk-bg-badge {
+  background: #059669;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-bg-chev {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-muted, #94a3b8);
+  margin-left: 4px;
+  flex-shrink: 0;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-kas-card-use.m-bg-head-row > :first-child {
+  overflow: visible;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-bg-hist-right {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-bg-hist-right .m-bg-chev {
+  margin-left: 0;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group {
+  z-index: 943 !important;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group .modal-sheet {
+  max-width: 440px !important;
+  border-radius: 26px 26px 0 0 !important;
+  background: #F7F9FC !important;
+  border-top: none !important;
+  box-shadow: 0 -18px 44px -10px rgba(15, 23, 42, 0.24) !important;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group .m-fsb-ico-sm {
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  min-height: 34px !important;
+  border-radius: 50% !important;
+  background: #FFFFFF !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  color: #334155 !important;
+  display: inline-grid !important;
+  place-items: center !important;
+  cursor: pointer;
+  padding: 0 !important;
+  flex-shrink: 0;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group .ms-body {
+  max-height: min(62vh, 480px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group .m-bg-hd-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group .m-bg-count-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent, #0f52ba) 12%, transparent);
+  color: var(--accent, #0f52ba);
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group .m-bg-count-pill.is-in {
+  background: color-mix(in srgb, #10b981 14%, transparent);
+  color: #059669;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group .m-bg-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  background: var(--bg-subtle, #f8fafc);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group .m-bg-sum-copy {
+  min-width: 0;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group .m-bg-sum-lbl {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group .m-bg-sum-sub {
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+  margin-top: 2px;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group .m-bg-sum-amt {
+  font-size: 15px;
+  font-weight: 800;
+  flex-shrink: 0;
+  color: var(--text-primary, #0f172a);
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group .m-bg-sum-amt.is-in,
+body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group .m-bg-sub-amt.is-in {
+  color: #059669;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group .m-bg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group .m-bg-sub-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-primary, #0f172a);
+  text-align: left;
+  cursor: pointer;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group .m-bg-sub-ico {
+  flex-shrink: 0;
+  display: inline-flex;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group .m-bg-sub-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group .m-bg-sub-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group .m-bg-sub-cat {
+  font-size: 11.5px;
+  color: var(--text-muted, #64748b);
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group .m-bg-sub-amt {
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+/* Dark theme overrides */
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell .m-qp-seg-tabs {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell .m-qp-seg-btn {
+  color: rgba(226, 232, 240, 0.78);
+}
+html[data-theme="dark"] body[data-shell="mobile-app"] #mobile-app-shell .m-qp-seg-btn.is-active {
+  background: #2563EB;
+  color: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+}
+html[data-theme="dark"] body[data-shell="mobile-app"] #mobile-app-shell .m-qp-seg-btn.is-active svg {
+  color: #FFFFFF;
+}
+html[data-theme="bwd"] body[data-shell="mobile-app"] #mobile-app-shell .m-qp-seg-btn.is-active {
+  background: var(--accent);
+  color: var(--ac-ink, #000000);
+  box-shadow: 0 2px 8px rgba(255, 255, 255, 0.14);
+}
+html[data-theme="bwd"] body[data-shell="mobile-app"] #mobile-app-shell .m-qp-seg-btn.is-active svg {
+  color: var(--ac-ink, #000000);
+}
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell .m-qp-mic-big,
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell .m-qp-transcript-box,
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell .m-qp-src-row,
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group .m-bg-sub-row {
+  background: var(--bg-card, #1e293b);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: var(--text-primary, #f1f5f9);
+}
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group .modal-sheet {
+  background: #111827 !important;
+  box-shadow: 0 -22px 48px -8px rgba(0, 0, 0, 0.68) !important;
+}
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group .m-fsb-ico-sm {
+  background: #1B2538 !important;
+  border-color: rgba(255, 255, 255, 0.10) !important;
+  color: #CBD5E1 !important;
+}
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-scv-cards .m-fs-card-bal,
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group .m-bg-sum-lbl,
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group .m-bg-sum-amt,
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell .m-qp-src-name {
+  color: var(--text-primary, #f1f5f9);
+}
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-batch-group .m-bg-summary {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+html:is([data-theme="dark"], [data-theme="bwd"]) .m-bg-cnt-badge,
+html:is([data-theme="dark"], [data-theme="bwd"]) .rk-desk-bg-badge {
+  border-color: var(--bg-card, #1e293b);
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-shell="mobile-app"] #mobile-app-shell .m-qp-mic-ring-wrap.is-listening .m-qp-mic-pulse {
+    animation: none !important;
   }
 }

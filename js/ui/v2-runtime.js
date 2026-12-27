@@ -4415,7 +4415,7 @@ var ID_DEBIT_CATALOG = [
       }
       return true;
     });
-    var capped = rows.slice(0, 7);
+    var capped = (typeof window.rkCollapseBatchRows === 'function' ? window.rkCollapseBatchRows(rows, true) : rows).slice(0, 7);
     var grpMap = {};
     var grpOrder = [];
     capped.forEach(function (x) {
@@ -4426,6 +4426,7 @@ var ID_DEBIT_CATALOG = [
     txGroupsEl.innerHTML = grpOrder.length ? grpOrder.map(function (d) {
       var list = grpMap[d];
       var net = list.reduce(function (a, x) {
+        if (x.__isBatchGroup) return a + (x.t === '+' ? x.amt : -x.amt);
         if (typeof isProtoTransferTx === 'function' && isProtoTransferTx(x)) return a;
         return a + (x.t === '+' ? x.amt : -x.amt);
       }, 0);
@@ -4433,6 +4434,13 @@ var ID_DEBIT_CATALOG = [
       var fmt = typeof rp === 'function' ? rp : p4FmtRp;
       return '<div class="tx-day-group"><div class="tx-day-head"><span>' + dLbl + '</span><span class="mono pv" style="color:' + (net >= 0 ? 'var(--accent-ink)' : 'var(--crimson)') + ';">' + (net >= 0 ? '+' : '-') + fmt(Math.abs(net)) + '</span></div>' +
         list.map(function (x) {
+          if (x.__isBatchGroup) {
+            var gIcoP8 = typeof window.rkGroupIconHtml === 'function' ? window.rkGroupIconHtml(x.items.length, x.t, 26, 'desk') : '';
+            var gMetaP8 = [x.items.length + ' item', protoHistoryMeta(x.leadTx)].filter(Boolean).join(' · ');
+            return '<div class="tx-item is-batch-group"><div style="display:flex;align-items:center;gap:10px;min-width:0;">' + gIcoP8 +
+              '<div style="min-width:0;"><div style="font-weight:600;font-size:0.84rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(x.title) + '</div><div style="font-size:0.72rem;line-height:1.35;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(gMetaP8) + '</div></div></div>' +
+              '<span class="mono pv" style="font-weight:700;flex-shrink:0;color:' + (x.t === '+' ? 'var(--accent-ink)' : 'var(--text-primary)') + ';">' + (x.t === '+' ? '+' : '-') + fmt(x.amt) + '</span></div>';
+          }
           var info = (typeof window.rkResolveTransferInfo === 'function') ? window.rkResolveTransferInfo(x) : { isTrf: false };
           if (info.isTrf) {
             var logoT = typeof brCatLogo === 'function' ? brCatLogo('Pindah Saldo', 26) : '';
@@ -4586,6 +4594,8 @@ var ID_DEBIT_CATALOG = [
     var isWarn = !isMax && len >= warnAt;
     badge.classList.toggle('is-max', isMax);
     badge.classList.toggle('is-warn', isWarn);
+    var noteBox = inputEl.closest ? inputEl.closest('.m-fsc-note-box') : null;
+    if (noteBox) noteBox.classList.toggle('has-val', len > 0);
   }
 
   function attachRkCharCounter(inputEl, maxLen, opts) {
@@ -7805,6 +7815,7 @@ var ID_DEBIT_CATALOG = [
       if (x.billDateKey) m.billDateKey = x.billDateKey;
       if (x.scheduleKey) m.scheduleKey = x.scheduleKey;
       if (x.protoPayKey) m.protoPayKey = x.protoPayKey;
+      if (x.batchGroupId) m.batchGroupId = x.batchGroupId;
       if (x.brandMode) m.brandMode = x.brandMode;
       if (x.brandOnlineDomain) m.brandOnlineDomain = x.brandOnlineDomain;
       if (x.time) m.time = x.time;
@@ -7837,6 +7848,7 @@ var ID_DEBIT_CATALOG = [
         if (m.billDateKey) x.billDateKey = m.billDateKey;
         if (m.scheduleKey) x.scheduleKey = m.scheduleKey;
         if (m.protoPayKey) x.protoPayKey = m.protoPayKey;
+        if (m.batchGroupId) x.batchGroupId = m.batchGroupId;
         if (m.brandMode) x.brandMode = m.brandMode;
         if (m.brandOnlineDomain) x.brandOnlineDomain = m.brandOnlineDomain;
         if (m.time) x.time = m.time;
@@ -7890,6 +7902,7 @@ var ID_DEBIT_CATALOG = [
         if (!x.billDateKey && saved.billDateKey) x.billDateKey = saved.billDateKey;
         if (!x.scheduleKey && saved.scheduleKey) x.scheduleKey = saved.scheduleKey;
         if (!x.protoPayKey && saved.protoPayKey) x.protoPayKey = saved.protoPayKey;
+        if (!x.batchGroupId && saved.batchGroupId) x.batchGroupId = saved.batchGroupId;
         if (saved.isTransfer && !x.isTransfer) x.isTransfer = true;
         if (saved.isTransferFee && !x.isTransferFee) x.isTransferFee = true;
         if (saved.transferGroupId && !x.transferGroupId) x.transferGroupId = saved.transferGroupId;
@@ -7924,7 +7937,8 @@ var ID_DEBIT_CATALOG = [
           (!!x.isTransfer !== !!saved.isTransfer) ||
           (!!x.isTransferFee !== !!saved.isTransferFee) ||
           ((x.transferGroupId || '') !== (saved.transferGroupId || '')) ||
-          (!!x.realized !== !!saved.realized)) {
+          (!!x.realized !== !!saved.realized) ||
+          ((x.batchGroupId || '') !== (saved.batchGroupId || ''))) {
         p13TxMeta[x.id] = {
           cardId: x.cardId || '',
           billItemId: x.billItemId || '',
@@ -7932,6 +7946,7 @@ var ID_DEBIT_CATALOG = [
           scheduleKey: x.scheduleKey || '',
           protoPayKey: x.protoPayKey || ''
         };
+        if (x.batchGroupId) p13TxMeta[x.id].batchGroupId = x.batchGroupId;
         if (x.time) p13TxMeta[x.id].time = x.time;
         if (x.apkRecordedAt) p13TxMeta[x.id].apkRecordedAt = x.apkRecordedAt;
         if (x.realized === true) p13TxMeta[x.id].realized = true;
@@ -8600,6 +8615,11 @@ var ID_DEBIT_CATALOG = [
       });
     }
 
+    var allowDeskBatch = !q && cf === 'all';
+    if (typeof window.rkCollapseBatchRows === 'function') {
+      finalRows = window.rkCollapseBatchRows(finalRows, allowDeskBatch);
+    }
+
     var sumF = window.kasSum(matched);
     if (sumEl) {
       if (dir === 'transfer') {
@@ -8610,6 +8630,14 @@ var ID_DEBIT_CATALOG = [
     }
 
     histEl.innerHTML = finalRows.length ? finalRows.map(function (t) {
+      if (t.__isBatchGroup) {
+        var gIcoD = typeof window.rkGroupIconHtml === 'function' ? window.rkGroupIconHtml(t.items.length, t.t, 30, 'desk') : '';
+        var gMetaD = [brFmtDateLabel(t.d), t.items.length + ' item', p13CardMetaText(t.leadTx)].filter(Boolean).join(' · ');
+        return '<div class="upcoming-item is-batch-group"><div style="display:flex;align-items:center;gap:10px;min-width:0;">' + gIcoD +
+          '<div style="min-width:0;"><div class="upcoming-name">' + esc(t.title) + '</div>' +
+          '<div class="upcoming-meta">' + esc(gMetaD) + '</div></div></div>' +
+          '<div class="upcoming-right"><span class="mono pv" style="font-weight:700;color:' + (t.t === '+' ? 'var(--emerald)' : 'var(--crimson)') + ';">' + (t.t === '+' ? '+' : '-') + rp(t.amt) + '</span></div></div>';
+      }
       var info = typeof window.rkResolveTransferInfo === 'function' ? window.rkResolveTransferInfo(t) : { isTrf: false };
       if (info.isTrf) {
         var isAll = (cid === 'all');
@@ -8800,6 +8828,81 @@ var ID_DEBIT_CATALOG = [
   window.p12SyncAllAfterBillChange = p12SyncAllAfterBillChange;
 
   /* Helper Terjadwal, Transaksi Yatim ("Belum pilih kartu"), Hapus Kartu Reassign, & Hapus Utang/Piutang Bersih */
+  var RK_GROUP_LAYERS_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>';
+
+  window.rkBatchGroupTitle = function (items) {
+    var list = Array.isArray(items) ? items : [];
+    if (!list.length) return 'Grup Transaksi';
+    var lead = list[0];
+    var leadNm = (!lead.debt && typeof window.rkCleanBrandDisplayName === 'function')
+      ? (window.rkCleanBrandDisplayName(lead) || lead.note || lead.cat || 'Transaksi')
+      : (lead.note || lead.cat || 'Transaksi');
+    if (list.length === 1) return leadNm;
+    return leadNm + ' & ' + (list.length - 1) + ' lainnya';
+  };
+
+  window.rkGroupIconHtml = function (count, dir, size, variant) {
+    var sz = Math.max(24, Number(size) || 34);
+    var isIn = dir === '+';
+    if (variant === 'desk') {
+      return '<span class="rk-desk-bg-ico' + (isIn ? ' is-in' : ' is-out') + '" style="width:' + sz + 'px;height:' + sz + 'px" aria-hidden="true">' +
+        RK_GROUP_LAYERS_SVG +
+        '<span class="rk-desk-bg-badge">' + esc(String(count)) + '</span>' +
+      '</span>';
+    }
+    return '<span class="m-bg-ico-wrap' + (isIn ? ' is-in' : ' is-out') + '" style="width:' + sz + 'px;height:' + sz + 'px" aria-hidden="true">' +
+      RK_GROUP_LAYERS_SVG +
+      '<span class="m-bg-cnt-badge">' + esc(String(count)) + '</span>' +
+    '</span>';
+  };
+
+  window.rkCollapseBatchRows = function (rows, allowGroup) {
+    var list = Array.isArray(rows) ? rows : [];
+    if (!allowGroup) return list;
+    var buckets = {};
+    list.forEach(function (tx) {
+      if (!tx || tx.__isBatchGroup || tx.ro || tx.debt || !tx.batchGroupId) return;
+      var info = (typeof window.rkResolveTransferInfo === 'function') ? window.rkResolveTransferInfo(tx) : { isTrf: false, isFee: false };
+      if (info.isTrf || info.isFee) return;
+      var gid = String(tx.batchGroupId);
+      if (!buckets[gid]) buckets[gid] = [];
+      buckets[gid].push(tx);
+    });
+    var emitted = {};
+    var out = [];
+    list.forEach(function (tx) {
+      if (!tx || tx.__isBatchGroup || tx.ro || tx.debt || !tx.batchGroupId) {
+        out.push(tx);
+        return;
+      }
+      var gid = String(tx.batchGroupId);
+      var b = buckets[gid];
+      if (!b || b.length < 2) {
+        out.push(tx);
+        return;
+      }
+      if (emitted[gid]) return;
+      emitted[gid] = true;
+      var lead = b[0];
+      var total = b.reduce(function (acc, item) { return acc + Math.max(0, Math.round(Number(item.amt) || 0)); }, 0);
+      out.push({
+        __isBatchGroup: true,
+        id: 'bg-row-' + gid,
+        batchGroupId: gid,
+        d: lead.d,
+        t: lead.t,
+        amt: total,
+        items: b,
+        leadTx: lead,
+        cardId: lead.cardId || '',
+        apkRecordedAt: lead.apkRecordedAt || 0,
+        time: lead.time || '',
+        title: window.rkBatchGroupTitle(b)
+      });
+    });
+    return out;
+  };
+
   window.rkSchedPillHtml = function (tx) {
     if (!tx || typeof rkIsTxRealized !== 'function' || rkIsTxRealized(tx)) return '';
     return ' <span class="rk-sched-pill" title="Terjadwal — saldo kartu &amp; Home otomatis terbarui pada tanggal transaksi">Terjadwal</span>';
@@ -10150,7 +10253,7 @@ var ID_DEBIT_CATALOG = [
       'cardId', 'apkCardSource', 'isTransfer', 'isTransferFee',
       'transferGroupId', 'transferRole', 'transferFromCardId', 'transferToCardId',
       'transferAdminFee', 'time', 'apkRecordedAt',
-      'billItemId', 'billDateKey', 'scheduleKey', 'protoPayKey',
+      'billItemId', 'billDateKey', 'scheduleKey', 'protoPayKey', 'batchGroupId',
       'brandMode', 'brandOnlineDomain', 'pay', 'realized'
     ];
 
@@ -10166,6 +10269,11 @@ var ID_DEBIT_CATALOG = [
       TX_EXTRA_FIELDS.forEach(function (k) {
         if (k === 'realized') {
           if (src[k] === true) dst[k] = true;
+          return;
+        }
+        if (k === 'batchGroupId') {
+          var bgTrim = src[k] !== undefined && src[k] !== null ? String(src[k]).trim().slice(0, 60) : '';
+          if (bgTrim) dst[k] = bgTrim;
           return;
         }
         if (src[k] !== undefined && src[k] !== null && src[k] !== '') {
@@ -12907,13 +13015,33 @@ var ID_DEBIT_CATALOG = [
       var nonAdj = protoKasHistory(prof).filter(function (x) {
         return x && x.cat !== 'Penyesuaian saldo';
       });
-      var rows = protoCollapseTransferRows(nonAdj, true, 'all', 'all').slice(0, 5);
+      var noTrfDup = protoCollapseTransferRows(nonAdj, true, 'all', 'all');
+      var rows = (typeof window.rkCollapseBatchRows === 'function'
+        ? window.rkCollapseBatchRows(noTrfDup, true)
+        : noTrfDup).slice(0, 5);
       if (!rows.length) {
         box.innerHTML = '<div style="font-size:0.78rem;color:var(--text-muted);text-align:center;padding:12px 4px">Belum ada transaksi kas.</div>';
         return;
       }
       var p26LastTxs = {};
       box.innerHTML = rows.map(function (x, idx) {
+        if (x.__isBatchGroup) {
+          var isInG = x.t === '+';
+          var amtStrG = (isInG ? '+' : '-') + ((typeof mobFmtShort === 'function') ? mobFmtShort(x.amt) : String(x.amt));
+          var gMetaR = [x.items.length + ' item', resolveCardLabelForTx(x.leadTx), protoTxTime(x.leadTx)].filter(Boolean).join(' · ');
+          var gIcoR = typeof window.rkGroupIconHtml === 'function' ? window.rkGroupIconHtml(x.items.length, x.t, 34, 'apk') : '';
+          return (
+            '<button type="button" class="m-cc-bill-row" data-mcc-batch-gid="' + esc(x.batchGroupId) + '">' +
+              '<span class="m-cc-bill-ico">' + gIcoR + '</span>' +
+              '<span class="m-cc-tx-copy"><span class="m-cc-bill-name">' + esc(x.title) + '</span>' +
+                '<span class="m-cc-tx-meta">' + esc(gMetaR) + '</span></span>' +
+              '<span class="m-cc-bill-right">' +
+                '<span class="m-cc-bill-date">' + esc(fmtShortDayMon(x.d)) + '</span>' +
+                '<span class="m-cc-bill-amt pv' + (isInG ? ' is-in' : '') + '">' + esc(amtStrG) + '<span class="m-bg-chev" aria-hidden="true">›</span></span>' +
+              '</span>' +
+            '</button>'
+          );
+        }
         var info = protoResolveTransferInfo(x);
         var txKey = String(x.id || ('rtx-' + idx + '-' + x.d));
         p26LastTxs[txKey] = x;
@@ -14554,6 +14682,7 @@ var ID_DEBIT_CATALOG = [
         if (typeof p12SyncAllAfterBillChange === 'function') p12SyncAllAfterBillChange();
         if (typeof syncUI === 'function') syncUI();
         if (typeof renderAll === 'function') renderAll();
+        if (typeof window.rkRefreshBatchGroupSheetIfOpen === 'function') window.rkRefreshBatchGroupSheetIfOpen();
         restore();
         showMobToast('Transaksi diperbarui');
       };
@@ -14728,12 +14857,115 @@ var ID_DEBIT_CATALOG = [
               if (typeof syncUI === 'function') syncUI();
               if (typeof renderAll === 'function') renderAll();
               closeApkTxFs();
+              if (typeof window.rkRefreshBatchGroupSheetIfOpen === 'function') window.rkRefreshBatchGroupSheetIfOpen();
               showMobToast(txCtx.toast);
             }
           });
         };
       }
     }
+
+    var activeBatchGroupId = null;
+    function closeApkBatchGroupSheet() {
+      activeBatchGroupId = null;
+      var bd = document.querySelector('#mobile-app-shell #m-sheet-batch-group');
+      if (bd) bd.classList.remove('open');
+    }
+    function openApkBatchGroupSheet(gid) {
+      if (!gid) return;
+      var ms = document.querySelector('#mobile-app-shell .mob-shell');
+      var P = typeof kasLinked === 'function' ? kasLinked() : null;
+      if (!ms || !P || !Array.isArray(P.tx)) return;
+      var items = protoKasHistory(P).filter(function (x) {
+        return x && !x.ro && !x.debt && String(x.batchGroupId || '') === String(gid);
+      });
+      if (items.length < 2) {
+        closeApkBatchGroupSheet();
+        return;
+      }
+      activeBatchGroupId = String(gid);
+      var bd = ms.querySelector('#m-sheet-batch-group');
+      if (!bd) {
+        bd = document.createElement('div');
+        bd.id = 'm-sheet-batch-group';
+        bd.className = 'modal-backdrop';
+        bd.setAttribute('role', 'dialog');
+        bd.setAttribute('aria-modal', 'true');
+        bd.setAttribute('aria-labelledby', 'm-bg-title');
+        bd.innerHTML =
+          '<div class="modal-sheet m-bg-sheet">' +
+            '<div class="ms-handle"></div>' +
+            '<div class="ms-head">' +
+              '<div class="m-bg-hd-left">' +
+                '<div class="ms-title" id="m-bg-title">Rincian Grup</div>' +
+                '<span class="m-bg-count-pill" id="m-bg-count-pill"></span>' +
+              '</div>' +
+              '<button type="button" class="m-fsb-ico-sm" id="m-bg-close" aria-label="Tutup">' + BILL_CLOSE_SVG + '</button>' +
+            '</div>' +
+            '<div class="ms-body m-bg-body" id="m-bg-body"></div>' +
+          '</div>';
+        ms.appendChild(bd);
+        bd.addEventListener('click', function (ev) {
+          if (ev.target === bd) closeApkBatchGroupSheet();
+        });
+        var clsB = bd.querySelector('#m-bg-close');
+        if (clsB) clsB.onclick = closeApkBatchGroupSheet;
+      }
+      var lead = items[0];
+      var isIn = lead.t === '+';
+      var total = items.reduce(function (acc, it) { return acc + Math.max(0, Math.round(Number(it.amt) || 0)); }, 0);
+      var title = typeof window.rkBatchGroupTitle === 'function' ? window.rkBatchGroupTitle(items) : 'Rincian Grup';
+      var cardLbl = resolveCardLabelForTx(lead);
+      var timeStr = protoTxTime(lead);
+      var pill = bd.querySelector('#m-bg-count-pill');
+      if (pill) {
+        pill.textContent = items.length + ' Item';
+        pill.className = 'm-bg-count-pill ' + (isIn ? 'is-in' : 'is-out');
+      }
+      var body = bd.querySelector('#m-bg-body');
+      if (body) {
+        body.innerHTML =
+          '<div class="m-bg-summary">' +
+            '<div class="m-bg-sum-copy">' +
+              '<div class="m-bg-sum-lbl">' + esc(title) + '</div>' +
+              '<div class="m-bg-sum-sub">' + esc([cardLbl, timeStr].filter(Boolean).join(' · ')) + '</div>' +
+            '</div>' +
+            '<div class="m-bg-sum-amt pv ' + (isIn ? 'is-in' : 'is-out') + '">' + (isIn ? '+' : '−') + esc(fmtRpFull(total)) + '</div>' +
+          '</div>' +
+          '<div class="m-bg-list">' +
+            items.map(function (sub, idx) {
+              var subNm = (!sub.debt && typeof window.rkCleanBrandDisplayName === 'function')
+                ? (window.rkCleanBrandDisplayName(sub) || sub.note || sub.cat || 'Transaksi')
+                : (sub.note || sub.cat || 'Transaksi');
+              var subIco = (!sub.debt && typeof window.rkBrandIconHtml === 'function')
+                ? window.rkBrandIconHtml(sub, 34)
+                : catLogoSized(sub.cat || 'Lainnya', 34);
+              return '<button type="button" class="m-bg-sub-row" data-bg-sub-idx="' + idx + '">' +
+                '<span class="m-bg-sub-ico" aria-hidden="true">' + subIco + '</span>' +
+                '<span class="m-bg-sub-main">' +
+                  '<span class="m-bg-sub-name">' + esc(subNm) + '</span>' +
+                  '<span class="m-bg-sub-cat">' + esc(sub.cat || 'Lainnya') + '</span>' +
+                '</span>' +
+                '<span class="m-bg-sub-amt pv ' + (isIn ? 'is-in' : 'is-out') + '">' + (isIn ? '+' : '−') + esc(fmtRpFull(sub.amt)) + '</span>' +
+              '</button>';
+            }).join('') +
+          '</div>';
+        body.querySelectorAll('[data-bg-sub-idx]').forEach(function (btn) {
+          btn.onclick = function () {
+            var it = items[Number(btn.getAttribute('data-bg-sub-idx'))];
+            if (it) openApkTxDetail(it);
+          };
+        });
+      }
+      bd.classList.add('open');
+    }
+    window.rkOpenApkBatchGroup = openApkBatchGroupSheet;
+    window.rkCloseApkBatchGroup = closeApkBatchGroupSheet;
+    window.rkRefreshBatchGroupSheetIfOpen = function () {
+      var bd = document.querySelector('#mobile-app-shell #m-sheet-batch-group.open');
+      if (!bd || !activeBatchGroupId) return;
+      openApkBatchGroupSheet(activeBatchGroupId);
+    };
 
     var upgradeSpendingMonth;
     (function mountApkKasCards() {
@@ -14749,13 +14981,18 @@ var ID_DEBIT_CATALOG = [
       var catatScanTimer = null;
       var catatActiveRec = null;
       var catatScanState = { phase: 'pick', fileName: '', statusText: '', rawText: '', result: null, errMsg: '', reqId: 0, thumbUrl: '', objUrl: '' };
-      var catatVoiceState = { listening: false, text: '', result: null, multiItems: [], batchCardId: '', statusMsg: '', statusErr: false, reqId: 0 };
+      var catatVoiceState = { listening: false, mode: 'voice', typeText: '', voiceText: '', result: null, multiItems: [], batchCardId: '', statusMsg: '', statusErr: false, reqId: 0 };
+      var catatVoiceMlTimer = null;
       var catatVoiceCtrl = null;
 
+      var K_KEYBD_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8"/></svg>';
       var K_CATAT_CAM_SVG = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>';
       var K_CATAT_GAL_SVG = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="m21 15-5-5L5 21"/></svg>';
 
       function splitQuickMultiEntries(rawText) {
+        if (typeof window.rkSplitQuickMultiEntries === 'function') {
+          return window.rkSplitQuickMultiEntries(rawText);
+        }
         var src = String(rawText || '').trim();
         if (!src) return [];
         function stripDatesAndCycles(seg) {
@@ -16785,7 +17022,9 @@ var ID_DEBIT_CATALOG = [
       }
 
       function parseIndoVoiceTx(text) {
-        var raw = String(text || '').trim();
+        var raw = (typeof window.rkNormalizeSpokenQuickText === 'function')
+          ? window.rkNormalizeSpokenQuickText(text)
+          : String(text || '').trim();
         var low = raw.toLowerCase();
         var amt = 0;
         var matchedSpans = [];
@@ -17229,7 +17468,10 @@ var ID_DEBIT_CATALOG = [
           stopCatatScanTimer();
           revokeScanObjUrl();
         }
-        if (id === 'm-sheet-catat-voice') stopCatatSpeechRec();
+        if (id === 'm-sheet-catat-voice') {
+          stopCatatSpeechRec();
+          closeVoiceCardsSheet();
+        }
         var wasOpen = !!(bd && bd.classList.contains('open'));
         if (bd) bd.classList.remove('open');
         return wasOpen;
@@ -17782,28 +18024,182 @@ var ID_DEBIT_CATALOG = [
         return catatVoiceState.batchCardId;
       }
 
+      function closeVoiceCardsSheet() {
+        var sh = document.querySelector('#mobile-app-shell #m-sheet-scv-cards');
+        if (sh) sh.classList.remove('open');
+      }
+
+      function openVoiceCardsSheet() {
+        var ms = document.querySelector('#mobile-app-shell .mob-shell');
+        if (!ms) return;
+        var sh = ms.querySelector('#m-sheet-scv-cards');
+        if (!sh) {
+          sh = document.createElement('div');
+          sh.className = 'modal-backdrop';
+          sh.id = 'm-sheet-scv-cards';
+          sh.setAttribute('role', 'dialog');
+          sh.setAttribute('aria-modal', 'true');
+          sh.setAttribute('aria-labelledby', 'm-scv-cards-ttl');
+          sh.innerHTML =
+            '<div class="modal-sheet m-bf-sh-card">' +
+              '<div class="m-bf-sh-handle" aria-hidden="true"></div>' +
+              '<div class="m-bf-sh-hd">' +
+                '<h3 class="m-bf-sh-title" id="m-scv-cards-ttl">Pilih Sumber Dana</h3>' +
+                '<button type="button" class="m-bf-sh-close" id="m-scv-cards-close" aria-label="Tutup">' + K_CLOSE_SVG + '</button>' +
+              '</div>' +
+              '<div class="m-bf-sh-body m-scv-cards-list" id="m-scv-cards-body"></div>' +
+            '</div>';
+          ms.appendChild(sh);
+          sh.addEventListener('click', function (ev) { if (ev.target === sh) closeVoiceCardsSheet(); });
+          var clsB = sh.querySelector('#m-scv-cards-close');
+          if (clsB) clsB.onclick = closeVoiceCardsSheet;
+        }
+        var body = sh.querySelector('#m-scv-cards-body');
+        var activeCards = (typeof p11GetYearCards === 'function' && typeof S !== 'undefined')
+          ? p11GetYearCards(S.year).filter(isProtoCardActive)
+          : [];
+        var curId = ensureVoiceBatchCardId();
+        if (body) {
+          if (!activeCards.length) {
+            body.innerHTML = '<p class="m-kas-card-empty">Belum ada kartu aktif.</p>';
+          } else {
+            body.innerHTML = activeCards.map(function (c) {
+              var cid = String(c.id);
+              var isSel = cid === String(curId);
+              var bal = p11CardCurrentBal(c);
+              var cName = c.alias || c.label || c.bank || 'Kartu';
+              var subTxt = typeof fmtCardSubline === 'function' ? fmtCardSubline(c) : (c.bank || 'Kartu Debit');
+              var thumbHtml = typeof apkCardThumbHtml === 'function'
+                ? apkCardThumbHtml(c, 'span', 'm-fs-card-thumb', false)
+                : '<span class="m-tx-nocard-thumb" aria-hidden="true"></span>';
+              return '<button type="button" class="m-fs-card-opt' + (isSel ? ' is-selected' : '') + '" data-scv-pick-card="' + esc(cid) + '" aria-pressed="' + (isSel ? 'true' : 'false') + '">' +
+                thumbHtml +
+                '<span class="m-fs-card-meta">' +
+                  '<div class="m-fs-card-name">' + esc(cName) + '</div>' +
+                  '<div class="m-fs-card-sub">' + esc(subTxt) + '</div>' +
+                '</span>' +
+                '<span class="m-fs-card-bal pv">' + esc(fmtRpFull(bal)) + '</span>' +
+              '</button>';
+            }).join('');
+            body.querySelectorAll('[data-scv-pick-card]').forEach(function (opt) {
+              opt.onclick = function () {
+                catatVoiceState.batchCardId = opt.getAttribute('data-scv-pick-card') || '';
+                closeVoiceCardsSheet();
+                renderCatatVoiceSheet();
+              };
+            });
+          }
+        }
+        sh.classList.add('open');
+      }
+
+      function getActiveCatatQuickText() {
+        return catatVoiceState.mode === 'type' ? (catatVoiceState.typeText || '') : (catatVoiceState.voiceText || '');
+      }
+
+      function setActiveCatatQuickText(val) {
+        if (catatVoiceState.mode === 'type') catatVoiceState.typeText = String(val || '');
+        else catatVoiceState.voiceText = String(val || '');
+      }
+
+      function triggerVoiceClassify(txt, immediateMl) {
+        clearTimeout(catatVoiceMlTimer);
+        var trimmed = String(txt || '').trim();
+        var myVReq = (catatVoiceState.reqId = (catatVoiceState.reqId || 0) + 1);
+        if (!trimmed) {
+          catatVoiceState.result = null;
+          catatVoiceState.multiItems = [];
+          renderCatatVoiceSheet();
+          return;
+        }
+        var segs = splitQuickMultiEntries(trimmed);
+        if (segs.length >= 2) {
+          var parsedList = segs.map(buildParsedMultiTxItem);
+          catatVoiceState.multiItems = parsedList;
+          catatVoiceState.result = null;
+          ensureVoiceBatchCardId();
+          renderCatatVoiceSheet();
+          parsedList.forEach(function (mi, idxM) {
+            if (mi.dir === 'debt' || (mi.cat !== 'Lainnya' && (mi.confidence || 0) >= 0.70)) return;
+            var runMultiFallback = function () {
+              classifyTxWithMlFallback(mi.raw, mi).then(function (refined) {
+                if ((catatVoiceState.reqId || 0) !== myVReq || !refined) return;
+                if (catatVoiceState.multiItems[idxM] && (refined.cat !== mi.cat || refined.mlSource !== mi.mlSource)) {
+                  catatVoiceState.multiItems[idxM].cat = refined.cat;
+                  catatVoiceState.multiItems[idxM].mlSource = refined.mlSource;
+                  var curOpenM = document.querySelector('#mobile-app-shell #m-sheet-catat-voice.open');
+                  if (curOpenM) renderCatatVoiceSheet();
+                }
+              });
+            };
+            if (immediateMl) runMultiFallback();
+            else catatVoiceMlTimer = setTimeout(runMultiFallback, 120);
+          });
+          return;
+        }
+        catatVoiceState.multiItems = [];
+        var baseVr = parseIndoVoiceTx(trimmed);
+        catatVoiceState.result = baseVr;
+        renderCatatVoiceSheet();
+        if (baseVr && baseVr.dir !== 'debt' && (baseVr.cat === 'Lainnya' || (baseVr.confidence || 0) < 0.70)) {
+          var runFallback = function () {
+            classifyTxWithMlFallback(trimmed, baseVr).then(function (refined) {
+              if ((catatVoiceState.reqId || 0) !== myVReq || !refined) return;
+              if (refined.cat !== baseVr.cat || refined.mlSource !== baseVr.mlSource) {
+                catatVoiceState.result = refined;
+                var curOpenV = document.querySelector('#mobile-app-shell #m-sheet-catat-voice.open');
+                if (curOpenV) renderCatatVoiceSheet();
+              }
+            });
+          };
+          if (immediateMl) runFallback();
+          else catatVoiceMlTimer = setTimeout(runFallback, 120);
+        }
+      }
+
       function renderCatatVoiceSheet() {
         var bd = document.querySelector('#mobile-app-shell #m-sheet-catat-voice');
         if (!bd) return;
+        var mode = catatVoiceState.mode === 'type' ? 'type' : 'voice';
+        var isOn = !!catatVoiceState.listening;
+        var typeTxt = catatVoiceState.typeText || '';
+        var voiceTxt = catatVoiceState.voiceText || '';
+        var curTxt = getActiveCatatQuickText();
+
+        bd.querySelectorAll('[data-scv-tab]').forEach(function (tb) {
+          var active = tb.getAttribute('data-scv-tab') === mode;
+          tb.classList.toggle('is-active', active);
+          tb.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        var typePane = bd.querySelector('#m-scv-pane-type');
+        var voicePane = bd.querySelector('#m-scv-pane-voice');
+        if (typePane) typePane.hidden = mode !== 'type';
+        if (voicePane) voicePane.hidden = mode !== 'voice';
+
         var micBtn = bd.querySelector('#m-scv-mic');
+        var micRing = bd.querySelector('#m-scv-mic-ring');
+        var micCaption = bd.querySelector('#m-scv-mic-caption');
         var clrBtn = bd.querySelector('#m-scv-clear');
         var statusEl = bd.querySelector('#m-scv-status');
-        var hintEl = bd.querySelector('#m-scv-microhint');
         var inp = bd.querySelector('#m-scv-input');
+        var vInp = bd.querySelector('#m-scv-voice-input');
         var prev = bd.querySelector('#m-scv-preview');
         var acts = bd.querySelector('#m-scv-acts');
 
         if (micBtn) {
-          var isOn = !!catatVoiceState.listening;
           micBtn.classList.toggle('is-listening', isOn);
           micBtn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
           micBtn.setAttribute('aria-label', isOn ? 'Hentikan rekaman suara' : 'Input suara Bahasa Indonesia');
         }
-        var curTxt = catatVoiceState.text || '';
-        if (inp && inp.value !== curTxt) inp.value = curTxt;
-        if (clrBtn) clrBtn.hidden = !curTxt.length;
+        if (micRing) micRing.classList.toggle('is-listening', isOn);
+        if (micCaption) {
+          micCaption.textContent = isOn ? 'Mendengarkan… (jeda hening 10 dtk)' : 'Ketuk untuk mulai bicara';
+        }
+        if (inp && inp.value !== typeTxt) inp.value = typeTxt;
+        if (vInp && vInp.value !== voiceTxt) vInp.value = voiceTxt;
+        if (clrBtn) clrBtn.hidden = !typeTxt.length;
         if (statusEl) {
-          if (catatVoiceState.statusMsg) {
+          if (mode === 'voice' && catatVoiceState.statusMsg) {
             statusEl.hidden = false;
             statusEl.textContent = catatVoiceState.statusMsg;
             statusEl.classList.toggle('is-err', !!catatVoiceState.statusErr);
@@ -17813,9 +18209,6 @@ var ID_DEBIT_CATALOG = [
             statusEl.classList.remove('is-err');
           }
         }
-        if (hintEl) {
-          hintEl.hidden = !!(curTxt.trim() || catatVoiceState.listening || catatVoiceState.statusMsg);
-        }
 
         if (!prev) return;
         var multi = Array.isArray(catatVoiceState.multiItems) ? catatVoiceState.multiItems : [];
@@ -17824,6 +18217,7 @@ var ID_DEBIT_CATALOG = [
             ? p11GetYearCards(S.year).filter(isProtoCardActive)
             : [];
           var batchCardId = ensureVoiceBatchCardId();
+          var chosenCardObj = activeCards.find(function (c) { return String(c.id) === String(batchCardId); }) || activeCards[0] || null;
           var batchSuff = checkApkCardSufficiency(batchCardId, { items: multi });
           var netDelta = 0;
           multi.forEach(function (mi) {
@@ -17832,16 +18226,15 @@ var ID_DEBIT_CATALOG = [
             netDelta += isPlus ? mi.amt : -mi.amt;
           });
           var netTxt = (netDelta > 0 ? '+' : (netDelta < 0 ? '-' : '')) + fmtRpFull(Math.abs(netDelta));
-          var srcPillsHtml = activeCards.length
-            ? activeCards.map(function (c) {
-                var cid = String(c.id);
-                var isAct = cid === String(batchCardId);
-                var lowCls = (isAct && !batchSuff.ok) ? ' is-low-bal' : '';
-                var balTxt = typeof mobFmtShort === 'function' ? mobFmtShort(p11CardCurrentBal(c)) : fmtRpFull(p11CardCurrentBal(c));
-                var cLabel = c.alias || c.label || c.bank || 'Kartu';
-                return '<button type="button" class="m-qp-card-pill' + (isAct ? ' is-active' : '') + lowCls + '" data-scv-batch-card="' + esc(cid) + '" aria-pressed="' + (isAct ? 'true' : 'false') + '">' +
-                  '<span>' + esc(cLabel) + '</span><small>' + esc(balTxt) + '</small></button>';
-              }).join('')
+          var srcTriggerHtml = chosenCardObj
+            ? '<button type="button" class="m-qp-src-row' + (!batchSuff.ok ? ' is-low-bal' : '') + '" id="m-scv-src-btn" aria-label="Pilih sumber dana">' +
+                (typeof apkCardThumbHtml === 'function' ? apkCardThumbHtml(chosenCardObj, 'span', 'm-qp-src-thumb', false) : '') +
+                '<span class="m-qp-src-meta">' +
+                  '<span class="m-qp-src-name">' + esc(chosenCardObj.alias || chosenCardObj.label || chosenCardObj.bank || 'Kartu') + '</span>' +
+                  '<span class="m-qp-src-bal pv">Saldo ' + esc(fmtRpFull(p11CardCurrentBal(chosenCardObj))) + '</span>' +
+                '</span>' +
+                '<span class="m-qp-src-chev" aria-hidden="true">' + K_CHEV_SVG + '</span>' +
+              '</button>'
             : '<span style="font-size:11.5px;color:var(--crimson);font-weight:600">Belum ada kartu aktif.</span>';
 
           var cardsHtml = multi.map(function (mi, idx) {
@@ -17876,7 +18269,7 @@ var ID_DEBIT_CATALOG = [
           prev.innerHTML =
             '<div class="m-qp-batch-src' + (!batchSuff.ok ? ' is-insufficient' : '') + '" id="m-scv-batch-src">' +
               '<span class="m-qp-batch-lbl">Sumber Dana</span>' +
-              '<div class="m-qp-batch-pills" role="group" aria-label="Pilih sumber dana untuk semua transaksi">' + srcPillsHtml + '</div>' +
+              srcTriggerHtml +
               (!batchSuff.ok ? '<div class="m-qp-batch-warn" id="m-scv-batch-warn" role="alert">' + esc(batchSuff.inlineMsg) + '</div>' : '') +
             '</div>' +
             '<div class="m-qp-multi-hd"><span>' + multi.length + ' transaksi terdeteksi</span><span class="pv">Net ' + esc(netTxt) + '</span></div>' +
@@ -17886,20 +18279,24 @@ var ID_DEBIT_CATALOG = [
             acts.hidden = false;
             acts.innerHTML = '<button type="button" class="m-bf-btn-pri' + (!batchSuff.ok ? ' is-insufficient' : '') + '" id="m-scv-save-all" style="width:100%">Simpan Semua (' + multi.length + ' Item)</button>';
           }
-          prev.querySelectorAll('[data-scv-batch-card]').forEach(function (pill) {
-            pill.onclick = function () {
-              catatVoiceState.batchCardId = pill.getAttribute('data-scv-batch-card') || '';
-              renderCatatVoiceSheet();
+          var srcBtn = prev.querySelector('#m-scv-src-btn');
+          if (srcBtn) {
+            srcBtn.onclick = function () {
+              openVoiceCardsSheet();
             };
-          });
+          }
           prev.querySelectorAll('[data-scv-rm-idx]').forEach(function (rmBtn) {
             rmBtn.onclick = function () {
               var idxR = parseInt(rmBtn.getAttribute('data-scv-rm-idx'), 10);
               if (isNaN(idxR) || idxR < 0 || idxR >= catatVoiceState.multiItems.length) return;
               catatVoiceState.multiItems.splice(idxR, 1);
               var joined = catatVoiceState.multiItems.map(function (x) { return x.raw; }).join(', ');
-              catatVoiceState.text = joined;
-              if (inp) inp.value = joined;
+              setActiveCatatQuickText(joined);
+              if (catatVoiceState.mode === 'voice') {
+                if (vInp) vInp.value = joined;
+              } else {
+                if (inp) inp.value = joined;
+              }
               if (catatVoiceState.multiItems.length === 1) {
                 catatVoiceState.result = parseIndoVoiceTx(joined);
                 catatVoiceState.multiItems = [];
@@ -17922,7 +18319,7 @@ var ID_DEBIT_CATALOG = [
               }
               var invalidIdx = list.findIndex(function (mi) { return !(mi.amt > 0 && Number.isSafeInteger(mi.amt)); });
               if (invalidIdx >= 0) {
-                if (typeof rkShakeInvalid === 'function') rkShakeInvalid(bd.querySelector('#m-scv-inp-wrap'));
+                if (typeof rkShakeInvalid === 'function') rkShakeInvalid(bd.querySelector(mode === 'voice' ? '#m-scv-voice-inp-wrap' : '#m-scv-inp-wrap'));
                 showMobToast('Item ke-' + (invalidIdx + 1) + ' belum memiliki nominal yang valid');
                 return;
               }
@@ -17945,6 +18342,15 @@ var ID_DEBIT_CATALOG = [
               if (!P || !Array.isArray(P.tx)) return;
               var dIso = defaultKasDate();
               var nowTs = Date.now();
+              var outCount = 0;
+              var inCount = 0;
+              list.forEach(function (mi) {
+                if (mi.dir === 'debt') return;
+                if (mi.dir === '+') inCount++;
+                else outCount++;
+              });
+              var outGid = outCount >= 2 ? ('bg-' + nowTs.toString(36) + '-out') : '';
+              var inGid = inCount >= 2 ? ('bg-' + nowTs.toString(36) + '-in') : '';
               var savedCnt = 0;
               list.forEach(function (mi, idxS) {
                 var o;
@@ -17966,25 +18372,26 @@ var ID_DEBIT_CATALOG = [
                     debtKind: dkindM,
                     cardId: chosenCard,
                     apkCardSource: true,
-                    apkRecordedAt: nowTs + idxS
+                    apkRecordedAt: nowTs + (list.length - idxS)
                   };
                 } else {
                   var cleanN = String(mi.note || mi.cat || 'Transaksi').trim().slice(0, 40);
+                  var dirStr = mi.dir === '+' ? '+' : '-';
+                  var assignedGid = dirStr === '+' ? inGid : outGid;
                   o = {
                     id: 't' + (nowTs + idxS).toString(36) + Math.random().toString(36).slice(2, 5),
                     d: dIso,
-                    t: mi.dir === '+' ? '+' : '-',
+                    t: dirStr,
                     amt: mi.amt,
                     cat: mi.cat || 'Lainnya',
                     note: cleanN,
                     brandMode: 'auto',
                     cardId: String(chosenCard),
                     apkCardSource: true,
-                    apkRecordedAt: nowTs + idxS
+                    realized: true,
+                    apkRecordedAt: nowTs + (list.length - idxS)
                   };
-                  if (dIso && typeof todayISO === 'function' && String(dIso).slice(0, 10) > String(todayISO()).slice(0, 10)) {
-                    o.realized = true;
-                  }
+                  if (assignedGid) o.batchGroupId = assignedGid;
                   if (mi.brandOnlineDomain) {
                     o.brandOnlineDomain = mi.brandOnlineDomain;
                     if (window.rkBrandEngine && typeof window.rkBrandEngine.saveCache === 'function') {
@@ -17996,12 +18403,14 @@ var ID_DEBIT_CATALOG = [
                 if (o.t === '-' && !o.debt && typeof autoMatchTx === 'function') autoMatchTx(o);
                 savedCnt++;
               });
-              catatVoiceState.text = '';
+              catatVoiceState.typeText = '';
+              catatVoiceState.voiceText = '';
               catatVoiceState.result = null;
               catatVoiceState.multiItems = [];
               catatVoiceState.statusMsg = '';
               catatVoiceState.statusErr = false;
               if (inp) inp.value = '';
+              if (vInp) vInp.value = '';
               closeCatatSubSheetById('m-sheet-catat-voice');
               if (typeof save === 'function') save();
               if (typeof syncUI === 'function') syncUI();
@@ -18045,21 +18454,25 @@ var ID_DEBIT_CATALOG = [
         if (applyBtn) {
           applyBtn.onclick = function () {
             applyParsedTxToCatat(vr, 'voice');
-            catatVoiceState.text = '';
+            catatVoiceState.typeText = '';
+            catatVoiceState.voiceText = '';
             catatVoiceState.result = null;
             catatVoiceState.multiItems = [];
             catatVoiceState.statusMsg = '';
             catatVoiceState.statusErr = false;
+            if (inp) inp.value = '';
+            if (vInp) vInp.value = '';
             closeCatatSubSheetById('m-sheet-catat-voice');
             showMobToast('Hasil diisi · cek sebelum simpan');
           };
         }
       }
 
-      function openCatatVoiceSheet() {
+      function openCatatVoiceSheet(initialMode) {
         var ms = document.querySelector('#mobile-app-shell .mob-shell');
         if (!ms) return;
         if (window.rkApkNumpad && window.rkApkNumpad.isOpen()) window.rkApkNumpad.confirm();
+        catatVoiceState.mode = initialMode === 'type' ? 'type' : 'voice';
         var bd = ms.querySelector('#m-sheet-catat-voice');
         if (!bd) {
           bd = document.createElement('div');
@@ -18076,10 +18489,28 @@ var ID_DEBIT_CATALOG = [
                 '<button type="button" class="m-bf-sh-close" id="m-scv-close" aria-label="Tutup">' + K_CLOSE_SVG + '</button>' +
               '</div>' +
               '<div class="m-bf-sh-body">' +
-                '<div class="m-bf-qp-inp-wrap" id="m-scv-inp-wrap">' +
-                  '<input id="m-scv-input" type="text" autocomplete="off" placeholder="mis. Kopi susu 25rb di kafe">' +
-                  '<button type="button" class="m-bf-qp-clear" id="m-scv-clear" aria-label="Kosongkan" hidden>✕</button>' +
-                  '<button type="button" class="m-bf-qp-mic-btn" id="m-scv-mic" aria-label="Input suara Bahasa Indonesia" aria-pressed="false">' + K_CATAT_MIC_SVG + '</button>' +
+                '<div class="m-qp-seg-tabs" role="tablist" aria-label="Mode input Tambah Cepat">' +
+                  '<button type="button" class="m-qp-seg-btn" data-scv-tab="type" role="tab" aria-selected="false">' + K_KEYBD_SVG + '<span>Ketik</span></button>' +
+                  '<button type="button" class="m-qp-seg-btn is-active" data-scv-tab="voice" role="tab" aria-selected="true">' + K_CATAT_MIC_SVG + '<span>Suara</span></button>' +
+                '</div>' +
+                '<div class="m-qp-pane" id="m-scv-pane-type" hidden>' +
+                  '<div class="m-bf-qp-inp-wrap" id="m-scv-inp-wrap">' +
+                    '<input id="m-scv-input" type="text" autocomplete="off" placeholder="mis. Kopi susu 25rb, makan siang 35rb">' +
+                    '<button type="button" class="m-bf-qp-clear" id="m-scv-clear" aria-label="Kosongkan" hidden>✕</button>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="m-qp-pane" id="m-scv-pane-voice">' +
+                  '<div class="m-qp-voice-stage">' +
+                    '<div class="m-qp-mic-ring-wrap" id="m-scv-mic-ring">' +
+                      '<span class="m-qp-mic-pulse" aria-hidden="true"></span>' +
+                      '<button type="button" class="m-qp-mic-big" id="m-scv-mic" aria-label="Input suara Bahasa Indonesia" aria-pressed="false">' + K_CATAT_MIC_SVG + '</button>' +
+                    '</div>' +
+                    '<div class="m-qp-mic-caption" id="m-scv-mic-caption">Ketuk untuk mulai bicara</div>' +
+                  '</div>' +
+                  '<div class="m-qp-transcript-box" id="m-scv-voice-inp-wrap">' +
+                    '<label class="m-qp-transcript-lbl" for="m-scv-voice-input">Live Transkrip</label>' +
+                    '<textarea id="m-scv-voice-input" rows="2" placeholder="Hasil suara akan muncul di sini dan bisa diedit langsung…"></textarea>' +
+                  '</div>' +
                 '</div>' +
                 '<div id="m-scv-status" class="m-bf-qp-vstatus" role="status" aria-live="polite" hidden></div>' +
                 '<div class="m-bf-qp-preview" id="m-scv-preview" hidden></div>' +
@@ -18093,88 +18524,39 @@ var ID_DEBIT_CATALOG = [
           bd.querySelector('#m-scv-close').onclick = function () { closeCatatSubSheetById('m-sheet-catat-voice'); };
 
           var inpEl = bd.querySelector('#m-scv-input');
+          var vInpEl = bd.querySelector('#m-scv-voice-input');
           var clrBtn = bd.querySelector('#m-scv-clear');
           var micBtn = bd.querySelector('#m-scv-mic');
-          var catatVoiceMlTimer = null;
 
-          function triggerVoiceClassify(txt, immediateMl) {
-            clearTimeout(catatVoiceMlTimer);
-            var trimmed = String(txt || '').trim();
-            var myVReq = (catatVoiceState.reqId = (catatVoiceState.reqId || 0) + 1);
-            if (!trimmed) {
-              catatVoiceState.result = null;
-              catatVoiceState.multiItems = [];
-              renderCatatVoiceSheet();
-              return;
-            }
-            var segs = splitQuickMultiEntries(trimmed);
-            if (segs.length >= 2) {
-              var parsedList = segs.map(buildParsedMultiTxItem);
-              catatVoiceState.multiItems = parsedList;
-              catatVoiceState.result = null;
-              ensureVoiceBatchCardId();
-              renderCatatVoiceSheet();
-              parsedList.forEach(function (mi, idxM) {
-                if (mi.dir === 'debt' || (mi.cat !== 'Lainnya' && (mi.confidence || 0) >= 0.70)) return;
-                var runMultiFallback = function () {
-                  classifyTxWithMlFallback(mi.raw, mi).then(function (refined) {
-                    if ((catatVoiceState.reqId || 0) !== myVReq || !refined) return;
-                    if (catatVoiceState.multiItems[idxM] && (refined.cat !== mi.cat || refined.mlSource !== mi.mlSource)) {
-                      catatVoiceState.multiItems[idxM].cat = refined.cat;
-                      catatVoiceState.multiItems[idxM].mlSource = refined.mlSource;
-                      var curOpenM = document.querySelector('#mobile-app-shell #m-sheet-catat-voice.open');
-                      if (curOpenM) renderCatatVoiceSheet();
-                    }
-                  });
-                };
-                if (immediateMl) runMultiFallback();
-                else catatVoiceMlTimer = setTimeout(runMultiFallback, 120);
-              });
-              return;
-            }
-            catatVoiceState.multiItems = [];
-            var baseVr = parseIndoVoiceTx(trimmed);
-            catatVoiceState.result = baseVr;
-            renderCatatVoiceSheet();
-            if (baseVr && baseVr.dir !== 'debt' && (baseVr.cat === 'Lainnya' || (baseVr.confidence || 0) < 0.70)) {
-              var runFallback = function () {
-                classifyTxWithMlFallback(trimmed, baseVr).then(function (refined) {
-                  if ((catatVoiceState.reqId || 0) !== myVReq || !refined) return;
-                  if (refined.cat !== baseVr.cat || refined.mlSource !== baseVr.mlSource) {
-                    catatVoiceState.result = refined;
-                    var curOpenV = document.querySelector('#mobile-app-shell #m-sheet-catat-voice.open');
-                    if (curOpenV) renderCatatVoiceSheet();
-                  }
-                });
-              };
-              if (immediateMl) runFallback();
-              else catatVoiceMlTimer = setTimeout(runFallback, 120);
-            }
-          }
+          bd.querySelectorAll('[data-scv-tab]').forEach(function (tb) {
+            tb.onclick = function () {
+              var nextMode = tb.getAttribute('data-scv-tab') === 'type' ? 'type' : 'voice';
+              if (nextMode === 'type' && catatVoiceState.listening) {
+                stopCatatSpeechRec();
+              }
+              catatVoiceState.mode = nextMode;
+              triggerVoiceClassify(getActiveCatatQuickText(), false);
+            };
+          });
 
           if (clrBtn) {
             clrBtn.onclick = function () {
               clearTimeout(catatVoiceMlTimer);
               if (inpEl) inpEl.value = '';
-              catatVoiceState.text = '';
-              catatVoiceState.result = null;
-              catatVoiceState.multiItems = [];
-              if (!catatVoiceState.listening) {
-                catatVoiceState.statusMsg = '';
-                catatVoiceState.statusErr = false;
+              catatVoiceState.typeText = '';
+              if (catatVoiceState.mode === 'type') {
+                catatVoiceState.result = null;
+                catatVoiceState.multiItems = [];
               }
               renderCatatVoiceSheet();
-              if (inpEl) inpEl.focus();
+              if (inpEl && catatVoiceState.mode === 'type') inpEl.focus();
             };
           }
 
           if (inpEl) {
             inpEl.addEventListener('input', function () {
-              catatVoiceState.text = inpEl.value;
-              if (!catatVoiceState.listening) {
-                catatVoiceState.statusMsg = '';
-                catatVoiceState.statusErr = false;
-              }
+              catatVoiceState.mode = 'type';
+              catatVoiceState.typeText = inpEl.value;
               triggerVoiceClassify(inpEl.value, false);
             });
             inpEl.addEventListener('keydown', function (ev) {
@@ -18186,8 +18568,21 @@ var ID_DEBIT_CATALOG = [
                   inpEl.focus();
                   return;
                 }
+                catatVoiceState.mode = 'type';
                 triggerVoiceClassify(txt, true);
               }
+            });
+          }
+
+          if (vInpEl) {
+            vInpEl.addEventListener('input', function () {
+              catatVoiceState.mode = 'voice';
+              catatVoiceState.voiceText = vInpEl.value;
+              if (!catatVoiceState.listening) {
+                catatVoiceState.statusMsg = '';
+                catatVoiceState.statusErr = false;
+              }
+              triggerVoiceClassify(vInpEl.value, false);
             });
           }
 
@@ -18211,17 +18606,19 @@ var ID_DEBIT_CATALOG = [
               },
               onTranscript: function (combined) {
                 if (!combined) return;
-                catatVoiceState.text = combined;
+                catatVoiceState.voiceText = combined;
                 catatVoiceState.statusMsg = 'Mendengar: "' + combined + '"';
                 catatVoiceState.statusErr = false;
-                var vSegs = splitQuickMultiEntries(combined);
-                if (vSegs.length >= 2) {
-                  catatVoiceState.multiItems = vSegs.map(buildParsedMultiTxItem);
-                  catatVoiceState.result = null;
-                  ensureVoiceBatchCardId();
-                } else {
-                  catatVoiceState.multiItems = [];
-                  catatVoiceState.result = parseIndoVoiceTx(combined);
+                if (catatVoiceState.mode === 'voice') {
+                  var vSegs = splitQuickMultiEntries(combined);
+                  if (vSegs.length >= 2) {
+                    catatVoiceState.multiItems = vSegs.map(buildParsedMultiTxItem);
+                    catatVoiceState.result = null;
+                    ensureVoiceBatchCardId();
+                  } else {
+                    catatVoiceState.multiItems = [];
+                    catatVoiceState.result = parseIndoVoiceTx(combined);
+                  }
                 }
                 renderCatatVoiceSheet();
               },
@@ -18237,31 +18634,32 @@ var ID_DEBIT_CATALOG = [
               onComplete: function (lastHeard, reason) {
                 catatVoiceState.listening = false;
                 if (lastHeard) {
-                  var eSegs = splitQuickMultiEntries(lastHeard);
-                  if (eSegs.length >= 2) {
-                    catatVoiceState.text = lastHeard;
-                    catatVoiceState.statusMsg = (reason === 'silence' ? 'Berhenti otomatis (10 dtk diam). ' : 'Suara selesai diproses. ') + 'Periksa daftar transaksi di bawah.';
-                    catatVoiceState.statusErr = false;
-                    catatVoiceState.multiItems = eSegs.map(buildParsedMultiTxItem);
-                    catatVoiceState.result = null;
-                    ensureVoiceBatchCardId();
-                  } else {
-                    catatVoiceState.text = lastHeard;
-                    catatVoiceState.statusMsg = (reason === 'silence' ? 'Berhenti otomatis (10 dtk diam). ' : 'Suara selesai diproses. ') + 'Periksa hasil di bawah.';
-                    catatVoiceState.statusErr = false;
-                    catatVoiceState.multiItems = [];
-                    var vrSync = parseIndoVoiceTx(lastHeard);
-                    catatVoiceState.result = vrSync;
-                    if (vrSync && vrSync.dir !== 'debt' && (vrSync.cat === 'Lainnya' || (vrSync.confidence || 0) < 0.70)) {
-                      var rSeqEnd = (catatVoiceState.reqId = (catatVoiceState.reqId || 0) + 1);
-                      classifyTxWithMlFallback(lastHeard, vrSync).then(function (refined) {
-                        if ((catatVoiceState.reqId || 0) !== rSeqEnd || !refined) return;
-                        if (refined.cat !== vrSync.cat || refined.mlSource !== vrSync.mlSource) {
-                          catatVoiceState.result = refined;
-                          var curO2 = document.querySelector('#mobile-app-shell #m-sheet-catat-voice.open');
-                          if (curO2) renderCatatVoiceSheet();
-                        }
-                      });
+                  catatVoiceState.voiceText = lastHeard;
+                  if (catatVoiceState.mode === 'voice') {
+                    var eSegs = splitQuickMultiEntries(lastHeard);
+                    if (eSegs.length >= 2) {
+                      catatVoiceState.statusMsg = (reason === 'silence' ? 'Berhenti otomatis (10 dtk diam). ' : 'Suara selesai diproses. ') + 'Periksa daftar transaksi di bawah.';
+                      catatVoiceState.statusErr = false;
+                      catatVoiceState.multiItems = eSegs.map(buildParsedMultiTxItem);
+                      catatVoiceState.result = null;
+                      ensureVoiceBatchCardId();
+                    } else {
+                      catatVoiceState.statusMsg = (reason === 'silence' ? 'Berhenti otomatis (10 dtk diam). ' : 'Suara selesai diproses. ') + 'Periksa hasil di bawah.';
+                      catatVoiceState.statusErr = false;
+                      catatVoiceState.multiItems = [];
+                      var vrSync = parseIndoVoiceTx(lastHeard);
+                      catatVoiceState.result = vrSync;
+                      if (vrSync && vrSync.dir !== 'debt' && (vrSync.cat === 'Lainnya' || (vrSync.confidence || 0) < 0.70)) {
+                        var rSeqEnd = (catatVoiceState.reqId = (catatVoiceState.reqId || 0) + 1);
+                        classifyTxWithMlFallback(lastHeard, vrSync).then(function (refined) {
+                          if ((catatVoiceState.reqId || 0) !== rSeqEnd || !refined) return;
+                          if (refined.cat !== vrSync.cat || refined.mlSource !== vrSync.mlSource) {
+                            catatVoiceState.result = refined;
+                            var curO2 = document.querySelector('#mobile-app-shell #m-sheet-catat-voice.open');
+                            if (curO2) renderCatatVoiceSheet();
+                          }
+                        });
+                      }
                     }
                   }
                 } else if (reason === 'silence') {
@@ -18307,6 +18705,14 @@ var ID_DEBIT_CATALOG = [
           }
         }
         stopCatatSpeechRec();
+        catatVoiceState.typeText = '';
+        catatVoiceState.voiceText = '';
+        catatVoiceState.result = null;
+        catatVoiceState.multiItems = [];
+        var rInp = bd.querySelector('#m-scv-input');
+        var rVInp = bd.querySelector('#m-scv-voice-input');
+        if (rInp) rInp.value = '';
+        if (rVInp) rVInp.value = '';
         var isFileOpen = typeof location !== 'undefined' && location.protocol === 'file:';
         if (isFileOpen || window.isSecureContext === false) {
           catatVoiceState.statusMsg = isFileOpen
@@ -18316,15 +18722,6 @@ var ID_DEBIT_CATALOG = [
         } else {
           catatVoiceState.statusMsg = '';
           catatVoiceState.statusErr = false;
-        }
-        var initSegsV = catatVoiceState.text ? splitQuickMultiEntries(catatVoiceState.text) : [];
-        if (initSegsV.length >= 2) {
-          catatVoiceState.multiItems = initSegsV.map(buildParsedMultiTxItem);
-          catatVoiceState.result = null;
-          ensureVoiceBatchCardId();
-        } else {
-          catatVoiceState.multiItems = [];
-          catatVoiceState.result = catatVoiceState.text ? parseIndoVoiceTx(catatVoiceState.text) : null;
         }
         renderCatatVoiceSheet();
         bd.classList.add('open');
@@ -18939,7 +19336,7 @@ var ID_DEBIT_CATALOG = [
         var scanBtn = form.querySelector('#m-fsc-btn-scan');
         if (scanBtn) scanBtn.addEventListener('click', openCatatScanSheet);
         var voiceBtn = form.querySelector('#m-fsc-btn-voice');
-        if (voiceBtn) voiceBtn.addEventListener('click', openCatatVoiceSheet);
+        if (voiceBtn) voiceBtn.addEventListener('click', function () { openCatatVoiceSheet('voice'); });
         var typeDdBtn = form.querySelector('#m-fsc-type-dd');
         if (typeDdBtn) {
           typeDdBtn.addEventListener('click', function (ev) {
@@ -19478,6 +19875,32 @@ var ID_DEBIT_CATALOG = [
           var date = tx.d;
           if (!groups.has(date)) groups.set(date, []);
           var key = isHistory ? 'data-kas-history' : 'data-mkas-use';
+          if (tx && tx.__isBatchGroup) {
+            var bgItems = Array.isArray(tx.items) ? tx.items : [];
+            var bgLead = bgItems[0] || tx;
+            var bgTitle = (typeof window.rkBatchGroupTitle === 'function')
+              ? window.rkBatchGroupTitle(bgItems)
+              : (bgLead.note || 'Grup Transaksi');
+            var bgDir = tx.t === '+' ? '+' : '-';
+            var bgAmtStr = (bgDir === '+' ? '+' : '−') + fmtRpFull(Math.abs(tx.amt));
+            var bgIco = (typeof window.rkGroupIconHtml === 'function')
+              ? window.rkGroupIconHtml(bgItems.length, bgDir, 28, 'hist')
+              : catLogoSized(bgLead.cat || 'Lainnya', 28);
+            var bgCardLbl = (typeof resolveCardLabelForTx === 'function') ? resolveCardLabelForTx(bgLead) : '';
+            var bgMeta = [bgItems.length + ' item', bgCardLbl, protoTxTime(bgLead)].filter(Boolean).join(' · ');
+            groups.get(date).push(
+              '<button type="button" class="m-kas-card-use m-bg-head-row' + (bgAmtStr.length > 16 ? ' kas-wide-amount' : '') + '" data-batch-gid="' + esc(tx.batchGroupId) + '">' +
+                '<span aria-hidden="true">' + bgIco + '</span>' +
+                '<span class="kas-row-copy"><span class="kas-row-name">' + esc(bgTitle) + '</span>' +
+                '<span class="kas-row-meta">' + esc(bgMeta) + '</span></span>' +
+                '<span class="m-bg-hist-right">' +
+                  '<span class="kas-row-amount pv' + (bgDir === '+' ? ' is-in' : '') + '">' + esc(bgAmtStr) + '</span>' +
+                  '<span class="m-bg-chev" aria-hidden="true">' + K_CHEV_SVG + '</span>' +
+                '</span>' +
+              '</button>'
+            );
+            return;
+          }
           var trfInfo = (typeof protoResolveTransferInfo === 'function') ? protoResolveTransferInfo(tx) : { isTrf: false };
           if (trfInfo.isTrf) {
             var trfSchedPill = (typeof window.rkSchedPillHtml === 'function') ? window.rkSchedPillHtml(tx) : '';
@@ -21032,6 +21455,10 @@ var ID_DEBIT_CATALOG = [
         unifiedRows = (typeof protoCollapseTransferRows === 'function')
           ? protoCollapseTransferRows(rawFiltered, histFilter.cardId === 'all', histFilter.dir, histFilter.cat)
           : rawFiltered;
+        var allowBatchGroup = !q && histFilter.cat === 'all';
+        if (typeof window.rkCollapseBatchRows === 'function') {
+          unifiedRows = window.rkCollapseBatchRows(unifiedRows, allowBatchGroup);
+        }
 
         var cntEl = document.getElementById('m-fsah-cnt');
         if (cntEl) cntEl.textContent = String(unifiedRows.length);
@@ -21137,6 +21564,13 @@ var ID_DEBIT_CATALOG = [
           if (rBtn) {
             event.stopPropagation();
             if (typeof window.rkRealizeTx === 'function') window.rkRealizeTx(rBtn.getAttribute('data-tx-realize'));
+            return;
+          }
+          var bgRow = event.target.closest('[data-batch-gid]');
+          if (bgRow) {
+            if (typeof openApkBatchGroupSheet === 'function') {
+              openApkBatchGroupSheet(bgRow.getAttribute('data-batch-gid') || '');
+            }
             return;
           }
           var row = event.target.closest('[data-kas-history]');
@@ -26194,9 +26628,9 @@ var ID_DEBIT_CATALOG = [
           var dDiff = dueSt.diff;
           var amtHtml = '<span class="pv">' + esc(fmtRpFull(x.price)) + '</span>';
           var descHtml = dDiff < 0
-            ? ('Tagihan ' + amtHtml + ' melewati jatuh tempo ' + Math.abs(dDiff) + ' hari. Ketuk untuk meninjau atau melunasi.')
+            ? ('Tagihan ' + amtHtml + ' melewati jatuh tempo ' + Math.abs(dDiff) + ' hari.')
             : (dDiff === 0
-              ? ('Tagihan ' + amtHtml + ' jatuh tempo hari ini. Ketuk untuk meninjau atau melunasi.')
+              ? ('Tagihan ' + amtHtml + ' jatuh tempo hari ini.')
               : (dDiff === 1
                 ? ('Tagihan ' + amtHtml + ' akan jatuh tempo besok.')
                 : ('Tagihan ' + amtHtml + ' akan jatuh tempo dalam ' + dDiff + ' hari.')));
@@ -26273,15 +26707,6 @@ var ID_DEBIT_CATALOG = [
           if (dot) dot.classList.add('is-read');
           var cntEl = host.querySelector('#m-fsn-count');
           if (cntEl) cntEl.textContent = fsnCountText(due);
-          var iso = typeof isoD === 'function' ? isoD(item.t) : '';
-          openApkBillDetail({
-            id: item.it.id,
-            iso: iso,
-            name: item.it.name,
-            cat: item.it.cat,
-            price: item.price,
-            fromNotif: true
-          });
         }
 
         function dismissRowAnimated(dirSign) {
@@ -26500,6 +26925,11 @@ var ID_DEBIT_CATALOG = [
         }
         var catatEl = ms.querySelector('#m-fs-catat.is-open');
         if (catatEl) {
+          var scvCardsEl = ms.querySelector('#m-sheet-scv-cards.open');
+          if (scvCardsEl) {
+            scvCardsEl.classList.remove('open');
+            return;
+          }
           if (window.rkProtoApkKas && typeof window.rkProtoApkKas.closeCatatOverlay === 'function') window.rkProtoApkKas.closeCatatOverlay();
           return;
         }
@@ -26524,6 +26954,12 @@ var ID_DEBIT_CATALOG = [
           else if (txCats) txCats.classList.remove('open');
           else if (txDelConfirm) txDelConfirm.classList.remove('open');
           else closeApkTxFs();
+          return;
+        }
+        var bgSheetEl = ms.querySelector('#m-sheet-batch-group.open');
+        if (bgSheetEl) {
+          if (typeof window.rkCloseApkBatchGroup === 'function') window.rkCloseApkBatchGroup();
+          else bgSheetEl.classList.remove('open');
           return;
         }
         var statsDayEl = ms.querySelector('#m-sheet-stats-day.open');
@@ -26589,6 +27025,14 @@ var ID_DEBIT_CATALOG = [
           if (notifPop) notifPop.classList.remove('open');
           if (typeof rkTriggerBell === 'function') rkTriggerBell(notifBtn);
           openApkNotifFs();
+          return;
+        }
+        var bgHomeRow = ev.target && ev.target.closest ? ev.target.closest('.m-cc-bill-row[data-mcc-batch-gid]') : null;
+        if (bgHomeRow) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          var bgid = bgHomeRow.getAttribute('data-mcc-batch-gid') || '';
+          if (bgid && typeof window.rkOpenApkBatchGroup === 'function') window.rkOpenApkBatchGroup(bgid);
           return;
         }
         var rRow = ev.target && ev.target.closest ? ev.target.closest('.m-cc-bill-row[data-mcc-tx]') : null;
@@ -26850,6 +27294,8 @@ var ID_DEBIT_CATALOG = [
       var bfSpeechRec = null;
       var bfSpeechCtrl = null;
       var bfSpeechActive = false;
+      var bfQuickMode = 'type';
+      var bfVoiceStatusMsg = '';
       var bfCycleTab = 'preset';
       var bfCustomUnitState = 'bulan';
       var bfBrandState = { brandMode: 'auto', brandOnlineDomain: '', catTouchedManually: false, sessionToggledCat: false, lastText: '' };
@@ -27222,22 +27668,29 @@ var ID_DEBIT_CATALOG = [
         syncBfQuickMicrohint();
       }
 
+      function getBfQuickActiveInput() {
+        return document.getElementById(bfQuickMode === 'voice' ? 'm-bf-qp-voice-input' : 'm-qp-input');
+      }
+
       function setBfVoiceStatus(msg) {
+        bfVoiceStatusMsg = String(msg || '');
         var st = document.getElementById('m-bf-qp-vstatus');
         if (st) {
-          if (!msg) {
+          if (bfQuickMode === 'voice' && bfVoiceStatusMsg) {
+            st.hidden = false;
+            st.textContent = bfVoiceStatusMsg;
+          } else {
             st.hidden = true;
             st.textContent = '';
-          } else {
-            st.hidden = false;
-            st.textContent = msg;
           }
         }
         syncBfQuickMicrohint();
       }
 
       function evaluateBfQuick(raw) {
-        var txt = String(raw || '').trim();
+        var txt = (typeof window.rkNormalizeSpokenQuickText === 'function')
+          ? window.rkNormalizeSpokenQuickText(raw)
+          : String(raw || '').trim();
         if (!txt || typeof parseQuickItem !== 'function') return { empty: true };
         var yr = getBfActiveYear();
         var res = parseQuickItem(txt, yr);
@@ -27268,15 +27721,16 @@ var ID_DEBIT_CATALOG = [
       }
 
       function renderBfQuickPreview() {
-        var inp = document.getElementById('m-qp-input');
+        var inp = getBfQuickActiveInput();
+        var typeInp = document.getElementById('m-qp-input');
         var prev = document.getElementById('m-bf-qp-preview');
         var clrBtn = document.getElementById('m-bf-qp-clear');
         var actsRow = document.getElementById('m-bf-qp-acts');
         var applyBtn = document.getElementById('m-bf-qp-apply');
         var quickSubmit = document.getElementById('m-qp-submit');
-        if (!inp || !prev) return;
-        var raw = inp.value || '';
-        if (clrBtn) clrBtn.hidden = !raw.length;
+        if (!prev) return;
+        var raw = inp ? (inp.value || '') : '';
+        if (clrBtn) clrBtn.hidden = !(typeInp && typeInp.value.length);
         var escF = typeof esc === 'function' ? esc : function (s) { return String(s || ''); };
         var segs = (typeof window.splitQuickMultiEntries === 'function') ? window.splitQuickMultiEntries(raw) : (raw.trim() ? [raw.trim()] : []);
         if (segs.length >= 2) {
@@ -27330,7 +27784,8 @@ var ID_DEBIT_CATALOG = [
               var idxR = parseInt(rmBtn.getAttribute('data-bfq-rm-idx'), 10);
               if (isNaN(idxR) || idxR < 0 || idxR >= bfQuickMultiItems.length) return;
               bfQuickMultiItems.splice(idxR, 1);
-              inp.value = bfQuickMultiItems.map(function (x) { return x.rawSeg; }).join(', ');
+              var actIn = getBfQuickActiveInput();
+              if (actIn) actIn.value = bfQuickMultiItems.map(function (x) { return x.rawSeg; }).join(', ');
               renderBfQuickPreview();
             };
           });
@@ -27483,7 +27938,34 @@ var ID_DEBIT_CATALOG = [
         if (sheetId === 'm-sheet-bf-quick') stopBfSpeech();
       }
 
-      function openBfSubSheet(sheetId) {
+      function syncBfQuickModeUI(mode) {
+        var nextMode = mode === 'voice' ? 'voice' : 'type';
+        bfQuickMode = nextMode;
+        var sh = document.getElementById('m-sheet-bf-quick');
+        if (!sh) return;
+        sh.querySelectorAll('[data-bf-qtab]').forEach(function (tb) {
+          var act = tb.getAttribute('data-bf-qtab') === nextMode;
+          tb.classList.toggle('is-active', act);
+          tb.setAttribute('aria-selected', act ? 'true' : 'false');
+        });
+        var tPane = sh.querySelector('#m-bf-qp-pane-type');
+        var vPane = sh.querySelector('#m-bf-qp-pane-voice');
+        if (tPane) tPane.hidden = nextMode !== 'type';
+        if (vPane) vPane.hidden = nextMode !== 'voice';
+        var st = document.getElementById('m-bf-qp-vstatus');
+        if (st) {
+          if (nextMode === 'voice' && bfVoiceStatusMsg) {
+            st.hidden = false;
+            st.textContent = bfVoiceStatusMsg;
+          } else {
+            st.hidden = true;
+            st.textContent = '';
+          }
+        }
+        renderBfQuickPreview();
+      }
+
+      function openBfSubSheet(sheetId, optMode) {
         ['m-sheet-bf-quick', 'm-sheet-bf-cats', 'm-sheet-bf-cycle'].forEach(function (id) {
           if (id !== sheetId) closeBfSubSheet(id);
         });
@@ -27491,6 +27973,7 @@ var ID_DEBIT_CATALOG = [
         if (!el) return;
         if (sheetId === 'm-sheet-bf-quick') {
           setBfVoiceStatus('');
+          syncBfQuickModeUI(optMode === 'voice' ? 'voice' : 'type');
           renderBfQuickPreview();
         } else if (sheetId === 'm-sheet-bf-cats') {
           renderBfAllCatsSheet();
@@ -27518,9 +28001,27 @@ var ID_DEBIT_CATALOG = [
                 '<button type="button" class="m-bf-sh-close" id="m-bf-qsh-close" aria-label="Tutup">' + J_CLOSE_SVG + '</button>' +
               '</div>' +
               '<div class="m-bf-sh-body">' +
-                '<div class="m-bf-qp-inp-wrap" id="m-bf-qp-inp-wrap">' +
-                  '<button type="button" class="m-bf-qp-clear" id="m-bf-qp-clear" aria-label="Kosongkan" hidden>✕</button>' +
-                  '<button type="button" class="m-bf-qp-mic-btn" id="m-bf-qp-mic" aria-label="Input suara Bahasa Indonesia" aria-pressed="false">' + J_MIC_SVG + '</button>' +
+                '<div class="m-qp-seg-tabs" role="tablist" aria-label="Mode input Tambah Cepat">' +
+                  '<button type="button" class="m-qp-seg-btn is-active" data-bf-qtab="type" role="tab" aria-selected="true">' + '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8"/></svg>' + '<span>Ketik</span></button>' +
+                  '<button type="button" class="m-qp-seg-btn" data-bf-qtab="voice" role="tab" aria-selected="false">' + J_MIC_SVG + '<span>Suara</span></button>' +
+                '</div>' +
+                '<div class="m-qp-pane" id="m-bf-qp-pane-type">' +
+                  '<div class="m-bf-qp-inp-wrap" id="m-bf-qp-inp-wrap">' +
+                    '<button type="button" class="m-bf-qp-clear" id="m-bf-qp-clear" aria-label="Kosongkan" hidden>✕</button>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="m-qp-pane" id="m-bf-qp-pane-voice" hidden>' +
+                  '<div class="m-qp-voice-stage">' +
+                    '<div class="m-qp-mic-ring-wrap" id="m-bf-qp-mic-ring">' +
+                      '<span class="m-qp-mic-pulse" aria-hidden="true"></span>' +
+                      '<button type="button" class="m-qp-mic-big" id="m-bf-qp-mic" aria-label="Input suara Bahasa Indonesia" aria-pressed="false">' + J_MIC_SVG + '</button>' +
+                    '</div>' +
+                    '<div class="m-qp-mic-caption" id="m-bf-qp-mic-caption">Ketuk untuk mulai bicara</div>' +
+                  '</div>' +
+                  '<div class="m-qp-transcript-box" id="m-bf-qp-voice-inp-wrap">' +
+                    '<label class="m-qp-transcript-lbl" for="m-bf-qp-voice-input">Live Transkrip</label>' +
+                    '<textarea id="m-bf-qp-voice-input" rows="2" placeholder="Hasil suara akan muncul di sini dan bisa diedit langsung…"></textarea>' +
+                  '</div>' +
                 '</div>' +
                 '<div class="m-bf-qp-vstatus" id="m-bf-qp-vstatus" hidden></div>' +
                 '<div class="m-bf-qp-preview" id="m-bf-qp-preview" hidden></div>' +
@@ -27553,22 +28054,30 @@ var ID_DEBIT_CATALOG = [
             if (ev.target === quickSheet) closeBfSubSheet('m-sheet-bf-quick');
           });
           quickSheet.querySelector('#m-bf-qsh-close').onclick = function () { closeBfSubSheet('m-sheet-bf-quick'); };
+          quickSheet.querySelectorAll('[data-bf-qtab]').forEach(function (tb) {
+            tb.onclick = function () {
+              var nxt = tb.getAttribute('data-bf-qtab') === 'voice' ? 'voice' : 'type';
+              if (nxt === 'type' && bfSpeechActive) stopBfSpeech();
+              syncBfQuickModeUI(nxt);
+            };
+          });
+          var vInEl = quickSheet.querySelector('#m-bf-qp-voice-input');
           clrBtn.onclick = function () {
             var qIn = document.getElementById('m-qp-input');
-            if (qIn) { qIn.value = ''; qIn.focus(); }
-            if (!bfSpeechActive) setBfVoiceStatus('');
+            if (qIn) { qIn.value = ''; if (bfQuickMode === 'type') qIn.focus(); }
             renderBfQuickPreview();
           };
           if (quickInputEl) {
             quickInputEl.addEventListener('input', function () {
+              bfQuickMode = 'type';
               var wrap = document.getElementById('m-bf-qp-inp-wrap');
               if (wrap) wrap.classList.remove('is-bf-invalid');
-              if (!bfSpeechActive) setBfVoiceStatus('');
               renderBfQuickPreview();
             });
             quickInputEl.addEventListener('keydown', function (ev) {
               if (ev.key === 'Enter') {
                 ev.preventDefault();
+                bfQuickMode = 'type';
                 renderBfQuickPreview();
                 var info = evaluateBfQuick(quickInputEl.value);
                 if (info.empty || info.error) {
@@ -27576,6 +28085,13 @@ var ID_DEBIT_CATALOG = [
                   if (typeof showMobToast === 'function') showMobToast(info.error || 'Ketik format tagihan terlebih dahulu');
                 }
               }
+            });
+          }
+          if (vInEl) {
+            vInEl.addEventListener('input', function () {
+              bfQuickMode = 'voice';
+              if (!bfSpeechActive) setBfVoiceStatus('');
+              renderBfQuickPreview();
             });
           }
           if (!bfSpeechCtrl && typeof window.rkCreateApkVoiceController === 'function') {
@@ -27586,8 +28102,12 @@ var ID_DEBIT_CATALOG = [
               },
               onStateChange: function (st, info) {
                 var micBtn = document.getElementById('m-bf-qp-mic');
+                var micRing = document.getElementById('m-bf-qp-mic-ring');
+                var micCap = document.getElementById('m-bf-qp-mic-caption');
                 if (st === 'listening') {
                   bfSpeechActive = true;
+                  if (micRing) micRing.classList.add('is-listening');
+                  if (micCap) micCap.textContent = 'Mendengarkan… (jeda hening 10 dtk)';
                   if (micBtn) {
                     micBtn.classList.add('is-listening');
                     micBtn.innerHTML = J_MIC_SVG;
@@ -27599,6 +28119,8 @@ var ID_DEBIT_CATALOG = [
                   }
                 } else {
                   bfSpeechActive = false;
+                  if (micRing) micRing.classList.remove('is-listening');
+                  if (micCap) micCap.textContent = 'Ketuk untuk mulai bicara';
                   if (micBtn) {
                     micBtn.classList.remove('is-listening');
                     micBtn.innerHTML = J_MIC_SVG;
@@ -27609,9 +28131,9 @@ var ID_DEBIT_CATALOG = [
                 }
               },
               onTranscript: function (merged) {
-                var qIn = document.getElementById('m-qp-input');
-                if (qIn && merged) {
-                  qIn.value = merged;
+                var vIn = document.getElementById('m-bf-qp-voice-input');
+                if (merged) {
+                  if (vIn) vIn.value = merged;
                   renderBfQuickPreview();
                   setBfVoiceStatus('Mendengar: "' + merged + '"');
                 }
@@ -27625,11 +28147,9 @@ var ID_DEBIT_CATALOG = [
               onComplete: function (finalTxt, reason) {
                 bfSpeechActive = false;
                 if (finalTxt) {
-                  var qIn = document.getElementById('m-qp-input');
-                  if (qIn) {
-                    qIn.value = finalTxt;
-                    renderBfQuickPreview();
-                  }
+                  var vIn = document.getElementById('m-bf-qp-voice-input');
+                  if (vIn) vIn.value = finalTxt;
+                  renderBfQuickPreview();
                   setBfVoiceStatus((reason === 'silence' ? 'Berhenti otomatis (10 dtk diam). ' : 'Hasil suara tertangkap. ') + 'Cek ringkasan di bawah.');
                 } else if (reason === 'silence') {
                   setBfVoiceStatus('Berhenti otomatis karena tidak ada suara selama 10 detik.');
@@ -27661,10 +28181,10 @@ var ID_DEBIT_CATALOG = [
             bfSpeechCtrl.start();
           };
           applyBtn.onclick = function () {
-            var qIn = document.getElementById('m-qp-input');
+            var qIn = getBfQuickActiveInput();
             var info = evaluateBfQuick(qIn ? qIn.value : '');
             if (info.empty || info.error) {
-              flashBfInvalid('#m-bf-qp-inp-wrap');
+              flashBfInvalid(bfQuickMode === 'voice' ? '#m-bf-qp-voice-inp-wrap' : '#m-bf-qp-inp-wrap');
               if (typeof showMobToast === 'function') showMobToast(info.error || 'Format belum sesuai');
               return;
             }
@@ -27957,6 +28477,10 @@ var ID_DEBIT_CATALOG = [
               calTrig.insertBefore(calLbl, lSpan);
               calTrig.insertBefore(calIco, calLbl);
             }
+            var curStartInit = document.getElementById('m-item-start');
+            if (curStartInit && curStartInit.value && typeof mobSetDateVal === 'function') {
+              mobSetDateVal('m-item-start', curStartInit.value);
+            }
           }
 
           if (origNameInp) {
@@ -28036,7 +28560,7 @@ var ID_DEBIT_CATALOG = [
           };
           dockEl.querySelector('#m-bf-btn-quick').onclick = function () {
             if (typeof MOB_STATE !== 'undefined' && MOB_STATE.itemEditId) return;
-            openBfSubSheet('m-sheet-bf-quick');
+            openBfSubSheet('m-sheet-bf-quick', 'type');
           };
           scrollEl.querySelector('#m-bf-cat-all').onclick = function (ev) {
             if (ev && ev.target && ev.target.closest && ev.target.closest('[data-brand-action]')) return;
@@ -28166,6 +28690,12 @@ var ID_DEBIT_CATALOG = [
         setBfPriceNum(0);
         if (document.getElementById('m-item-name')) document.getElementById('m-item-name').value = '';
         if (document.getElementById('m-qp-input')) document.getElementById('m-qp-input').value = '';
+        if (document.getElementById('m-bf-qp-voice-input')) document.getElementById('m-bf-qp-voice-input').value = '';
+        bfVoiceStatusMsg = '';
+        var curStartAdd = document.getElementById('m-item-start');
+        if (curStartAdd && curStartAdd.value && typeof mobSetDateVal === 'function') {
+          mobSetDateVal('m-item-start', curStartAdd.value);
+        }
         var errEl = document.getElementById('m-item-form-err');
         if (errEl) errEl.textContent = '';
         if (typeof MOB_STATE !== 'undefined') MOB_STATE.itemCat = 'Tagihan rutin';
@@ -28553,11 +29083,11 @@ var ID_DEBIT_CATALOG = [
             ev.preventDefault();
             ev.stopPropagation();
             if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
-            var qInp = document.getElementById('m-qp-input');
+            var qInp = getBfQuickActiveInput();
             if (bfQuickMultiItems.length >= 2) {
               var badIdx = bfQuickMultiItems.findIndex(function (it) { return it.empty || it.error || !(it.price > 0) || !it.name; });
               if (badIdx >= 0) {
-                flashBfInvalid('#m-bf-qp-inp-wrap');
+                flashBfInvalid(bfQuickMode === 'voice' ? '#m-bf-qp-voice-inp-wrap' : '#m-bf-qp-inp-wrap');
                 if (typeof showMobToast === 'function') showMobToast(bfQuickMultiItems[badIdx].error || ('Tagihan ke-' + (badIdx + 1) + ' belum valid'));
                 return;
               }
@@ -28598,7 +29128,7 @@ var ID_DEBIT_CATALOG = [
             }
             var info = evaluateBfQuick(qInp ? qInp.value : '');
             if (info.empty || info.error || !(info.price > 0) || !info.name) {
-              flashBfInvalid('#m-bf-qp-inp-wrap');
+              flashBfInvalid(bfQuickMode === 'voice' ? '#m-bf-qp-voice-inp-wrap' : '#m-bf-qp-inp-wrap');
               if (typeof showMobToast === 'function') showMobToast(info.error || 'Format belum sesuai');
               return;
             }
@@ -30359,10 +30889,15 @@ var ID_DEBIT_CATALOG = [
       var NFC_COPY_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="m-nfc-copy-ico" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
       var NFC_OFF_SVG = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.8 6.8a7.4 7.4 0 0 1 10.4 0"/><path d="M9.6 9.6a3.4 3.4 0 0 1 4.8 0"/><path d="M2 2l20 20"/><circle cx="12" cy="14" r="1.2" fill="currentColor"/></svg>';
       var NFC_WAVE_SVG = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="2.2"/><path d="M9.5 9.2a3.8 3.8 0 0 1 0 5.6"/><path d="M12.4 7.5a6.6 6.6 0 0 1 0 9"/><path d="M18.6 7.5a8.5 8.5 0 0 1 0 9"/></svg>';
+      var NFC_OK_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m8.2 12.2 2.6 2.6 5.1-5.2"/></svg>';
+      var NFC_ERR_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><line x1="12" y1="7.5" x2="12" y2="13"/><circle cx="12" cy="16.4" r="0.8" fill="currentColor" stroke="none"/></svg>';
 
       var nfcListenerHandles = [];
       var nfcScanGen = 0;
       var nfcObsBoundRoot = null;
+      var nfcAudioCtx = null;
+      var nfcPopTimer = 0;
+      var nfcErrFlashTimer = 0;
       var nfcState = {
         open: false,
         hardwareSupported: true,
@@ -30460,8 +30995,46 @@ var ID_DEBIT_CATALOG = [
         detachNativeListeners();
       }
 
+      function playNfcFeedbackTone(type) {
+        try {
+          var AudioCtx = (typeof window !== 'undefined') && (window.AudioContext || window.webkitAudioContext);
+          if (!AudioCtx) return;
+          if (!nfcAudioCtx) nfcAudioCtx = new AudioCtx();
+          var ctx = nfcAudioCtx;
+          if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+            var r = ctx.resume();
+            if (r && typeof r.catch === 'function') r.catch(function () {});
+          }
+          var t0 = ctx.currentTime || 0;
+          var notes = type === 'success'
+            ? [
+                { freq: 880, start: 0, end: 0.07, wave: 'sine', peak: 0.06 },
+                { freq: 1175, start: 0.075, end: 0.16, wave: 'sine', peak: 0.06 }
+              ]
+            : [
+                { freq: 260, start: 0, end: 0.085, wave: 'triangle', peak: 0.07 },
+                { freq: 200, start: 0.095, end: 0.19, wave: 'triangle', peak: 0.07 }
+              ];
+          notes.forEach(function (n) {
+            var osc = ctx.createOscillator();
+            var gain = ctx.createGain();
+            osc.type = n.wave;
+            osc.frequency.setValueAtTime(n.freq, t0 + n.start);
+            gain.gain.setValueAtTime(0.0001, t0 + n.start);
+            gain.gain.linearRampToValueAtTime(n.peak, t0 + n.start + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t0 + n.end);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t0 + n.start);
+            osc.stop(t0 + n.end + 0.015);
+          });
+        } catch (_) {}
+      }
+
       function handleNfcTagRead(tag) {
         if (!nfcState.open || !tag) return;
+        if (typeof window.rkHaptic === 'function') window.rkHaptic('success');
+        playNfcFeedbackTone('success');
         var rawNum = String(tag.rawNumber || tag.cardNumber || '').replace(/\D+/g, '');
         var fmtNum = tag.cardNumber || rawNum.replace(/(\d{4})(?=\d)/g, '$1 - ');
         nfcState.status = 'result';
@@ -30476,6 +31049,17 @@ var ID_DEBIT_CATALOG = [
         };
         nfcState.errorMsg = '';
         renderNfcSheet();
+        var msOk = getMobShell();
+        var resCard = msOk ? msOk.querySelector('#m-nfc-res-card') : null;
+        if (resCard) {
+          clearTimeout(nfcPopTimer);
+          resCard.classList.remove('m-nfc-success-pop');
+          void resCard.offsetWidth;
+          resCard.classList.add('m-nfc-success-pop');
+          nfcPopTimer = setTimeout(function () {
+            if (resCard.classList) resCard.classList.remove('m-nfc-success-pop');
+          }, 700);
+        }
       }
 
       function pulseShake(sel) {
@@ -30490,10 +31074,23 @@ var ID_DEBIT_CATALOG = [
 
       function handleNfcScanErr(err) {
         if (!nfcState.open) return;
+        if (typeof window.rkHaptic === 'function') window.rkHaptic('error');
+        playNfcFeedbackTone('error');
         nfcState.status = 'error';
-        nfcState.errorMsg = (err && err.message) ? String(err.message) : 'Gagal membaca kartu. Tempel dan tahan 1–2 detik.';
+        nfcState.errorMsg = (err && err.message) ? String(err.message) : 'Gagal membaca kartu. Tempel di bagian belakang HP dan tahan 1–2 detik.';
         renderNfcSheet();
         pulseShake('#m-nfc-error-box');
+        var msErr = getMobShell();
+        var errBox = msErr ? msErr.querySelector('#m-nfc-error-box') : null;
+        if (errBox) {
+          clearTimeout(nfcErrFlashTimer);
+          errBox.classList.remove('m-nfc-error-flash');
+          void errBox.offsetWidth;
+          errBox.classList.add('m-nfc-error-flash');
+          nfcErrFlashTimer = setTimeout(function () {
+            if (errBox.classList) errBox.classList.remove('m-nfc-error-flash');
+          }, 700);
+        }
       }
 
       function checkNativeHardwareAndState() {
@@ -30654,7 +31251,11 @@ var ID_DEBIT_CATALOG = [
           var res = nfcState.lastResult;
           bodyHtml =
             '<div class="m-nfc-res-wrap">' +
-              '<div class="m-nfc-res-card">' +
+              '<div class="m-nfc-ok-banner" id="m-nfc-ok-banner" role="status" aria-live="polite">' +
+                '<span class="m-nfc-ok-ico" aria-hidden="true">' + NFC_OK_SVG + '</span>' +
+                '<span>Berhasil terbaca · ' + escN(res.brandName) + '</span>' +
+              '</div>' +
+              '<div class="m-nfc-res-card" id="m-nfc-res-card">' +
                 '<div class="m-nfc-res-top">' +
                   '<div class="m-nfc-res-brand">' + renderNfcBrandSvg(res.id) + '</div>' +
                   '<div class="m-nfc-res-numcol">' +
@@ -30690,7 +31291,10 @@ var ID_DEBIT_CATALOG = [
                 '<h4 class="m-nfc-stage-title">' + escN(ttl) + '</h4>' +
                 '<p class="m-nfc-stage-desc">' + escN(desc) + '</p>' +
               '</div>' +
-              (isErr ? '<div class="m-nfc-err-box" id="m-nfc-error-box">' + escN(nfcState.errorMsg || 'Gagal membaca kartu.') + '</div>' : '') +
+              (isErr
+                ? '<div class="m-nfc-err-box" id="m-nfc-error-box" role="alert" aria-live="assertive"><span class="m-nfc-err-ico" aria-hidden="true">' + NFC_ERR_SVG + '</span><span>' + escN(nfcState.errorMsg || 'Gagal membaca kartu. Tempel di bagian belakang HP dan tahan 1–2 detik.') + '</span></div>' +
+                  '<button type="button" class="m-nfc-btn-sec" id="m-nfc-retry-scan-btn">Coba Scan Lagi</button>'
+                : '') +
               '<div class="m-nfc-pills">' +
                 '<span class="m-nfc-pill">e-Money</span>' +
                 '<span class="m-nfc-pill">Flazz</span>' +
@@ -30741,6 +31345,15 @@ var ID_DEBIT_CATALOG = [
             startNativeScanIfReady();
           };
         }
+        var retryScanBtn = box.querySelector('#m-nfc-retry-scan-btn');
+        if (retryScanBtn) {
+          retryScanBtn.onclick = function () {
+            nfcState.status = nfcState.enabled ? 'ready' : 'off';
+            nfcState.errorMsg = '';
+            renderNfcSheet();
+            startNativeScanIfReady();
+          };
+        }
       }
 
       function openNfcSheet() {
@@ -30778,6 +31391,8 @@ var ID_DEBIT_CATALOG = [
       }
 
       function closeNfcSheet() {
+        clearTimeout(nfcPopTimer);
+        clearTimeout(nfcErrFlashTimer);
         stopNativeScanQuiet();
         nfcState.open = false;
         var ms = getMobShell();
@@ -30859,7 +31474,8 @@ var ID_DEBIT_CATALOG = [
           'm-sheet-fsp-picker', 'm-sheet-fsp-period', 'm-sheet-fsp-card-act',
           'm-sheet-tx-cards', 'm-sheet-tx-cats', 'm-sheet-tx-del-confirm',
           'm-sheet-bill-del-confirm', 'm-sheet-bill-cards', 'm-sheet-bill-more',
-          'm-sheet-trf-cards', 'm-sheet-debt-del', 'm-sheet-kas-debt', 'm-sheet-sim-picker'
+          'm-sheet-trf-cards', 'm-sheet-debt-del', 'm-sheet-kas-debt', 'm-sheet-sim-picker',
+          'm-sheet-scv-cards'
         ];
         for (var si = 0; si < simpleSubIds.length; si++) {
           var subEl = ms.querySelector('#' + simpleSubIds[si] + '.open');
@@ -30927,6 +31543,11 @@ var ID_DEBIT_CATALOG = [
         if (ms.querySelector('#m-fs-tx.is-open, #m-fs-tx.open')) {
           closeApkTxFs();
           return 'v2-fs-tx';
+        }
+        if (ms.querySelector('#m-sheet-batch-group.open')) {
+          if (typeof window.rkCloseApkBatchGroup === 'function') window.rkCloseApkBatchGroup();
+          else ms.querySelector('#m-sheet-batch-group.open').classList.remove('open');
+          return 'v2-sheet-batch-group';
         }
         if (ms.querySelector('#m-fs-all-hist.is-open')) {
           if (window.rkProtoApkKas && typeof window.rkProtoApkKas.closeAllHistoryOverlay === 'function') window.rkProtoApkKas.closeAllHistoryOverlay();

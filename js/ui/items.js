@@ -344,7 +344,18 @@ function bindItems() {
 /** Parser Natural Language untuk input kilat item keuangan (nama, nominal, siklus, tanggal) - Fitur 2. */
 function parseQuickItem(str, yr) {
   if (!str || !str.trim()) return { error: 'Masukkan nama dan nominal tagihan/item.' };
-  var s = str.trim();
+  var s;
+  if (typeof rkNormalizeSpokenQuickText === 'function') {
+    s = rkNormalizeSpokenQuickText(str);
+  } else {
+    s = String(str).trim();
+    for (var ni = 0; ni < 4; ni++) {
+      s = s.replace(/(\d)\s+([.,]\d{3}\b)/g, '$1$2');
+      s = s.replace(/(\d[.,])\s+(\d{3}\b)/g, '$1$2');
+    }
+    s = s.replace(/(\d),(\d{3})(?=\b|[.,])/g, '$1.$2');
+    s = s.replace(/\brp\.?\s+(\d)/gi, 'Rp$1').replace(/\brp\.(\d)/gi, 'Rp$1');
+  }
   var today = new Date();
   var yDefault = yr || (typeof S !== 'undefined' && S.year) || today.getFullYear();
   var start = '';
@@ -487,6 +498,7 @@ function parseQuickItem(str, yr) {
 
   // 4. Bersihkan nama (HANYA buang kata kontrol pembantu awal/akhir)
   var name = rem
+    .replace(/\brp\.?\b/gi, ' ')
     .replace(/\b(?:tiap|mulai|dari|pada)\b/gi, ' ')
     .replace(/\s+/g, ' ')
     .replace(/^[\s,.;:-]+|[\s,.;:-]+$/g, '')

@@ -7,7 +7,7 @@
  *   - Poin #11 : Localization & Content Sweep (Rp, 0 NaN/Infinity/[object Object], label tidak terpotong, 0 teks terlarang)
  *   - Poin #12 : Visual Performance Metrics (LCP < 2500ms, CLS < 0.1, DOMContentLoaded, ukuran bundle + 3.70 MB webp)
  *   - Poin #13 : Autonomous Exploratory Stress Pass (tab/tahun/tema 4x/modal+Escape/privasi/swipe, 0 error & 0 duplikat ID)
- *   - Gate M4  : Service Worker Upgrade (rk-cache-v48 -> rk-cache-v49) & Offline Reload (index.html + .webp kartu)
+ *   - Gate M4  : Service Worker Upgrade (rk-cache-v50 -> rk-cache-v51) & Offline Reload (index.html + .webp kartu)
  *
  * Jalankan: node tests/browser/qa-18-audit.js
  */
@@ -677,7 +677,7 @@ async function collectContrast(page, items) {
       await ctx.close();
     }
 
-    /* ---------- 3. Gate M4: Service Worker Upgrade (v48 -> v49) & Offline Cache ---------- */
+    /* ---------- 3. Gate M4: Service Worker Upgrade (v49 -> v50) & Offline Cache ---------- */
     {
       const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
       await stubExternal(ctx);
@@ -685,14 +685,14 @@ async function collectContrast(page, items) {
       const swErrors = [];
       page.on('pageerror', (e) => swErrors.push(e.message));
 
-      // Seed dummy legacy cache rk-cache-v48 before SW activates
+      // Seed dummy legacy cache rk-cache-v50 before SW activates
       await page.goto(`http://127.0.0.1:${port}/manifest.webmanifest`, { waitUntil: 'domcontentloaded' });
       await page.evaluate(async () => {
-        const c = await caches.open('rk-cache-v48');
+        const c = await caches.open('rk-cache-v50');
         await c.put('/__legacy_marker__', new Response('old'));
       });
 
-      // Open index.html so SW installs, deletes v48, creates v49, and claims client
+      // Open index.html so SW installs, deletes v50, creates v51, and claims client
       await page.goto(`http://127.0.0.1:${port}/index.html?mode=app`, { waitUntil: 'load' });
       await page.evaluate(async () => {
         await navigator.serviceWorker.ready;
@@ -706,10 +706,10 @@ async function collectContrast(page, items) {
       }
 
       const cacheKeys = await page.evaluate(() => caches.keys());
-      check(cacheKeys.includes('rk-cache-v49'), `Gate M4 cache 'rk-cache-v49' harus ada (keys: ${cacheKeys.join(', ')})`);
-      check(!cacheKeys.includes('rk-cache-v48'), `Gate M4 cache lama 'rk-cache-v48' harus terhapus (keys: ${cacheKeys.join(', ')})`);
+      check(cacheKeys.includes('rk-cache-v51'), `Gate M4 cache 'rk-cache-v51' harus ada (keys: ${cacheKeys.join(', ')})`);
+      check(!cacheKeys.includes('rk-cache-v50'), `Gate M4 cache lama 'rk-cache-v50' harus terhapus (keys: ${cacheKeys.join(', ')})`);
 
-      // Fetch one card .webp online so SW caches it in rk-cache-v49
+      // Fetch one card .webp online so SW caches it in rk-cache-v51
       const cardUrl = firstCardWebp ? `http://127.0.0.1:${port}/assets/cards/${firstCardWebp}` : '';
       if (cardUrl) {
         const onlineSt = await page.evaluate(async (u) => {
@@ -719,10 +719,10 @@ async function collectContrast(page, items) {
         check(onlineSt === 200, `Gate M4 fetch online kartu .webp harus 200 (aktual ${onlineSt})`);
         await page.waitForTimeout(300);
         const cardCached = await page.evaluate(async (u) => {
-          const c = await caches.open('rk-cache-v49');
+          const c = await caches.open('rk-cache-v51');
           return !!(await c.match(u));
         }, cardUrl);
-        check(cardCached, `Gate M4 kartu .webp tersimpan di cache rk-cache-v49`);
+        check(cardCached, `Gate M4 kartu .webp tersimpan di cache rk-cache-v51`);
       }
 
       // Switch offline & verify index.html reload + cached card .webp fetch succeed
