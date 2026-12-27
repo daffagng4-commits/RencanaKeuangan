@@ -1190,25 +1190,40 @@ function mobShellTemplate() {
     '<div class="card"><div class="card-hd"><h2 class="card-title">Skenario Aktif</h2></div><div class="stack" style="gap:7px" id="m-sim-list"></div></div>' +
     '<div class="card"><div class="card-hd"><h2 class="card-title">Tambah Skenario</h2></div>' +
     '<form id="m-sim-form" class="stack" style="gap:10px" novalidate>' +
-    '<select class="input" id="m-sim-mode"><option value="cashflow">Arus Kas (+ / −)</option><option value="stop">Hentikan Tagihan</option><option value="price">Ubah Harga Tagihan</option><option value="shift">Geser Tanggal Tagihan</option><option value="saldo">Ubah Saldo Awal</option></select>' +
-    '<select class="input" id="m-sim-kind"><option value="out">− Pengeluaran / Cicilan Baru</option><option value="in">+ Pemasukan / Hemat</option></select>' +
+    '<div class="field"><label class="field-label" for="m-sim-mode">Jenis Skenario</label>' +
+    '<select class="input m-sim-sel-native" id="m-sim-mode"><option value="cashflow">Arus Kas (+ / −)</option><option value="stop">Hentikan Tagihan</option><option value="price">Ubah Harga Tagihan</option><option value="shift">Geser Tanggal Tagihan</option><option value="saldo">Ubah Saldo Awal</option></select>' +
+    '<button type="button" class="m-sim-pick-btn" data-msim-pick="m-sim-mode" aria-haspopup="dialog" aria-controls="m-sheet-sim-picker"><span class="m-sim-pick-val">Arus Kas (+ / −)</span><span class="m-sim-pick-chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span></button></div>' +
+    '<div class="field" id="m-sim-kind-wrap"><label class="field-label" for="m-sim-kind">Dampak ke Saldo</label>' +
+    '<select class="input m-sim-sel-native" id="m-sim-kind"><option value="out">− Pengeluaran / Cicilan Baru</option><option value="in">+ Pemasukan / Hemat</option></select>' +
+    '<button type="button" class="m-sim-pick-btn" data-msim-pick="m-sim-kind" aria-haspopup="dialog" aria-controls="m-sheet-sim-picker"><span class="m-sim-pick-val">− Pengeluaran / Cicilan Baru</span><span class="m-sim-pick-chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span></button></div>' +
     '<input class="input" id="m-sim-title" maxlength="30" placeholder="mis. Cicilan motor / Bonus" required />' +
-    '<div class="field" id="m-sim-item-wrap" hidden><label class="field-label" for="m-sim-item">Pilih Tagihan</label><select class="input" id="m-sim-item"></select></div>' +
+    '<div class="field" id="m-sim-item-wrap" hidden><label class="field-label" for="m-sim-item">Pilih Tagihan</label>' +
+    '<select class="input m-sim-sel-native" id="m-sim-item"></select>' +
+    '<button type="button" class="m-sim-pick-btn" data-msim-pick="m-sim-item" aria-haspopup="dialog" aria-controls="m-sheet-sim-picker"><span class="m-sim-pick-val">Pilih Tagihan</span><span class="m-sim-pick-chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span></button></div>' +
     '<div class="field" id="m-sim-amt-wrap"><label class="field-label" for="m-sim-price" id="m-sim-price-lbl">Nominal per Bulan (Rp)</label><input class="input mono" id="m-sim-price" type="text" inputmode="numeric" data-num-fmt="rp" data-slider-sync="m-sim-slider" placeholder="500.000" required /></div>' +
     '<div class="slider-wrap" id="m-sim-slider-wrap"><div class="slider-hd"><span style="font-weight:700">Geser Nominal</span><span class="slider-val-pill pv" id="m-sim-readout">Rp 500.000</span></div>' +
     '<input type="range" class="modern-slider" id="m-sim-slider" min="50000" max="10000000" step="50000" value="500000" data-num-target="m-sim-price" /></div>' +
     '<div class="bento-2" id="m-sim-freq-wrap" style="gap:8px">' +
-    '<div class="field"><label class="field-label" for="m-sim-month">Mulai Bulan</label><select class="input" id="m-sim-month"></select></div>' +
-    '<div class="field" id="m-sim-rep-wrap"><label class="field-label" for="m-sim-rep">Frekuensi</label><select class="input" id="m-sim-rep"><option value="bulan">Tiap bulan</option><option value="sekali">Sekali saja</option><option value="n">Sekian kali</option></select></div>' +
+    '<div class="field"><label class="field-label" for="m-sim-month">Mulai Bulan</label>' +
+    '<select class="input m-sim-sel-native" id="m-sim-month"></select>' +
+    '<button type="button" class="m-sim-pick-btn" data-msim-pick="m-sim-month" aria-haspopup="dialog" aria-controls="m-sheet-sim-picker"><span class="m-sim-pick-val">Jan</span><span class="m-sim-pick-chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span></button></div>' +
+    '<div class="field" id="m-sim-rep-wrap"><label class="field-label" for="m-sim-rep">Frekuensi</label>' +
+    '<select class="input m-sim-sel-native" id="m-sim-rep"><option value="bulan">Tiap bulan</option><option value="sekali">Sekali saja</option><option value="n">Sekian kali</option></select>' +
+    '<button type="button" class="m-sim-pick-btn" data-msim-pick="m-sim-rep" aria-haspopup="dialog" aria-controls="m-sheet-sim-picker"><span class="m-sim-pick-val">Tiap bulan</span><span class="m-sim-pick-chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span></button></div>' +
     '</div>' +
     '<div class="field" id="m-sim-cnt-wrap" hidden><label class="field-label" for="m-sim-cnt">Jumlah Bulan</label><input class="input mono" id="m-sim-cnt" type="number" min="1" max="12" value="3" /></div>' +
     '<div class="bento-2" id="m-sim-shift-wrap" style="gap:8px" hidden>' +
-    '<div class="field"><label class="field-label" for="m-sim-shift-from">Dari Tanggal</label><select class="input" id="m-sim-shift-from"></select></div>' +
+    '<div class="field"><label class="field-label" for="m-sim-shift-from">Dari Tanggal</label>' +
+    '<select class="input m-sim-sel-native" id="m-sim-shift-from"></select>' +
+    '<button type="button" class="m-sim-pick-btn" data-msim-pick="m-sim-shift-from" aria-haspopup="dialog" aria-controls="m-sheet-sim-picker"><span class="m-sim-pick-val">Pilih Tanggal</span><span class="m-sim-pick-chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span></button></div>' +
     '<div class="field"><label class="field-label" for="m-sim-shift-to">Ke Tanggal</label><input class="input" id="m-sim-shift-to" type="text" placeholder="YYYY-MM-DD" /></div>' +
     '</div>' +
     '<div class="err" id="m-sim-err" style="min-height:1em;font-size:0.74rem;color:var(--crimson)"></div>' +
     '<button type="submit" class="btn btn-primary">Tambahkan ke Simulasi</button></form></div>' +
     '</div></section>' +
+    '<div class="modal-backdrop" id="m-sheet-sim-picker" role="dialog" aria-modal="true" aria-labelledby="m-sim-picker-title">' +
+    '<div class="modal-sheet"><div class="ms-handle"></div><div class="ms-head"><div class="ms-title" id="m-sim-picker-title">Pilih Opsi</div><button type="button" class="icon-btn" id="m-sim-picker-close" aria-label="Tutup">✕</button></div>' +
+    '<div class="ms-body"><div class="m-sim-sheet-list" id="m-sim-picker-list" role="listbox"></div></div></div></div>' +
     // TAB 6: PERJALANAN
     '<section class="tab-panel" id="m-tab-trip"><div class="stack" id="m-trip-root"></div></section>' +
     // TAB 7: PENGATURAN
@@ -2745,6 +2760,53 @@ function renderMobItems() {
   mobPaintAllSliders();
 }
 
+function mobSyncSimPickerLabels() {
+  ['m-sim-mode', 'm-sim-kind', 'm-sim-item', 'm-sim-month', 'm-sim-rep', 'm-sim-shift-from'].forEach(function (id) {
+    var sel = $(id);
+    var btn = document.querySelector('#mobile-app-shell .m-sim-pick-btn[data-msim-pick="' + id + '"]');
+    if (!sel || !btn) return;
+    var valEl = btn.querySelector('.m-sim-pick-val');
+    var opt = sel.options && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : (sel.options ? sel.options[0] : null);
+    if (valEl) valEl.textContent = opt ? opt.textContent : 'Pilih';
+    btn.disabled = !!sel.disabled || !(sel.options && sel.options.length);
+  });
+}
+
+function mobOpenSimPickerSheet(selectId) {
+  var sel = $(selectId);
+  var sh = $('m-sheet-sim-picker');
+  var list = $('m-sim-picker-list');
+  var titleEl = $('m-sim-picker-title');
+  if (!sel || !sh || !list) return;
+  var titles = {
+    'm-sim-mode': 'Jenis Skenario',
+    'm-sim-kind': 'Dampak ke Saldo',
+    'm-sim-item': 'Pilih Tagihan',
+    'm-sim-month': 'Mulai Bulan',
+    'm-sim-rep': 'Frekuensi',
+    'm-sim-shift-from': 'Dari Tanggal',
+  };
+  if (titleEl) titleEl.textContent = titles[selectId] || 'Pilih Opsi';
+  var curVal = sel.value;
+  var opts = [].slice.call(sel.options || []);
+  list.innerHTML = opts.map(function (o) {
+    var active = o.value === curVal;
+    return '<button type="button" class="m-sim-sheet-opt' + (active ? ' is-active' : '') + '" role="option" aria-selected="' + active + '" data-val="' + esc(o.value) + '">' +
+      '<span class="m-sim-sheet-lbl">' + esc(o.textContent) + '</span>' +
+      (active ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' : '') +
+      '</button>';
+  }).join('');
+  list.querySelectorAll('.m-sim-sheet-opt').forEach(function (btn) {
+    btn.onclick = function () {
+      sel.value = btn.getAttribute('data-val');
+      sh.classList.remove('open');
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      if (typeof mobSyncSimPickerLabels === 'function') mobSyncSimPickerLabels();
+    };
+  });
+  sh.classList.add('open');
+}
+
 function mobSyncSimFormMode() {
   var modeEl = $('m-sim-mode');
   if (!modeEl) return;
@@ -2753,6 +2815,7 @@ function mobSyncSimFormMode() {
   var isItem = m === 'stop' || m === 'price' || m === 'shift';
   var isShift = m === 'shift';
   var isSaldo = m === 'saldo';
+  if ($('m-sim-kind-wrap')) $('m-sim-kind-wrap').hidden = !isCf;
   if ($('m-sim-kind')) $('m-sim-kind').hidden = !isCf;
   if ($('m-sim-title')) $('m-sim-title').hidden = !isCf;
   if ($('m-sim-item-wrap')) $('m-sim-item-wrap').hidden = !isItem;
@@ -2807,6 +2870,7 @@ function mobSyncSimFormMode() {
       tIn.value = (fSel && fSel.value) || (y + '-' + pad2(sm + 1) + '-01');
     }
   }
+  if (typeof mobSyncSimPickerLabels === 'function') mobSyncSimPickerLabels();
 }
 
 function renderMobSim() {
@@ -5311,7 +5375,7 @@ function bindMobileShellEvents(root) {
     function isExcludedTarget(t) {
       if (!t || !t.closest) return true;
       if (!t.closest('.mob-shell')) return true;
-      if (t.closest('.mob-bottom-nav, input, textarea, select, [contenteditable], .modal-backdrop.open, .modal:not([hidden]), .acct-popover.open, .notif-popover.open, .phone-os-notif.show, .mcal-pop.open, .picker-popover.open, .mselect.open .mselect-menu, .ms-body, .m-fs-view, .m-fsc-scroll, .m-bf-scroll, .m-fsp-body, .m-trf-scroll, #m-sheet-nfc-emoney, #m-nfc-backdrop, .m-nfc-sheet, #m-kas-spotlight, .entry-overlay, #m-apk-wheel-cal, #m-apk-numpad')) return true;
+      if (t.closest('.mob-bottom-nav, input, textarea, select, [contenteditable], .modal-backdrop.open, .modal:not([hidden]), .acct-popover.open, .notif-popover.open, .phone-os-notif.show, .mcal-pop.open, .picker-popover.open, .mselect.open .mselect-menu, .ms-body, .m-fs-view, .m-fsc-scroll, .m-bf-scroll, .m-fsp-body, .m-trf-scroll, .m-fsah-chips, #m-sheet-nfc-emoney, #m-nfc-backdrop, .m-nfc-sheet, #m-kas-spotlight, .entry-overlay, #m-apk-wheel-cal, #m-apk-numpad')) return true;
       var cur = t;
       var shellEl = root.querySelector('.mob-shell') || root;
       var mainEl = $('m-main');
@@ -6596,6 +6660,12 @@ function bindMobileShellEvents(root) {
     var msd = e.target.closest('[data-msimdel]');
     if (msd) { SIM.splice(+msd.getAttribute('data-msimdel'), 1); renderMobSim(); return; }
     if (e.target.closest('#m-btn-clear-sim')) { SIM = []; renderMobSim(); showMobToast('Simulasi direset'); return; }
+    var simPickBtn = e.target.closest('.m-sim-pick-btn[data-msim-pick]');
+    if (simPickBtn) { mobOpenSimPickerSheet(simPickBtn.getAttribute('data-msim-pick')); return; }
+    if (e.target.closest('#m-sim-picker-close') || (e.target.id === 'm-sheet-sim-picker')) {
+      if ($('m-sheet-sim-picker')) $('m-sheet-sim-picker').classList.remove('open');
+      return;
+    }
     if (e.target.closest('#m-btn-apply-sim')) {
       if (!SIM.some(function (x) { return x && !x.off; })) {
         showMobToast('Tidak ada skenario aktif untuk diterapkan');

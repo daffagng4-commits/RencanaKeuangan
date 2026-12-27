@@ -2025,7 +2025,8 @@
         var logoIco = (typeof window.rkBrandIconHtml === 'function')
           ? window.rkBrandIconHtml(o.item, 18)
           : (typeof brCatLogo === 'function' ? brCatLogo(o.item.cat || 'Tagihan rutin', 18) : '');
-        return '<span class="p6-cal-logo is-' + o.status + '" title="' + esc(o.item.name) + '">' + logoIco + '</span>';
+        var skipCls = o.status === 'skip' ? ' is-skipped' : '';
+        return '<span class="p6-cal-logo is-' + o.status + skipCls + '" title="' + esc(o.item.name) + (o.status === 'skip' ? ' (Dilewati)' : '') + '">' + logoIco + '</span>';
       }).join('');
       if (occs.length > 3) {
         logosHtml += '<span class="p6-cal-logo-more">+' + (occs.length - 3) + '</span>';
@@ -2033,7 +2034,7 @@
       var previewHtml = '';
       if (occs.length) {
         var visLabels = occs.slice(0, 2).map(function (o) {
-          return '<div class="p6-cal-preview">' + esc(o.item.name) + '</div>';
+          return '<div class="p6-cal-preview' + (o.status === 'skip' ? ' is-skipped' : '') + '">' + esc(o.item.name) + '</div>';
         }).join('');
         var moreHtml = occs.length > 2
           ? '<div class="p6-cal-more">+' + (occs.length - 2) + ' lainnya</div>'
@@ -2055,10 +2056,11 @@
     var detailListHtml = selOccs.length
       ? '<div class="p6-det-list">' + selOccs.map(function (o) {
           var oDueSt = rkBillDueStatus(o.ds, today);
+          var isSkip = o.status === 'skip';
           var stTxt = o.status === 'paid'
             ? '<span class="is-paid">Lunas</span>'
-            : o.status === 'skip'
-              ? '<span>Dilewati</span>'
+            : isSkip
+              ? '<span class="p6-det-skip-badge">⊘ Dilewati</span>'
               : o.status === 'overdue'
                 ? '<span class="is-overdue">' + esc(oDueSt.relLabel) + '</span>'
                 : (oDueSt.isToday ? '<span class="is-today">Hari ini</span>' : '<span class="is-unpaid">Belum lunas</span>');
@@ -2066,10 +2068,10 @@
           var logo = (typeof window.rkBrandIconHtml === 'function')
             ? window.rkBrandIconHtml(o.item, 28)
             : (typeof brCatLogo === 'function' ? brCatLogo(o.item.cat || 'Tagihan rutin', 28) : '');
-          var payLabel = o.status === 'paid' ? 'Batal Lunas' : 'Bayar';
-          var payCls = o.status === 'paid' ? 'p6-det-btn' : 'p6-det-btn is-primary';
+          var payLabel = o.status === 'paid' ? 'Batal Lunas' : (isSkip ? 'Aktifkan Lagi' : 'Bayar');
+          var payCls = o.status === 'paid' ? 'p6-det-btn' : (isSkip ? 'p6-det-btn is-unskip' : 'p6-det-btn is-primary');
           return (
-            '<div class="p6-det-item">' +
+            '<div class="p6-det-item' + (isSkip ? ' is-skipped' : '') + '">' +
               '<div class="p6-det-top">' +
                 '<div class="p6-det-left">' +
                   logo +
@@ -2175,6 +2177,14 @@
             if (typeof renderAll === 'function') renderAll();
           }
           if (typeof toast === 'function') toast(refunded ? 'Pembayaran dibatalkan & saldo kartu dikembalikan' : 'Status lunas dibatalkan');
+        } else if (st === 'skip') {
+          if (S.skip) delete S.skip[k];
+          if (typeof p12SyncAllAfterBillChange === 'function') p12SyncAllAfterBillChange();
+          else {
+            if (typeof save === 'function') save();
+            if (typeof renderAll === 'function') renderAll();
+          }
+          if (typeof toast === 'function') toast('Tagihan diaktifkan kembali');
         } else {
           if (typeof p12OpenPayModal === 'function') {
             p12OpenPayModal(k, btn);
@@ -13558,7 +13568,7 @@ var ID_DEBIT_CATALOG = [
               (ctx.err ? '<div class="m-fsb-err" id="m-fs-bill-err" role="alert">' + esc(ctx.err) + '</div>' : '') +
               '<div class="m-fsb-acts-stack">' +
                 '<button type="button" class="m-fsb-btn-pri" id="m-fs-bill-pay">Konfirmasi Lunas</button>' +
-                '<button type="button" class="m-fsb-btn-skip" id="m-fs-bill-skip">' + (isSkip ? 'Batalkan Lewati Tagihan' : 'Lewati Tagihan') + '</button>' +
+                '<button type="button" class="m-fsb-btn-skip' + (isSkip ? ' is-unskip' : '') + '" id="m-fs-bill-skip">' + (isSkip ? 'Batalkan Lewati / Aktifkan Lagi' : 'Lewati Tagihan') + '</button>' +
               '</div>' +
             '</div>';
         }
@@ -20834,6 +20844,50 @@ var ID_DEBIT_CATALOG = [
           chipsEl.innerHTML = chips.map(function (ch) {
             return '<button type="button" class="m-fsah-chip" data-fchip="' + ch.k + '"><span>' + esc(ch.lbl) + '</span><span aria-hidden="true">✕</span></button>';
           }).join('') + (chips.length >= 2 ? '<button type="button" class="m-fsah-chip is-reset" data-fchip="reset">Reset semua</button>' : '');
+          if (!chipsEl.__rkHScrollBound) {
+            chipsEl.__rkHScrollBound = true;
+            var dragState = { down: false, dragged: false, startX: 0, startScroll: 0 };
+            chipsEl.addEventListener('pointerdown', function (ev) {
+              if (ev.pointerType === 'touch') return;
+              dragState.down = true;
+              dragState.dragged = false;
+              dragState.startX = ev.clientX;
+              dragState.startScroll = chipsEl.scrollLeft;
+            });
+            chipsEl.addEventListener('pointermove', function (ev) {
+              if (!dragState.down) return;
+              var dx = ev.clientX - dragState.startX;
+              if (!dragState.dragged && Math.abs(dx) > 6) {
+                dragState.dragged = true;
+                chipsEl.classList.add('is-dragging');
+              }
+              if (dragState.dragged) {
+                chipsEl.scrollLeft = dragState.startScroll - dx;
+              }
+            });
+            var endDrag = function () {
+              if (!dragState.down) return;
+              dragState.down = false;
+              chipsEl.classList.remove('is-dragging');
+            };
+            chipsEl.addEventListener('pointerup', endDrag);
+            chipsEl.addEventListener('pointercancel', endDrag);
+            chipsEl.addEventListener('pointerleave', endDrag);
+            chipsEl.addEventListener('click', function (ev) {
+              if (dragState.dragged) {
+                dragState.dragged = false;
+                ev.preventDefault();
+                ev.stopPropagation();
+              }
+            }, true);
+            chipsEl.addEventListener('wheel', function (ev) {
+              if (chipsEl.scrollWidth <= chipsEl.clientWidth) return;
+              if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX)) {
+                chipsEl.scrollLeft += ev.deltaY;
+                ev.preventDefault();
+              }
+            }, { passive: false });
+          }
           chipsEl.querySelectorAll('[data-fchip]').forEach(function (cb) {
             cb.onclick = function () {
               var ck = cb.getAttribute('data-fchip');
@@ -25068,9 +25122,11 @@ var ID_DEBIT_CATALOG = [
                 tmpYears.sort(function (a, b) { return a - b; });
               }
               tmpSourceYearByTarget[nextY] = prevMax;
+              var hasSrcSaved = !!(typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[prevMax]);
+              tmpCarry = hasSrcSaved ? true : !!tmpCarry;
               tmpCarryOnByYear[nextY] = !!tmpCarry;
               tmpManualByYear[nextY] = [];
-              tmpCarryByYear[nextY] = (typeof rkBuildCarryCardDrafts === 'function' && typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[prevMax])
+              tmpCarryByYear[nextY] = (typeof rkBuildCarryCardDrafts === 'function' && hasSrcSaved)
                 ? rkBuildCarryCardDrafts(ALL, prevMax)
                 : p11CloneCards(computeTmpDraft(prevMax));
               tmpY = nextY;
@@ -25134,9 +25190,12 @@ var ID_DEBIT_CATALOG = [
             };
           }
           foot.querySelector('#m-fsp-ps-apply').onclick = function () {
+            var appliedCardsByYear = {};
             tmpYears.forEach(function (y) {
               var rawList = computeTmpDraft(y);
               var yCards = (typeof rkSanitizeCarriedCards === 'function') ? rkSanitizeCarriedCards(rawList) : p11CloneCards(rawList);
+              appliedCardsByYear[y] = p11CloneCards(yCards);
+              tmpExistingByYear[y] = p11CloneCards(yCards);
               var existed = isSavedYr(y);
               if (typeof ALL !== 'undefined' && ALL && ALL.data && !existed) {
                 var srcY = tmpSourceYearByTarget[y] || (y - 1);
@@ -25177,7 +25236,8 @@ var ID_DEBIT_CATALOG = [
             fsYear = tmpY;
             fsSm = tmpM;
             fsCarry = tmpCarry;
-            fsDraft = (typeof rkSanitizeCarriedCards === 'function') ? rkSanitizeCarriedCards(computeTmpDraft(tmpY)) : p11CloneCards(computeTmpDraft(tmpY));
+            // Read snapshot taken before ALL.data[tmpY] was marked as saved.
+            fsDraft = p11CloneCards(appliedCardsByYear[tmpY] || []);
             commitFsState(fsYear, fsSm, fsDraft, false, 'Periode ' + (MON_ID[fsSm] || '') + ' ' + fsYear + ' diterapkan');
             p11LoadCardsStore();
             p11SyncCardArrays(fsYear);
@@ -25187,6 +25247,7 @@ var ID_DEBIT_CATALOG = [
             if (typeof window.syncApkHeroYearlyTotals === 'function') window.syncApkHeroYearlyTotals();
             if (typeof window.rkSyncRolloverUI === 'function') window.rkSyncRolloverUI();
             renderFsList(host);
+            renderFsPeriodAndMeta(host);
             sh.classList.remove('open');
           };
         }
@@ -26669,7 +26730,7 @@ var ID_DEBIT_CATALOG = [
         var skipMap = (typeof S !== 'undefined' && S.skip) || {};
         var P = (typeof kasLinked === 'function') ? kasLinked() : null;
         var out = [];
-        var paidAmt = 0, unpaidAmt = 0, paidCnt = 0, unpaidCnt = 0;
+        var paidAmt = 0, unpaidAmt = 0, paidCnt = 0, unpaidCnt = 0, skipCnt = 0;
         var byDate = Object.create(null);
 
         itemsList.forEach(function (it) {
@@ -26681,14 +26742,15 @@ var ID_DEBIT_CATALOG = [
             var iso = typeof isoD === 'function' ? isoD(t) : (y + '-' + String(m + 1).padStart(2, '0') + '-' + String(dt.getUTCDate()).padStart(2, '0'));
             var day = dt.getUTCDate();
             var key = it.id + '|' + iso;
-            if (skipMap[key]) return;
-            var isPaid = !!paidMap[key];
+            var isSkip = !!skipMap[key];
+            var isPaid = !isSkip && !!paidMap[key];
             var rtx = isPaid && typeof realTx === 'function' ? realTx(key) : null;
             if (isPaid && !rtx && P && Array.isArray(P.tx)) {
               rtx = P.tx.find(function (tx) { return tx && (tx.scheduleKey === key || tx.protoPayKey === key); }) || null;
             }
             var amt = (rtx && rtx.amt) ? (+rtx.amt || 0) : (typeof priceAt === 'function' ? priceAt(it, t) : (+it.price || 0));
-            if (isPaid) { paidAmt += amt; paidCnt++; }
+            if (isSkip) { skipCnt++; }
+            else if (isPaid) { paidAmt += amt; paidCnt++; }
             else { unpaidAmt += amt; unpaidCnt++; }
             var cycObj = (typeof effectiveCycle === 'function') ? effectiveCycle(it, iso) : { n: it.n || 1, unit: it.unit || 'bulan' };
             var cycTxt = (typeof every === 'function') ? every(cycObj) : ('tiap ' + (cycObj.unit || 'bulan'));
@@ -26699,6 +26761,7 @@ var ID_DEBIT_CATALOG = [
               key: key,
               amt: amt,
               paid: isPaid,
+              skip: isSkip,
               cardLabel: isPaid ? resolvePaidCardName(key, rtx) : '',
               cycleLabel: cycTxt
             };
@@ -26708,13 +26771,16 @@ var ID_DEBIT_CATALOG = [
           });
         });
 
+        var rankEntry = function (e) { return e.skip ? 2 : (e.paid ? 1 : 0); };
         out.sort(function (a, b) {
-          if (a.paid !== b.paid) return a.paid ? 1 : -1;
+          var ra = rankEntry(a), rb = rankEntry(b);
+          if (ra !== rb) return ra - rb;
           return a.day - b.day || String(a.it.name || '').localeCompare(String(b.it.name || ''), 'id');
         });
         Object.keys(byDate).forEach(function (ds) {
           byDate[ds].sort(function (a, b) {
-            if (a.paid !== b.paid) return a.paid ? 1 : -1;
+            var ra = rankEntry(a), rb = rankEntry(b);
+            if (ra !== rb) return ra - rb;
             return String(a.it.name || '').localeCompare(String(b.it.name || ''), 'id');
           });
         });
@@ -26726,11 +26792,13 @@ var ID_DEBIT_CATALOG = [
           paidAmt: paidAmt,
           unpaidAmt: unpaidAmt,
           paidCnt: paidCnt,
-          unpaidCnt: unpaidCnt
+          unpaidCnt: unpaidCnt,
+          skipCnt: skipCnt
         };
       }
 
       function formatCountdownPill(entry, todayIsoStr) {
+        if (entry.skip) return { cls: 'is-skip', text: '⊘ Dilewati' };
         if (entry.paid) return { cls: 'is-paid', text: 'Sudah dibayar' };
         var dueSt = rkBillDueStatus(entry.iso, todayIsoStr);
         return { cls: dueSt.apkDotCls, text: dueSt.relLabel };
@@ -28200,7 +28268,7 @@ var ID_DEBIT_CATALOG = [
             '</div>' +
           '</div>';
 
-        var totalCnt = data.paidCnt + data.unpaidCnt;
+        var totalCnt = data.all.length;
         var stripHtml =
           '<div class="m-jad-stat-strip" role="group" aria-label="Filter status tagihan">' +
             '<button type="button" class="m-jad-sp-pill' + (jadState.statusFilter === 'all' ? ' is-active' : '') + '" data-jstat="all">Semua <strong class="pv">' + totalCnt + '</strong></button>' +
@@ -28231,17 +28299,19 @@ var ID_DEBIT_CATALOG = [
             var hasBills = dayBills.length > 0;
             var isSel = jadState.selectedIso === isoCell;
             var isToday = isoCell === tdIso;
-            var allDone = hasBills && dayBills.every(function (b) { return b.paid; });
-            var cls = 'm-jad-day' + (hasBills ? ' has-bill' : '') + (isSel ? ' is-selected' : '') + (isToday ? ' is-today' : '') + (allDone ? ' is-all-paid' : '');
+            var allSkip = hasBills && dayBills.every(function (b) { return b.skip; });
+            var allDone = hasBills && !allSkip && dayBills.every(function (b) { return b.paid || b.skip; });
+            var cls = 'm-jad-day' + (hasBills ? ' has-bill' : '') + (isSel ? ' is-selected' : '') + (isToday ? ' is-today' : '') + (allDone ? ' is-all-paid' : '') + (allSkip ? ' is-all-skip' : '');
             var inner = '<span class="m-jad-day-num">' + d + '</span>';
             if (hasBills) {
               var lead = dayBills[0];
               var extra = dayBills.length - 1;
+              var leadIsSkip = !!lead.skip;
               inner +=
-                '<span class="m-jad-day-ico">' +
+                '<span class="m-jad-day-ico' + (leadIsSkip ? ' is-skipped' : '') + '">' +
                   ((typeof window.rkBrandIconHtml === 'function') ? window.rkBrandIconHtml(lead.it, 22) : catLogoSized(lead.it.cat || 'Tagihan rutin', 22)) +
                   (extra > 0 ? '<span class="m-jad-day-plus">+' + extra + '</span>' : '') +
-                  (allDone ? '<span class="m-jad-day-done" aria-label="Semua lunas">✓</span>' : '') +
+                  (allDone ? '<span class="m-jad-day-done" aria-label="Semua lunas">✓</span>' : (leadIsSkip ? '<span class="m-jad-day-skip" aria-label="Dilewati">⊘</span>' : '')) +
                 '</span>';
             }
             cells.push(
@@ -28266,11 +28336,11 @@ var ID_DEBIT_CATALOG = [
           ? (data.byDate[jadState.selectedIso] || []).slice()
           : data.all.slice();
         var visibleCards = rawVisible.filter(function (b) {
-          if (jadState.statusFilter === 'unpaid') return !b.paid;
+          if (jadState.statusFilter === 'unpaid') return !b.paid && !b.skip;
           if (jadState.statusFilter === 'paid') return b.paid;
           return true;
         });
-        var shownTotal = visibleCards.reduce(function (s, b) { return s + b.amt; }, 0);
+        var shownTotal = visibleCards.reduce(function (s, b) { return s + (b.skip ? 0 : b.amt); }, 0);
         var secTitleLeft = jadState.selectedIso
           ? (parseInt(jadState.selectedIso.slice(8, 10), 10) + ' ' + J_FULL_MON[m] + ' ' + y)
           : ('Semua ' + J_FULL_MON[m] + ' ' + y);
@@ -28290,12 +28360,12 @@ var ID_DEBIT_CATALOG = [
                 var pal = getPaletteForCat(b.it.cat);
                 var cd = formatCountdownPill(b, tdIso);
                 var catNm = b.it.cat || 'Tagihan rutin';
-                var footDetail = b.paid
-                  ? (b.cardLabel ? b.cardLabel : 'Tercatat lunas')
-                  : b.cycleLabel;
-                var ctaLbl = b.paid ? '✓ Lunas' : '✓ Catat Bayar';
+                var footDetail = b.skip
+                  ? 'Dilewati · ketuk untuk aktifkan'
+                  : (b.paid ? (b.cardLabel ? b.cardLabel : 'Tercatat lunas') : b.cycleLabel);
+                var ctaLbl = b.skip ? 'Aktifkan Lagi' : (b.paid ? '✓ Lunas' : '✓ Catat Bayar');
                 return (
-                  '<div class="m-jad-bcard' + (b.paid ? ' is-paid' : '') + '" role="button" tabindex="0" data-jcard="' + esc(b.it.id) + '|' + b.iso + '" style="--jcard-g1:' + pal[0] + ';--jcard-g2:' + pal[1] + ';--jstack-i:' + idx + '">' +
+                  '<div class="m-jad-bcard' + (b.paid ? ' is-paid' : '') + (b.skip ? ' is-skipped' : '') + '" role="button" tabindex="0" data-jcard="' + esc(b.it.id) + '|' + b.iso + '" style="--jcard-g1:' + pal[0] + ';--jcard-g2:' + pal[1] + ';--jstack-i:' + idx + '">' +
                     '<div class="m-jad-bc-top">' +
                       '<div class="m-jad-bc-left">' +
                         '<span class="m-jad-bc-ico" aria-hidden="true">' + ((typeof window.rkBrandIconHtml === 'function') ? window.rkBrandIconHtml(b.it, 38) : catLogoSized(catNm, 38)) + '</span>' +
@@ -28311,7 +28381,7 @@ var ID_DEBIT_CATALOG = [
                     '</div>' +
                     '<div class="m-jad-bc-bot">' +
                       '<span class="m-jad-bc-meta"><span class="m-jad-bc-due">Jatuh Tempo · Tgl ' + b.day + '</span> · ' + esc(footDetail) + '</span>' +
-                      '<button type="button" class="m-jad-bc-cta' + (b.paid ? ' is-paid' : '') + '" data-jcard="' + esc(b.it.id) + '|' + b.iso + '">' + ctaLbl + '</button>' +
+                      '<button type="button" class="m-jad-bc-cta' + (b.paid ? ' is-paid' : '') + (b.skip ? ' is-skipped' : '') + '" data-jcard="' + esc(b.it.id) + '|' + b.iso + '">' + ctaLbl + '</button>' +
                     '</div>' +
                   '</div>'
                 );

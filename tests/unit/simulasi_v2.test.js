@@ -341,3 +341,122 @@ test('Regresi Item 1, 2, 3, 5, 6, 8', async () => {
     tm.w.close();
   }
 });
+
+test('Regresi 7 perbaikan: #kas-range-popover rdp, Dilewati Desktop & APK, dropdown Simulasi Desktop, drag-scroll chips APK, picker modern Simulasi APK', async () => {
+  // Desktop: Items 1, 3, 4
+  const td = await freshBoot({
+    today: '2026-12-27',
+    year: 2027,
+    items: [
+      { id: 11, name: 'nowfoods', price: 150000, n: 1, unit: 'bulan', start: '2027-01-01', end: '', cnt: 0, cat: 'Kesehatan', ch: [] },
+      { id: 12, name: 'Blackmores', price: 250000, n: 1, unit: 'bulan', start: '2027-01-01', end: '', cnt: 0, cat: 'Kesehatan', ch: [] },
+    ],
+  });
+  try {
+    const { w, $, click, fire, errs } = td;
+    // Item 1: #kas-range-popover bergaya react-day-picker, auto-swap, reset, terkunci S.year
+    w.tab('kas');
+    w.renderAll();
+    click($('kas-range-trigger'));
+    const pop = $('kas-range-popover');
+    assert.ok(pop && pop.classList.contains('open'), 'Item 1: #kas-range-popover terbuka');
+    assert.ok(pop.querySelector('[data-krng-mon-sel]'), 'Item 1: dropdown bulan [data-krng-mon-sel] tersedia');
+    assert.ok(pop.querySelector('[data-krng-reset]'), 'Item 1: tombol Reset tersedia');
+    assert.ok(pop.querySelector('[data-krng-done]'), 'Item 1: tombol Selesai tersedia');
+    assert.equal(pop.querySelector('[data-preset-pop="month"]'), null, 'Item 1: Bulan ini disembunyikan di luar tahun berjalan');
+    assert.equal(pop.querySelector('[data-preset-pop="7d"]'), null, 'Item 1: 7 Hari disembunyikan di luar tahun berjalan');
+    click(pop.querySelector('[data-krng-d="2027-01-18"]'));
+    assert.ok(pop.querySelector('[data-krng-d="2027-01-18"]').classList.contains('rdp-range_start'), 'Item 1: klik pertama set .rdp-range_start');
+    click(pop.querySelector('[data-krng-d="2027-01-10"]'));
+    assert.equal(w.BR_STATE.kasDateFrom, '2027-01-10', 'Item 1: auto-swap tanggal mulai');
+    assert.equal(w.BR_STATE.kasDateTo, '2027-01-18', 'Item 1: auto-swap tanggal akhir');
+    assert.ok(pop.querySelector('[data-krng-d="2027-01-10"]').classList.contains('rdp-range_start'), 'Item 1: .rdp-range_start di 10 Jan');
+    assert.ok(pop.querySelector('[data-krng-d="2027-01-14"]').classList.contains('rdp-range_middle'), 'Item 1: .rdp-range_middle di 14 Jan');
+    assert.ok(pop.querySelector('[data-krng-d="2027-01-18"]').classList.contains('rdp-range_end'), 'Item 1: .rdp-range_end di 18 Jan');
+    click(pop.querySelector('[data-krng-reset]'));
+    assert.equal(w.BR_STATE.kasDateFrom, '', 'Item 1: Reset mengosongkan kasDateFrom');
+
+    // Item 3: Desktop tagihan Dilewati di #p6-cal-pane
+    w.S.skip['11|2027-01-01'] = 1;
+    w.tab('jadwal');
+    w.renderAll();
+    const calBtn = w.document.querySelector('[data-p6-sub="cal"]');
+    if (calBtn) click(calBtn);
+    const cell1 = w.document.querySelector('#p6-cal-pane .p6-cal-day[data-p6-day="2027-01-01"]');
+    assert.ok(cell1 && cell1.querySelector('.p6-cal-logo.is-skipped'), 'Item 3: mini logo .is-skipped di sel kalender');
+    click(cell1);
+    const skipDet = w.document.querySelector('#p6-cal-pane .p6-det-item.is-skipped');
+    assert.ok(skipDet, 'Item 3: .p6-det-item.is-skipped di panel detail');
+    assert.ok(skipDet.querySelector('.p6-det-skip-badge'), 'Item 3: badge .p6-det-skip-badge tampil');
+    const unskipBtn = skipDet.querySelector('[data-p6-st="skip"]');
+    assert.ok(unskipBtn && /Aktifkan Lagi/i.test(unskipBtn.textContent), 'Item 3: tombol Aktifkan Lagi tersedia');
+    click(unskipBtn);
+    assert.ok(!w.S.skip['11|2027-01-01'], 'Item 3: klik Aktifkan Lagi menghapus S.skip[key]');
+
+    // Item 4: Desktop Simulasi dropdown #sim-new-item & #sim-new-month terisi + .mselect tersinkron
+    w.tab('sim');
+    w.renderSim();
+    const modeSel = $('sim-new-mode');
+    for (const md of ['stop', 'price']) {
+      modeSel.value = md;
+      fire(modeSel, 'change');
+      const itSel = $('sim-new-item');
+      const monSel = $('sim-new-month');
+      assert.ok(itSel.options.length >= 2 && itSel.value !== '', 'Item 4 (' + md + '): #sim-new-item terisi & terpilih');
+      assert.ok(monSel.options.length >= 1 && monSel.value !== '', 'Item 4 (' + md + '): #sim-new-month terisi & terpilih');
+      const itWrap = w.document.querySelector('.mselect[data-select-for="sim-new-item"]');
+      const monWrap = w.document.querySelector('.mselect[data-select-for="sim-new-month"]');
+      assert.ok(itWrap && itWrap.querySelector('.mselect-val-text').textContent.trim().length > 0, 'Item 4 (' + md + '): .mselect item tersinkron');
+      assert.ok(monWrap && monWrap.querySelector('.mselect-val-text').textContent.trim().length > 0, 'Item 4 (' + md + '): .mselect bulan tersinkron');
+    }
+    assert.equal(errs.length, 0, 'Desktop tanpa error JS: ' + errs.join('; '));
+  } finally {
+    td.w.close();
+  }
+
+  // APK: Items 5, 6, 7
+  const tm = await freshBoot({
+    shell: 'mobile-app',
+    today: '2026-12-27',
+    year: 2027,
+    items: [
+      { id: 21, name: 'nowfoods', price: 150000, n: 1, unit: 'bulan', start: '2027-01-01', end: '', cnt: 0, cat: 'Kesehatan', ch: [] },
+      { id: 22, name: 'Blackmores', price: 250000, n: 1, unit: 'bulan', start: '2027-01-01', end: '', cnt: 0, cat: 'Kesehatan', ch: [] },
+    ],
+  });
+  try {
+    const { w, $, click, errs } = tm;
+    // Item 5: APK #m-jad-v2 tetap menampilkan item Dilewati tanpa menambah totalAmt bulanan
+    w.S.skip['21|2027-01-01'] = 1;
+    w.switchMobileTab('jadwal');
+    if (typeof w.renderApkJadwalV2 === 'function') w.renderApkJadwalV2();
+    const jad = $('m-jad-v2');
+    assert.ok(jad.querySelector('.m-jad-bcard.is-skipped[data-jcard="21|2027-01-01"]'), 'Item 5: kartu dilewati tampil di #m-jad-v2');
+    const heroAmt = jad.querySelector('.m-jad-hero-amt').textContent.replace(/[^\d]/g, '');
+    assert.equal(Number(heroAmt), 250000, 'Item 5: nominal item Dilewati tidak masuk total bulanan');
+    const cell = jad.querySelector('.m-jad-day[data-jday="2027-01-01"]');
+    assert.ok(cell && cell.querySelector('.m-jad-day-plus') && cell.querySelector('.m-jad-day-plus').textContent.trim() === '+1', 'Item 5: item aktif diprioritaskan + indikator +1 untuk item dilewati');
+
+    // Item 6: APK #m-fsah-chips drag-scroll terpasang
+    if (w.rkProtoApkKas && typeof w.rkProtoApkKas.openAllHistoryOverlay === 'function') w.rkProtoApkKas.openAllHistoryOverlay();
+    const chips = $('m-fsah-chips');
+    assert.ok(chips && chips.__rkHScrollBound === true, 'Item 6: #m-fsah-chips memiliki handler horizontal drag-scroll');
+
+    // Item 7: APK Simulasi modern picker trigger & bottom sheet
+    w.switchMobileTab('sim');
+    const modeTrig = w.document.querySelector('#m-tab-sim .m-sim-pick-btn[data-msim-pick="m-sim-mode"]');
+    assert.ok(modeTrig, 'Item 7: trigger modern .m-sim-pick-btn untuk #m-sim-mode tersedia');
+    assert.ok($('m-sim-mode').classList.contains('m-sim-sel-native'), 'Item 7: select native disembunyikan lewat .m-sim-sel-native');
+    click(modeTrig);
+    const sh = $('m-sheet-sim-picker');
+    assert.ok(sh && sh.classList.contains('open'), 'Item 7: bottom sheet #m-sheet-sim-picker terbuka');
+    const stopOpt = sh.querySelector('.m-sim-sheet-opt[data-val="stop"]');
+    assert.ok(stopOpt, 'Item 7: opsi stop tersedia di bottom sheet');
+    click(stopOpt);
+    assert.equal($('m-sim-mode').value, 'stop', 'Item 7: memilih opsi memperbarui #m-sim-mode.value');
+    assert.match(modeTrig.textContent, /Hentikan Tagihan/, 'Item 7: label trigger ikut tersinkron');
+    assert.equal(errs.length, 0, 'APK tanpa error JS: ' + errs.join('; '));
+  } finally {
+    tm.w.close();
+  }
+});

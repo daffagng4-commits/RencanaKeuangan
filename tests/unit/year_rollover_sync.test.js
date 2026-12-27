@@ -606,3 +606,65 @@ test('Bug 4: Pergantian tahun 2026 <-> 2027 <-> 2028 menjaga Desktop Hero === AP
     w.close();
   }
 });
+
+test('APK carry kartu: + Tahun 2028 -> toggle Bawa daftar kartu ON -> Terapkan Periode menyimpan semua kartu & saldo ke 2028', async () => {
+  const t = await freshBoot({ today: '2027-01-10', shell: 'mobile-app' });
+  const { w, $, click, fire, errs } = t;
+  try {
+    w.ALL.data[2027] = {
+      year: 2027,
+      saldo: 4500000,
+      startMonth: 0,
+      smManual: true,
+      items: [], paid: {}, skip: {}, real: {}, adj: [],
+      cards: [
+        { id: 'c-bca', bankId: 'bca', bank: 'BCA', tierId: 'bca-gpn-platinum', alias: 'BCA Utama', last4: '1122', active: true, bal: 3000000 },
+        { id: 'c-cash', bankId: 'tunai', bank: 'Tunai', tierId: 'tunai-dompet', isCash: true, kind: 'cash', alias: 'Dompet', last4: '', active: true, bal: 1500000 },
+      ],
+    };
+    w.kasLinked().tx = [
+      { id: 'tx-c1', d: '2027-01-05', t: '-', amt: 400000, cat: 'Belanja', note: 'Groceries', cardId: 'c-bca' },
+    ];
+    w.switchYear(2027);
+    if (typeof w.p11LoadCardsStore === 'function') w.p11LoadCardsStore();
+    if (typeof w.p11SyncCardArrays === 'function') w.p11SyncCardArrays(2027);
+    w.renderAll();
+
+    // Open #m-fs-periode and then #m-sheet-fsp-period
+    if (typeof w.openMobPeriodeSheet === 'function') w.openMobPeriodeSheet();
+    const periodPill = $('m-fsp-period-pill');
+    assert.ok(periodPill, '#m-fsp-period-pill tersedia di #m-fs-periode');
+    click(periodPill);
+
+    const sh = $('m-sheet-fsp-period');
+    assert.ok(sh && sh.classList.contains('open'), '#m-sheet-fsp-period terbuka');
+    const addYrBtn = $('m-fsp-ps-addyr');
+    assert.ok(addYrBtn, '#m-fsp-ps-addyr tersedia');
+    click(addYrBtn);
+
+    const carryToggle = $('m-fsp-ps-carry');
+    assert.ok(carryToggle, '#m-fsp-ps-carry tersedia untuk tahun baru 2028');
+    assert.equal(carryToggle.checked, true, 'toggle bawa kartu default ON');
+    assert.ok($('m-fsp-ps-carry-editor') && !$('m-fsp-ps-carry-editor').hidden, 'editor carry kartu tampil');
+
+    // Toggle OFF then ON again to confirm rebuild from prevYear works
+    carryToggle.checked = false;
+    fire(carryToggle, 'change');
+    carryToggle.checked = true;
+    fire(carryToggle, 'change');
+    assert.ok($('m-fsp-ps-carry-editor') && !$('m-fsp-ps-carry-editor').hidden, 'editor carry kartu tampil kembali saat ON');
+
+    click($('m-fsp-ps-apply'));
+    assert.ok(w.ALL.data[2028], 'tahun 2028 tersimpan di ALL.data');
+    assert.equal(w.ALL.data[2028].cards.length, w.ALL.data[2027].cards.length, 'semua kartu 2027 terbawa ke 2028');
+    assert.equal(+w.S.year, 2028, 'tahun aktif pindah ke 2028');
+    assert.equal((w.S.cards || []).length, 2, 'S.cards memiliki 2 kartu di 2028');
+    const carriedBca = w.ALL.data[2028].cards.find((c) => c.id === 'c-bca');
+    assert.ok(carriedBca && carriedBca.bal === 2600000, 'saldo bawa BCA = saldo terkini 2027 (2.600.000)');
+    assert.equal(w.ALL.data[2028].saldo, 4100000, 'saldo awal 2028 = 2.600.000 + 1.500.000');
+    assert.equal(w.ALL.data[2027].cards.length, 2, 'kartu 2027 tidak rusak');
+    assert.equal(errs.length, 0, 'tanpa error JS: ' + errs.join('; '));
+  } finally {
+    w.close();
+  }
+});

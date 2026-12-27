@@ -1219,6 +1219,11 @@ function closeAllPickersAndMenus(exceptEl) {
   document.querySelectorAll('#browser-shell .picker-popover.open').forEach(function (pop) {
     if (pop !== exceptEl) {
       pop.classList.remove('open');
+      pop.classList.remove('open-up');
+      if (pop.id === 'kas-range-popover' && typeof BR_STATE !== 'undefined') {
+        BR_STATE.kasRangeDraftStart = null;
+        BR_STATE.kasRangeHoverDate = '';
+      }
       var wrap = pop.closest('.custom-picker-wrap'),
         btn = wrap && wrap.querySelector('button');
       if (btn) btn.classList.remove('open');
@@ -2530,6 +2535,31 @@ function brDrawKasCal() {
     '<div class="cal-presets">' + presetsHtml + '</div>';
 }
 
+function brPaintKasRangePreview(pop) {
+  if (!pop) return;
+  var draft = BR_STATE.kasRangeDraftStart || '';
+  var hover = BR_STATE.kasRangeHoverDate || '';
+  var sStart = draft || BR_STATE.kasDateFrom || '';
+  var sEnd = draft ? (hover || draft) : (BR_STATE.kasDateTo || '');
+  var lo = sStart && sEnd ? (sStart <= sEnd ? sStart : sEnd) : '';
+  var hi = sStart && sEnd ? (sStart <= sEnd ? sEnd : sStart) : '';
+  var isPreview = !!(draft && hover && hover !== draft);
+  pop.querySelectorAll('.rdp-day_button[data-krng-d]').forEach(function (btn) {
+    var ds = btn.dataset.krngD;
+    var isStart = !!(lo && ds === lo);
+    var isEnd = !!(hi && ds === hi);
+    var isSingle = isStart && isEnd;
+    var isMid = !!(lo && hi && ds > lo && ds < hi);
+    btn.classList.toggle('rdp-range_start', isStart);
+    btn.classList.toggle('rdp-range_end', isEnd);
+    btn.classList.toggle('rdp-range_single', isSingle);
+    btn.classList.toggle('rdp-range_middle', isMid);
+    btn.classList.toggle('range-edge', isStart || isEnd);
+    btn.classList.toggle('in-range', isMid);
+    btn.classList.toggle('rdp-range_preview', isPreview && isMid);
+  });
+}
+
 function brDrawKasRangeCal() {
   var pop = $('kas-range-popover');
   if (!pop) return;
@@ -2542,21 +2572,75 @@ function brDrawKasRangeCal() {
   var m = Math.max(0, Math.min(11, BR_STATE.kasRangeViewMonth != null ? +BR_STATE.kasRangeViewMonth : (+defD.slice(5, 7) - 1)));
   BR_STATE.kasRangeViewMonth = m;
   var firstDay = new Date(Date.UTC(y, m, 1)).getUTCDay(), dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-  var sStart = BR_STATE.kasRangeDraftStart || BR_STATE.kasDateFrom || '', sEnd = BR_STATE.kasRangeDraftStart || BR_STATE.kasDateTo || '';
-  var lo = sStart && sEnd ? (sStart <= sEnd ? sStart : sEnd) : '', hi = sStart && sEnd ? (sStart <= sEnd ? sEnd : sStart) : '', cells = '';
-  for (var i = 0; i < firstDay; i++) cells += '<span></span>';
+  var draft = BR_STATE.kasRangeDraftStart || '';
+  var hover = BR_STATE.kasRangeHoverDate || '';
+  var sStart = draft || BR_STATE.kasDateFrom || '';
+  var sEnd = draft ? (hover || draft) : (BR_STATE.kasDateTo || '');
+  var lo = sStart && sEnd ? (sStart <= sEnd ? sStart : sEnd) : '';
+  var hi = sStart && sEnd ? (sStart <= sEnd ? sEnd : sStart) : '';
+  var isPreview = !!(draft && hover && hover !== draft);
+  var cells = '';
+  for (var i = 0; i < firstDay; i++) cells += '<span class="rdp-empty" aria-hidden="true"></span>';
   for (var d = 1; d <= dim; d++) {
-    var ds = y + '-' + pad2(m + 1) + '-' + pad2(d), edge = ds === lo || ds === hi, inR = lo && hi && !edge && ds > lo && ds < hi;
-    cells += '<button type="button" class="cal-day' + (ds === today ? ' today' : '') + (edge ? ' range-edge' : inR ? ' in-range' : '') + '" data-krng-d="' + ds + '">' + d + '</button>';
+    var ds = y + '-' + pad2(m + 1) + '-' + pad2(d);
+    var isStart = !!(lo && ds === lo);
+    var isEnd = !!(hi && ds === hi);
+    var isSingle = isStart && isEnd;
+    var isMid = !!(lo && hi && ds > lo && ds < hi);
+    var cls = 'cal-day rdp-day_button' +
+      (ds === today ? ' today rdp-today' : '') +
+      (isStart ? ' rdp-range_start' : '') +
+      (isEnd ? ' rdp-range_end' : '') +
+      (isSingle ? ' rdp-range_single' : '') +
+      (isStart || isEnd ? ' range-edge' : '') +
+      (isMid ? ' rdp-range_middle in-range' : '') +
+      (isPreview && isMid ? ' rdp-range_preview' : '');
+    cells += '<button type="button" class="' + cls + '" data-krng-d="' + ds + '">' + d + '</button>';
   }
   var prevDis = m <= 0 ? ' disabled aria-disabled="true"' : '';
   var nextDis = m >= 11 ? ' disabled aria-disabled="true"' : '';
-  var show7d = today.slice(0, 4) === String(y);
+  var isCurYear = today.slice(0, 4) === String(y);
+  var activePreset = '';
+  if (!BR_STATE.kasDateFrom && !BR_STATE.kasDateTo) activePreset = 'all';
+  else if (isCurYear && BR_STATE.kasDateFrom === today.slice(0, 8) + '01' && BR_STATE.kasDateTo === today) activePreset = 'month';
+  else if (isCurYear) {
+    var s7 = addDaysISO(today, -6);
+    var s7Y = s7.slice(0, 4) === String(y) ? s7 : (y + '-01-01');
+    if (BR_STATE.kasDateFrom === s7Y && BR_STATE.kasDateTo === today) activePreset = '7d';
+  }
+  var monthOpts = FULL_MON.map(function (mn, idx) {
+    return '<option value="' + idx + '"' + (idx === m ? ' selected' : '') + '>' + mn + '</option>';
+  }).join('');
+  var footSummary = draft
+    ? ('Mulai <strong>' + brFmtShortIndo(draft) + '</strong> · pilih akhir')
+    : (BR_STATE.kasDateFrom && BR_STATE.kasDateTo
+        ? (BR_STATE.kasDateFrom === BR_STATE.kasDateTo
+            ? (brFmtShortIndo(BR_STATE.kasDateFrom) + ' ' + y)
+            : (brFmtShortIndo(BR_STATE.kasDateFrom) + ' – ' + brFmtShortIndo(BR_STATE.kasDateTo) + ' ' + y))
+        : 'Semua tanggal');
   pop.innerHTML =
-    '<div class="cal-presets-row"><button type="button" class="cal-preset-pill" data-preset-pop="all">Semua</button><button type="button" class="cal-preset-pill" data-preset-pop="month">Bulan ini</button>' + (show7d ? '<button type="button" class="cal-preset-pill" data-preset-pop="7d">7 Hari</button>' : '') + '</div>' +
-    '<div class="cal-head"><button type="button" class="btn btn-secondary btn-sm" data-krng-mv="-1"' + prevDis + '>‹</button><strong style="font-size:0.84rem;">' + FULL_MON[m] + ' ' + y + '</strong><button type="button" class="btn btn-secondary btn-sm" data-krng-mv="1"' + nextDis + '>›</button></div>' +
-    '<div class="cal-grid"><span class="cal-dow">Min</span><span class="cal-dow">Sen</span><span class="cal-dow">Sel</span><span class="cal-dow">Rab</span><span class="cal-dow">Kam</span><span class="cal-dow">Jum</span><span class="cal-dow">Sab</span>' + cells + '</div>' +
-    '<div class="cal-range-footer"><span>' + (BR_STATE.kasRangeDraftStart ? 'Mulai <strong>' + brFmtShortIndo(BR_STATE.kasRangeDraftStart) + '</strong> · pilih akhir' : (BR_STATE.kasDateFrom ? brFmtShortIndo(BR_STATE.kasDateFrom) + ' – ' + brFmtShortIndo(BR_STATE.kasDateTo) : 'Semua tanggal')) + '</span><button type="button" class="btn btn-primary btn-sm" data-krng-done="1">Selesai</button></div>';
+    '<div class="cal-presets-row rdp-presets">' +
+      '<button type="button" class="cal-preset-pill' + (activePreset === 'all' ? ' is-active' : '') + '" data-preset-pop="all">Semua</button>' +
+      (isCurYear ? '<button type="button" class="cal-preset-pill' + (activePreset === 'month' ? ' is-active' : '') + '" data-preset-pop="month">Bulan ini</button><button type="button" class="cal-preset-pill' + (activePreset === '7d' ? ' is-active' : '') + '" data-preset-pop="7d">7 Hari</button>' : '') +
+    '</div>' +
+    '<div class="cal-head rdp-month_caption">' +
+      '<div class="rdp-caption-sel">' +
+        '<select class="rdp-months_dropdown" data-krng-mon-sel="1" aria-label="Pilih bulan">' + monthOpts + '</select>' +
+        '<span class="rdp-year-lbl">' + y + '</span>' +
+      '</div>' +
+      '<div class="rdp-nav">' +
+        '<button type="button" class="rdp-nav-btn" data-krng-mv="-1" aria-label="Bulan sebelumnya"' + prevDis + '>‹</button>' +
+        '<button type="button" class="rdp-nav-btn" data-krng-mv="1" aria-label="Bulan berikutnya"' + nextDis + '>›</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="cal-grid rdp-grid"><span class="cal-dow">Min</span><span class="cal-dow">Sen</span><span class="cal-dow">Sel</span><span class="cal-dow">Rab</span><span class="cal-dow">Kam</span><span class="cal-dow">Jum</span><span class="cal-dow">Sab</span>' + cells + '</div>' +
+    '<div class="cal-range-footer rdp-footer">' +
+      '<span class="rdp-foot-sum">' + footSummary + '</span>' +
+      '<div class="rdp-foot-acts">' +
+        '<button type="button" class="btn btn-secondary btn-sm" data-krng-reset="1">Reset</button>' +
+        '<button type="button" class="btn btn-primary btn-sm" data-krng-done="1">Selesai</button>' +
+      '</div>' +
+    '</div>';
 }
 
 function renderKas() {
@@ -3061,10 +3145,21 @@ function brSyncSimFormMode() {
   if ($('sim-shift-wrap')) $('sim-shift-wrap').hidden = !isShift;
 
   var y = brActiveYear(), sm = smEff();
+  var itSel = $('sim-new-item');
+  if (itSel && typeof simOpenItems === 'function') {
+    var prevIt = itSel.value;
+    var openIts = simOpenItems();
+    itSel.innerHTML = openIts.length
+      ? openIts.map(function (it) { return '<option value="' + esc(it.id) + '">' + esc(it.name) + '</option>'; }).join('')
+      : '<option value="">(tidak ada tagihan tersisa)</option>';
+    if (prevIt && openIts.some(function (it) { return String(it.id) === String(prevIt); })) itSel.value = prevIt;
+    else itSel.value = openIts.length ? String(openIts[0].id) : '';
+  }
+
   var monSel = $('sim-new-month');
   if (monSel) {
     var prevM = monSel.value;
-    var openItemId = isItem && $('sim-new-item') ? $('sim-new-item').value : '';
+    var openItemId = isItem && itSel ? itSel.value : '';
     var months = [];
     if (isItem && openItemId && typeof simOpenMonths === 'function') {
       months = simOpenMonths(openItemId);
@@ -3075,16 +3170,7 @@ function brSyncSimFormMode() {
       ? months.map(function (mm) { return '<option value="' + mm + '">' + MON[mm] + ' ' + y + '</option>'; }).join('')
       : '<option value="">(tidak ada bulan tersisa)</option>';
     if (prevM !== '' && months.indexOf(+prevM) >= 0) monSel.value = prevM;
-  }
-
-  var itSel = $('sim-new-item');
-  if (itSel && typeof simOpenItems === 'function') {
-    var prevIt = itSel.value;
-    var openIts = simOpenItems();
-    itSel.innerHTML = openIts.length
-      ? openIts.map(function (it) { return '<option value="' + esc(it.id) + '">' + esc(it.name) + '</option>'; }).join('')
-      : '<option value="">(tidak ada tagihan tersisa)</option>';
-    if (prevIt && openIts.some(function (it) { return String(it.id) === String(prevIt); })) itSel.value = prevIt;
+    else monSel.value = months.length ? String(months[0]) : '';
   }
 
   if (isShift && itSel) {
@@ -3097,6 +3183,7 @@ function brSyncSimFormMode() {
         ? openDates.map(function (ds) { return '<option value="' + ds + '">' + fmtD(ds) + '</option>'; }).join('')
         : '<option value="">(tidak ada jadwal tersisa)</option>';
       if (prevF && openDates.indexOf(prevF) >= 0) fSel.value = prevF;
+      else fSel.value = openDates.length ? openDates[0] : '';
     }
     if (tIn) {
       tIn.min = y + '-01-01';
@@ -3105,6 +3192,12 @@ function brSyncSimFormMode() {
         tIn.value = (fSel && fSel.value) || brDefaultDateInActiveYear();
       }
     }
+  }
+
+  if (typeof syncModernSelect === 'function') {
+    ['sim-new-mode', 'sim-new-dir', 'sim-new-item', 'sim-new-rep', 'sim-new-month', 'sim-new-shift-from'].forEach(function (id) {
+      syncModernSelect(id);
+    });
   }
 }
 
@@ -4706,7 +4799,16 @@ function brBindEvents() {
         BR_STATE.kasRangeViewMonth = +brDefaultDateInActiveYear().slice(5, 7) - 1;
       }
       brDrawKasRangeCal();
-      var openR = $('kas-range-popover').classList.toggle('open'); t.closest('#kas-range-trigger').classList.toggle('open', openR); return;
+      var popR = $('kas-range-popover');
+      var openR = popR.classList.toggle('open');
+      t.closest('#kas-range-trigger').classList.toggle('open', openR);
+      if (openR) {
+        var rTrig = $('kas-range-trigger').getBoundingClientRect();
+        popR.classList.toggle('open-up', (window.innerHeight - rTrig.bottom) < 395 && rTrig.top > 360);
+      } else {
+        popR.classList.remove('open-up');
+      }
+      return;
     }
     var krMv = t.closest('[data-krng-mv]');
     if (krMv) {
@@ -4718,21 +4820,50 @@ function brBindEvents() {
       BR_STATE.kasRangeViewMonth = Math.max(0, Math.min(11, mCurR + (+krMv.dataset.krngMv)));
       brDrawKasRangeCal(); return;
     }
+    if (t.closest('#kas-range-popover') && t.closest('[data-krng-mon-sel]')) {
+      e.stopPropagation();
+      return;
+    }
     var krD = t.closest('[data-krng-d]');
     if (krD) {
       e.stopPropagation();
       var d2 = krD.dataset.krngD;
       if (!d2 || d2.slice(0, 4) !== String(brActiveYear())) return;
       if (!BR_STATE.kasRangeDraftStart) {
-        BR_STATE.kasRangeDraftStart = d2; BR_STATE.kasDateFrom = d2; BR_STATE.kasDateTo = d2;
+        BR_STATE.kasRangeDraftStart = d2;
+        BR_STATE.kasRangeHoverDate = '';
+        BR_STATE.kasDateFrom = d2;
+        BR_STATE.kasDateTo = d2;
         renderKas(); brDrawKasRangeCal(); return;
       }
       var a0 = BR_STATE.kasRangeDraftStart;
-      BR_STATE.kasDateFrom = a0 <= d2 ? a0 : d2; BR_STATE.kasDateTo = a0 <= d2 ? d2 : a0;
+      BR_STATE.kasDateFrom = a0 <= d2 ? a0 : d2;
+      BR_STATE.kasDateTo = a0 <= d2 ? d2 : a0;
       BR_STATE.kasRangeDraftStart = null;
-      $('kas-range-popover').classList.remove('open'); renderKas(); return;
+      BR_STATE.kasRangeHoverDate = '';
+      renderKas(); brDrawKasRangeCal(); return;
     }
-    if (t.closest('[data-krng-done]')) { $('kas-range-popover').classList.remove('open'); return; }
+    if (t.closest('[data-krng-reset]')) {
+      e.stopPropagation();
+      BR_STATE.kasDateFrom = '';
+      BR_STATE.kasDateTo = '';
+      BR_STATE.kasRangeDraftStart = null;
+      BR_STATE.kasRangeHoverDate = '';
+      sh.querySelectorAll('.kas-range-preset').forEach(function (x) {
+        x.classList.toggle('badge-accent', x.dataset.preset === 'all');
+        x.classList.toggle('badge-neutral', x.dataset.preset !== 'all');
+      });
+      renderKas(); brDrawKasRangeCal(); return;
+    }
+    if (t.closest('[data-krng-done]')) {
+      e.stopPropagation();
+      BR_STATE.kasRangeDraftStart = null;
+      BR_STATE.kasRangeHoverDate = '';
+      $('kas-range-popover').classList.remove('open');
+      $('kas-range-popover').classList.remove('open-up');
+      if ($('kas-range-trigger')) $('kas-range-trigger').classList.remove('open');
+      renderKas(); return;
+    }
     var prBtn = t.closest('[data-preset], [data-preset-pop]');
     if (prBtn) {
       var pr = prBtn.dataset.preset || prBtn.dataset.presetPop, td = todayISO(), ayP = brActiveYear();
@@ -5381,6 +5512,10 @@ function brBindEvents() {
     else if (t.id === 'sim-new-mode' || t.id === 'sim-new-rep' || t.id === 'sim-new-item') {
       if (typeof brSyncSimFormMode === 'function') brSyncSimFormMode();
     }
+    else if (t.dataset && t.dataset.krngMonSel) {
+      BR_STATE.kasRangeViewMonth = Math.max(0, Math.min(11, +t.value || 0));
+      brDrawKasRangeCal();
+    }
     else if (t.id === 'kp-use-budget') syncDeskTripBudgetWrap();
     else if (t.id === 'kp-multi-cur' && typeof tripHandleFxsToggleChange === 'function') {
       var trEditTogD = BR_STATE.tripModalMode === 'edit' && BR_STATE.tripEditId ? ALL.kas.pr[BR_STATE.tripEditId] : null;
@@ -5884,6 +6019,25 @@ function brBindEvents() {
       }
     }
   });
+
+  if ($('kas-range-popover') && !$('kas-range-popover').__rkHoverBound) {
+    $('kas-range-popover').__rkHoverBound = true;
+    $('kas-range-popover').addEventListener('mouseover', function (e) {
+      if (!BR_STATE.kasRangeDraftStart) return;
+      var dayBtn = e.target.closest('[data-krng-d]');
+      if (!dayBtn) return;
+      var ds = dayBtn.dataset.krngD || '';
+      if (BR_STATE.kasRangeHoverDate !== ds) {
+        BR_STATE.kasRangeHoverDate = ds;
+        brPaintKasRangePreview($('kas-range-popover'));
+      }
+    });
+    $('kas-range-popover').addEventListener('mouseleave', function () {
+      if (!BR_STATE.kasRangeDraftStart || !BR_STATE.kasRangeHoverDate) return;
+      BR_STATE.kasRangeHoverDate = '';
+      brPaintKasRangePreview($('kas-range-popover'));
+    });
+  }
 
   // Global close popovers & N shortcut
   document.addEventListener('click', function (e) {
