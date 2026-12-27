@@ -8,8 +8,8 @@ var RK_BACKUP_TX_EXTRAS = [
   'cardId', 'apkCardSource', 'isTransfer', 'isTransferFee',
   'transferGroupId', 'transferRole', 'transferFromCardId', 'transferToCardId',
   'transferAdminFee', 'time', 'apkRecordedAt',
-  'billItemId', 'billDateKey', 'scheduleKey',
-  'brandMode', 'brandOnlineDomain', 'pay'
+  'billItemId', 'billDateKey', 'scheduleKey', 'protoPayKey',
+  'brandMode', 'brandOnlineDomain', 'pay', 'realized'
 ];
 
 function rkCsvSafeCell(val) {
@@ -404,6 +404,10 @@ function rkMergeProtoExtrasIntoRawAll(rawClone, cardsByYear, txMeta) {
         var m = txMeta[tx.id];
         if (!m || typeof m !== 'object') return;
         RK_BACKUP_TX_EXTRAS.forEach(function (k) {
+          if (k === 'realized') {
+            if (m[k] === true) tx[k] = true;
+            return;
+          }
           if (tx[k] === undefined && m[k] !== undefined && m[k] !== null && m[k] !== '') {
             tx[k] = m[k];
           }

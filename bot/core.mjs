@@ -228,6 +228,9 @@ function isCardActive(card) {
 function rkIsTxRealized(tx, todayIsoStr) {
   if (!tx || !tx.d) return true;
   if (tx.ro === 'tagihan') return true;
+  if (tx.billItemId || tx.scheduleKey || tx.billDateKey || tx.protoPayKey) return true;
+  if (tx.isTransfer || tx.isTransferFee || tx.transferGroupId) return true;
+  if (tx.realized === true) return true;
   var d = String(tx.d).slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return true;
   var td = todayIsoStr != null && String(todayIsoStr).trim()

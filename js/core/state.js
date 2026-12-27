@@ -481,7 +481,7 @@ function normKas(k) {
             var tRole = /^(out|in|fee)$/.test(x.transferRole) ? x.transferRole : '';
             var tFee = Number.isFinite(+x.transferAdminFee) && +x.transferAdminFee > 0 ? Math.round(+x.transferAdminFee) : 0;
             var recAt = Number.isFinite(+x.apkRecordedAt) && +x.apkRecordedAt > 0 ? Math.round(+x.apkRecordedAt) : 0;
-            return {
+            var txObj = {
               id: String(x.id || 't' + i),
               d: x.d,
               t: x.t,
@@ -507,6 +507,9 @@ function normKas(k) {
               brandOnlineDomain: cleanBrandDomain(x.brandOnlineDomain),
               apkRecordedAt: recAt,
             };
+            if (x.protoPayKey) txObj.protoPayKey = String(x.protoPayKey).trim().slice(0, 60);
+            if (x.realized === true) txObj.realized = true;
+            return txObj;
           }),
       };
       if (cleanFxs !== null) profObj.fxs = cleanFxs;
