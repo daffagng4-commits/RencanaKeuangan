@@ -86,9 +86,22 @@ test('3. NfcEmoneyPlugin.java read-only ISO-DEP: 5 method, readerMode lifecycle,
   }
 
   assert.ok(src.includes('enableReaderMode'), 'Harus memakai NfcAdapter.enableReaderMode');
+  assert.ok(src.includes('import android.nfc.tech.NfcB;'), 'Harus mengimpor android.nfc.tech.NfcB');
+  assert.ok(src.includes('NfcB.get(tag)'), 'Harus mendeteksi teknologi NfcB untuk memprioritaskan BNI TapCash');
   assert.ok(src.includes('FLAG_READER_NFC_A'), 'Harus mengaktifkan FLAG_READER_NFC_A');
   assert.ok(src.includes('FLAG_READER_NFC_B'), 'Harus mengaktifkan FLAG_READER_NFC_B');
+  assert.ok(src.includes('FLAG_READER_NFC_F'), 'Harus mengaktifkan FLAG_READER_NFC_F');
+  assert.ok(src.includes('FLAG_READER_NFC_V'), 'Harus mengaktifkan FLAG_READER_NFC_V');
   assert.ok(src.includes('FLAG_READER_SKIP_NDEF_CHECK'), 'Harus mengaktifkan FLAG_READER_SKIP_NDEF_CHECK');
+  assert.ok(src.includes('FLAG_READER_NO_PLATFORM_SOUNDS'), 'Harus mengaktifkan FLAG_READER_NO_PLATFORM_SOUNDS');
+  assert.ok(src.includes('EXTRA_READER_PRESENCE_CHECK_DELAY'), 'Harus menyertakan EXTRA_READER_PRESENCE_CHECK_DELAY via Bundle');
+  assert.ok(src.includes('wantScan'), 'Harus memisahkan flag wantScan agar handleOnResume mengaktifkan ulang readerMode');
+  assert.match(src, /protected\s+void\s+handleOnResume\s*\(/, 'Harus meng-override handleOnResume()');
+  assert.ok(src.includes('lastTagProcessedAt') && src.includes('1200'), 'Harus memiliki debounce tap 1200ms');
+  assert.ok(src.includes('AtomicBoolean') && src.includes('inFlight'), 'Harus memiliki guard inFlight AtomicBoolean');
+  assert.ok(src.includes('9032030000') && src.includes('903203000000'), 'Harus mencoba direct CEPAS GET PURSE 9032030000 & 903203000000');
+  assert.ok(src.includes('00A40000023F00'), 'Harus memiliki fallback SELECT MF 00A40000023F00 untuk TapCash');
+  assert.match(src, /if\s*\(\s*isNfcB\s*\)\s*\{[\s\S]*?tryReadTapCash\(isoDep\)/, 'isNfcB harus memanggil tryReadTapCash pertama kali');
   assert.ok(src.includes('disableReaderMode'), 'Harus memanggil disableReaderMode');
   assert.match(src, /protected\s+void\s+handleOnPause\s*\([\s\S]*?disableReaderMode|stopReaderMode/, 'handleOnPause harus melepas readerMode');
   assert.match(src, /protected\s+void\s+handleOnDestroy\s*\([\s\S]*?disableReaderMode|stopReaderMode/, 'handleOnDestroy harus melepas readerMode');
@@ -175,6 +188,7 @@ test('4. Integrasi JSDOM bridge window.rkApkNfc (Capacitor 8 addListener, NFC ma
     assert.match(sh.textContent, /145\.500/, 'Saldo kartu terformat Rp tampil');
     assert.ok($('m-nfc-copy-num'), 'Tombol salin nomor kartu tampil');
     assert.ok($('m-nfc-scan-again'), 'Tombol scan ulang tampil');
+    assert.equal(stats.stop, 0, 'ReaderMode TIDAK dimatikan setelah nfcCardRead selama sheet masih terbuka');
 
     // Klik scan ulang -> re-arm scan -> emit error ramah
     click($('m-nfc-scan-again'));
@@ -184,6 +198,7 @@ test('4. Integrasi JSDOM bridge window.rkApkNfc (Capacitor 8 addListener, NFC ma
     await new Promise((r) => setTimeout(r, 10));
     assert.match(sh.textContent, /Gagal Membaca Kartu/i, 'Judul error ramah tampil');
     assert.match(sh.textContent, /Kartu tergeser terlalu cepat/i, 'Pesan error dari native tampil');
+    assert.equal(stats.stop, 0, 'ReaderMode TIDAK dimatikan setelah nfcScanError selama sheet masih terbuka');
 
     // Tutup sheet -> stopScan + remove() listener
     w.rkApkNfc.closeSheet();

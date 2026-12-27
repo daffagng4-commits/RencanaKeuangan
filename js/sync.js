@@ -186,6 +186,12 @@ function sbInit() {
     sbStat('Mode lokal (offline, sinkron cloud tidak tersedia)');
     return;
   }
+  if (typeof rkCloudActive === 'function' && !rkCloudActive()) {
+    sbSessionResolved = true;
+    acctUI(null);
+    sbStat('Mode lokal (tidak tersinkron ke cloud)');
+    return;
+  }
   var u0;
   try {
     u0 = new URL(SB_URL.trim()).origin;
@@ -293,6 +299,9 @@ function rkResetToEmptyState(prevUid) {
       localStorage.removeItem('rk-tool-ibkr');
     }
   } catch (e) {}
+  if (typeof window !== 'undefined' && typeof window.rkSyncV2StoresFromState === 'function') {
+    try { window.rkSyncV2StoresFromState('reset'); } catch (e) {}
+  }
 }
 
 /** Dipanggil saat sesi login berubah; pastikan akun baru kosong total & mode logout tidak menampilkan localStorage. */
@@ -307,7 +316,24 @@ function setUser(s) {
   if (!sameUser) {
     syncBlocked = false;
     syncSchemaBlocked = false;
-    rkResetToEmptyState(was && was.id);
+    var prevUid = was && was.id;
+    var nextUid = u && u.id;
+    var storedSyncUid = null;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        var rawSync = localStorage.getItem('rk-sync');
+        var parsedSync = rawSync ? JSON.parse(rawSync) : null;
+        if (parsedSync && parsedSync.u) storedSyncUid = String(parsedSync.u);
+      }
+    } catch (_) {}
+    var isSameAccountHydrate = !prevUid && !!nextUid && (!storedSyncUid || storedSyncUid === String(nextUid));
+    if (isSameAccountHydrate) {
+      rkStopRealtime();
+      clearTimeout(pushT);
+      pushT = null;
+    } else {
+      rkResetToEmptyState(prevUid || storedSyncUid);
+    }
     if (u && typeof loadState === 'function') {
       loadState(u.id);
     }
@@ -454,10 +480,13 @@ function pull() {
       if (!row) {
         syncSchemaBlocked = false;
         syncBlocked = false;
-        ALL = typeof emptyAllState === 'function' ? emptyAllState() : norm(null);
-        S = ALL.data[ALL.year];
+        var hasOwnLocalData = typeof isPristine === 'function' && !isPristine();
+        if (!hasOwnLocalData) {
+          ALL = typeof emptyAllState === 'function' ? emptyAllState() : norm(null);
+          S = ALL.data[ALL.year];
+        }
         lastData = dsig();
-        ALL.rev = Date.now();
+        ALL.rev = Math.max(+ALL.rev || 0, Date.now());
         try { if (typeof rkWriteCache === 'function') rkWriteCache(ALL); } catch (e) {}
         syncUI();
         finishSync(true);
