@@ -4599,7 +4599,10 @@ function brBindEvents() {
   if ($('desk-mark-late-btn')) {
     $('desk-mark-late-btn').onclick = function () {
       var r = reminders(typeof remHz !== 'undefined' ? remHz : 7);
-      (r.late || []).forEach(function (x) { S.paid[x.key] = 1; delete S.skip[x.key]; });
+      (r.late || []).forEach(function (x) {
+        if (typeof setStatus === 'function') setStatus(x.year, x.key, 'paid');
+        else { S.paid[x.key] = 1; delete S.skip[x.key]; }
+      });
       save(); renderAll(); toast('Tagihan terlewat ditandai lunas');
     };
   }

@@ -12735,9 +12735,24 @@ var ID_DEBIT_CATALOG = [
       }
       var list = [];
       try {
-        if (typeof reminders === 'function') {
-          var r = reminders(90);
-          list = (r.late || []).concat(r.soon || []).slice(0, 5);
+        if (typeof S !== 'undefined' && S && Array.isArray(S.items)) {
+          var curY = +S.year || 2026;
+          var c = typeof calc === 'function' ? calc() : { occs: {} };
+          var fromMs = Date.UTC(curY, typeof smEff === 'function' ? smEff() : 0, 1);
+          S.items.forEach(function (it) {
+            var occList = (c && c.occs && c.occs[it.id]) || (typeof occ === 'function' ? occ(it, curY) : []);
+            occList.forEach(function (t) {
+              if (t < fromMs) return;
+              var iso = typeof isoD === 'function' ? isoD(t) : '';
+              if (!iso || +iso.slice(0, 4) !== curY) return;
+              var key = String(it.id) + '|' + iso;
+              if ((S.paid && S.paid[key]) || (S.skip && S.skip[key])) return;
+              var pr = typeof priceAt === 'function' ? priceAt(it, t) : (+it.price || 0);
+              list.push({ year: curY, it: it, t: t, iso: iso, key: key, price: pr });
+            });
+          });
+          list.sort(function (a, b) { return a.t - b.t; });
+          list = list.slice(0, 5);
         }
       } catch (_) {}
       if (!list.length) {

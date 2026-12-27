@@ -2215,8 +2215,22 @@ function renderMobCashflowZoom() {
 function renderMobUpcoming() {
   var box = $('m-upcoming-bills');
   if (!box) return;
-  var r = reminders(60),
-    list = r.late.concat(r.soon).slice(0, 4);
+  var curY = +S.year || 2026,
+    c = typeof calc === 'function' ? calc() : { occs: {} },
+    fromMs = Date.UTC(curY, typeof smEff === 'function' ? smEff() : 0, 1),
+    list = [];
+  (S.items || []).forEach(function (it) {
+    ((c && c.occs && c.occs[it.id]) || occ(it, curY)).forEach(function (t) {
+      if (t < fromMs) return;
+      var iso = isoD(t);
+      if (!iso || +iso.slice(0, 4) !== curY) return;
+      var k = it.id + '|' + iso;
+      if (S.paid[k] || S.skip[k]) return;
+      list.push({ year: curY, it: it, t: t, iso: iso, key: k, price: priceAt(it, t) });
+    });
+  });
+  list.sort(function (a, b) { return a.t - b.t; });
+  list = list.slice(0, 4);
   if (!list.length) {
     box.innerHTML = '<div style="font-size:0.78rem;color:var(--text-muted);text-align:center;padding:8px">Semua tagihan terdekat lunas ✓</div>';
     return;
@@ -7110,7 +7124,10 @@ function bindMobileShellEvents(root) {
       return;
     }
     if (e.target.closest('#m-btn-mark-late')) {
-      reminders(MOB_STATE.notifHorizon || 7).late.forEach(function (x) { S.paid[x.key] = 1; delete S.skip[x.key]; });
+      reminders(MOB_STATE.notifHorizon || 7).late.forEach(function (x) {
+        if (typeof setStatus === 'function') setStatus(x.year, x.key, 'paid');
+        else { S.paid[x.key] = 1; delete S.skip[x.key]; }
+      });
       save();
       syncUI();
       showMobToast('Tagihan terlambat ditandai lunas');

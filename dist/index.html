@@ -60200,7 +60200,10 @@ function brBindEvents() {
   if ($('desk-mark-late-btn')) {
     $('desk-mark-late-btn').onclick = function () {
       var r = reminders(typeof remHz !== 'undefined' ? remHz : 7);
-      (r.late || []).forEach(function (x) { S.paid[x.key] = 1; delete S.skip[x.key]; });
+      (r.late || []).forEach(function (x) {
+        if (typeof setStatus === 'function') setStatus(x.year, x.key, 'paid');
+        else { S.paid[x.key] = 1; delete S.skip[x.key]; }
+      });
       save(); renderAll(); toast('Tagihan terlewat ditandai lunas');
     };
   }
@@ -64113,8 +64116,22 @@ function renderMobCashflowZoom() {
 function renderMobUpcoming() {
   var box = $('m-upcoming-bills');
   if (!box) return;
-  var r = reminders(60),
-    list = r.late.concat(r.soon).slice(0, 4);
+  var curY = +S.year || 2026,
+    c = typeof calc === 'function' ? calc() : { occs: {} },
+    fromMs = Date.UTC(curY, typeof smEff === 'function' ? smEff() : 0, 1),
+    list = [];
+  (S.items || []).forEach(function (it) {
+    ((c && c.occs && c.occs[it.id]) || occ(it, curY)).forEach(function (t) {
+      if (t < fromMs) return;
+      var iso = isoD(t);
+      if (!iso || +iso.slice(0, 4) !== curY) return;
+      var k = it.id + '|' + iso;
+      if (S.paid[k] || S.skip[k]) return;
+      list.push({ year: curY, it: it, t: t, iso: iso, key: k, price: priceAt(it, t) });
+    });
+  });
+  list.sort(function (a, b) { return a.t - b.t; });
+  list = list.slice(0, 4);
   if (!list.length) {
     box.innerHTML = '<div style="font-size:0.78rem;color:var(--text-muted);text-align:center;padding:8px">Semua tagihan terdekat lunas ✓</div>';
     return;
@@ -69008,7 +69025,10 @@ function bindMobileShellEvents(root) {
       return;
     }
     if (e.target.closest('#m-btn-mark-late')) {
-      reminders(MOB_STATE.notifHorizon || 7).late.forEach(function (x) { S.paid[x.key] = 1; delete S.skip[x.key]; });
+      reminders(MOB_STATE.notifHorizon || 7).late.forEach(function (x) {
+        if (typeof setStatus === 'function') setStatus(x.year, x.key, 'paid');
+        else { S.paid[x.key] = 1; delete S.skip[x.key]; }
+      });
       save();
       syncUI();
       showMobToast('Tagihan terlambat ditandai lunas');
@@ -82549,9 +82569,24 @@ var ID_DEBIT_CATALOG = [
       }
       var list = [];
       try {
-        if (typeof reminders === 'function') {
-          var r = reminders(90);
-          list = (r.late || []).concat(r.soon || []).slice(0, 5);
+        if (typeof S !== 'undefined' && S && Array.isArray(S.items)) {
+          var curY = +S.year || 2026;
+          var c = typeof calc === 'function' ? calc() : { occs: {} };
+          var fromMs = Date.UTC(curY, typeof smEff === 'function' ? smEff() : 0, 1);
+          S.items.forEach(function (it) {
+            var occList = (c && c.occs && c.occs[it.id]) || (typeof occ === 'function' ? occ(it, curY) : []);
+            occList.forEach(function (t) {
+              if (t < fromMs) return;
+              var iso = typeof isoD === 'function' ? isoD(t) : '';
+              if (!iso || +iso.slice(0, 4) !== curY) return;
+              var key = String(it.id) + '|' + iso;
+              if ((S.paid && S.paid[key]) || (S.skip && S.skip[key])) return;
+              var pr = typeof priceAt === 'function' ? priceAt(it, t) : (+it.price || 0);
+              list.push({ year: curY, it: it, t: t, iso: iso, key: key, price: pr });
+            });
+          });
+          list.sort(function (a, b) { return a.t - b.t; });
+          list = list.slice(0, 5);
         }
       } catch (_) {}
       if (!list.length) {
