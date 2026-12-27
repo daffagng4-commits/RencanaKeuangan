@@ -22,7 +22,7 @@ var kasAct = (function () {
   kasT = '-',
   kpMode = 'new';
 var KAS_IN = ['Gaji', 'Bonus', 'Freelance', 'Usaha', 'Investasi', 'Hadiah', 'Refund', 'Transfer', 'Lainnya'],
-  KAS_OUT = ['Makanan', 'Transport', 'Belanja', 'Hiburan', 'Penginapan', 'Lainnya'];
+  KAS_OUT = ['Makanan', 'Transport', 'Belanja', 'Tagihan rutin', 'Investasi', 'Kesehatan', 'Hiburan', 'Penginapan', 'Lainnya'];
 
 /** Profil yang sedang dipakai: perjalanan terpilih (mode Perjalanan) atau profil Rencana. */
 function kas() {
@@ -36,6 +36,7 @@ function kasEl() {
 function kasSum(tx) {
   var r = { i: 0, o: 0, n: 0 };
   tx.forEach(function (x) {
+    if (typeof isTransferTx === 'function' && isTransferTx(x)) return;
     r.n++;
     if (x.t === '+') r.i += x.amt;
     else r.o += x.amt;
@@ -152,6 +153,79 @@ function hideDebt(name, dir) {
   );
 }
 
+/** Hapus permanen satu arah utang/piutang TANPA mengubah saldo kartu/kas mana pun dan TANPA sisa riwayat. */
+function rkDeleteDebtClean(name, dir) {
+  var P = typeof kasLinked === 'function' ? kasLinked() : kas();
+  if (!P || !Array.isArray(P.tx)) return { removed: 0 };
+  var targetName = String(name || '').trim();
+  if (!targetName || (dir !== 'u' && dir !== 'p')) return { removed: 0 };
+  var matches = P.tx.filter(function (x) {
+    if (!x || !x.debt || debtNameOf(x) !== targetName) return false;
+    if (dir === 'u') return x.debtKind === 'utang' || x.debtKind === 'bayar-utang';
+    return x.debtKind === 'piutang' || x.debtKind === 'bayar-piutang';
+  });
+  if (!matches.length) return { removed: 0 };
+  if (typeof snap === 'function') snap('Sebelum hapus utang/piutang');
+  var deltasByYr = {};
+  var removedIds = {};
+  matches.forEach(function (x) {
+    if (x.id) removedIds[String(x.id)] = true;
+    var realized = typeof rkIsTxRealized === 'function' ? rkIsTxRealized(x) : true;
+    if (!realized) return;
+    var yr = parseInt(String(x.d || '').slice(0, 4), 10) || (+S.year || 2026);
+    var yk = String(yr);
+    if (!deltasByYr[yk]) deltasByYr[yk] = { byCard: {}, orphan: 0 };
+    var dlt = (x.t === '+' ? 1 : -1) * Math.round(+x.amt || 0);
+    var cid = x.cardId != null && x.cardId !== '' ? String(x.cardId) : '';
+    if (cid) deltasByYr[yk].byCard[cid] = (deltasByYr[yk].byCard[cid] || 0) + dlt;
+    else deltasByYr[yk].orphan += dlt;
+  });
+  Object.keys(deltasByYr).forEach(function (yk) {
+    var yrNum = +yk;
+    var yrData = (typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[yrNum]) ? ALL.data[yrNum] : null;
+    if (!yrData) return;
+    var bucket = deltasByYr[yk];
+    var yrCards = Array.isArray(yrData.cards) ? yrData.cards : [];
+    var extraOrphan = bucket.orphan;
+    Object.keys(bucket.byCard).forEach(function (cid) {
+      var found = null;
+      for (var i = 0; i < yrCards.length; i++) {
+        if (yrCards[i] && String(yrCards[i].id) === cid) { found = yrCards[i]; break; }
+      }
+      if (found) found.bal = Math.round((+found.bal || 0) + bucket.byCard[cid]);
+      else extraOrphan += bucket.byCard[cid];
+    });
+    if (yrCards.length > 0 && typeof totalCardsInitialBal === 'function') {
+      yrData.saldo = totalCardsInitialBal(yrCards, true);
+    } else if (extraOrphan) {
+      yrData.saldo = Math.round((+yrData.saldo || 0) + extraOrphan);
+    }
+    if (typeof S !== 'undefined' && S && +S.year === yrNum) {
+      S.saldo = yrData.saldo;
+      if (yrCards.length > 0) S.cards = yrCards;
+    }
+  });
+  P.tx = P.tx.filter(function (x) {
+    if (!x) return false;
+    if (x.id && removedIds[String(x.id)]) return false;
+    if (x.debt && debtNameOf(x) === targetName) {
+      if (dir === 'u' && (x.debtKind === 'utang' || x.debtKind === 'bayar-utang')) return false;
+      if (dir === 'p' && (x.debtKind === 'piutang' || x.debtKind === 'bayar-piutang')) return false;
+    }
+    return true;
+  });
+  if (typeof window !== 'undefined' && window.p13TxMeta) {
+    Object.keys(removedIds).forEach(function (rid) { delete window.p13TxMeta[rid]; });
+  }
+  if (typeof save === 'function') save();
+  if (typeof window !== 'undefined' && typeof window.rkSyncV2StoresFromState === 'function') {
+    window.rkSyncV2StoresFromState('debtDelete');
+  }
+  if (typeof renderAll === 'function') renderAll();
+  return { removed: matches.length };
+}
+if (typeof window !== 'undefined') window.rkDeleteDebtClean = rkDeleteDebtClean;
+
 /** Profil yang tergabung dengan Rencana (selalu tepat satu). */
 function kasLinked() {
   var pr = ALL.kas.pr;
@@ -182,6 +256,12 @@ function kasDerived() {
   return out;
 }
 /** Semua baris yang tampil untuk profil P. */
+function protoKasHistory(P) {
+  return kasRows(P).sort(function (a, b) {
+    return b.d.localeCompare(a.d) || (b.apkRecordedAt || 0) - (a.apkRecordedAt || 0);
+  });
+}
+
 function kasRows(P) {
   if (!P.link) return P.tx.slice();
   return P.tx
@@ -589,3 +669,4 @@ function bindKas() {
     $('kpm').hidden = true;
   };
 }
+

@@ -92,4 +92,7 @@ function syncUI() {
   openRows = {};
   renderAll();
   resetForm();
+  if (typeof window !== 'undefined' && typeof window.rkSyncV2StoresFromState === 'function') {
+    window.rkSyncV2StoresFromState('syncUI');
+  }
 }

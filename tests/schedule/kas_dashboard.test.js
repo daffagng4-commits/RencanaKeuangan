@@ -8,9 +8,11 @@ const { boot } = require("./ui.js");
   const { w, $, fire } = t;
   const tick = () => new Promise((r) => setTimeout(r, 30));
 
+  w.__today = "2028-02-01";
   w.switchYear(2028);
   w.S.startMonth = 0; // Januari
   w.S.saldo = 5000000;
+  w.S.cards = [w.rkHydrateCard({ id: 'c_kas_t', bankId: 'bca', tierId: 'bca-gpn-platinum', alias: 'Utama', last4: '9104', bal: 5000000, active: true })];
   w.S.items = [{ id: "item1", name: "Tagihan Listrik", price: 200000, start: "2028-01-01", every: { n: 1, unit: "m" } }];
   w.S.paid = {};
   w.S.skip = {};
@@ -18,8 +20,8 @@ const { boot } = require("./ui.js");
   const P = w.kasLinked();
   assert(P, "Profil terhubung (Utama) harus ada");
   P.tx = [
-    { id: "tx1", d: "2028-01-01", t: "-", amt: 500000, cat: "Pengeluaran", note: "Belanja" },
-    { id: "tx2", d: "2028-01-01", t: "+", amt: 50000, cat: "Pemasukan", note: "Bonus" },
+    { id: "tx1", d: "2028-01-01", t: "-", amt: 500000, cat: "Pengeluaran", note: "Belanja", cardId: "c_kas_t" },
+    { id: "tx2", d: "2028-01-01", t: "+", amt: 50000, cat: "Pemasukan", note: "Bonus", cardId: "c_kas_t" },
   ];
 
   // ============================
@@ -35,7 +37,7 @@ const { boot } = require("./ui.js");
   assert(saldoRincian.includes("4.550.000"), "Rincian: Saldo harus Rp 4.550.000 saat tagihan belum lunas");
   const rincianText = $("tab-rincian").textContent;
   assert(rincianText.includes("Realtime"), "Rincian: Harus ada keterangan Realtime");
-  assert($("metric-daily-lbl").textContent.includes("Des"), "Rincian: Jatah jajan tahun 2028 aktif");
+  assert($("metric-end-lbl").textContent.includes("Des") && $("metric-daily-lbl").textContent.trim() === "Jatah harian", "Rincian: Jatah harian tahun 2028 aktif");
 
   // ============================
   // 2. Sekarang tandai tagihan 1 Jan 2028 sebagai LUNAS
@@ -88,7 +90,7 @@ const { boot } = require("./ui.js");
   // 5. Uji Utang & Piutang: tombol Lunas & Cicil auto-direct ke sub-tab Utang / Piutang & update sisa nominal
   // ============================
   w.tab("kas");
-  P.tx.push({ id: "p_daffa", d: "2028-02-01", t: "-", amt: 300000, cat: "Makanan", note: "daffa", debt: 1, debtKind: "piutang", debtName: "daffa" });
+  P.tx.push({ id: "p_daffa", d: "2028-02-01", t: "-", amt: 300000, cat: "Makanan", note: "daffa", debt: 1, debtKind: "piutang", debtName: "daffa", cardId: "c_kas_t" });
   w.renderAll();
   await tick();
   const debtBox = $("debt-list");
@@ -104,6 +106,8 @@ const { boot } = require("./ui.js");
   assert.strictEqual($("kas-note-wrap").hidden, true, "keterangan disembunyikan di sub-tab Utang / Piutang");
   $("kas-amount").value = "100000";
   fire($("kas-amount"), "input");
+  const kCardKas = w.document.querySelector('#p13-kas-card-picker [data-p13-kas-cid]:not([disabled])');
+  if (kCardKas && !kCardKas.classList.contains('is-selected') && kCardKas.getAttribute('aria-checked') !== 'true') kCardKas.click();
   $("kas-form").dispatchEvent(new w.Event("submit", { bubbles: true, cancelable: true }));
   await tick();
   assert($("debt-list").textContent.includes("200.000"), "nominal sisa di Utang & Piutang Aktif otomatis menjadi Rp 200.000");

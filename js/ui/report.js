@@ -6,15 +6,64 @@
 
 var REP_TGL = function (iso) { return +iso.slice(8, 10) + ' ' + MON[+iso.slice(5, 7) - 1] + ' ' + iso.slice(0, 4); };
 
-/** Transaksi kas & tagihan dalam rentang (inklusif); status tagihan Lunas/Dilewati/Belum. */
+/** Transaksi kas, mutasi pindah saldo & tagihan dalam rentang (inklusif); status tagihan Lunas/Dilewati/Belum. */
 function repCollect(from, to) {
   var P = kasLinked(),
     tx = [],
-    bil = [];
-  if (P)
+    bil = [],
+    trfMap = {},
+    transfers = [];
+  if (P) {
     kasRows(P).forEach(function (x) {
+      if (typeof isTransferTx === 'function' && isTransferTx(x)) return;
       if (x.d >= from && x.d <= to) tx.push({ d: x.d, cat: x.cat || '-', note: x.note || '', t: x.t, amt: x.amt });
     });
+    if (Array.isArray(P.tx)) {
+      P.tx.forEach(function (x) {
+        if (!x || !x.d || x.d < from || x.d > to) return;
+        var info = typeof rkResolveTransferInfo === 'function'
+          ? rkResolveTransferInfo(x, +String(x.d).slice(0, 4))
+          : { isTrf: false, isFee: false };
+        if (!info.isTrf && !info.isFee) return;
+        var gid = info.groupId || x.id || (x.d + '-' + x.amt);
+        if (!trfMap[gid]) {
+          trfMap[gid] = {
+            groupId: gid,
+            d: x.d,
+            fromName: String(info.fromName || 'Kartu Asal').replace(/\u2192/g, '->'),
+            toName: String(info.toName || 'Kartu Tujuan').replace(/\u2192/g, '->'),
+            note: '',
+            amt: 0,
+            adminFee: Number(info.adminFee) || 0,
+            recordedAt: Number(x.apkRecordedAt) || 0,
+          };
+        }
+        var grp = trfMap[gid];
+        if (info.isFee) {
+          grp.adminFee = Math.max(grp.adminFee, Number(x.amt) || 0);
+        } else {
+          var legAmt = Number(x.amt) || 0;
+          if (info.role === 'out' || !grp.amt) {
+            grp.d = x.d;
+            grp.amt = legAmt;
+            if (info.fromName) grp.fromName = String(info.fromName).replace(/\u2192/g, '->');
+            if (info.toName) grp.toName = String(info.toName).replace(/\u2192/g, '->');
+            var rawN = String(x.note || '').trim();
+            if (rawN && !/^pindah saldo\s/i.test(rawN) && !/^terima dari\s/i.test(rawN)) {
+              grp.note = rawN;
+            }
+          }
+          if ((Number(x.apkRecordedAt) || 0) > grp.recordedAt) grp.recordedAt = Number(x.apkRecordedAt) || 0;
+        }
+      });
+      Object.keys(trfMap).forEach(function (gk) {
+        if (trfMap[gk].amt > 0 || trfMap[gk].adminFee > 0) transfers.push(trfMap[gk]);
+      });
+      transfers.sort(function (a, b) {
+        return a.d < b.d ? -1 : a.d > b.d ? 1 : (a.recordedAt - b.recordedAt);
+      });
+    }
+  }
   for (var y = +from.slice(0, 4); y <= +to.slice(0, 4); y++)
     S.items.forEach(function (it) {
       occ(it, y).forEach(function (t) {
@@ -27,7 +76,7 @@ function repCollect(from, to) {
       });
     });
   var byD = function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; };
-  return { tx: tx.sort(byD), bil: bil.sort(byD) };
+  return { tx: tx.sort(byD), bil: bil.sort(byD), transfers: transfers };
 }
 
 function repSum(tx) {
@@ -40,9 +89,71 @@ function repBil(bil) {
   return rp(bil.reduce(function (s, b) { return s + b.amt; }, 0));
 }
 
-function repTables(tx, bil) {
+function repCardTable(cards, y, P) {
+  var list = Array.isArray(cards) ? cards : [];
+  var isAct = typeof isCardActive === 'function' ? isCardActive : function (c) { return !!(c && c.active !== false); };
+  var isCash = typeof isCashCard === 'function' ? isCashCard : function (c) { return !!(c && (c.isCash || c.kind === 'cash')); };
+  var curOf = typeof cardCurrentBal === 'function' ? function (c) { return cardCurrentBal(c, y, P); } : function (c) { return Math.round(+c.bal || 0); };
+  var activeCur = typeof totalCardsCurrentBal === 'function'
+    ? totalCardsCurrentBal(list, y, P, true)
+    : list.reduce(function (s, c) { return isAct(c) ? s + curOf(c) : s; }, 0);
+  return {
+    head: 'RINGKASAN KARTU & TUNAI',
+    cols: [
+      { t: 'KARTU / DOMPET', w: 28 },
+      { t: 'JENIS', w: 16 },
+      { t: 'STATUS', w: 12 },
+      { t: 'SALDO AWAL', w: 22, align: 'r' },
+      { t: 'SALDO SAAT INI', w: 22, align: 'r', bold: true },
+    ],
+    rows: list.map(function (c) {
+      var cash = isCash(c);
+      var lbl = cash
+        ? String(c.alias || c.bank || 'Dompet Tunai')
+        : (String(c.alias || c.bank || 'Kartu Debit') + (c.last4 ? ' (.... ' + String(c.last4) + ')' : ''));
+      return [
+        lbl,
+        cash ? 'Tunai' : String(c.bank || 'Debit'),
+        isAct(c) ? 'Aktif' : 'Nonaktif',
+        rp(Math.max(0, Math.round(+c.bal || 0))),
+        rp(curOf(c)),
+      ];
+    }),
+    total: ['Total Saldo Aktif', rp(activeCur)],
+  };
+}
+
+function repTransferTable(transfers) {
+  var list = Array.isArray(transfers) ? transfers : [];
+  var sumAmt = list.reduce(function (s, tr) { return s + (Number(tr.amt) || 0); }, 0);
+  var sumFee = list.reduce(function (s, tr) { return s + (Number(tr.adminFee) || 0); }, 0);
+  return {
+    head: 'MUTASI PINDAH SALDO',
+    cols: [
+      { t: 'TANGGAL', w: 16 },
+      { t: 'DARI -> KE', w: 30 },
+      { t: 'CATATAN', w: 20 },
+      { t: 'NOMINAL', w: 19, align: 'r', bold: true },
+      { t: 'ADMIN', w: 15, align: 'r' },
+    ],
+    rows: list.map(function (tr) {
+      return [
+        REP_TGL(tr.d),
+        tr.fromName + ' -> ' + tr.toName,
+        tr.note || '-',
+        rp(tr.amt),
+        tr.adminFee > 0 ? rp(tr.adminFee) : 'Gratis',
+      ];
+    }),
+    total: ['Total Dipindahkan (' + list.length + 'x)', rp(sumAmt) + (sumFee > 0 ? ' | Admin ' + rp(sumFee) : '')],
+  };
+}
+
+function repTables(tx, bil, transfers, cards, y, P) {
   var net = tx.reduce(function (s, x) { return s + (x.t === '+' ? x.amt : -x.amt); }, 0);
-  return [
+  var tables = [];
+  if (Array.isArray(cards) && cards.length > 0) tables.push(repCardTable(cards, y, P));
+  tables.push(
     {
       head: 'TRANSAKSI KAS',
       cols: [{ t: 'TANGGAL', w: 16 }, { t: 'KETERANGAN', w: 38 }, { t: 'KATEGORI', w: 18 }, { t: 'NOMINAL', w: 28, align: 'r', bold: true }],
@@ -58,7 +169,9 @@ function repTables(tx, bil) {
       rows: bil.length ? bil.map(function (b) { return [REP_TGL(b.d), b.name, b.st, rp(b.amt)]; }) : [['-', 'tidak ada tagihan', '-', '-']],
       total: bil.length ? ['Total tagihan', repBil(bil)] : null,
     },
-  ];
+  );
+  if (Array.isArray(transfers) && transfers.length > 0) tables.push(repTransferTable(transfers));
+  return tables;
 }
 
 /** Isi laporan periode p (d/w/m/y) untuk tahun aktif: {filename, title, subtitle, summary, tables}. */
@@ -66,6 +179,8 @@ function repData(p) {
   var today = todayISO(),
     y = +S.year,
     c = calc(),
+    cards = Array.isArray(S.cards) && S.cards.length > 0 ? S.cards : null,
+    P = kasLinked(),
     C;
   if (p === 'd') {
     C = repCollect(today, today);
@@ -74,7 +189,7 @@ function repData(p) {
       title: 'Laporan Harian',
       subtitle: REP_TGL(today) + ' | ' + y,
       summary: repSum(C.tx).concat([['Tagihan jatuh tempo', repBil(C.bil)]]),
-      tables: repTables(C.tx, C.bil),
+      tables: repTables(C.tx, C.bil, C.transfers, cards, y, P),
     };
   }
   if (p === 'w') {
@@ -94,7 +209,7 @@ function repData(p) {
       title: 'Laporan Mingguan',
       subtitle: REP_TGL(from) + ' - ' + REP_TGL(to) + ' | ' + y,
       summary: repSum(C.tx).concat([['Tagihan 7 hari', repBil(C.bil)]]),
-      tables: repTables(C.tx, C.bil),
+      tables: repTables(C.tx, C.bil, C.transfers, cards, y, P),
     };
   }
   if (p === 'm') {
@@ -106,27 +221,31 @@ function repData(p) {
       title: 'Laporan Bulanan',
       subtitle: FULL_MON[mi] + ' ' + y,
       summary: repSum(C.tx).concat([['Tagihan bulan', repBil(C.bil)], ['Saldo akhir bulan', row ? rp(row.ak) : '-']]),
-      tables: repTables(C.tx, C.bil),
+      tables: repTables(C.tx, C.bil, C.transfers, cards, y, P),
     };
   }
   C = repCollect(y + '-01-01', y + '-12-31');
+  var yTables = [];
+  if (cards) yTables.push(repCardTable(cards, y, P));
+  yTables.push({
+    head: 'PER BULAN',
+    cols: [{ t: 'BULAN', w: 20 }, { t: 'MASUK', w: 20, align: 'r' }, { t: 'KELUAR', w: 20, align: 'r' }, { t: 'TAGIHAN', w: 20, align: 'r' }, { t: 'SALDO AKHIR', w: 20, align: 'r', bold: true }],
+    rows: c.rows.map(function (r) {
+      var mk = y + '-' + pad2(r.m + 1),
+        si = 0,
+        so = 0;
+      C.tx.forEach(function (x) { if (x.d.slice(0, 7) === mk) { if (x.t === '+') si += x.amt; else so += x.amt; } });
+      return [FULL_MON[r.m], si ? rp(si) : '-', so ? rp(so) : '-', rp(r.sp), rp(r.ak)];
+    }),
+    total: ['Sisa akhir Des ' + y, rp(c.end)],
+  });
+  if (C.transfers && C.transfers.length > 0) yTables.push(repTransferTable(C.transfers));
   return {
     filename: 'laporan-tahunan-' + y + '.pdf',
     title: 'Laporan Tahunan',
     subtitle: y + ' | ' + S.items.length + ' item aktif',
     summary: repSum(C.tx).concat([['Total tagihan', rp(c.total)]]),
-    tables: [{
-      head: 'PER BULAN',
-      cols: [{ t: 'BULAN', w: 20 }, { t: 'MASUK', w: 20, align: 'r' }, { t: 'KELUAR', w: 20, align: 'r' }, { t: 'TAGIHAN', w: 20, align: 'r' }, { t: 'SALDO AKHIR', w: 20, align: 'r', bold: true }],
-      rows: c.rows.map(function (r) {
-        var mk = y + '-' + pad2(r.m + 1),
-          si = 0,
-          so = 0;
-        C.tx.forEach(function (x) { if (x.d.slice(0, 7) === mk) { if (x.t === '+') si += x.amt; else so += x.amt; } });
-        return [FULL_MON[r.m], si ? rp(si) : '-', so ? rp(so) : '-', rp(r.sp), rp(r.ak)];
-      }),
-      total: ['Sisa akhir Des ' + y, rp(c.end)],
-    }],
+    tables: yTables,
   };
 }
 
@@ -285,13 +404,86 @@ function repPdf(rep) {
 var curRepKind = 'm';
 var repTableExpanded = {};
 var REP_HEAD_LABEL = {
+  'RINGKASAN KARTU & TUNAI': 'Ringkasan Kartu & Tunai',
   'TRANSAKSI KAS': 'Transaksi Kas',
   'TAGIHAN': 'Tagihan & Cicilan',
   'PER BULAN': 'Ringkasan per Bulan',
+  'MUTASI PINDAH SALDO': 'Mutasi Pindah Saldo',
 };
 
 function repPrettyHead(h) {
   return REP_HEAD_LABEL[h] || h;
+}
+
+function repBuildDeskTxPreviewTable(kind) {
+  var today = todayISO(),
+    y = +S.year,
+    from, to;
+  if (kind === 'd') {
+    from = today;
+    to = today;
+  } else if (kind === 'w') {
+    if (y === +today.slice(0, 4)) {
+      to = today;
+    } else {
+      var tm = +today.slice(5, 7),
+        td = +today.slice(8, 10),
+        maxD = new Date(Date.UTC(y, tm, 0)).getUTCDate();
+      to = y + '-' + pad2(tm) + '-' + pad2(Math.min(td, maxD));
+    }
+    from = addDaysISO(to, -6);
+  } else if (kind === 'm') {
+    var mi = +today.slice(5, 7) - 1;
+    from = y + '-' + pad2(mi + 1) + '-01';
+    to = isoD(Date.UTC(y, mi + 1, 0));
+  } else {
+    from = y + '-01-01';
+    to = y + '-12-31';
+  }
+  var P = typeof kasLinked === 'function' ? kasLinked() : null;
+  var cards = (typeof S !== 'undefined' && S && Array.isArray(S.cards)) ? S.cards : [];
+  var cardById = {};
+  cards.forEach(function (c) {
+    if (c && c.id) cardById[c.id] = c;
+  });
+  var isCash = typeof isCashCard === 'function' ? isCashCard : function (c) { return !!(c && (c.isCash || c.kind === 'cash')); };
+  var rows = [];
+  if (P && typeof kasRows === 'function') {
+    kasRows(P).forEach(function (x) {
+      if (!x || !x.d || x.d < from || x.d > to) return;
+      if (typeof isTransferTx === 'function' && isTransferTx(x)) return;
+      var card = x.cardId ? cardById[x.cardId] : null;
+      var cardLbl = card
+        ? (isCash(card)
+          ? String(card.alias || card.bank || 'Dompet Tunai')
+          : ('\u2022\u2022\u2022\u2022 ' + String(card.last4 || '0000') + ' ' + String(card.alias || card.bank || 'Debit')))
+        : String(x.pay || '-');
+      var dispName = typeof rkCleanBrandDisplayName === 'function'
+        ? rkCleanBrandDisplayName(x)
+        : (x.note || x.cat || '-');
+      rows.push({
+        d: x.d,
+        cells: [
+          REP_TGL(x.d),
+          dispName || x.cat || '-',
+          cardLbl,
+          x.cat || '-',
+          (x.t === '+' ? '+ ' : '- ') + rp(x.amt),
+        ],
+      });
+    });
+  }
+  rows.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
+  return {
+    cols: [
+      { t: 'TANGGAL' },
+      { t: 'NAMA TRANSAKSI' },
+      { t: 'KARTU / DOMPET' },
+      { t: 'KATEGORI' },
+      { t: 'NOMINAL', align: 'r', bold: true },
+    ],
+    rows: rows.length ? rows.map(function (r) { return r.cells; }) : [['-', 'Tidak ada transaksi pada periode ini', '-', '-', '-']],
+  };
 }
 
 /** Render isi modal pratinjau laporan (#modal-report) berdasarkan jenis (d/w/m/y). */
@@ -312,22 +504,54 @@ function renderRepModal(kind) {
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
   if (body) {
-    var kpis = '<div class="rep-kpis">' + D.summary.map(function (r) {
+    var summaryRows = D.summary.slice();
+    var hasCards = typeof S !== 'undefined' && S && Array.isArray(S.cards) && S.cards.length > 0;
+    if (hasCards && typeof totalCardsCurrentBal === 'function') {
+      var P = typeof kasLinked === 'function' ? kasLinked() : null;
+      var activeCnt = S.cards.filter(function (c) { return typeof isCardActive === 'function' ? isCardActive(c) : c.active !== false; }).length;
+      var curTotal = totalCardsCurrentBal(S.cards, S.year, P, true);
+      if (summaryRows.length < 6) {
+        summaryRows.push(['Kartu Aktif', activeCnt + ' / ' + S.cards.length]);
+        summaryRows.push(['Saldo Aktif Kartu', rp(curTotal)]);
+      }
+    }
+    var kpis = '<div class="rep-kpis">' + summaryRows.map(function (r) {
       return '<div class="rep-kpi"><div class="rep-kpi-l">' + esc(r[0]) + '</div><div class="rep-kpi-v pv">' + esc(r[1]) + '</div></div>';
     }).join('') + '</div>';
+    var isDesk = body.id === 'desk-report-body';
     var tbls = D.tables.map(function (tbl) {
-      var expKey = curRepKind + ':' + tbl.head;
+      var viewTbl = (isDesk && hasCards && tbl.head === 'TRANSAKSI KAS')
+        ? Object.assign({}, tbl, repBuildDeskTxPreviewTable(curRepKind))
+        : tbl;
+      var expKey = curRepKind + ':' + viewTbl.head;
       var expanded = !!repTableExpanded[expKey];
-      var visRows = tbl.rows.length > 5 && !expanded ? tbl.rows.slice(0, 5) : tbl.rows;
+      var visRows = viewTbl.rows.length > 8 && !expanded ? viewTbl.rows.slice(0, 8) : viewTbl.rows;
+      var togBtn = viewTbl.rows.length > 8
+        ? '<button type="button" class="btn btn-secondary btn-sm" style="width:100%;margin-top:6px;" data-drep-tog="' + esc(expKey) + '">' +
+          (expanded ? 'Ringkas (tampilkan 8)' : 'Tampilkan semua (' + viewTbl.rows.length + ')') + '</button>'
+        : '';
+      if (isDesk && Array.isArray(viewTbl.cols) && viewTbl.cols.length) {
+        var ths = viewTbl.cols.map(function (c) {
+          return '<th class="' + (c.align === 'r' ? 'is-r' : '') + '">' + esc(c.t) + '</th>';
+        }).join('');
+        var trs = visRows.map(function (row) {
+          return '<tr>' + viewTbl.cols.map(function (c, ci) {
+            var val = row[ci];
+            var txt = val && typeof val === 'object' ? (val.t || '') : (val == null ? '' : String(val));
+            var cls = (c.align === 'r' ? 'is-r ' : '') + (c.bold ? 'is-b' : '');
+            return '<td class="' + cls.trim() + (c.align === 'r' ? ' pv' : '') + '">' + esc(txt) + '</td>';
+          }).join('') + '</tr>';
+        }).join('');
+        return '<div><div class="d-rep-sec-head"><span>' + esc(viewTbl.head) + '</span>' +
+          (viewTbl.total ? '<span class="mono pv">' + esc(viewTbl.total[1]) + '</span>' : '') + '</div>' +
+          '<div class="p18-rep-tbl-wrap"><table class="p18-rep-tbl"><thead><tr>' + ths + '</tr></thead><tbody>' + trs + '</tbody></table></div>' + togBtn + '</div>';
+      }
       var rowsHtml = visRows.map(function (row) {
+        var val = row[row.length - 1];
         return '<div class="upcoming-item" style="padding:8px 10px;"><div><div class="upcoming-name" style="font-size:0.82rem;">' + esc(row[1] || row[0]) + '</div>' +
           '<div class="upcoming-meta">' + esc(row[0]) + ' · ' + esc(row[2]) + '</div></div>' +
-          '<strong class="mono pv" style="font-size:0.82rem;">' + esc(row[3]) + '</strong></div>';
+          '<strong class="mono pv" style="font-size:0.82rem;">' + esc(val) + '</strong></div>';
       }).join('');
-      var togBtn = tbl.rows.length > 5
-        ? '<button type="button" class="btn btn-secondary btn-sm" style="width:100%;margin-top:6px;" data-drep-tog="' + esc(expKey) + '">' +
-          (expanded ? 'Ringkas (tampilkan 5)' : 'Tampilkan semua (' + tbl.rows.length + ')') + '</button>'
-        : '';
       return '<div><div style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);margin-bottom:6px;display:flex;justify-content:space-between;"><span>' + esc(repPrettyHead(tbl.head)) + '</span>' +
         (tbl.total ? '<span class="mono pv">' + esc(tbl.total[1]) + '</span>' : '') + '</div><div class="stack" style="gap:6px;">' + rowsHtml + '</div>' + togBtn + '</div>';
     }).join('');
@@ -429,3 +653,4 @@ document.addEventListener('click', function (e) {
   if (ms) ms.classList.remove('open');
   openRepModal(b.dataset.rep || b.dataset.mobRep || 'm');
 });
+

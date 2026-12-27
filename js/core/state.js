@@ -3,7 +3,7 @@
  */
 
 var KEY = 'rencana-keuangan-v1';
-var RK_SCHEMA_VER = 3; // Naikkan hanya bila bentuk data berubah di tahap mendatang.
+var RK_SCHEMA_VER = 4; // Naikkan hanya bila bentuk data berubah di tahap mendatang.
 
 /** ALL = {year, rev, data:{[tahun]:{saldo,startMonth,items,paid,skip,adj}}}; S = data tahun aktif. */
 
@@ -39,10 +39,99 @@ function seed() {
 var UNITS = ['hari', 'minggu', 'bulan', 'tahun', 'sekali'];
 var ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Bersihkan domain online brand agar hanya hostname aman tanpa protokol/path berbahaya. */
+function cleanBrandDomain(val) {
+  if (typeof val !== 'string') return '';
+  var s = val.trim().toLowerCase();
+  if (!s || /[\u0000-\u001f\u007f\s<>"'`\\]/.test(s)) return '';
+  if (/^[a-z][a-z0-9+.-]*:/.test(s) && !/^https?:\/\//.test(s)) return '';
+  s = s.replace(/^https?:\/\//, '');
+  s = s.split(/[/?#]/)[0].replace(/:\d+$/, '').replace(/\.+$/, '');
+  if (!s || s.length > 120) return '';
+  if (!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(s)) return '';
+  return s;
+}
+
+/** Normalisasi satu kartu (Debit atau Tunai/Dompet) sesuai kontrak p11HydrateCard. */
+function normCard(raw, idx) {
+  raw = raw && typeof raw === 'object' ? raw : {};
+  var cashCard = isCashCard(raw);
+  var rawId = (typeof raw.id === 'string' || typeof raw.id === 'number') ? String(raw.id).trim() : '';
+  var id = (rawId || ('card-' + (idx || 0))).slice(0, 60);
+  var l4 = '';
+  if (!cashCard) {
+    var digits = String(raw.last4 || '').replace(/\D+/g, '');
+    l4 = digits ? ('0000' + digits).slice(-4) : '';
+  }
+  var rawArt = typeof raw.customArt === 'string' ? raw.customArt.trim() : '';
+  var customArt =
+    rawArt.length <= 600000 && /^data:image\/(?:png|jpe?g|webp|gif|avif|bmp);base64,[A-Za-z0-9+/=]+$/i.test(rawArt)
+      ? rawArt
+      : '';
+  var rawArtImg = (!cashCard && typeof raw.artImg === 'string') ? raw.artImg.trim() : '';
+  var artImg = rawArtImg && /^[a-zA-Z0-9_./-]+$/.test(rawArtImg) && rawArtImg.indexOf('..') < 0 ? rawArtImg.slice(0, 200) : '';
+  var isLight = customArt ? false : !!raw.isLight;
+  var cats = [];
+  if (Array.isArray(raw.cats)) {
+    for (var ci = 0; ci < raw.cats.length && cats.length < 30; ci++) {
+      var cStr = String(raw.cats[ci] == null ? '' : raw.cats[ci]).trim().slice(0, 30);
+      if (cStr) cats.push(cStr);
+    }
+  }
+  var solid = typeof raw.solid === 'string' ? raw.solid.trim().slice(0, 40) : '';
+  var bg = typeof raw.bg === 'string' ? raw.bg.trim().slice(0, 200) : '';
+  var backBg = typeof raw.backBg === 'string' ? raw.backBg.trim().slice(0, 200) : bg;
+  return {
+    id: id,
+    bankId: cashCard ? 'tunai' : String(raw.bankId || '').trim().slice(0, 40),
+    bank: cashCard ? String(raw.bank || 'Tunai').slice(0, 40) : String(raw.bank || '').slice(0, 40),
+    bankFull: cashCard ? String(raw.bankFull || 'Tunai / Dompet Utama').slice(0, 80) : String(raw.bankFull || '').slice(0, 80),
+    mark: String(raw.mark || '').slice(0, 20),
+    callCenter: String(raw.callCenter || '').slice(0, 30),
+    tierId: cashCard ? 'tunai-dompet' : String(raw.tierId || '').trim().slice(0, 60),
+    tierName: cashCard ? String(raw.tierName || 'Dompet Tunai').slice(0, 60) : String(raw.tierName || '').slice(0, 60),
+    isCash: cashCard,
+    kind: cashCard ? 'cash' : 'debit',
+    alias: String(raw.alias || (cashCard ? 'Dompet Tunai' : 'Kartu Debit')).slice(0, 60),
+    last4: l4,
+    exp: cashCard ? '' : String(raw.exp || '').slice(0, 10),
+    network: cashCard ? '' : String(raw.network || '').slice(0, 20),
+    virt: !cashCard && !!raw.virt,
+    motif: String(raw.motif || 'wave').slice(0, 30),
+    artImg: artImg,
+    customArt: customArt,
+    solid: solid,
+    bg: bg,
+    backBg: backBg,
+    isLight: isLight,
+    ink: isLight ? '#0F172A' : '#FFFFFF',
+    active: raw.active !== false,
+    bal: Math.max(0, Math.round(+raw.bal || 0)),
+    spent: Math.max(0, Math.round(+raw.spent || 0)),
+    limit: Math.max(0, Math.round(+raw.limit || 0)),
+    cats: cats,
+  };
+}
+
+/** Normalisasi daftar kartu sambil membuang duplikasi id dan menjaga urutan kemunculan pertama. */
+function normCardsList(arr) {
+  var out = [];
+  var seen = {};
+  (Array.isArray(arr) ? arr : []).forEach(function (raw, idx) {
+    if (!raw || typeof raw !== 'object') return;
+    var c = normCard(raw, idx);
+    if (!seen[c.id]) {
+      seen[c.id] = true;
+      out.push(c);
+    }
+  });
+  return out;
+}
+
 /** Bersihkan satu item dari data mentah (impor/cloud/lama) menjadi bentuk yang valid. */
 function normItem(x, i, year) {
   x = x || {};
-  return {
+  var out = {
     id: x.id || Date.now() + i,
     name: String(x.name || 'Item'),
     price: +x.price || 0,
@@ -53,8 +142,14 @@ function normItem(x, i, year) {
     cnt: Math.max(0, +x.cnt || 0),
     pokok: Math.max(0, +x.pokok || 0),
     cat: String(x.cat || '').slice(0, 30),
+    brandMode: x.brandMode === 'category' ? 'category' : 'auto',
+    brandOnlineDomain: cleanBrandDomain(x.brandOnlineDomain),
     ch: chNorm(x),
   };
+  if (x.originId != null && String(x.originId).trim() !== '') {
+    out.originId = String(x.originId).trim().slice(0, 80);
+  }
+  return out;
 }
 
 /** Bersihkan satu penyesuaian saldo (rep = pengulangan opsional, hanya valid bila bulan mulai ada). */
@@ -97,8 +192,10 @@ function norm(a) {
     a = { year: y, data: d };
   }
   a.year = y;
+  var hadCardsArray = {};
   Object.keys(a.data).forEach(function (k) {
     var s = a.data[k];
+    hadCardsArray[k] = Array.isArray(s.cards);
     s.year = +k;
     s.saldo = +s.saldo || 0;
     s.startMonth = Math.min(11, Math.max(0, +s.startMonth || 0));
@@ -147,6 +244,41 @@ function norm(a) {
       });
     });
     Y.adj = [];
+  });
+  // Migrasi skema lama (sv <= 3 tanpa array cards) ke 1 kartu deterministik 'Dompet Utama' (idempoten & nol drift).
+  Object.keys(a.data).forEach(function (yk) {
+    var Y = a.data[yk];
+    var yearTxs =
+      KLm && Array.isArray(KLm.tx)
+        ? KLm.tx.filter(function (tx) {
+            return +tx.d.slice(0, 4) === +yk;
+          })
+        : [];
+    if (hadCardsArray[yk]) {
+      Y.cards = normCardsList(Y.cards);
+    } else if (!(Y.saldo > 0) && !Y.items.length && !yearTxs.length) {
+      Y.cards = [];
+    } else {
+      Y.cards = normCardsList([
+        {
+          id: 'legacy-main',
+          bankId: 'tunai',
+          bank: 'Tunai',
+          bankFull: 'Tunai / Dompet Utama',
+          tierId: 'tunai-dompet',
+          tierName: 'Dompet Tunai',
+          isCash: true,
+          kind: 'cash',
+          alias: 'Dompet Utama',
+          last4: '',
+          active: true,
+          bal: Math.max(0, Math.round(+Y.saldo || 0)),
+        },
+      ]);
+      yearTxs.forEach(function (tx) {
+        if (!tx.cardId && !isTransferTx(tx)) tx.cardId = 'legacy-main';
+      });
+    }
   });
   a.sv = RK_SCHEMA_VER;
   return a;
@@ -346,7 +478,35 @@ function normKas(k) {
           .map(function (x, i) {
             var dKind = /^(piutang|bayar-utang|utang|bayar-piutang)$/.test(x.debtKind) ? x.debtKind : '';
             var dName = String(x.debtName || '').slice(0, 40);
-            return { id: String(x.id || 't' + i), d: x.d, t: x.t, amt: +x.amt, cat: String(x.cat || '').slice(0, 30), note: String(x.note || '').slice(0, 80), debt: !!x.debt || (!!dKind && !!dName), debtName: dName, debtKind: dKind, debtDone: !!x.debtDone };
+            var tRole = /^(out|in|fee)$/.test(x.transferRole) ? x.transferRole : '';
+            var tFee = Number.isFinite(+x.transferAdminFee) && +x.transferAdminFee > 0 ? Math.round(+x.transferAdminFee) : 0;
+            var recAt = Number.isFinite(+x.apkRecordedAt) && +x.apkRecordedAt > 0 ? Math.round(+x.apkRecordedAt) : 0;
+            return {
+              id: String(x.id || 't' + i),
+              d: x.d,
+              t: x.t,
+              amt: +x.amt,
+              cat: String(x.cat || '').slice(0, 30),
+              note: String(x.note || '').slice(0, 80),
+              debt: !!x.debt || (!!dKind && !!dName),
+              debtName: dName,
+              debtKind: dKind,
+              debtDone: !!x.debtDone,
+              cardId: String(x.cardId || '').trim().slice(0, 60),
+              isTransfer: !!x.isTransfer,
+              isTransferFee: !!x.isTransferFee,
+              transferGroupId: String(x.transferGroupId || '').trim().slice(0, 60),
+              transferRole: tRole,
+              transferFromCardId: String(x.transferFromCardId || '').trim().slice(0, 60),
+              transferToCardId: String(x.transferToCardId || '').trim().slice(0, 60),
+              transferAdminFee: tFee,
+              billItemId: x.billItemId != null && x.billItemId !== '' ? String(x.billItemId).trim().slice(0, 40) : '',
+              billDateKey: isValidIsoDate(x.billDateKey) ? x.billDateKey : '',
+              scheduleKey: String(x.scheduleKey || '').trim().slice(0, 60),
+              brandMode: x.brandMode === 'category' ? 'category' : 'auto',
+              brandOnlineDomain: cleanBrandDomain(x.brandOnlineDomain),
+              apkRecordedAt: recAt,
+            };
           }),
       };
       if (cleanFxs !== null) profObj.fxs = cleanFxs;
@@ -441,6 +601,12 @@ function smStored() {
 
 /** Simpan state ke localStorage (terisolasi per user saat cloud aktif; tidak menulis lokal jika belum login). */
 function rkCloudActive() {
+  try {
+    if (typeof location !== 'undefined') {
+      if (location.protocol === 'file:') return false;
+      if (/[?&]local=1(?:&|$)/.test(String(location.search || ''))) return false;
+    }
+  } catch (e) {}
   return typeof SB_URL === 'string' && !!SB_URL && typeof SB_KEY === 'string' && !!SB_KEY && typeof window !== 'undefined' && !!window.supabase;
 }
 
@@ -454,7 +620,7 @@ function rkStorageKey() {
 function emptyAllState(year) {
   var y = +year || (typeof todayISO === 'function' ? +todayISO().slice(0, 4) : 2026) || 2026;
   var d = {};
-  d[y] = { year: y, saldo: 0, startMonth: 0, items: [], paid: {}, skip: {}, real: {}, adj: [] };
+  d[y] = { year: y, saldo: 0, startMonth: 0, items: [], paid: {}, skip: {}, real: {}, adj: [], cards: [] };
   var res = norm({ year: y, data: d, kas: { pr: { utama: { id: 'utama', name: 'Utama', saldo: 0, link: true, tx: [] } } } });
   res.rev = 0;
   return res;
@@ -480,18 +646,18 @@ function save() {
     if (dj !== lastData) {
       lastData = dj;
       ALL.rev = Date.now();
-      schedPush();
+      if (typeof schedPush === 'function') schedPush();
     }
     var ok = rkWriteCache(ALL);
-    setSaveStatus(ok);
+    if (typeof setSaveStatus === 'function') setSaveStatus(ok);
   } catch (e) {
     try {
       localStorage.removeItem('rk-undo');
       rkWriteCache(ALL);
-      setSaveStatus(true);
+      if (typeof setSaveStatus === 'function') setSaveStatus(true);
       return;
     } catch (e2) {}
-    setSaveStatus(false);
+    if (typeof setSaveStatus === 'function') setSaveStatus(false);
   }
 }
 
@@ -545,7 +711,7 @@ function restoreSnap(t) {
   S = ALL.data[ALL.year];
   lastData = '';
   save();
-  syncUI();
+  if (typeof syncUI === 'function') syncUI();
   return back;
 }
 
@@ -553,7 +719,8 @@ function restoreSnap(t) {
 function mergeAll(inc) {
   var n = norm(inc),
     cnt = 0,
-    yrs = 0;
+    yrs = 0,
+    keyRemapByYear = {};
   Object.keys(n.data).forEach(function (k) {
     var src = n.data[k],
       dst = ALL.data[k];
@@ -564,19 +731,48 @@ function mergeAll(inc) {
       return;
     }
     var map = {};
+    var usedIds = {};
+    (dst.items || []).forEach(function (ex) { usedIds[String(ex.id)] = ex; });
     src.items.forEach(function (it, i) {
       var ex = dst.items.filter(function (x) {
         return sameItem(x, it);
       })[0];
       if (ex) {
         map[it.id] = ex.id;
+        if (it.brandMode === 'category' && ex.brandMode !== 'category') ex.brandMode = it.brandMode;
+        if (it.brandOnlineDomain && !ex.brandOnlineDomain) ex.brandOnlineDomain = it.brandOnlineDomain;
         return;
       }
-      var id = Date.now() + i + Math.floor(Math.random() * 1e4);
+      var id = usedIds[String(it.id)] ? (Date.now() + i + Math.floor(Math.random() * 1e4)) : it.id;
       map[it.id] = id;
-      dst.items.push(cloneItem(it, id));
+      var cloned = cloneItem(it, id);
+      usedIds[String(id)] = cloned;
+      dst.items.push(cloned);
       cnt++;
     });
+    keyRemapByYear[k] = map;
+    dst.cards = Array.isArray(dst.cards) ? dst.cards : [];
+    var hadNoCards = dst.cards.length === 0;
+    var addedActiveCards = 0;
+    var cardsMerged = false;
+    (src.cards || []).forEach(function (sc) {
+      if (
+        sc &&
+        !dst.cards.some(function (c) {
+          return c.id === sc.id;
+        })
+      ) {
+        dst.cards.push(sc);
+        cardsMerged = true;
+        if (typeof isCardActive === 'function' ? isCardActive(sc) : sc.active !== false) addedActiveCards++;
+      }
+    });
+    if (hadNoCards && addedActiveCards > 0 && !(dst.saldo > 0) && typeof totalCardsInitialBal === 'function') {
+      dst.saldo = totalCardsInitialBal(dst.cards, true);
+    } else if (cardsMerged && typeof totalCardsInitialBal === 'function') {
+      var hasNonDefault = dst.cards.some(function (c) { return c && c.id !== 'dompet-utama'; });
+      if (hasNonDefault) dst.saldo = totalCardsInitialBal(dst.cards, true);
+    }
     Object.keys(src.paid).forEach(function (pk) {
       var p = pk.split('|'),
         m = map[p[0]];
@@ -627,8 +823,15 @@ function mergeAll(inc) {
         !dp.tx.some(function (y) {
           return y.id === x.id;
         })
-      )
+      ) {
+        var yrKey = String((x && x.d) || '').slice(0, 4);
+        var yMap = keyRemapByYear[yrKey];
+        if (yMap && x && x.billItemId != null && yMap[x.billItemId] != null && String(yMap[x.billItemId]) !== String(x.billItemId)) {
+          x.billItemId = yMap[x.billItemId];
+          if (x.billDateKey) x.scheduleKey = String(x.billItemId) + '|' + x.billDateKey;
+        }
         dp.tx.push(x);
+      }
     });
   });
   return { items: cnt, years: yrs };
@@ -656,6 +859,13 @@ function loadState(userId) {
       console.error('Data localStorage rusak, dicadangkan ke backup sebelum dipulihkan:', e);
     }
     raw = null;
+  }
+  if (raw && (+raw.sv || 1) < RK_SCHEMA_VER && typeof localStorage !== 'undefined') {
+    var rawSnapStr = r || JSON.stringify(raw);
+    var alreadySnapped = snapList().some(function (s) {
+      return s && s.l === 'Sebelum migrasi Multi-Kartu v4' && s.d === rawSnapStr;
+    });
+    if (!alreadySnapped) snapRaw('Sebelum migrasi Multi-Kartu v4', rawSnapStr);
   }
   ALL = raw ? norm(raw) : (rkCloudActive() ? emptyAllState() : norm(null));
   S = ALL.data[ALL.year];

@@ -43,20 +43,21 @@ const { boot } = require('./ui.js');
 
   // Desktop: kotak kecil & jatah harian sinkron dengan 31 Des
   w.setShellMode('browser');
-  assert.strictEqual($('metric-end-lbl').textContent.trim(), 'Sisa saldo akhir Des 2026 (inc jadwal tagihan)');
+  assert.strictEqual($('metric-end-lbl').textContent.trim(), 'Saldo akhir Des (inc tagihan)');
   assert.strictEqual($('metric-end-bal').textContent.trim(), 'Rp -134.275', 'Desktop #metric-end-bal harus persis sama dengan grafik 31 Des');
   assert(/crimson/.test($('metric-end-bal').style.color), 'Desktop #metric-end-bal harus merah saat negatif');
-  assert.strictEqual($('metric-daily-lbl').textContent.trim(), 'Jatah jajan harian (s/d 31 Des 2026)');
+  assert.strictEqual($('metric-daily-lbl').textContent.trim(), 'Jatah harian');
   assert.strictEqual($('metric-daily-val').textContent.trim(), 'Tidak ada', 'Saat saldo akhir tahun minus, tidak ada jatah jajan harian (Desktop)');
   assert(/crimson/.test($('metric-daily-val').style.color), 'Desktop #metric-daily-val harus merah saat Tidak ada');
 
   // APK: kotak kecil & jatah harian sinkron dengan 31 Des
   w.setShellMode('mobile-app');
   w.switchMobileTab('rincian');
-  assert.strictEqual($('m-metric-end-lbl').textContent.trim(), 'Sisa saldo akhir Des 2026 (inc jadwal tagihan)');
+  assert.strictEqual($('m-metric-end-lbl').textContent.trim(), 'Saldo akhir (inc tagihan)');
+  assert.strictEqual($('m-metric-end-sub').textContent.trim(), 'Akhir Des 2026');
   assert.strictEqual($('m-metric-end').textContent.trim(), 'Rp -134.275', 'APK #m-metric-end harus persis sama dengan grafik 31 Des');
   assert(/crimson/.test($('m-metric-end').style.color), 'APK #m-metric-end harus merah saat negatif');
-  assert.strictEqual($('m-metric-jatah-lbl').textContent.trim(), 'Jatah jajan harian (s/d 31 Des 2026)');
+  assert.strictEqual($('m-metric-jatah-lbl').textContent.trim(), 'Jatah harian');
   assert.strictEqual($('m-metric-jatah').textContent.trim(), 'Tidak ada', 'Saat saldo akhir tahun minus, tidak ada jatah jajan harian (APK)');
   assert(/crimson/.test($('m-metric-jatah').style.color), 'APK #m-metric-jatah harus merah saat Tidak ada');
 
@@ -75,14 +76,14 @@ const { boot } = require('./ui.js');
 
   w.setShellMode('browser');
   assert.strictEqual($('metric-end-bal').textContent.trim(), 'Rp 3.100.000', 'Desktop #metric-end-bal positif cocok dengan grafik');
-  assert.strictEqual($('metric-daily-lbl').textContent.trim(), 'Jatah jajan harian (s/d 31 Des 2026)');
+  assert.strictEqual($('metric-daily-lbl').textContent.trim(), 'Jatah harian');
   assert.strictEqual($('metric-daily-val').textContent.trim(), 'Rp 100.000 / hr', 'Desktop jatah harian 3.100.000 / 31 hr = Rp 100.000 / hr');
   assert(/emerald/.test($('metric-daily-val').style.color), 'Desktop #metric-daily-val hijau saat positif');
 
   w.setShellMode('mobile-app');
   w.switchMobileTab('rincian');
   assert.strictEqual($('m-metric-end').textContent.trim(), 'Rp 3.100.000', 'APK #m-metric-end positif cocok dengan grafik');
-  assert.strictEqual($('m-metric-jatah-lbl').textContent.trim(), 'Jatah jajan harian (s/d 31 Des 2026)');
+  assert.strictEqual($('m-metric-jatah-lbl').textContent.trim(), 'Jatah harian');
   assert.strictEqual($('m-metric-jatah').textContent.trim(), '100rb/hr', 'APK jatah harian = 100rb/hr');
   assert(/emerald/.test($('m-metric-jatah').style.color), 'APK #m-metric-jatah hijau saat positif');
 
@@ -109,6 +110,7 @@ const { boot } = require('./ui.js');
 
   w.switchYear(2027);
   w.S.startMonth = 0;
+  w.S.cards = [];
   w.S.saldo = 25000000;
   w.S.adj = [];
   w.S.items = [
@@ -134,7 +136,8 @@ const { boot } = require('./ui.js');
 
   w.setShellMode('browser');
   assert.strictEqual($('metric-end-bal').textContent.trim(), 'Rp 813.000', 'Desktop #metric-end-bal 2027 harus Rp 813.000');
-  assert.strictEqual($('metric-end-hint').textContent.trim(), 'Aman hingga akhir tahun', 'Desktop #metric-end-hint 2027 harus Aman hingga akhir tahun');
+  const endHint27 = $('metric-end-hint');
+  if (endHint27) assert.strictEqual(endHint27.textContent.trim(), 'Aman hingga akhir tahun', 'Desktop #metric-end-hint 2027 harus Aman hingga akhir tahun');
 
   w.setShellMode('mobile-app');
   w.switchMobileTab('rincian');

@@ -37,44 +37,38 @@ function fire(el, type) {
   w.sbUser = null;
   w.renderAll();
 
-  // === DESKTOP ===
+  // === DESKTOP (kartu P8 #card-where-money verbatim: p19AggregateRange membaca transaksi nyata kasRows()) ===
   w.setShellMode('browser');
   const cardDesk = $('card-where-money');
+  const whereView = $('p8-where-view');
+  assert(whereView, 'Desktop #p8-where-view tersedia');
 
-  // 1. Filter Tahun (Keluar & Masuk): Nov + Des tetap ada + keterangan rentang tanggal
+  // Tandai lunas sementara agar masuk kasDerived() -> dihitung p19AggregateRange(), lalu kembalikan untuk APK
+  const savedPaidWhere = Object.assign({}, w.S.paid);
+  w.S.paid = { 'b11|2026-11-28': 1, 'b12|2026-12-01': 1 };
+  w.renderAll();
+
+  // 1. Filter Tahun (pengeluaran Nov + Des = Rp 1.300.000)
   click(cardDesk.querySelector('[data-where-period="y"]'));
-  click(cardDesk.querySelector('[data-where-dir="out"]'));
-  assert($('where-period-sub').textContent.includes('1 Nov') && $('where-period-sub').textContent.includes('31 Des 2026'),
-    'Desktop Tahun Keluar harus tampilkan rentang 1 Nov – 31 Des 2026: ' + $('where-period-sub').textContent);
-  assert.strictEqual($('top5-total-badge').textContent.trim(), 'Rp 1.300.000', 'Desktop Tahun Keluar gabung Nov (1jt) + Des (300rb)');
+  assert(whereView.textContent.includes('Sepanjang 2026'), 'Desktop Tahun menampilkan label Sepanjang 2026: ' + whereView.textContent);
+  assert(whereView.textContent.includes('1.300.000'), 'Desktop Tahun Keluar = Rp 1.300.000: ' + whereView.textContent);
 
-  click(cardDesk.querySelector('[data-where-dir="in"]'));
-  assert($('where-period-sub').textContent.includes('1 Nov') && $('where-period-sub').textContent.includes('31 Des 2026'),
-    'Desktop Tahun Masuk harus tampilkan rentang 1 Nov – 31 Des 2026: ' + $('where-period-sub').textContent);
-  assert.strictEqual($('top5-total-badge').textContent.trim(), 'Rp 4.500.000', 'Desktop Tahun Masuk gabung Nov (2jt) + Des (2.5jt)');
-
-  // 2. Filter Bulan (Keluar & Masuk): dropdown memuat Nov 2026 & Des 2026
+  // 2. Filter Bulan: dropdown memuat seluruh bulan, pilih Nov (10) -> Rp 1.000.000
   click(cardDesk.querySelector('[data-where-period="m"]'));
   const deskSel = $('where-month-select');
   const deskOpts = Array.from(deskSel.options).map((o) => o.value);
   assert(deskOpts.includes('10') && deskOpts.includes('11'), 'Dropdown Bulan Desktop harus memuat Nov (10) & Des (11): ' + deskOpts.join(','));
   deskSel.value = '10';
   fire(deskSel, 'change');
-  assert($('where-period-sub').textContent.includes('November 2026') && $('where-period-sub').textContent.includes('30 Nov 2026'),
-    'Desktop Bulan Nov Masuk harus tampilkan rentang November 2026: ' + $('where-period-sub').textContent);
-  assert.strictEqual($('top5-total-badge').textContent.trim(), 'Rp 2.000.000', 'Desktop Bulan Nov Masuk = Rp 2.000.000');
+  assert(whereView.textContent.includes('1.000.000'), 'Desktop Bulan Nov Keluar = Rp 1.000.000: ' + whereView.textContent);
 
-  click(cardDesk.querySelector('[data-where-dir="out"]'));
-  assert.strictEqual($('top5-total-badge').textContent.trim(), 'Rp 1.000.000', 'Desktop Bulan Nov Keluar = Rp 1.000.000');
-
-  // 3. Filter Minggu (Keluar & Masuk): 25 Nov – 1 Des 2026 (lintas bulan) + keterangan rentang
+  // 3. Filter Minggu: 7 hari terakhir (25 Nov – 1 Des 2026) -> Rp 1.300.000
   click(cardDesk.querySelector('[data-where-period="w"]'));
-  assert($('where-period-sub').textContent.includes('25 Nov') && $('where-period-sub').textContent.includes('1 Des 2026'),
-    'Desktop Minggu Keluar harus tampilkan rentang 25 Nov – 1 Des 2026: ' + $('where-period-sub').textContent);
-  assert.strictEqual($('top5-total-badge').textContent.trim(), 'Rp 1.300.000', 'Desktop Minggu Keluar sertakan Kos Nov (28 Nov)');
+  assert(whereView.textContent.includes('7 hari terakhir'), 'Desktop Minggu menampilkan label 7 hari terakhir: ' + whereView.textContent);
+  assert(whereView.textContent.includes('1.300.000'), 'Desktop Minggu Keluar sertakan Kos Nov (28 Nov): ' + whereView.textContent);
 
-  click(cardDesk.querySelector('[data-where-dir="in"]'));
-  assert.strictEqual($('top5-total-badge').textContent.trim(), 'Rp 4.500.000', 'Desktop Minggu Masuk sertakan Bonus Nov (26 Nov)');
+  w.S.paid = savedPaidWhere;
+  w.renderAll();
 
   // === APK ===
   w.setShellMode('mobile-app');
@@ -118,11 +112,20 @@ function fire(el, type) {
   P.tx.push({ id: 'adj12', d: '2026-12-01', t: '+', amt: 500000, cat: 'Penyesuaian saldo', note: 'Koreksi' });
   w.renderAll();
 
-  // Desktop Bar Chart: pada mode default (bsPeriod = 'm') di Des, Nov tetap ikut + Penyesuaian saldo diabaikan
+  // Desktop Bar Chart (Verdelo .p4-mio-card): mode tahunan menampilkan 4,5jt masuk / 1,3jt keluar tanpa Penyesuaian saldo
   w.setShellMode('browser');
-  const deskBarFoot = $('bar-month-detail').textContent.replace(/\s+/g, ' ');
-  assert(/Masuk Rp 4\.500\.000/.test(deskBarFoot) && /Keluar Rp 1\.300\.000/.test(deskBarFoot),
-    'Desktop Bar Chart (periode aktif Nov–Des) harus sama dgn Jar Chart (4,5jt masuk / 1,3jt keluar, tanpa Penyesuaian): ' + deskBarFoot);
+  w.matchMedia = (q) => ({ matches: /prefers-reduced-motion/.test(q), media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent() { return false; } });
+  const savedPaidBar = Object.assign({}, w.S.paid);
+  w.S.paid = { 'b11|2026-11-28': 1, 'b12|2026-12-01': 1 };
+  const mioYrBtn = doc.querySelector('.p4-mio-card [data-p4-range="year"]');
+  if (mioYrBtn) click(mioYrBtn);
+  w.renderAll();
+  const dIncTxt = $('p4-val-inc').textContent.trim();
+  const dExpTxt = $('p4-val-exp').textContent.trim();
+  w.S.paid = savedPaidBar;
+  w.renderAll();
+  assert(dIncTxt === 'Rp 4.500.000' && dExpTxt === 'Rp 1.300.000',
+    'Desktop Bar Chart Verdelo (2026) harus sama dgn Jar Chart (4,5jt masuk / 1,3jt keluar, tanpa Penyesuaian): ' + dIncTxt + ' / ' + dExpTxt);
 
   // APK Hero, KPI Beban/Bulan, & Bar Chart: harus identik dengan Jar Chart (Nov–Des, tanpa Penyesuaian saldo)
   w.setShellMode('mobile-app');

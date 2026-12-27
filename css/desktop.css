@@ -2119,7 +2119,7 @@
 
     #browser-shell .sched-table {
       width: 100%;
-      min-width: 1120px;
+      min-width: 980px;
       border-collapse: separate;
       border-spacing: 0;
       font-size: 0.8rem;
@@ -2147,12 +2147,6 @@
       left: 0;
       z-index: 4;
       background: var(--bg-subtle);
-    }
-
-    #browser-shell .sched-table th:nth-child(2) {
-      text-align: right;
-      min-width: 150px;
-      padding-right: 12px;
     }
 
     #browser-shell .sched-table th:last-child {
@@ -2189,11 +2183,6 @@
 
     #browser-shell .sched-table tr.done td { background: var(--emerald-soft); }
     #browser-shell .sched-table tr.done td:first-child { background: var(--bg-sticky-done); }
-
-    #browser-shell .sched-table td:nth-child(2) {
-      text-align: right;
-      padding-right: 12px;
-    }
 
     #browser-shell .sched-table td:last-child {
       text-align: right;
@@ -2911,14 +2900,6 @@
       #browser-shell .sched-table td:first-child {
         min-width: 175px;
         max-width: 185px;
-      }
-      #browser-shell .sched-table th:nth-child(2),
-      #browser-shell .sched-table td:nth-child(2) {
-        min-width: 118px;
-        text-align: left;
-        padding-left: 12px;
-        padding-right: 8px;
-        vertical-align: top;
       }
     }
 

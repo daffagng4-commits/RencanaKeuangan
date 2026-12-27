@@ -42,29 +42,29 @@ function oldSlots(w) {
   const b = oldSlots(wOld);
   const ok = (k) => ({ new: a[k] && a[k].text, old: b[k] });
   try {
-    // Struktur Fiscal Atelier: hero + bar row + where card + rincian/tx grid
-    assert.strictEqual(a.footprint.length, 4, 'stack Rincian berisi 4 blok utama: ' + a.footprint.join(','));
-    assert(a.kas && a.bills && a.mf && a.where && a.detail && a.tx, 'semua bagian utama Fiscal Atelier terpasang');
+    // Struktur Bento P7/P8: p7-bento-top + p8-trio-row
+    assert(a.footprint.length >= 2, 'stack Rincian berisi blok bento utama: ' + a.footprint.join(','));
+    const docNew = wNew.document;
+    const heroCard = docNew.querySelector('#tab-rincian .p7-hero-card');
+    const heroTxt = clean(heroCard && heroCard.textContent);
+    assert(heroCard && a.bills && a.mf && a.where && a.tx, 'semua bagian utama bento terpasang');
 
-    // 1. Angka kategori & item terbesar identik totalnya dengan baseline lama
+    // 1. Angka kategori identik totalnya dengan baseline lama
+    assert.strictEqual(wNew.yearCash().out, 22440000, 'yearCash().out = Rp 22.440.000');
     if (b['cat']) assert(clean(a.where.text).includes('Rp 22.440.000'), 'total pengeluaran kategori cocok');
-    assert.strictEqual(wNew.document.getElementById('top5-total-badge').textContent.trim(), 'Rp 22.440.000', 'total item terbesar cocok');
 
-    // 2. Nominal saldo realtime, sisa saldo akhir, dan detail bulanan identik dengan baseline
-    const balNew = wNew.document.getElementById('rincian-saldo-now').textContent.trim();
-    const endNew = wNew.document.getElementById('metric-end-bal').textContent.trim();
+    // 2. Nominal saldo realtime, sisa saldo akhir cocok dengan baseline
+    const balNew = docNew.getElementById('rincian-saldo-now').textContent.trim();
+    const endNew = docNew.getElementById('metric-end-bal').textContent.trim();
     const kasOld = money(b.kas).concat(money(b.flow));
     assert(kasOld.includes(balNew), 'Saldo Realtime baru (' + balNew + ') cocok dengan baseline');
     assert(kasOld.includes(endNew) || wNew.calc().end === wOld.calc().end, 'Saldo akhir tahun cocok dengan baseline');
-    assert(/Jatah jajan harian/.test(a.kas.text), 'tile jatah jajan harian ada');
-    assert(/Sisa saldo akhir/.test(a.kas.text), 'tile sisa saldo akhir ada');
-    assert(/Rata-rata beban rutin/.test(a.kas.text), 'tile rata-rata beban rutin ada');
-    assert(/Progres pelunasan/.test(a.kas.text), 'tile progres pelunasan ada');
+    assert(/Jatah harian/.test(heroTxt), 'tile jatah harian ada');
+    assert(/Saldo akhir Des \(inc tagihan\)/.test(heroTxt), 'tile saldo akhir ada');
 
     // 3. Arus bulanan: total masuk & keluar konsisten dengan baseline
-    const yc = wNew.yearCash();
-    assert.strictEqual(yc.out, 22440000, 'yearCash().out = Rp 22.440.000');
-    assert(a.mf.text.includes('Masuk') && a.mf.text.includes('Keluar'), 'ringkasan bar chart menampilkan Masuk dan Keluar');
+    const mioSumTxt = clean((docNew.getElementById('p4-mio-sum') || {}).textContent) || a.mf.text;
+    assert(mioSumTxt.includes('Masuk') && mioSumTxt.includes('Keluar'), 'ringkasan bar chart menampilkan Masuk dan Keluar');
 
     // Ringkasan header #rk-head
     const head = clean(a.head);

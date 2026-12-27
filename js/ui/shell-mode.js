@@ -43,7 +43,7 @@ function detectShellMode(searchStr) {
       } catch (e) {
         val = String(m[1]).toLowerCase();
       }
-      if (val === 'app' || val === 'mobile' || val === 'mobile-app') return 'mobile-app';
+      if (val === 'app' || val === 'apk' || val === 'mobile' || val === 'mobile-app') return 'mobile-app';
       if (val === 'browser' || val === 'desktop') return 'browser';
     }
   }

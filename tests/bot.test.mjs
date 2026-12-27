@@ -214,3 +214,143 @@ test('worker: webhook menyimpan state dan membalas chat', async () => {
     globalThis.fetch = orig;
   }
 });
+
+test('Gate M3: state sv:4 dengan cards, Pindah Saldo + Biaya Admin, brandOnlineDomain tetap utuh & tidak double-count', async () => {
+  const { build } = await import('../bot/report.mjs');
+  const { toPdf } = await import('../bot/pdf.mjs');
+  const all = {
+    sv: 4,
+    year: 2027,
+    rev: 123,
+    data: {
+      2027: {
+        year: 2027,
+        saldo: 3000000,
+        startMonth: 0,
+        smManual: true,
+        items: [
+          {
+            id: 'nf1',
+            name: 'Netflix',
+            price: 186000,
+            n: 1,
+            unit: 'bulan',
+            start: '2027-01-15',
+            end: '',
+            cnt: 0,
+            cat: 'Langganan',
+            brandMode: 'auto',
+            brandOnlineDomain: 'netflix.com',
+            ch: [],
+          },
+        ],
+        paid: {},
+        skip: {},
+        real: {},
+        adj: [],
+        cards: [
+          { id: 'bca-main', bankId: 'bca', alias: 'BCA Utama', isCash: false, kind: 'debit', active: true, bal: 2000000 },
+          { id: 'tunai-main', bankId: 'tunai', alias: 'Dompet Tunai', isCash: true, kind: 'cash', active: true, bal: 1000000 },
+        ],
+      },
+    },
+    kas: {
+      pr: {
+        utama: {
+          id: 'utama',
+          name: 'Utama',
+          link: true,
+          tx: [
+            {
+              id: 'trf-o',
+              d: '2027-01-10',
+              t: '-',
+              amt: 400000,
+              cat: 'Pindah Saldo',
+              note: 'Tarik tunai',
+              cardId: 'bca-main',
+              isTransfer: true,
+              transferGroupId: 'tg-1',
+              transferRole: 'out',
+              transferFromCardId: 'bca-main',
+              transferToCardId: 'tunai-main',
+              transferAdminFee: 2500,
+            },
+            {
+              id: 'trf-i',
+              d: '2027-01-10',
+              t: '+',
+              amt: 400000,
+              cat: 'Pindah Saldo',
+              note: 'Tarik tunai',
+              cardId: 'tunai-main',
+              isTransfer: true,
+              transferGroupId: 'tg-1',
+              transferRole: 'in',
+              transferFromCardId: 'bca-main',
+              transferToCardId: 'tunai-main',
+              transferAdminFee: 2500,
+            },
+            {
+              id: 'trf-f',
+              d: '2027-01-10',
+              t: '-',
+              amt: 2500,
+              cat: 'Biaya Admin',
+              note: 'Biaya admin transfer',
+              cardId: 'bca-main',
+              isTransfer: false,
+              isTransferFee: true,
+              transferGroupId: 'tg-1',
+              transferRole: 'fee',
+              transferFromCardId: 'bca-main',
+              transferToCardId: 'tunai-main',
+            },
+          ],
+        },
+      },
+    },
+  };
+
+  // @saldo & @rekap jan tidak double-count transfer (pemasukan kas Rp 0, keluar kas hanya Rp 2.500)
+  const rSaldo = reply('@saldo', all);
+  assert.ok(rSaldo.text.includes('masuk ' + rp(0)), rSaldo.text);
+  assert.ok(rSaldo.text.includes('kas ' + rp(2500)), rSaldo.text);
+
+  const rRekap = reply('@rekap jan', all);
+  assert.ok(rRekap.text.includes('Masuk ' + rp(0)), rRekap.text);
+  assert.ok(rRekap.text.includes('kas ' + rp(2500)), rRekap.text);
+
+  // Laporan PDF bulanan & tahunan tidak double-count transfer
+  const repJan = build('bulanan', 'jan', all);
+  assert.ok(!repJan.error, repJan.error);
+  const sumJan = Object.fromEntries(repJan.summary);
+  assert.equal(sumJan.Masuk, rp(0));
+  assert.equal(sumJan.Keluar, rp(2500));
+  assert.equal(Buffer.from((await toPdf(repJan)).slice(0, 5)).toString('latin1'), '%PDF-');
+
+  const repYr = build('tahun', '', all);
+  assert.ok(!repYr.error, repYr.error);
+  const sumYr = Object.fromEntries(repYr.summary);
+  assert.equal(sumYr.Masuk, rp(0));
+  assert.equal(sumYr.Keluar, rp(2500));
+  assert.equal(Buffer.from((await toPdf(repYr)).slice(0, 5)).toString('latin1'), '%PDF-');
+
+  // @keluar & @masuk otomatis mengisi cardId kartu aktif pertama
+  const rOut = reply('@keluar 35k makan siang', all);
+  assert.equal(rOut.changed, true);
+  const rIn = reply('@masuk 150k freelance', all);
+  assert.equal(rIn.changed, true);
+  const txs = all.kas.pr.utama.tx;
+  assert.equal(txs[txs.length - 2].cardId, 'bca-main');
+  assert.equal(txs[txs.length - 1].cardId, 'bca-main');
+
+  // @beli & @lunas menjaga sv:4, cards, dan brandOnlineDomain
+  reply('@beli Spotify 55k tiap tgl 20', all);
+  reply('@lunas Netflix', all);
+  assert.equal(all.sv, 4);
+  assert.equal(all.data[2027].cards.length, 2);
+  assert.equal(all.data[2027].items[0].brandOnlineDomain, 'netflix.com');
+  assert.equal(txs[0].isTransfer, true);
+  assert.equal(txs[2].isTransferFee, true);
+});

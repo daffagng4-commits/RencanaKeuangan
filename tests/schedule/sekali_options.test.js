@@ -25,9 +25,10 @@ const { boot } = require('./ui');
   // 1. Buka modal #modal-scenario untuk item sekali saja
   w.openPm(888, '2026-11-20');
   assert(!$('modal-scenario').hidden && $('modal-scenario').classList.contains('open'), 'Modal #modal-scenario terbuka');
-  ['change_price', 'temp_price', 'cycle', 'shift', 'stop', 'manual'].forEach((k) => {
+  ['change_price', 'temp_price', 'cycle', 'shift', 'manual'].forEach((k) => {
     assert($('scenario-cards-grid').querySelector('[data-scen="' + k + '"]'), 'kartu ' + k + ' tersedia');
   });
+  assert.strictEqual($('scenario-cards-grid').querySelector('[data-scen="stop"]'), null, 'kartu stop sudah dihapus');
 
   // 2. Uji 'Geser tanggal'
   click($('scenario-cards-grid').querySelector('[data-scen="shift"]'));

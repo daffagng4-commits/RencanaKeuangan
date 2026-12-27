@@ -39,7 +39,7 @@ function renderYears() {
 function switchYear(v) {
   save();
   var n = ALL.data[v];
-  if (!n) n = ALL.data[v] = { year: v, saldo: 0, startMonth: 0, items: [], paid: {}, skip: {}, adj: [] };
+  if (!n) n = ALL.data[v] = { year: v, saldo: 0, startMonth: 0, items: [], paid: {}, skip: {}, real: {}, adj: [], cards: [] };
   S = n;
   ALL.year = v;
   save();
@@ -72,12 +72,18 @@ function delYear() {
     if (n == null) n = ks[0];
   } else {
     n = new Date().getFullYear();
-    ALL.data[n] = { year: n, saldo: 0, startMonth: 0, items: [], paid: {}, skip: {}, adj: [] };
+    ALL.data[n] = { year: n, saldo: 0, startMonth: 0, items: [], paid: {}, skip: {}, real: {}, adj: [], cards: [] };
   }
   S = ALL.data[n];
   ALL.year = n;
   save();
+  if (typeof window !== 'undefined' && typeof window.rkSyncV2StoresFromState === 'function') {
+    window.rkSyncV2StoresFromState('delYear');
+  }
   syncUI();
+  if (typeof window !== 'undefined' && typeof window.rkSyncRolloverUI === 'function') {
+    window.rkSyncRolloverUI();
+  }
   $('status').textContent = 'Tahun ' + y + ' dihapus.';
   toast('Tahun ' + y + ' dihapus.', function () {
     restoreSnap(sn.t);
@@ -109,7 +115,10 @@ function bindYears() {
     }
     if (b.dataset.dy) {
       var yy = S.year;
-      askConfirm('Hapus tahun <b>' + yy + '</b> beserta ' + S.items.length + ' item dan status pembayarannya?', delYear, 'Ya, hapus tahun');
+      var delMsg = typeof rkBuildDeleteYearConfirmHtml === 'function'
+        ? rkBuildDeleteYearConfirmHtml(ALL, yy)
+        : ('Hapus tahun <b>' + yy + '</b> beserta ' + S.items.length + ' item dan status pembayarannya?');
+      askConfirm(delMsg, delYear, 'Ya, hapus tahun');
     }
   };
   var pop = $('yr-pop'),

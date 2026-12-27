@@ -1,6 +1,6 @@
 // Susun data laporan (harian/mingguan/bulanan/tahunan) dari state yang sama dengan web.
 import { bind } from './router.mjs';
-import { calc, occ, priceAt, isoD, rp, MON, FULL_MON, kasLinked, kasRows, todayISO, state, setS } from './core.mjs';
+import { calc, occ, priceAt, isoD, rp, MON, FULL_MON, kasLinked, kasRows, todayISO, state, setS, isTransferTx } from './core.mjs';
 
 const KINDS = {
   laporanhariini: 'harian', laporanharian: 'harian', hariini: 'harian',
@@ -40,6 +40,7 @@ function monthFromArg(arg) {
 function collect(from, to) {
   const S = state().s, P = kasLinked(), tx = [], bil = [];
   if (P) kasRows(P).forEach((x) => {
+    if (isTransferTx(x)) return;
     if (x.d >= from && x.d <= to) tx.push({ d: x.d, cat: x.cat || '-', note: x.note || '', t: x.t, amt: x.amt });
   });
   const y0 = +from.slice(0, 4), y1 = +to.slice(0, 4);
@@ -76,7 +77,10 @@ function tablesFor(tx, bil) {
 
 function sums(tx) {
   let i = 0, o = 0;
-  tx.forEach((x) => { if (x.t === '+') i += x.amt; else o += x.amt; });
+  tx.forEach((x) => {
+    if (isTransferTx(x)) return;
+    if (x.t === '+') i += x.amt; else o += x.amt;
+  });
   return { i: i, o: o, n: i - o };
 }
 

@@ -297,7 +297,7 @@ const { boot } = require('./ui.js');
 
   // C: Urutan tombol pada kartu Itinerary ([Tandai/Selesai], Harga Aktual, Ubah, Hapus)
   const itBtnLabels = [...rowFx.querySelectorAll('.trip-card-actions button')].map((b) => b.textContent.replace(/✓\s*/g, '').trim());
-  assert.deepStrictEqual(itBtnLabels, ['Tandai', 'Harga Aktual', 'Ubah', 'Hapus'], 'C2 C Desktop Itin: urutan 4 tombol persis');
+  assert.deepStrictEqual(itBtnLabels, ['Selesai', 'Harga Aktual', 'Ubah', 'Hapus'], 'C2 C Desktop Itin: urutan 4 tombol persis (paritas Proto TAHAP 22: Tandai -> Selesai)');
 
   // Buka popup FX & uji pratinjau + validasi + simpan
   let curScrollY = 0;
@@ -526,9 +526,9 @@ const { boot } = require('./ui.js');
   // =========================================================================
   // C4: BAGIAN S — Pengaman Versi Sinkronisasi (RK_SCHEMA_VER / sv)
   // =========================================================================
-  assert.strictEqual(w.RK_SCHEMA_VER, 3, 'C4 S: konstanta RK_SCHEMA_VER === 3');
-  assert.strictEqual(w.norm(null).sv, 3, 'C4 S: norm(null) mengisi sv === RK_SCHEMA_VER');
-  assert.strictEqual(w.emptyAllState(2026).sv, 3, 'C4 S: emptyAllState() mengisi sv === RK_SCHEMA_VER');
+  assert.strictEqual(w.RK_SCHEMA_VER, 4, 'C4 S: konstanta RK_SCHEMA_VER === 4');
+  assert.strictEqual(w.norm(null).sv, 4, 'C4 S: norm(null) mengisi sv === RK_SCHEMA_VER');
+  assert.strictEqual(w.emptyAllState(2026).sv, 4, 'C4 S: emptyAllState() mengisi sv === RK_SCHEMA_VER');
 
   // Siapkan mock Supabase untuk menguji push/pull/konflik & banner persisten
   const origSb = w.sb;
@@ -568,13 +568,13 @@ const { boot } = require('./ui.js');
     };
     if (typeof w.bindSync === 'function') w.bindSync();
 
-    // 1. push() selalu menyertakan data.sv === 3
+    // 1. push() selalu menyertakan data.sv === 4
     w.syncBlocked = false;
     w.syncSchemaBlocked = false;
     w.ALL.rev = Date.now();
     await w.push();
     assert.strictEqual(pushedPayloads.length, 1, 'C4 S: push mengirim payload ke mock cloud');
-    assert.strictEqual(pushedPayloads[0].data.sv, 3, 'C4 S: payload.data.sv selalu 3');
+    assert.strictEqual(pushedPayloads[0].data.sv, 4, 'C4 S: payload.data.sv selalu 4');
 
     // 2. pull() menerima data cloud dengan sv lebih tinggi (sv: 99) -> blokir total
     pushedPayloads.length = 0;
@@ -634,12 +634,12 @@ const { boot } = require('./ui.js');
     assert.strictEqual(w.syncBlocked, false, 'C4 S: cloud lama tanpa sv (dianggap v1 <= 3) membuka blokir & sinkron normal');
     assert.strictEqual(w.syncSchemaBlocked, false, 'C4 S: syncSchemaBlocked false kembali');
     assert.strictEqual(w.ALL.data[2026].saldo, 12345678, 'C4 S: data cloud sv<=3 berhasil dimuat');
-    assert.strictEqual(w.ALL.sv, 3, 'C4 S: ALL.sv tetap 3 setelah memuat data lama');
+    assert.strictEqual(w.ALL.sv, 4, 'C4 S: ALL.sv tetap 4 setelah memuat data lama');
 
     // 4. Ekspor / Impor cadangan JSON membawa sv & menerima cadangan lama tanpa sv
     const exportedJson = JSON.stringify(w.ALL, null, 1);
     const parsedExp = JSON.parse(exportedJson);
-    assert.strictEqual(parsedExp.sv, 3, 'C4 S Backup: JSON ekspor menyertakan sv === 3');
+    assert.strictEqual(parsedExp.sv, 4, 'C4 S Backup: JSON ekspor menyertakan sv === 4');
     const legacyBackup = JSON.parse(exportedJson);
     delete legacyBackup.sv;
     legacyBackup.data[2029] = {
@@ -652,15 +652,15 @@ const { boot } = require('./ui.js');
       real: {},
       adj: [],
     };
-    w.doImport(JSON.stringify(legacyBackup));
+    w.doImport(JSON.stringify(legacyBackup), 'merge');
     assert.ok(w.ALL.data[2029] && w.ALL.data[2029].saldo === 777000 && w.ALL.data[2029].items.some((x) => x.id === 999111), 'C4 S Backup: impor cadangan lama tanpa sv berhasil menggabung tahun & item baru');
     assert.strictEqual(w.ALL.data[2026].saldo, 12345678, 'C4 S Backup: data eksisting 2026 tetap utuh');
-    assert.strictEqual(w.ALL.sv, 3, 'C4 S Backup: ALL.sv setelah impor cadangan lama tetap 3');
+    assert.strictEqual(w.ALL.sv, 4, 'C4 S Backup: ALL.sv setelah impor cadangan lama tetap 4');
     const replacedOld = w.norm(legacyBackup);
     assert.strictEqual(replacedOld.data[2029].saldo, 777000, 'C4 S Backup: norm() cadangan lama tanpa sv mempertahankan saldo');
-    assert.strictEqual(replacedOld.sv, 3, 'C4 S Backup: norm() mengisi sv === 3 pada cadangan lama');
-    w.doImport(exportedJson);
-    assert.strictEqual(w.ALL.data[2026].saldo, 12345678, 'C4 S Backup: impor cadangan dengan sv:3 berhasil');
+    assert.strictEqual(replacedOld.sv, 4, 'C4 S Backup: norm() mengisi sv === 4 pada cadangan lama');
+    w.doImport(exportedJson, 'merge');
+    assert.strictEqual(w.ALL.data[2026].saldo, 12345678, 'C4 S Backup: impor cadangan dengan sv:4 berhasil');
   } finally {
     w.sb = origSb;
     w.sbUser = origSbUser;

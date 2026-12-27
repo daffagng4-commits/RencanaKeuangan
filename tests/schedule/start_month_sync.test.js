@@ -78,8 +78,14 @@ function grepDirectStartMonth() {
     w.switchYear(2026);
     delete w.S.smManual;
     w.S.startMonth = 10;
-    w.$('saldo').value = '1.000.000';
-    w.$('saldo').onchange.call(w.$('saldo'));
+    if (Array.isArray(w.S.cards) && w.S.cards.length) {
+      w.S.cards[0].bal = 1000000;
+      if (typeof w.rkSyncYearSaldoFromCards === 'function') w.rkSyncYearSaldoFromCards(2026);
+    } else {
+      w.S.saldo = 1000000;
+    }
+    w.save();
+    w.renderAll();
     assert.strictEqual(w.S.smManual, undefined, 'ubah saldo awal tidak menandai manual');
 
     // Invarian 4: tahun depan/lampau tidak ditandai manual.

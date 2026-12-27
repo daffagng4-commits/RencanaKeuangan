@@ -1,13 +1,23 @@
 // Memuat index.html (tanpa skrip eksternal) ke jsdom untuk menguji jendela "Ubah harga / jadwal" apa adanya.
 const fs = require("fs");
 const path = require("path");
-const { JSDOM } = require("jsdom");
+const { JSDOM, VirtualConsole } = require("jsdom");
+
+function makeVC() {
+  const vc = new VirtualConsole();
+  vc.sendTo(console, { omitJSDOMErrors: true });
+  vc.on("jsdomError", (e) => {
+    if (/Could not parse CSS stylesheet/i.test(String((e && e.message) || e))) return;
+    console.error(e);
+  });
+  return vc;
+}
 
 function boot() {
   let html = fs.readFileSync(process.env.INDEX_PATH || path.join(__dirname, "..", "..", "index.html"), "utf8")
     .replace(/<script[^>]*src="https?:[^"]*"[^>]*><\/script>/g, "").replace(/<link[^>]*href="https?:[^"]*"[^>]*>/g, "");
   const errs = [];
-  const w = new JSDOM(html, { url: "https://t.test/", runScripts: "dangerously", pretendToBeVisual: true,
+  const w = new JSDOM(html, { url: "https://t.test/", runScripts: "dangerously", pretendToBeVisual: true, virtualConsole: makeVC(),
     beforeParse(x) {
       x.matchMedia = (q) => ({ matches: false, media: q, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
       x.Element.prototype.scrollIntoView = function () {};

@@ -451,9 +451,11 @@ const ROOT = path.resolve(__dirname, '../..');
     const kasInp = w.document.getElementById('m-kas-date');
     assert.strictEqual(kasInp.hasAttribute('data-pk-sheet'), false, 'B3 non-Trip APK: m-kas-date TIDAK memakai opt-in data-pk-sheet');
     click(w.document.getElementById('m-kas-date-trig'));
-    assert.ok(w.document.getElementById('m-kas-date-cal').classList.contains('open'), 'B3 non-Trip APK: m-kas-date tetap membuka .picker-popover lama');
+    assert.ok(w.document.getElementById('m-apk-wheel-cal') && w.document.getElementById('m-apk-wheel-cal').classList.contains('open'), 'B3 non-Trip APK: m-kas-date membuka #m-apk-wheel-cal');
     const calBdKas = w.document.getElementById('m-cal-sheet-backdrop');
     assert.ok(!calBdKas || !calBdKas.classList.contains('open'), 'B3 non-Trip APK: m-kas-date tidak membuka #m-cal-sheet-backdrop');
+    const wcClose = w.document.getElementById('m-apk-wheel-cal');
+    if (wcClose) wcClose.classList.remove('open');
 
     w.switchMobileTab('trip');
     w.MOB_STATE.tripId = 'p-t13-b3';
@@ -463,59 +465,55 @@ const ROOT = path.resolve(__dirname, '../..');
     assert.strictEqual(w.document.getElementById('m-kp-start').hasAttribute('data-pk-sheet'), false, 'B3 Trip sheet (Tahap 19b): m-kp-start seragam memakai .picker-popover');
     assert.strictEqual(w.document.getElementById('m-kp-end').hasAttribute('data-pk-sheet'), false, 'B3 Trip sheet (Tahap 19b): m-kp-end seragam memakai .picker-popover');
 
-    // Buka kalender Mulai -> popover seragam Mode Keuangan terbuka & Nov 30 tersedia
-    w.MOB_CAL_VIEW['m-kp-start'] = { y: 2026, m: 10 };
+    // Buka kalender Mulai -> wheel calendar terpadu #m-apk-wheel-cal terbuka & Nov 30 tersedia
+    w.document.getElementById('m-kp-start').value = '2026-11-10';
     click(w.document.getElementById('m-kp-start-trig'));
-    const kpStartCal = w.document.getElementById('m-kp-start-cal');
-    assert.ok(kpStartCal && kpStartCal.classList.contains('open'), 'B3 APK m-kp-start: membuka .picker-popover.open seragam');
-    assert.ok(kpStartCal.querySelector('[data-mcal-pick="m-kp-start|2026-11-30"]'), 'B3 APK Nov 2026: tanggal 30 ada di grid');
+    const wc = w.document.getElementById('m-apk-wheel-cal');
+    assert.ok(wc && wc.classList.contains('open'), 'B3 APK m-kp-start: membuka #m-apk-wheel-cal.open');
+    assert.ok(wc.querySelector('[data-awc-iso="2026-11-30"]'), 'B3 APK Nov 2026: tanggal 30 ada di grid');
 
-    // Pilih tanggal 21 Nov 2026 -> memperbarui m-kp-start & tutup popover
-    click(kpStartCal.querySelector('[data-mcal-pick="m-kp-start|2026-11-21"]'));
+    // Pilih tanggal 21 Nov 2026 -> memperbarui m-kp-start & tutup kalender
+    click(wc.querySelector('[data-awc-iso="2026-11-21"]'));
+    click(wc.querySelector('#m-awc-confirm'));
     assert.strictEqual(w.document.getElementById('m-kp-start').value, '2026-11-21', 'B3 APK: memilih tanggal memperbarui nilai m-kp-start');
-    assert.strictEqual(kpStartCal.classList.contains('open'), false, 'B3 APK: popover kalender menutup setelah memilih tanggal');
+    assert.strictEqual(wc.classList.contains('open'), false, 'B3 APK: wheel calendar menutup setelah konfirmasi');
 
     // Buka kalender Selesai -> tanggal sebelum Mulai (2026-11-15) disabled (min = Mulai)
-    w.MOB_CAL_VIEW['m-kp-end'] = { y: 2026, m: 10 };
+    w.document.getElementById('m-kp-end').value = '2026-11-25';
     click(w.document.getElementById('m-kp-end-trig'));
-    const kpEndCal = w.document.getElementById('m-kp-end-cal');
-    assert.ok(kpEndCal && kpEndCal.classList.contains('open'), 'B3 APK m-kp-end: membuka .picker-popover.open seragam');
-    const disEnd15 = kpEndCal.querySelector('[data-mcal-pick="m-kp-end|2026-11-15"]');
-    const enEnd25 = kpEndCal.querySelector('[data-mcal-pick="m-kp-end|2026-11-25"]');
-    assert.ok(disEnd15 && disEnd15.disabled, 'B3 APK m-kp-end: tanggal sebelum Mulai disabled');
-    assert.ok(enEnd25 && !enEnd25.disabled, 'B3 APK m-kp-end: tanggal >= Mulai aktif');
+    assert.ok(wc.classList.contains('open'), 'B3 APK m-kp-end: membuka #m-apk-wheel-cal.open');
+    const disEnd15 = wc.querySelector('[data-awc-iso="2026-11-15"]');
+    const enEnd25 = wc.querySelector('[data-awc-iso="2026-11-25"]');
+    assert.ok(disEnd15 && (disEnd15.disabled || disEnd15.classList.contains('is-disabled')), 'B3 APK m-kp-end: tanggal sebelum Mulai disabled');
+    assert.ok(enEnd25 && !enEnd25.disabled && !enEnd25.classList.contains('is-disabled'), 'B3 APK m-kp-end: tanggal >= Mulai aktif');
 
     // Android Back saat kalender terbuka di atas #m-sheet-trip -> menutup kalender dulu, sheet Perjalanan masih terbuka
     w.Capacitor = { isNativePlatform: () => true };
     const r1 = w.rkHandleAndroidBack();
     assert.ok(r1, 'B3 Android Back 1: menangani back saat kalender terbuka');
-    assert.strictEqual(kpEndCal.classList.contains('open'), false, 'B3 Android Back 1: kalender menutup lebih dulu');
+    assert.strictEqual(wc.classList.contains('open'), false, 'B3 Android Back 1: kalender menutup lebih dulu');
     assert.strictEqual(w.document.getElementById('m-sheet-trip').classList.contains('open'), true, 'B3 Android Back 1: #m-sheet-trip tetap terbuka');
     const r2 = w.rkHandleAndroidBack();
     assert.strictEqual(r2, 'sheet', 'B3 Android Back 2: baru menutup #m-sheet-trip');
     delete w.Capacitor;
 
-    // Itinerary (m-it-day) & Pemesanan (m-bk-start, m-bk-end) seragam memakai .picker-popover
+    // Itinerary (m-it-day) & Pemesanan (m-bk-start, m-bk-end) seragam memakai #m-apk-wheel-cal
     w.MOB_STATE.tripView = 'detail';
     w.MOB_STATE.tripSub = 'itin';
     w.renderMobTrip();
-    assert.strictEqual(w.document.getElementById('m-it-day').hasAttribute('data-pk-sheet'), false, 'B3 APK Itin: m-it-day seragam .picker-popover');
     click(w.document.getElementById('m-it-day-trig'));
-    const itCal = w.document.getElementById('m-it-day-cal');
-    assert.ok(itCal && itCal.classList.contains('open'), 'B3 APK Itin: membuka .picker-popover.open');
-    assert.strictEqual(itCal.querySelector('[data-mcal-pick="m-it-day|2026-11-05"]').disabled, true, 'B3 APK Itin: di luar rentang trip disabled');
-    click(w.document.getElementById('m-trip-root'));
-    assert.strictEqual(itCal.classList.contains('open'), false, 'B3 APK: ketuk luar menutup popover kalender');
+    assert.ok(wc.classList.contains('open'), 'B3 APK Itin: membuka #m-apk-wheel-cal.open');
+    const disItOut = wc.querySelector('[data-awc-iso="2026-11-05"]');
+    assert.ok(disItOut && (disItOut.disabled || disItOut.classList.contains('is-disabled')), 'B3 APK Itin: di luar rentang trip disabled');
+    w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    assert.strictEqual(wc.classList.contains('open'), false, 'B3 APK: Esc menutup wheel calendar');
 
     w.MOB_STATE.tripSub = 'book';
     w.renderMobTrip();
-    assert.strictEqual(w.document.getElementById('m-bk-start').hasAttribute('data-pk-sheet'), false, 'B3 APK Book: m-bk-start seragam .picker-popover');
-    assert.strictEqual(w.document.getElementById('m-bk-end').hasAttribute('data-pk-sheet'), false, 'B3 APK Book: m-bk-end seragam .picker-popover');
     click(w.document.getElementById('m-bk-start-trig'));
-    const bkStartCal = w.document.getElementById('m-bk-start-cal');
-    assert.ok(bkStartCal && bkStartCal.classList.contains('open'), 'B3 APK Book start: membuka .picker-popover.open');
+    assert.ok(wc.classList.contains('open'), 'B3 APK Book start: membuka #m-apk-wheel-cal.open');
     w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    assert.strictEqual(bkStartCal.classList.contains('open'), false, 'B3 APK: tombol Esc menutup popover kalender');
+    assert.strictEqual(wc.classList.contains('open'), false, 'B3 APK: tombol Esc menutup wheel calendar');
 
     // CSS guard + sw.js CACHE_NAME >= v36
     const mobCss = fs.readFileSync(path.join(ROOT, 'css/mobile.css'), 'utf8');

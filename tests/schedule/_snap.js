@@ -9,7 +9,17 @@
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
-const { JSDOM } = require('jsdom');
+const { JSDOM, VirtualConsole } = require('jsdom');
+
+function makeVC() {
+  const vc = new VirtualConsole();
+  vc.sendTo(console, { omitJSDOMErrors: true });
+  vc.on('jsdomError', (e) => {
+    if (/Could not parse CSS stylesheet/i.test(String((e && e.message) || e))) return;
+    console.error(e);
+  });
+  return vc;
+}
 
 const ROOT = path.join(__dirname, '..', '..');
 const BASE_REF = process.env.BASELINE_REF || 'b0619f2';
@@ -40,6 +50,7 @@ function render(html, data) {
     url: 'https://t.test/',
     runScripts: 'dangerously',
     pretendToBeVisual: true,
+    virtualConsole: makeVC(),
     beforeParse(x) {
       x.matchMedia = (q) => ({ matches: false, media: q, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
       x.Element.prototype.scrollIntoView = function () {};

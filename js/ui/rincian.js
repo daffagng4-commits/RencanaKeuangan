@@ -1067,8 +1067,9 @@ function kondisiMeta() {
 /** Saldo Realtime profil tergabung (dipakai kartu saldo dan agenda): saldo awal + masuk - keluar sampai bulan saldo. */
 function kasBal(P) {
   var sm = smEff(),
-    asc = kasRows(P).filter(function (x) {
-      return +x.d.slice(5, 7) - 1 <= sm;
+    raw = typeof rkCardAttributedRows === 'function' ? rkCardAttributedRows(+S.year, P) : kasRows(P),
+    asc = raw.filter(function (x) {
+      return typeof rkIsTxRealized === 'function' ? rkIsTxRealized(x) : (+x.d.slice(5, 7) - 1 <= sm);
     }),
     A = kasSum(asc);
   return { sm: sm, mName: typeof FULL_MON !== 'undefined' ? FULL_MON[sm] : MON[sm], A: A, bal: kasBase(P) + A.i - A.o };

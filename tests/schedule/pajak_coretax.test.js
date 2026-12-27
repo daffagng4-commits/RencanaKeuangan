@@ -1,7 +1,17 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const { JSDOM } = require('jsdom');
+const { JSDOM, VirtualConsole } = require('jsdom');
+
+function makeVC() {
+  const vc = new VirtualConsole();
+  vc.sendTo(console, { omitJSDOMErrors: true });
+  vc.on('jsdomError', (e) => {
+    if (/Could not parse CSS stylesheet/i.test(String((e && e.message) || e))) return;
+    console.error(e);
+  });
+  return vc;
+}
 
 const PajakParser = require('../../tools/pajak-coretax/parser.js');
 
@@ -18,6 +28,7 @@ function loadPajakCoretax() {
     url: 'http://localhost/tools/pajak-coretax/index.html',
     runScripts: 'dangerously',
     pretendToBeVisual: true,
+    virtualConsole: makeVC(),
   });
   const w = dom.window;
   const errs = [];

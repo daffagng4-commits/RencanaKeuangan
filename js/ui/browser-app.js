@@ -1219,6 +1219,11 @@ function closeAllPickersAndMenus(exceptEl) {
   document.querySelectorAll('#browser-shell .picker-popover.open').forEach(function (pop) {
     if (pop !== exceptEl) {
       pop.classList.remove('open');
+      pop.classList.remove('open-up');
+      if (pop.id === 'kas-range-popover' && typeof BR_STATE !== 'undefined') {
+        BR_STATE.kasRangeDraftStart = null;
+        BR_STATE.kasRangeHoverDate = '';
+      }
       var wrap = pop.closest('.custom-picker-wrap'),
         btn = wrap && wrap.querySelector('button');
       if (btn) btn.classList.remove('open');
@@ -1283,7 +1288,11 @@ function renderShell(c, R) {
   }
   if (!c) { c = calc(); R = c.rows; }
   var s = typeof ringkasLine === 'function' ? ringkasLine(c, R) : { html: '', title: '' },
-    sum = '<span class="rk-date">' + longDate() + '</span>' + (s.html ? '<span class="rk-dot"> · </span><span>' + s.html + '</span>' : '');
+    isCurYr = typeof rkTodayYear === 'function' ? (+S.year === rkTodayYear()) : (+S.year === new Date().getFullYear()),
+    headDateHtml = isCurYr
+      ? '<span class="rk-date">' + longDate() + '</span>'
+      : '<span class="rk-year-ctx">Tahun ' + S.year + '</span>',
+    sum = headDateHtml + (s.html ? '<span class="rk-dot"> · </span><span>' + s.html + '</span>' : '');
   h.innerHTML =
     '<h1 class="rk-h1">Selamat ' + greetWord() + ', ' + esc(USER_NAME) + '</h1>' +
     '<p class="rk-sum"' + (s.title ? ' title="' + esc(s.title) + '"' : '') + '>' + sum + '</p>';
@@ -1315,14 +1324,20 @@ function renderDesktopNotifs() {
     list.innerHTML = all.length ? all.map(function (row) {
       var dStr = isoD(row.t),
         diff = daysBetweenISO(dStr, today),
-        lbl = diff === 0 ? '<strong>HARI INI</strong>' : diff < 0 ? '<strong>Terlewat ' + Math.abs(diff) + ' hr</strong>' : diff + ' hari lagi',
-        bg = diff <= 0 ? 'var(--crimson-soft)' : 'var(--amber-soft)';
+        dueSt = (typeof window.rkBillDueStatus === 'function')
+          ? window.rkBillDueStatus(dStr, today)
+          : { diff: diff, state: diff < 0 ? 'overdue' : (diff === 0 ? 'today' : 'upcoming'), relLabel: diff < 0 ? ('Terlambat ' + Math.abs(diff) + ' hari') : (diff === 0 ? 'Hari ini' : (diff === 1 ? 'Besok' : (diff + ' hari lagi'))) },
+        lbl = dueSt.diff < 0
+          ? ('<strong style="color:var(--crimson,#DC4C46)">' + dueSt.relLabel + '</strong>')
+          : (dueSt.diff === 0
+            ? ('<strong style="color:var(--amber,#D97706)">' + dueSt.relLabel + '</strong>')
+            : ('<span style="color:var(--text-muted);font-weight:500">' + dueSt.relLabel + '</span>')),
+        bg = dueSt.diff < 0 ? 'var(--crimson-soft)' : (dueSt.diff === 0 ? 'var(--amber-soft)' : 'var(--bg-subtle)');
       return (
         '<div style="padding:8px 10px;border-radius:10px;background:' + bg + ';font-size:0.77rem;display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
         '<div><strong>' + esc(row.it.name) + '</strong> · ' + lbl +
         '<div style="font-size:0.71rem;color:var(--text-muted);">' + fmtD(dStr) + ' · ' + rp(row.price) + '</div></div>' +
         '<div style="display:flex;gap:4px;">' +
-        '<button type="button" class="btn btn-emerald btn-sm" data-dnotif-act="paid" data-dy="' + row.year + '" data-dk="' + esc(row.key) + '">Lunas</button>' +
         '<button type="button" class="btn btn-secondary btn-sm" data-dnotif-act="skip" data-dy="' + row.year + '" data-dk="' + esc(row.key) + '">Lewati</button>' +
         '</div></div>'
       );
@@ -1349,11 +1364,15 @@ function brAddCashflowEntry(map, d, delta, label) {
 
 function brCollectCashflowSeries(P, y, sm, today) {
   var fromSm = Date.UTC(y, sm, 1), pastByDate = {}, futByDate = {}, overdueUnpaid = 0;
-  kasRows(P).forEach(function (x) {
+  var rows = typeof rkCardAttributedRows === 'function' ? rkCardAttributedRows(y, P) : kasRows(P);
+  rows.forEach(function (x) {
+    if (!x) return;
     var delta = x.t === '+' ? x.amt : -x.amt, label = x.note || x.cat || 'Transaksi';
-    var xm = +x.d.slice(5, 7) - 1, xy = +x.d.slice(0, 4);
-    if (x.d <= today) brAddCashflowEntry(pastByDate, x.d, delta, label);
-    else if (!(xy === y && xm <= sm)) brAddCashflowEntry(futByDate, x.d, delta, label);
+    if (typeof rkIsTxRealized === 'function' ? rkIsTxRealized(x, today) : (x.d <= today)) {
+      brAddCashflowEntry(pastByDate, x.d, delta, label);
+    } else {
+      brAddCashflowEntry(futByDate, x.d, delta, label);
+    }
   });
   var Y = typeof ALL !== 'undefined' && ALL.data ? ALL.data[y] : null;
   if (Y && Array.isArray(Y.items)) {
@@ -2390,12 +2409,15 @@ function renderRincian() {
   var upBox = $('upcoming-bills-list');
   if (upBox) {
     upBox.innerHTML = upcoming.length ? upcoming.slice(0, 5).map(function (u) {
-      var cntTxt = u.daysDiff < 0 ? 'Terlambat ' + Math.abs(u.daysDiff) + ' hr' : u.daysDiff === 0 ? 'Hari ini' : u.daysDiff + ' hari lagi';
+      var uDueSt = (typeof window.rkBillDueStatus === 'function')
+        ? window.rkBillDueStatus(u.ds, today)
+        : { diff: u.daysDiff, relLabel: u.daysDiff < 0 ? 'Terlambat ' + Math.abs(u.daysDiff) + ' hari' : u.daysDiff === 0 ? 'Hari ini' : u.daysDiff === 1 ? 'Besok' : u.daysDiff + ' hari lagi' };
+      var cntTxt = uDueSt.relLabel;
       return (
         '<div class="upcoming-item"><div class="upcoming-left">' + brCatLogo(u.item.cat || 'Tagihan rutin', 34) +
         '<div style="min-width:0;"><div class="upcoming-name">' + esc(u.item.name) + '</div>' +
         '<div class="upcoming-meta"><span>' + fmtD(u.ds) + '</span>' +
-        (u.risk ? '<span class="badge badge-crimson">Membuat saldo minus</span>' : '<span class="badge ' + (u.daysDiff <= 0 ? 'badge-crimson' : 'badge-neutral') + '">' + cntTxt + '</span>') +
+        (u.risk ? '<span class="badge badge-crimson">Membuat saldo minus</span>' : '<span class="badge ' + (uDueSt.diff < 0 ? 'badge-crimson' : (uDueSt.diff === 0 ? 'badge-amber' : 'badge-neutral')) + '">' + cntTxt + '</span>') +
         '</div></div></div><div class="upcoming-right"><span class="mono pv" style="font-weight:700;font-size:0.86rem;">' + rp(u.price) + '</span>' +
         '<button type="button" class="btn btn-emerald btn-sm" data-br-paid="' + esc(u.key) + '">Lunas</button></div></div>'
       );
@@ -2471,46 +2493,167 @@ function brRenderCatPills(containerId, list, curCat, attr) {
   }).join('');
 }
 
+function brActiveYear() {
+  return (typeof S !== 'undefined' && S && S.year) ? +S.year : +todayISO().slice(0, 4);
+}
+function brDefaultDateInActiveYear() {
+  var ay = brActiveYear(), td = todayISO();
+  if (td.slice(0, 4) === String(ay)) return td;
+  var sm = (typeof smEff === 'function') ? Math.max(0, Math.min(11, +smEff() || 0)) : 0;
+  return ay + '-' + pad2(sm + 1) + '-01';
+}
+
 function brDrawKasCal() {
   var pop = $('kas-cal-popover');
   if (!pop) return;
-  var today = todayISO(), y = BR_STATE.kasCalYear || +today.slice(0, 4), m = BR_STATE.kasCalMonth != null ? BR_STATE.kasCalMonth : +today.slice(5, 7) - 1;
-  var cur = BR_STATE.kasDate || today, firstDay = new Date(Date.UTC(y, m, 1)).getUTCDay(), dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), cells = '';
+  var today = todayISO(), yest = addDaysISO(today, -1), y = brActiveYear();
+  var defD = brDefaultDateInActiveYear();
+  if (BR_STATE.kasCalYear !== y) {
+    BR_STATE.kasCalYear = y;
+    var baseD = (BR_STATE.kasDate && BR_STATE.kasDate.slice(0, 4) === String(y)) ? BR_STATE.kasDate : defD;
+    BR_STATE.kasCalMonth = +baseD.slice(5, 7) - 1;
+  }
+  var m = Math.max(0, Math.min(11, BR_STATE.kasCalMonth != null ? +BR_STATE.kasCalMonth : (+defD.slice(5, 7) - 1)));
+  BR_STATE.kasCalMonth = m;
+  var cur = (BR_STATE.kasDate && BR_STATE.kasDate.slice(0, 4) === String(y)) ? BR_STATE.kasDate : defD;
+  var firstDay = new Date(Date.UTC(y, m, 1)).getUTCDay(), dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), cells = '';
   for (var i = 0; i < firstDay; i++) cells += '<span></span>';
   for (var d = 1; d <= dim; d++) {
     var ds = y + '-' + pad2(m + 1) + '-' + pad2(d);
     cells += '<button type="button" class="cal-day' + (ds === cur ? ' selected' : '') + (ds === today ? ' today' : '') + '" data-kcal-d="' + ds + '">' + d + '</button>';
   }
+  var prevDis = m <= 0 ? ' disabled aria-disabled="true"' : '';
+  var nextDis = m >= 11 ? ' disabled aria-disabled="true"' : '';
+  var awalBulan = y + '-' + pad2(m + 1) + '-01';
+  var presetsHtml =
+    (today.slice(0, 4) === String(y) ? '<button type="button" class="cal-preset-pill" data-kcal-d="' + today + '">Hari Ini</button>' : '') +
+    (yest.slice(0, 4) === String(y) ? '<button type="button" class="cal-preset-pill" data-kcal-d="' + yest + '">Kemarin</button>' : '') +
+    '<button type="button" class="cal-preset-pill" data-kcal-d="' + awalBulan + '">Awal Bulan</button>';
   pop.innerHTML =
-    '<div class="cal-head"><button type="button" class="btn btn-secondary btn-sm" data-kcal-mv="-1">‹</button><strong style="font-size:0.84rem;">' + FULL_MON[m] + ' ' + y + '</strong><button type="button" class="btn btn-secondary btn-sm" data-kcal-mv="1">›</button></div>' +
+    '<div class="cal-head"><button type="button" class="btn btn-secondary btn-sm" data-kcal-mv="-1"' + prevDis + '>‹</button><strong style="font-size:0.84rem;">' + FULL_MON[m] + ' ' + y + '</strong><button type="button" class="btn btn-secondary btn-sm" data-kcal-mv="1"' + nextDis + '>›</button></div>' +
     '<div class="cal-grid"><span class="cal-dow">Min</span><span class="cal-dow">Sen</span><span class="cal-dow">Sel</span><span class="cal-dow">Rab</span><span class="cal-dow">Kam</span><span class="cal-dow">Jum</span><span class="cal-dow">Sab</span>' + cells + '</div>' +
-    '<div class="cal-presets"><button type="button" class="cal-preset-pill" data-kcal-d="' + today + '">Hari Ini</button><button type="button" class="cal-preset-pill" data-kcal-d="' + addDaysISO(today, -1) + '">Kemarin</button><button type="button" class="cal-preset-pill" data-kcal-d="' + today.slice(0, 8) + '01">Awal Bulan</button></div>';
+    '<div class="cal-presets">' + presetsHtml + '</div>';
+}
+
+function brPaintKasRangePreview(pop) {
+  if (!pop) return;
+  var draft = BR_STATE.kasRangeDraftStart || '';
+  var hover = BR_STATE.kasRangeHoverDate || '';
+  var sStart = draft || BR_STATE.kasDateFrom || '';
+  var sEnd = draft ? (hover || draft) : (BR_STATE.kasDateTo || '');
+  var lo = sStart && sEnd ? (sStart <= sEnd ? sStart : sEnd) : '';
+  var hi = sStart && sEnd ? (sStart <= sEnd ? sEnd : sStart) : '';
+  var isPreview = !!(draft && hover && hover !== draft);
+  pop.querySelectorAll('.rdp-day_button[data-krng-d]').forEach(function (btn) {
+    var ds = btn.dataset.krngD;
+    var isStart = !!(lo && ds === lo);
+    var isEnd = !!(hi && ds === hi);
+    var isSingle = isStart && isEnd;
+    var isMid = !!(lo && hi && ds > lo && ds < hi);
+    btn.classList.toggle('rdp-range_start', isStart);
+    btn.classList.toggle('rdp-range_end', isEnd);
+    btn.classList.toggle('rdp-range_single', isSingle);
+    btn.classList.toggle('rdp-range_middle', isMid);
+    btn.classList.toggle('range-edge', isStart || isEnd);
+    btn.classList.toggle('in-range', isMid);
+    btn.classList.toggle('rdp-range_preview', isPreview && isMid);
+  });
 }
 
 function brDrawKasRangeCal() {
   var pop = $('kas-range-popover');
   if (!pop) return;
-  var today = todayISO(), y = BR_STATE.kasRangeViewYear || +today.slice(0, 4), m = BR_STATE.kasRangeViewMonth != null ? BR_STATE.kasRangeViewMonth : +today.slice(5, 7) - 1;
-  var firstDay = new Date(Date.UTC(y, m, 1)).getUTCDay(), dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-  var sStart = BR_STATE.kasRangeDraftStart || BR_STATE.kasDateFrom || '', sEnd = BR_STATE.kasRangeDraftStart || BR_STATE.kasDateTo || '';
-  var lo = sStart && sEnd ? (sStart <= sEnd ? sStart : sEnd) : '', hi = sStart && sEnd ? (sStart <= sEnd ? sEnd : sStart) : '', cells = '';
-  for (var i = 0; i < firstDay; i++) cells += '<span></span>';
-  for (var d = 1; d <= dim; d++) {
-    var ds = y + '-' + pad2(m + 1) + '-' + pad2(d), edge = ds === lo || ds === hi, inR = lo && hi && !edge && ds > lo && ds < hi;
-    cells += '<button type="button" class="cal-day' + (ds === today ? ' today' : '') + (edge ? ' range-edge' : inR ? ' in-range' : '') + '" data-krng-d="' + ds + '">' + d + '</button>';
+  var today = todayISO(), y = brActiveYear(), defD = brDefaultDateInActiveYear();
+  if (BR_STATE.kasRangeViewYear !== y) {
+    BR_STATE.kasRangeViewYear = y;
+    var rBase = (BR_STATE.kasDateFrom && BR_STATE.kasDateFrom.slice(0, 4) === String(y)) ? BR_STATE.kasDateFrom : defD;
+    BR_STATE.kasRangeViewMonth = +rBase.slice(5, 7) - 1;
   }
+  var m = Math.max(0, Math.min(11, BR_STATE.kasRangeViewMonth != null ? +BR_STATE.kasRangeViewMonth : (+defD.slice(5, 7) - 1)));
+  BR_STATE.kasRangeViewMonth = m;
+  var firstDay = new Date(Date.UTC(y, m, 1)).getUTCDay(), dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  var prevDim = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  var draft = BR_STATE.kasRangeDraftStart || '';
+  var hover = BR_STATE.kasRangeHoverDate || '';
+  var sStart = draft || BR_STATE.kasDateFrom || '';
+  var sEnd = draft ? (hover || draft) : (BR_STATE.kasDateTo || '');
+  var lo = sStart && sEnd ? (sStart <= sEnd ? sStart : sEnd) : '';
+  var hi = sStart && sEnd ? (sStart <= sEnd ? sEnd : sStart) : '';
+  var isPreview = !!(draft && hover && hover !== draft);
+  var cells = '';
+  for (var i = 0; i < firstDay; i++) {
+    var outPrev = prevDim - firstDay + 1 + i;
+    cells += '<span class="rdp-day rdp-outside" role="gridcell" aria-disabled="true">' + outPrev + '</span>';
+  }
+  for (var d = 1; d <= dim; d++) {
+    var ds = y + '-' + pad2(m + 1) + '-' + pad2(d);
+    var isStart = !!(lo && ds === lo);
+    var isEnd = !!(hi && ds === hi);
+    var isSingle = isStart && isEnd;
+    var isMid = !!(lo && hi && ds > lo && ds < hi);
+    var cls = 'cal-day rdp-day_button' +
+      (ds === today ? ' today rdp-today' : '') +
+      (isStart ? ' rdp-range_start' : '') +
+      (isEnd ? ' rdp-range_end' : '') +
+      (isSingle ? ' rdp-range_single' : '') +
+      (isStart || isEnd ? ' range-edge' : '') +
+      (isMid ? ' rdp-range_middle in-range' : '') +
+      (isPreview && isMid ? ' rdp-range_preview' : '');
+    cells += '<button type="button" class="' + cls + '" data-krng-d="' + ds + '">' + d + '</button>';
+  }
+  var totalSoFar = firstDay + dim;
+  var trail = totalSoFar % 7 === 0 ? 0 : (7 - (totalSoFar % 7));
+  for (var nx = 1; nx <= trail; nx++) {
+    cells += '<span class="rdp-day rdp-outside" role="gridcell" aria-disabled="true">' + nx + '</span>';
+  }
+  var prevDis = m <= 0 ? ' disabled aria-disabled="true"' : '';
+  var nextDis = m >= 11 ? ' disabled aria-disabled="true"' : '';
+  var monthOpts = FULL_MON.map(function (mn, idx) {
+    return '<option value="' + idx + '"' + (idx === m ? ' selected' : '') + '>' + mn + '</option>';
+  }).join('');
+  var footSummary = draft
+    ? ('Mulai <strong>' + brFmtShortIndo(draft) + '</strong>')
+    : (BR_STATE.kasDateFrom && BR_STATE.kasDateTo
+        ? (BR_STATE.kasDateFrom === BR_STATE.kasDateTo
+            ? (brFmtShortIndo(BR_STATE.kasDateFrom) + ' ' + y)
+            : (brFmtShortIndo(BR_STATE.kasDateFrom) + ' – ' + brFmtShortIndo(BR_STATE.kasDateTo) + ' ' + y))
+        : 'Semua tanggal');
   pop.innerHTML =
-    '<div class="cal-presets-row"><button type="button" class="cal-preset-pill" data-preset-pop="all">Semua</button><button type="button" class="cal-preset-pill" data-preset-pop="month">Bulan ini</button><button type="button" class="cal-preset-pill" data-preset-pop="7d">7 Hari</button></div>' +
-    '<div class="cal-head"><button type="button" class="btn btn-secondary btn-sm" data-krng-mv="-1">‹</button><strong style="font-size:0.84rem;">' + FULL_MON[m] + ' ' + y + '</strong><button type="button" class="btn btn-secondary btn-sm" data-krng-mv="1">›</button></div>' +
-    '<div class="cal-grid"><span class="cal-dow">Min</span><span class="cal-dow">Sen</span><span class="cal-dow">Sel</span><span class="cal-dow">Rab</span><span class="cal-dow">Kam</span><span class="cal-dow">Jum</span><span class="cal-dow">Sab</span>' + cells + '</div>' +
-    '<div class="cal-range-footer"><span>' + (BR_STATE.kasRangeDraftStart ? 'Mulai <strong>' + brFmtShortIndo(BR_STATE.kasRangeDraftStart) + '</strong> · pilih akhir' : (BR_STATE.kasDateFrom ? brFmtShortIndo(BR_STATE.kasDateFrom) + ' – ' + brFmtShortIndo(BR_STATE.kasDateTo) : 'Semua tanggal')) + '</span><button type="button" class="btn btn-primary btn-sm" data-krng-done="1">Selesai</button></div>';
+    '<div class="rdp-root">' +
+      '<div class="rdp-month">' +
+        '<div class="rdp-month_caption">' +
+          '<div class="rdp-caption_label">' +
+            '<span class="rdp-dropdown_root">' +
+              '<select class="rdp-months_dropdown" data-krng-mon-sel="1" aria-label="Pilih bulan">' + monthOpts + '</select>' +
+              '<svg class="rdp-chevron-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>' +
+            '</span>' +
+            '<span class="rdp-year-lbl">' + y + '</span>' +
+          '</div>' +
+          '<nav class="rdp-nav" aria-label="Navigasi bulan">' +
+            '<button type="button" class="rdp-nav-btn rdp-button_previous" data-krng-mv="-1" aria-label="Bulan sebelumnya"' + prevDis + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>' +
+            '<button type="button" class="rdp-nav-btn rdp-button_next" data-krng-mv="1" aria-label="Bulan berikutnya"' + nextDis + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>' +
+          '</nav>' +
+        '</div>' +
+        '<div class="rdp-month_grid" role="grid">' +
+          '<div class="rdp-weekdays" role="row"><span class="rdp-weekday">Min</span><span class="rdp-weekday">Sen</span><span class="rdp-weekday">Sel</span><span class="rdp-weekday">Rab</span><span class="rdp-weekday">Kam</span><span class="rdp-weekday">Jum</span><span class="rdp-weekday">Sab</span></div>' +
+          '<div class="rdp-days">' + cells + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="rdp-footer">' +
+        '<span class="rdp-foot-sum">' + footSummary + '</span>' +
+        '<div class="rdp-foot-acts">' +
+          '<button type="button" class="rdp-reset-btn" data-krng-reset="1">Reset</button>' +
+          '<button type="button" class="btn btn-primary btn-sm rdp-apply-btn" data-krng-done="1">Terapkan</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
 }
 
 function renderKas() {
   var P = kasLinked();
   if (!P) return;
-  var KB = kasBal(P), today = todayISO();
-  if (!BR_STATE.kasDate) BR_STATE.kasDate = today;
+  var KB = kasBal(P), ayStr = String(brActiveYear());
+  if (!BR_STATE.kasDate || BR_STATE.kasDate.slice(0, 4) !== ayStr) BR_STATE.kasDate = brDefaultDateInActiveYear();
   if ($('kas-saldo-val')) $('kas-saldo-val').textContent = rp(KB.bal);
   if ($('kas-in-val')) $('kas-in-val').textContent = '+' + rp(KB.A.i);
   if ($('kas-out-val')) $('kas-out-val').textContent = '-' + rp(KB.A.o);
@@ -2564,17 +2707,17 @@ function renderKas() {
       var rows = '';
       if (x.sisaU > 0) {
         var subU = x.bayarU > 0 ? 'Sisa dari ' + rp(x.utang) + ' (tercicil ' + rp(x.bayarU) + ')' : 'Sisa tagihan personal';
-        rows += '<div class="upcoming-item" style="flex-direction:column;align-items:stretch;gap:8px;"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;"><div style="display:flex;align-items:center;gap:10px;min-width:0;">' + brCatLogo('Utang', 30) + '<div style="min-width:0;"><div class="upcoming-name">' + esc(x.name) + ' · <span class="badge badge-crimson">Saya berutang</span></div><div class="upcoming-meta">' + subU + '</div></div></div><strong class="mono pv" style="flex-shrink:0;">' + rp(x.sisaU) + '</strong></div><div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;"><button type="button" class="btn btn-secondary btn-sm" data-debt-add="' + esc(x.name) + '" data-dk="utang">Tambah</button><button type="button" class="btn btn-secondary btn-sm" data-debt-cicil="' + esc(x.name) + '" data-dk="bayar-utang" data-damt="' + x.sisaU + '">Cicil</button><button type="button" class="btn btn-emerald btn-sm" data-debt-pay="' + esc(x.name) + '" data-dk="bayar-utang" data-damt="' + x.sisaU + '">Lunas</button></div></div>';
+        rows += '<div class="upcoming-item" style="flex-direction:column;align-items:stretch;gap:8px;"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;"><div style="display:flex;align-items:center;gap:10px;min-width:0;">' + brCatLogo('Utang', 30) + '<div style="min-width:0;"><div class="upcoming-name">' + esc(x.name) + ' · <span class="badge badge-crimson">Saya berutang</span></div><div class="upcoming-meta">' + subU + '</div></div></div><strong class="mono pv" style="flex-shrink:0;">' + rp(x.sisaU) + '</strong></div><div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;"><button type="button" class="btn btn-secondary btn-sm" style="color:var(--crimson);" data-debt-del="' + esc(x.name) + '" data-ddir="u" data-dsisa="' + x.sisaU + '">Hapus</button><button type="button" class="btn btn-secondary btn-sm" data-debt-add="' + esc(x.name) + '" data-dk="utang">Tambah</button><button type="button" class="btn btn-secondary btn-sm" data-debt-cicil="' + esc(x.name) + '" data-dk="bayar-utang" data-damt="' + x.sisaU + '">Cicil</button><button type="button" class="btn btn-emerald btn-sm" data-debt-pay="' + esc(x.name) + '" data-dk="bayar-utang" data-damt="' + x.sisaU + '">Lunas</button></div></div>';
       }
       if (x.sisaP > 0) {
         var subP = x.bayarP > 0 ? 'Sisa dari ' + rp(x.piutang) + ' (tercicil ' + rp(x.bayarP) + ')' : 'Piutang aktif';
-        rows += '<div class="upcoming-item" style="flex-direction:column;align-items:stretch;gap:8px;"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;"><div style="display:flex;align-items:center;gap:10px;min-width:0;">' + brCatLogo('Piutang', 30) + '<div style="min-width:0;"><div class="upcoming-name">' + esc(x.name) + ' · <span class="badge badge-emerald">Orang berutang</span></div><div class="upcoming-meta">' + subP + '</div></div></div><strong class="mono pv" style="flex-shrink:0;">' + rp(x.sisaP) + '</strong></div><div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;"><button type="button" class="btn btn-secondary btn-sm" data-debt-add="' + esc(x.name) + '" data-dk="piutang">Tambah</button><button type="button" class="btn btn-secondary btn-sm" data-debt-cicil="' + esc(x.name) + '" data-dk="bayar-piutang" data-damt="' + x.sisaP + '">Cicil</button><button type="button" class="btn btn-emerald btn-sm" data-debt-pay="' + esc(x.name) + '" data-dk="bayar-piutang" data-damt="' + x.sisaP + '">Lunas</button></div></div>';
+        rows += '<div class="upcoming-item" style="flex-direction:column;align-items:stretch;gap:8px;"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;"><div style="display:flex;align-items:center;gap:10px;min-width:0;">' + brCatLogo('Piutang', 30) + '<div style="min-width:0;"><div class="upcoming-name">' + esc(x.name) + ' · <span class="badge badge-emerald">Orang berutang</span></div><div class="upcoming-meta">' + subP + '</div></div></div><strong class="mono pv" style="flex-shrink:0;">' + rp(x.sisaP) + '</strong></div><div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;"><button type="button" class="btn btn-secondary btn-sm" style="color:var(--crimson);" data-debt-del="' + esc(x.name) + '" data-ddir="p" data-dsisa="' + x.sisaP + '">Hapus</button><button type="button" class="btn btn-secondary btn-sm" data-debt-add="' + esc(x.name) + '" data-dk="piutang">Tambah</button><button type="button" class="btn btn-secondary btn-sm" data-debt-cicil="' + esc(x.name) + '" data-dk="bayar-piutang" data-damt="' + x.sisaP + '">Cicil</button><button type="button" class="btn btn-emerald btn-sm" data-debt-pay="' + esc(x.name) + '" data-dk="bayar-piutang" data-damt="' + x.sisaP + '">Lunas</button></div></div>';
       }
       return rows;
     }).join('') : '<div style="padding:16px;text-align:center;color:var(--text-muted);">Tidak ada utang/piutang aktif.</div>';
   }
 
-  var fCatEl = $('kas-filter-cat'), allTx = kasRows(P).slice().sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : 0; });
+  var fCatEl = $('kas-filter-cat'), allTx = protoKasHistory(P);
   if (fCatEl) {
     var catSet = {};
     KAS_OUT.concat(KAS_IN).concat(allTx.map(function (t) { return t.cat || 'Lainnya'; })).forEach(function (c) { catSet[c] = 1; });
@@ -2735,22 +2878,21 @@ function renderJadwal() {
         return '<button type="button" class="' + cls.join(' ') + '" title="' + esc(ttl) + '" data-chip-it="' + esc(it.id) + '" data-chip-iso="' + ds + '" data-chip-pr="' + pr + '"><span>' + (isPaid ? '✓ ' : '') + dayNum + (spike ? ' ↑' : '') + '</span>' + ((changed || spike) ? '<span class="dt-chip-amt pv">' + brFmtShort(pr) + '</span>' : '') + '</button>';
       }).join('') + '</div></td>';
     }
-    var subText = every(effectiveCycle(it)) + (it.cat ? ' · ' + it.cat : '');
+    var subText = every(effectiveCycle(it)) + (it.cat ? ' · ' + it.cat : '') + (it.ch && it.ch.length ? ' · ' + it.ch.length + ' perubahan' : '');
     var rowStyle = st.allPaid ? ' style="--i:' + (doneIdx++) + ';"' : '';
     var doneIcon = st.allPaid ? '<span class="st ok" aria-label="Lunas semua">✓</span> ' : '';
     var flashCls = window._rkPaidFlashItem && String(window._rkPaidFlashItem) === String(it.id) ? ' is-paid-flash' : '';
     var lunasSub = st.billCnt ? (st.paidCnt + '/' + st.billCnt + ' lunas') : (st.pastPaidCnt ? (st.pastPaidCnt + ' lunas lalu') : '0/0 lunas');
     return '<tr class="' + (st.allPaid ? 'done' : '') + flashCls + '" data-r="' + esc(it.id) + '"' + rowStyle + '><td>' +
-      '<div class="item-cell-head">' + brCatLogo(it.cat || 'Tagihan rutin', 26) + '<div><div class="item-cell-name">' + doneIcon + esc(it.name) + '</div>' +
+      '<div class="item-cell-head">' + (typeof window.rkBrandIconHtml === 'function' ? window.rkBrandIconHtml(it, 26) : brCatLogo(it.cat || 'Tagihan rutin', 26)) + '<div><div class="item-cell-name">' + doneIcon + esc(typeof window.rkCleanBrandDisplayName === 'function' ? window.rkCleanBrandDisplayName(it) : it.name) + '</div>' +
       (badges.length ? '<div class="item-tags">' + badges.join('') + '</div>' : '') +
       '<div class="item-sub">' + esc(subText) + '</div></div></div></td>' +
-      '<td><div class="price-main pv">' + rp(it.price) + '</div>' + (it.ch && it.ch.length ? '<div class="price-sub">' + it.ch.length + ' perubahan</div>' : '') + '</td>' +
       mc +
       '<td><div class="price-main pv">' + rp(st.total) + '</div><div class="price-sub mono">' + lunasSub + '</div></td></tr>';
   }).join('');
 
   var fLbl = BR_STATE.jadwalFilter === 'unpaid' ? ' (filter: Belum lunas)' : BR_STATE.jadwalFilter === 'paid' ? ' (filter: Lunas)' : '';
-  tfoot.innerHTML = '<tr><td>Total per bulan<span style="font-weight:500;font-size:0.72rem;color:var(--text-muted);">' + fLbl + '</span></td><td></td>' +
+  tfoot.innerHTML = '<tr><td>Total per bulan<span style="font-weight:500;font-size:0.72rem;color:var(--text-muted);">' + fLbl + '</span></td>' +
     visM.map(function (v) { return '<td class="pv">' + (v ? brFmtShort(v) : '0') + '</td>'; }).join('') +
     '<td class="pv" style="text-align:right;padding-right:14px;">' + rp(visGrand) + '</td></tr>';
 }
@@ -2872,14 +3014,12 @@ function renderList() {
   var items = S.items || [];
   if ($('item-count-lbl')) $('item-count-lbl').textContent = String(items.length);
   brRenderCatPills('item-cat-pills', BR_ITEM_CATS, BR_STATE.itemCat, 'data-icat-opt');
-  var cpBtn = $('btn-copy-next-yr');
-  if (cpBtn) cpBtn.textContent = 'Salin ke ' + (+S.year + 1);
   var listEl = $('manage-items-list');
   if (!listEl) return;
   listEl.innerHTML = items.length ? items.map(function (it) {
     var cat = it.cat || 'Tagihan rutin';
-    return '<div class="upcoming-item"><div style="display:flex;align-items:center;gap:10px;min-width:0;">' + brCatLogo(cat, 30) +
-      '<div style="min-width:0;"><div class="upcoming-name">' + esc(it.name) + '</div><div class="upcoming-meta">' + esc(every(effectiveCycle(it))) + ' · Mulai ' + fmtD(it.start) + ' · <span class="badge badge-neutral">' + esc(cat) + '</span></div></div></div>' +
+    return '<div class="upcoming-item"><div style="display:flex;align-items:center;gap:10px;min-width:0;">' + (typeof window.rkBrandIconHtml === 'function' ? window.rkBrandIconHtml(it, 30) : brCatLogo(cat, 30)) +
+      '<div style="min-width:0;"><div class="upcoming-name">' + esc(typeof window.rkCleanBrandDisplayName === 'function' ? window.rkCleanBrandDisplayName(it) : it.name) + '</div><div class="upcoming-meta">' + esc(every(effectiveCycle(it))) + ' · Mulai ' + fmtD(it.start) + ' · <span class="badge badge-neutral">' + esc(cat) + '</span></div></div></div>' +
       '<div class="upcoming-right"><strong class="mono pv">' + rp(it.price) + '</strong>' +
       '<button type="button" class="btn btn-secondary btn-sm" data-it-edit="' + esc(it.id) + '">Ubah</button>' +
       '<button type="button" class="btn btn-secondary btn-sm" style="color:var(--crimson);" data-it-del="' + esc(it.id) + '">Hapus</button></div></div>';
@@ -2887,16 +3027,21 @@ function renderList() {
 }
 
 function brQuickBuildItem(r) {
+  var qExtB = (window.rkBrandEngine && typeof window.rkBrandEngine.extractDomainAndCleanName === 'function') ? window.rkBrandEngine.extractDomainAndCleanName(r.name) : { domain: '', cleanName: r.name };
+  var qCleanB = String(qExtB.cleanName || r.name || '').trim().slice(0, 40);
+  if (qExtB.domain && window.rkBrandEngine && typeof window.rkBrandEngine.saveCache === 'function') window.rkBrandEngine.saveCache(qCleanB, qExtB.domain);
   return {
     id: Date.now() + Math.floor(Math.random() * 1000),
-    name: r.name,
+    name: qCleanB,
     price: r.price,
     n: r.n || 1,
     unit: r.unit || 'bulan',
     start: r.start,
     end: '',
     cnt: 0,
-    cat: BR_STATE.itemCat || 'Tagihan rutin',
+    cat: (function () { var c0 = BR_STATE.itemCat || 'Tagihan rutin'; if (typeof window.rkResolveItemBrand === 'function' && typeof window.rkMapBrandCatToAllowed === 'function' && typeof BR_ITEM_CATS !== 'undefined') { var qb = window.rkResolveItemBrand({ name: r.name, cat: c0, brandMode: 'auto', brandOnlineDomain: qExtB.domain || '' }, { ignoreOverride: true }); if (qb && qb.cat) { var qm = window.rkMapBrandCatToAllowed(qb.cat, BR_ITEM_CATS); if (qm) return qm; } } return c0; })(),
+    brandMode: 'auto',
+    brandOnlineDomain: qExtB.domain || '',
     ch: [],
   };
 }
@@ -2984,57 +3129,157 @@ function resetForm() {
 /* ==========================================================================
    TAB 5: SIMULASI (REAL SIM, simCalc(), simApply())
    ========================================================================== */
+function brSyncSimFormMode() {
+  var modeEl = $('sim-new-mode');
+  if (!modeEl) return;
+  var m = modeEl.value || 'cashflow';
+  var isCf = m === 'cashflow';
+  var isItem = m === 'stop' || m === 'price' || m === 'shift';
+  var isShift = m === 'shift';
+  var isSaldo = m === 'saldo';
+  if ($('sim-title-wrap')) $('sim-title-wrap').hidden = !isCf;
+  if ($('sim-dir-wrap')) $('sim-dir-wrap').hidden = !isCf;
+  if ($('sim-item-wrap')) $('sim-item-wrap').hidden = !isItem;
+  if ($('sim-amt-wrap')) $('sim-amt-wrap').hidden = (m === 'stop' || isShift);
+  if ($('sim-new-amt-lbl')) {
+    $('sim-new-amt-lbl').textContent = isSaldo ? 'Saldo Awal Baru (Rp)' : m === 'price' ? 'Harga Baru (Rp)' : 'Nominal (Rp)';
+  }
+  if ($('sim-freq-wrap')) $('sim-freq-wrap').hidden = (isShift || isSaldo);
+  if ($('sim-rep-wrap')) $('sim-rep-wrap').hidden = !isCf;
+  var repVal = $('sim-new-rep') ? $('sim-new-rep').value : 'bulan';
+  if ($('sim-cnt-wrap')) $('sim-cnt-wrap').hidden = !(isCf && repVal === 'n');
+  if ($('sim-shift-wrap')) $('sim-shift-wrap').hidden = !isShift;
+
+  var y = brActiveYear(), sm = smEff();
+  var itSel = $('sim-new-item');
+  if (itSel && typeof simOpenItems === 'function') {
+    var prevIt = itSel.value;
+    var openIts = simOpenItems();
+    itSel.innerHTML = openIts.length
+      ? openIts.map(function (it) { return '<option value="' + esc(it.id) + '">' + esc(it.name) + '</option>'; }).join('')
+      : '<option value="">(tidak ada tagihan tersisa)</option>';
+    if (prevIt && openIts.some(function (it) { return String(it.id) === String(prevIt); })) itSel.value = prevIt;
+    else itSel.value = openIts.length ? String(openIts[0].id) : '';
+  }
+
+  var monSel = $('sim-new-month');
+  if (monSel) {
+    var prevM = monSel.value;
+    var openItemId = isItem && itSel ? itSel.value : '';
+    var months = [];
+    if (isItem && openItemId && typeof simOpenMonths === 'function') {
+      months = simOpenMonths(openItemId);
+    } else {
+      for (var mi = sm; mi < 12; mi++) months.push(mi);
+    }
+    monSel.innerHTML = months.length
+      ? months.map(function (mm) { return '<option value="' + mm + '">' + MON[mm] + ' ' + y + '</option>'; }).join('')
+      : '<option value="">(tidak ada bulan tersisa)</option>';
+    if (prevM !== '' && months.indexOf(+prevM) >= 0) monSel.value = prevM;
+    else monSel.value = months.length ? String(months[0]) : '';
+  }
+
+  if (isShift && itSel) {
+    var fSel = $('sim-new-shift-from');
+    var tIn = $('sim-new-shift-to');
+    var openDates = typeof simOpen === 'function' ? simOpen(item(itSel.value)) : [];
+    if (fSel) {
+      var prevF = fSel.value;
+      fSel.innerHTML = openDates.length
+        ? openDates.map(function (ds) { return '<option value="' + ds + '">' + fmtD(ds) + '</option>'; }).join('')
+        : '<option value="">(tidak ada jadwal tersisa)</option>';
+      if (prevF && openDates.indexOf(prevF) >= 0) fSel.value = prevF;
+      else fSel.value = openDates.length ? openDates[0] : '';
+    }
+    if (tIn) {
+      tIn.min = y + '-01-01';
+      tIn.max = y + '-12-31';
+      if (!tIn.value || tIn.value.slice(0, 4) !== String(y)) {
+        tIn.value = (fSel && fSel.value) || brDefaultDateInActiveYear();
+      }
+    }
+  }
+
+  if (typeof syncModernSelect === 'function') {
+    ['sim-new-mode', 'sim-new-dir', 'sim-new-item', 'sim-new-rep', 'sim-new-month', 'sim-new-shift-from'].forEach(function (id) {
+      syncModernSelect(id);
+    });
+  }
+}
+
 function renderSim() {
-  var A = calc(), activeSim = SIM.filter(function (x) { return !x.off; }),
+  var A = calc(), activeSim = SIM.filter(function (x) { return x && !x.off; }),
     B = activeSim.length ? simCalc(activeSim) : A, diff = B.end - A.end;
+  var negMonths = B.rows.filter(function (r) { return r.ak < 0; }).map(function (r) { return MON[r.m]; });
+  var hasDeficit = negMonths.length > 0;
   if ($('sim-base-end')) {
     $('sim-base-end').textContent = rp(A.end);
     $('sim-base-end').style.color = A.end < 0 ? 'var(--crimson)' : 'var(--text-primary)';
   }
   if ($('sim-end-bal')) {
-    $('sim-end-bal').textContent = (B.end >= 0 ? '+' : '') + rp(B.end);
+    $('sim-end-bal').textContent = rp(B.end);
     $('sim-end-bal').style.color = B.end >= 0 ? 'var(--emerald)' : 'var(--crimson)';
   }
-  if ($('sim-delta-val')) $('sim-delta-val').textContent = (diff >= 0 ? '+' : '-') + rp(Math.abs(diff));
+  if ($('sim-delta-val')) {
+    $('sim-delta-val').textContent = (diff >= 0 ? '+' : '-') + rp(Math.abs(diff));
+    $('sim-delta-val').style.color = diff >= 0 ? 'var(--emerald)' : 'var(--crimson)';
+  }
   if ($('sim-active-cnt')) $('sim-active-cnt').textContent = activeSim.length + ' skenario aktif';
-  if ($('sim-status-hint')) $('sim-status-hint').textContent = B.end >= 0 ? 'Aman · Saldo tidak pernah minus' : 'Masih defisit. Uji penghematan tambahan.';
+  if ($('sim-status-hint')) {
+    $('sim-status-hint').textContent = hasDeficit
+      ? ('Defisit di ' + negMonths.slice(0, 4).join(', ') + (negMonths.length > 4 ? ' +' + (negMonths.length - 4) : ''))
+      : 'Aman · Saldo tetap positif sepanjang tahun';
+    $('sim-status-hint').style.color = hasDeficit ? 'var(--crimson)' : 'var(--emerald)';
+  }
+  if ($('m-menu-cnt-sim')) $('m-menu-cnt-sim').textContent = activeSim.length + ' aktif';
+  if ($('nav-badge-sim')) $('nav-badge-sim').textContent = activeSim.length + ' aktif';
 
   var listEl = $('sim-scenarios-list');
   if (listEl) {
     listEl.innerHTML = SIM.length ? SIM.map(function (x, i) {
       var on = !x.off;
+      var plainTitle = typeof simTitleText === 'function' ? simTitleText(x) : (x.name || 'Skenario');
       return '<div class="scenario-chip-card' + (on ? ' active' : '') + '">' +
         '<label style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer;">' +
         '<input type="checkbox"' + (on ? ' checked' : '') + ' data-br-smtog="' + i + '"/>' +
-        '<span><strong style="font-size:0.84rem;display:block;">' + esc(x.name || simDesc(x)) + '</strong>' +
-        '<span style="font-size:0.73rem;color:var(--text-muted);">' + simDesc(x) + '</span></span></label>' +
+        '<span><strong style="font-size:0.84rem;display:block;' + (!on ? 'opacity:0.55;text-decoration:line-through;' : '') + '">' + esc(plainTitle) + '</strong>' +
+        '<span style="font-size:0.73rem;color:var(--text-muted);' + (!on ? 'opacity:0.65;' : '') + '">' + simDesc(x) + '</span></span></label>' +
         '<button type="button" class="btn btn-secondary btn-sm" style="color:var(--crimson);" data-br-smdel="' + i + '">Hapus</button></div>';
     }).join('') : '<div style="padding:18px;text-align:center;color:var(--text-muted);">Belum ada skenario. Tambahkan di form samping untuk melihat kurva perbandingannya.</div>';
   }
+  if (typeof brSyncSimFormMode === 'function') brSyncSimFormMode();
 
-  // SVG Chart comparing A.rows vs B.rows
+  // SVG Chart comparing A.rows vs B.rows (supports 1-row December-only year cleanly)
   var svg = $('svg-sim-chart'), wrap = $('sim-chart-wrap'), tip = $('sim-tooltip');
   if (!svg || !wrap || !A.rows.length) return;
+  var rowsA = A.rows.length === 1
+    ? [{ ak: +A.open || 0, lbl: 'Awal ' + MON[A.rows[0].m] }, { ak: +A.rows[0].ak || 0, lbl: 'Akhir ' + MON[A.rows[0].m] }]
+    : A.rows.map(function (r) { return { ak: +r.ak || 0, lbl: MON[r.m] }; });
+  var rowsB = B.rows.length === 1
+    ? [{ ak: +B.open || 0, lbl: 'Awal ' + MON[B.rows[0].m] }, { ak: +B.rows[0].ak || 0, lbl: 'Akhir ' + MON[B.rows[0].m] }]
+    : B.rows.map(function (r) { return { ak: +r.ak || 0, lbl: MON[r.m] }; });
   var W = 1060, H = 240, padL = 68, padR = 26, padT = 20, padB = 34,
-    allV = A.rows.map(function (r) { return r.ak; }).concat(B.rows.map(function (r) { return r.ak; }), [0]),
-    minV = Math.min.apply(null, allV) - 450000, maxV = Math.max.apply(null, allV) + 550000,
-    xAt = function (i) { return padL + (i * (W - padL - padR)) / Math.max(1, A.rows.length - 1); },
-    yAt = function (v) { return padT + ((maxV - v) / (maxV - minV || 1)) * (H - padT - padB); },
+    allV = rowsA.map(function (r) { return r.ak; }).concat(rowsB.map(function (r) { return r.ak; }), [0]),
+    minV = Math.min.apply(null, allV) - 450000, maxV = Math.max.apply(null, allV) + 550000;
+  if (!Number.isFinite(minV) || !Number.isFinite(maxV) || maxV <= minV) { minV = -500000; maxV = 500000; }
+  var xAt = function (i) { return padL + (i * (W - padL - padR)) / Math.max(1, rowsA.length - 1); },
+    yAt = function (v) { var vv = Number.isFinite(+v) ? +v : 0; return padT + ((maxV - vv) / (maxV - minV || 1)) * (H - padT - padB); },
     zeroY = yAt(0);
-  var cOrig = A.rows.map(function (r, i) { return { x: xAt(i), y: yAt(r.ak), v: r.ak, lbl: MON[r.m], idx: i }; }),
-    cSim = B.rows.map(function (r, i) { return { x: xAt(i), y: yAt(r.ak), v: r.ak, lbl: MON[r.m], idx: i }; }),
-    savePoly = cSim.map(function (c) { return c.x + ',' + c.y; }).concat(cOrig.slice().reverse().map(function (c) { return c.x + ',' + c.y; })).join(' ');
+  var cOrig = rowsA.map(function (r, i) { return { x: xAt(i), y: yAt(r.ak), v: r.ak, lbl: r.lbl, idx: i }; }),
+    cSim = rowsB.map(function (r, i) { return { x: xAt(i), y: yAt(r.ak), v: r.ak, lbl: r.lbl, idx: i }; }),
+    polyColor = B.end >= A.end ? 'var(--emerald)' : 'var(--crimson)',
+    savePoly = cSim.map(function (c) { return c.x.toFixed(1) + ',' + c.y.toFixed(1); }).concat(cOrig.slice().reverse().map(function (c) { return c.x.toFixed(1) + ',' + c.y.toFixed(1); })).join(' ');
   svg.innerHTML =
-    '<line x1="' + padL + '" y1="' + zeroY + '" x2="' + (W - padR) + '" y2="' + zeroY + '" stroke="var(--text-muted)" stroke-dasharray="5 4"/>' +
-    '<text x="' + (padL - 10) + '" y="' + (zeroY + 4) + '" text-anchor="end" fill="var(--text-muted)" font-size="11.5" font-family="var(--font-mono)">Rp 0</text>' +
-    '<polygon class="rk-anim-fill-right" points="' + savePoly + '" fill="var(--emerald)" opacity="0.14"/>' +
+    '<line x1="' + padL + '" y1="' + zeroY.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + zeroY.toFixed(1) + '" stroke="var(--text-muted)" stroke-dasharray="5 4"/>' +
+    '<text x="' + (padL - 10) + '" y="' + (zeroY + 4).toFixed(1) + '" text-anchor="end" fill="var(--text-muted)" font-size="11.5" font-family="var(--font-mono)">Rp 0</text>' +
+    '<polygon class="rk-anim-fill-right" points="' + savePoly + '" fill="' + polyColor + '" opacity="0.14"/>' +
     '<path d="' + brCubicPath(cOrig) + '" fill="none" stroke="var(--crimson)" stroke-width="2.5" stroke-dasharray="6 4"/>' +
     '<path class="rk-anim-line" d="' + brCubicPath(cSim) + '" fill="none" stroke="var(--emerald)" stroke-width="3.2" stroke-linecap="round"/>' +
     '<line id="sim-ch" y1="' + padT + '" y2="' + (H - padB) + '" stroke="var(--emerald)" stroke-width="1.2" stroke-dasharray="3 3" style="display:none;"/>' +
     cSim.map(function (c, i) {
-      return '<circle cx="' + c.x + '" cy="' + cOrig[i].y + '" r="3.8" fill="var(--crimson)" stroke="var(--bg-surface)" stroke-width="1.5"/>' +
-        '<circle cx="' + c.x + '" cy="' + c.y + '" r="5" fill="var(--emerald)" stroke="var(--bg-surface)" stroke-width="2"/>' +
-        '<text x="' + c.x + '" y="' + (H - 10) + '" text-anchor="middle" fill="var(--text-muted)" font-size="11.5" font-family="var(--font-mono)">' + c.lbl + '</text>';
+      return '<circle cx="' + c.x.toFixed(1) + '" cy="' + cOrig[i].y.toFixed(1) + '" r="3.8" fill="var(--crimson)" stroke="var(--bg-surface)" stroke-width="1.5"/>' +
+        '<circle cx="' + c.x.toFixed(1) + '" cy="' + c.y.toFixed(1) + '" r="5" fill="var(--emerald)" stroke="var(--bg-surface)" stroke-width="2"/>' +
+        '<text x="' + c.x.toFixed(1) + '" y="' + (H - 10) + '" text-anchor="middle" fill="var(--text-muted)" font-size="11.5" font-family="var(--font-mono)">' + c.lbl + '</text>';
     }).join('') +
     '<rect id="sim-hit" x="' + padL + '" y="0" width="' + (W - padL - padR) + '" height="' + H + '" fill="transparent"/>';
 
@@ -3072,10 +3317,16 @@ function brDrawInlineCal(popId, stateKey, lblId) {
   var tr = (typeof tp === 'function') ? tp() : null;
   var isTripRangeCal = (popId === 'it-day-cal' || popId === 'bk-start-cal' || popId === 'bk-end-cal');
   var hasRng = isTripRangeCal && tr && typeof tripHasFullRange === 'function' && tripHasFullRange(tr);
-  var today = todayISO(), dsCur = BR_STATE.inlineDates[stateKey] || (hasRng ? tr.start : today),
+  var isItemStartCal = popId === 'item-start-cal';
+  var ay = brActiveYear();
+  var today = todayISO(), dsCur = BR_STATE.inlineDates[stateKey] || (hasRng ? tr.start : (isItemStartCal ? brDefaultDateInActiveYear() : today)),
     v = BR_STATE.inlineCalView[popId] || (hasRng && (dsCur < tr.start || dsCur > tr.end)
       ? { y: +tr.start.slice(0, 4), m: +tr.start.slice(5, 7) - 1 }
-      : { y: +dsCur.slice(0, 4), m: +dsCur.slice(5, 7) - 1 });
+      : { y: isItemStartCal ? ay : +dsCur.slice(0, 4), m: +dsCur.slice(5, 7) - 1 });
+  if (isItemStartCal) {
+    v.y = ay;
+    v.m = Math.max(0, Math.min(11, +v.m || 0));
+  }
   BR_STATE.inlineCalView[popId] = v;
   var firstDay = new Date(Date.UTC(v.y, v.m, 1)).getUTCDay(), dim = new Date(Date.UTC(v.y, v.m + 1, 0)).getUTCDate(), cells = '';
   for (var i = 0; i < firstDay; i++) cells += '<span></span>';
@@ -3085,9 +3336,11 @@ function brDrawInlineCal(popId, stateKey, lblId) {
     var cls = 'cal-day' + (ds === dsCur ? ' selected' : '') + (ds === today ? ' today' : '') + (outRng ? ' is-disabled' : '');
     cells += '<button type="button" class="' + cls + '" data-ical-pick="' + popId + '|' + stateKey + '|' + lblId + '|' + ds + '"' + (outRng ? ' disabled aria-disabled="true"' : '') + '>' + d + '</button>';
   }
-  var todayOut = hasRng && (today < tr.start || today > tr.end);
+  var todayOut = (hasRng && (today < tr.start || today > tr.end)) || (isItemStartCal && today.slice(0, 4) !== String(ay));
+  var iPrevDis = isItemStartCal && v.m <= 0 ? ' disabled aria-disabled="true"' : '';
+  var iNextDis = isItemStartCal && v.m >= 11 ? ' disabled aria-disabled="true"' : '';
   pop.innerHTML =
-    '<div class="cal-head"><button type="button" class="btn btn-secondary btn-sm" data-ical-mv="' + popId + '|' + stateKey + '|' + lblId + '|-1">‹</button><strong style="font-size:0.84rem;">' + FULL_MON[v.m] + ' ' + v.y + '</strong><button type="button" class="btn btn-secondary btn-sm" data-ical-mv="' + popId + '|' + stateKey + '|' + lblId + '|1">›</button></div>' +
+    '<div class="cal-head"><button type="button" class="btn btn-secondary btn-sm" data-ical-mv="' + popId + '|' + stateKey + '|' + lblId + '|-1"' + iPrevDis + '>‹</button><strong style="font-size:0.84rem;">' + FULL_MON[v.m] + ' ' + v.y + '</strong><button type="button" class="btn btn-secondary btn-sm" data-ical-mv="' + popId + '|' + stateKey + '|' + lblId + '|1"' + iNextDis + '>›</button></div>' +
     '<div class="cal-grid"><span class="cal-dow">Min</span><span class="cal-dow">Sen</span><span class="cal-dow">Sel</span><span class="cal-dow">Rab</span><span class="cal-dow">Kam</span><span class="cal-dow">Jum</span><span class="cal-dow">Sab</span>' + cells + '</div>' +
     (todayOut ? '' : '<div class="cal-presets"><button type="button" class="badge badge-accent" style="cursor:pointer;" data-ical-pick="' + popId + '|' + stateKey + '|' + lblId + '|' + today + '">Hari Ini</button></div>');
 }
@@ -3748,6 +4001,7 @@ function brUpdateScenarioPreview(it) {
 
 function brRenderScenarioFields(scen, it) {
   if (!it) it = item(BR_STATE.scenItemId) || (S.items && S.items[0]);
+  if (scen === 'stop') scen = 'change_price';
   var box = $('scen-editor-fields');
   if (!box || !it) return;
   var rules = rkScenarioRules(it, +S.year);
@@ -3756,7 +4010,7 @@ function brRenderScenarioFields(scen, it) {
   var mReq = BR_STATE.scenMonth != null ? BR_STATE.scenMonth : Math.max(smEff(), Math.min(11, +todayISO().slice(5, 7) - 1));
   var mDef = eligibleMonths.indexOf(mReq) >= 0 ? mReq : (eligibleMonths.length ? eligibleMonths[0] : mReq);
   var mEndDef = eligibleMonths.length ? eligibleMonths[eligibleMonths.length - 1] : mDef;
-  var effPrice = priceAt(it, Date.UTC(+S.year, mDef, 15));
+  var effPrice = priceAt(it, typeof rkFirstOccInMonth === 'function' ? rkFirstOccInMonth(it, +S.year, mDef) : Date.UTC(+S.year, mDef, 15));
   var mOptsHtml = brMonthOptsFromList(eligibleMonths, mDef);
   var mEndOptsHtml = brMonthOptsFromList(eligibleMonths, mEndDef);
 
@@ -3838,7 +4092,7 @@ function brRenderScenarioFields(scen, it) {
       mSel.addEventListener('change', function () {
         if (pInp.dataset.userEdited) return;
         var mv = +mSel.value;
-        if (!isNaN(mv)) setRpVal(pInp, priceAt(it, Date.UTC(+S.year, mv, 15)));
+        if (!isNaN(mv)) setRpVal(pInp, priceAt(it, typeof rkFirstOccInMonth === 'function' ? rkFirstOccInMonth(it, +S.year, mv) : Date.UTC(+S.year, mv, 15)));
       });
     }
   }
@@ -3860,7 +4114,7 @@ function brOpenScenarioModal(itemId, iso) {
   BR_STATE.scenMonth = iso && iso.length >= 7 ? (+iso.slice(5, 7) - 1) : Math.max(smEff(), Math.min(11, +todayISO().slice(5, 7) - 1));
   if ($('ms-title')) $('ms-title').textContent = 'Ubah Harga / Jadwal — ' + it.name;
   var rules = rkScenarioRules(it, +S.year);
-  var order = ['change_price', 'temp_price', 'shift', 'cycle', 'stop', 'manual'];
+  var order = ['change_price', 'temp_price', 'shift', 'cycle', 'manual'];
   var firstAllowed = order.filter(function (k) { return rules[k] && rules[k].allowed; })[0] || 'manual';
   document.querySelectorAll('#scenario-cards-grid .scen-card').forEach(function (c) {
     var sc = c.dataset.scen;
@@ -3881,7 +4135,7 @@ function openPm(itemId, iso) { brOpenScenarioModal(itemId, iso); }
 function brSaveScenario() {
   var it = item(BR_STATE.scenItemId);
   if (!it) return;
-  var scen = BR_STATE.scenType || 'change_price',
+  var scen = (BR_STATE.scenType === 'stop' ? 'change_price' : BR_STATE.scenType) || 'change_price',
     rules = rkScenarioRules(it, +S.year),
     rule = rules[scen] || { allowed: true, reason: '' },
     mEl = $('scen-month'), m = mEl ? +mEl.value : smEff(),
@@ -4083,7 +4337,10 @@ function brBindEvents() {
       }
       if (b.dataset.dy) {
         var yy = S.year;
-        askConfirm('Hapus tahun <b>' + yy + '</b> beserta ' + S.items.length + ' item dan status pembayarannya?', delYear, 'Ya, hapus tahun');
+        var delMsg = typeof rkBuildDeleteYearConfirmHtml === 'function'
+          ? rkBuildDeleteYearConfirmHtml(ALL, yy)
+          : ('Hapus tahun <b>' + yy + '</b> beserta ' + S.items.length + ' item dan status pembayarannya?');
+        askConfirm(delMsg, delYear, 'Ya, hapus tahun');
       }
     };
   }
@@ -4430,11 +4687,10 @@ function brBindEvents() {
     }
 
     // 2. Notif actions
-    var dn = t.closest('[data-dnotif-act]');
+    var dn = t.closest('[data-dnotif-act="skip"]');
     if (dn) {
       var yrKey = dn.dataset.dy, ky = dn.dataset.dk, Y = ALL.data[yrKey] || S;
-      if (dn.dataset.dnotifAct === 'paid') { Y.paid[ky] = 1; delete Y.skip[ky]; rkMarkPaidFlash(ky.split('|')[0]); }
-      else { Y.skip[ky] = 1; delete Y.paid[ky]; }
+      Y.skip[ky] = 1; delete Y.paid[ky];
       save(); renderAll(); toast('Status tagihan diperbarui'); return;
     }
 
@@ -4527,54 +4783,111 @@ function brBindEvents() {
     var kcalMv = t.closest('[data-kcal-mv]');
     if (kcalMv) {
       e.stopPropagation();
-      if (!BR_STATE.kasCalYear) BR_STATE.kasCalYear = +todayISO().slice(0, 4);
-      BR_STATE.kasCalMonth = (BR_STATE.kasCalMonth != null ? BR_STATE.kasCalMonth : +todayISO().slice(5, 7) - 1) + (+kcalMv.dataset.kcalMv);
-      if (BR_STATE.kasCalMonth < 0) { BR_STATE.kasCalMonth = 11; BR_STATE.kasCalYear--; }
-      if (BR_STATE.kasCalMonth > 11) { BR_STATE.kasCalMonth = 0; BR_STATE.kasCalYear++; }
+      if (kcalMv.disabled) return;
+      var ayK = brActiveYear();
+      BR_STATE.kasCalYear = ayK;
+      var mCurK = BR_STATE.kasCalMonth != null ? +BR_STATE.kasCalMonth : (+brDefaultDateInActiveYear().slice(5, 7) - 1);
+      BR_STATE.kasCalMonth = Math.max(0, Math.min(11, mCurK + (+kcalMv.dataset.kcalMv)));
       brDrawKasCal(); return;
     }
     var kcalD = t.closest('[data-kcal-d]');
     if (kcalD) {
       var ds = kcalD.dataset.kcalD;
+      if (!ds || ds.slice(0, 4) !== String(brActiveYear())) return;
       BR_STATE.kasDate = ds; BR_STATE.kasCalYear = +ds.slice(0, 4); BR_STATE.kasCalMonth = +ds.slice(5, 7) - 1;
       $('kas-cal-popover').classList.remove('open'); renderKas(); return;
     }
     if (t.closest('#kas-range-trigger')) {
       e.stopPropagation(); closeAllPickersAndMenus($('kas-range-popover'));
-      if (!BR_STATE.kasRangeViewYear) BR_STATE.kasRangeViewYear = +todayISO().slice(0, 4);
-      if (BR_STATE.kasRangeViewMonth == null) BR_STATE.kasRangeViewMonth = +todayISO().slice(5, 7) - 1;
+      var ayR0 = brActiveYear();
+      if (BR_STATE.kasRangeViewYear !== ayR0) {
+        BR_STATE.kasRangeViewYear = ayR0;
+        BR_STATE.kasRangeViewMonth = +brDefaultDateInActiveYear().slice(5, 7) - 1;
+      }
       brDrawKasRangeCal();
-      var openR = $('kas-range-popover').classList.toggle('open'); t.closest('#kas-range-trigger').classList.toggle('open', openR); return;
+      var popR = $('kas-range-popover');
+      var openR = popR.classList.toggle('open');
+      t.closest('#kas-range-trigger').classList.toggle('open', openR);
+      if (openR) {
+        var rTrig = $('kas-range-trigger').getBoundingClientRect();
+        popR.classList.toggle('open-up', (window.innerHeight - rTrig.bottom) < 395 && rTrig.top > 360);
+      } else {
+        popR.classList.remove('open-up');
+      }
+      return;
     }
     var krMv = t.closest('[data-krng-mv]');
     if (krMv) {
       e.stopPropagation();
-      if (!BR_STATE.kasRangeViewYear) BR_STATE.kasRangeViewYear = +todayISO().slice(0, 4);
-      BR_STATE.kasRangeViewMonth = (BR_STATE.kasRangeViewMonth != null ? BR_STATE.kasRangeViewMonth : +todayISO().slice(5, 7) - 1) + (+krMv.dataset.krngMv);
-      if (BR_STATE.kasRangeViewMonth < 0) { BR_STATE.kasRangeViewMonth = 11; BR_STATE.kasRangeViewYear--; }
-      if (BR_STATE.kasRangeViewMonth > 11) { BR_STATE.kasRangeViewMonth = 0; BR_STATE.kasRangeViewYear++; }
+      if (krMv.disabled) return;
+      var ayR = brActiveYear();
+      BR_STATE.kasRangeViewYear = ayR;
+      var mCurR = BR_STATE.kasRangeViewMonth != null ? +BR_STATE.kasRangeViewMonth : (+brDefaultDateInActiveYear().slice(5, 7) - 1);
+      BR_STATE.kasRangeViewMonth = Math.max(0, Math.min(11, mCurR + (+krMv.dataset.krngMv)));
       brDrawKasRangeCal(); return;
+    }
+    if (t.closest('#kas-range-popover') && t.closest('[data-krng-mon-sel]')) {
+      e.stopPropagation();
+      return;
     }
     var krD = t.closest('[data-krng-d]');
     if (krD) {
       e.stopPropagation();
       var d2 = krD.dataset.krngD;
+      if (!d2 || d2.slice(0, 4) !== String(brActiveYear())) return;
       if (!BR_STATE.kasRangeDraftStart) {
-        BR_STATE.kasRangeDraftStart = d2; BR_STATE.kasDateFrom = d2; BR_STATE.kasDateTo = d2;
+        BR_STATE.kasRangeDraftStart = d2;
+        BR_STATE.kasRangeHoverDate = '';
+        BR_STATE.kasDateFrom = d2;
+        BR_STATE.kasDateTo = d2;
         renderKas(); brDrawKasRangeCal(); return;
       }
       var a0 = BR_STATE.kasRangeDraftStart;
-      BR_STATE.kasDateFrom = a0 <= d2 ? a0 : d2; BR_STATE.kasDateTo = a0 <= d2 ? d2 : a0;
+      BR_STATE.kasDateFrom = a0 <= d2 ? a0 : d2;
+      BR_STATE.kasDateTo = a0 <= d2 ? d2 : a0;
       BR_STATE.kasRangeDraftStart = null;
-      $('kas-range-popover').classList.remove('open'); renderKas(); return;
+      BR_STATE.kasRangeHoverDate = '';
+      renderKas(); brDrawKasRangeCal(); return;
     }
-    if (t.closest('[data-krng-done]')) { $('kas-range-popover').classList.remove('open'); return; }
+    if (t.closest('[data-krng-reset]')) {
+      e.stopPropagation();
+      BR_STATE.kasDateFrom = '';
+      BR_STATE.kasDateTo = '';
+      BR_STATE.kasRangeDraftStart = null;
+      BR_STATE.kasRangeHoverDate = '';
+      sh.querySelectorAll('.kas-range-preset').forEach(function (x) {
+        x.classList.toggle('badge-accent', x.dataset.preset === 'all');
+        x.classList.toggle('badge-neutral', x.dataset.preset !== 'all');
+      });
+      renderKas(); brDrawKasRangeCal(); return;
+    }
+    if (t.closest('[data-krng-done]')) {
+      e.stopPropagation();
+      BR_STATE.kasRangeDraftStart = null;
+      BR_STATE.kasRangeHoverDate = '';
+      $('kas-range-popover').classList.remove('open');
+      $('kas-range-popover').classList.remove('open-up');
+      if ($('kas-range-trigger')) $('kas-range-trigger').classList.remove('open');
+      renderKas(); return;
+    }
     var prBtn = t.closest('[data-preset], [data-preset-pop]');
     if (prBtn) {
-      var pr = prBtn.dataset.preset || prBtn.dataset.presetPop, td = todayISO();
+      var pr = prBtn.dataset.preset || prBtn.dataset.presetPop, td = todayISO(), ayP = brActiveYear();
       if (pr === 'all') { BR_STATE.kasDateFrom = ''; BR_STATE.kasDateTo = ''; }
-      else if (pr === 'month') { BR_STATE.kasDateFrom = td.slice(0, 8) + '01'; BR_STATE.kasDateTo = td; }
-      else if (pr === '7d') { BR_STATE.kasDateFrom = addDaysISO(td, -6); BR_STATE.kasDateTo = td; }
+      else if (pr === 'month') {
+        if (td.slice(0, 4) === String(ayP)) {
+          BR_STATE.kasDateFrom = td.slice(0, 8) + '01'; BR_STATE.kasDateTo = td;
+        } else {
+          var pm = Math.max(0, Math.min(11, BR_STATE.kasRangeViewMonth != null ? +BR_STATE.kasRangeViewMonth : (+brDefaultDateInActiveYear().slice(5, 7) - 1)));
+          var lastD = new Date(Date.UTC(ayP, pm + 1, 0)).getUTCDate();
+          BR_STATE.kasDateFrom = ayP + '-' + pad2(pm + 1) + '-01';
+          BR_STATE.kasDateTo = ayP + '-' + pad2(pm + 1) + '-' + pad2(lastD);
+        }
+      } else if (pr === '7d' && td.slice(0, 4) === String(ayP)) {
+        var s7 = addDaysISO(td, -6);
+        BR_STATE.kasDateFrom = s7.slice(0, 4) === String(ayP) ? s7 : (ayP + '-01-01');
+        BR_STATE.kasDateTo = td;
+      }
       BR_STATE.kasRangeDraftStart = null;
       sh.querySelectorAll('.kas-range-preset').forEach(function (x) {
         x.classList.toggle('badge-accent', x.dataset.preset === pr);
@@ -4641,12 +4954,24 @@ function brBindEvents() {
       }
       return;
     }
+    var ddBtn = t.closest('[data-debt-del]');
+    if (ddBtn) {
+      if (typeof window.rkOpenDebtDeleteModal === 'function') {
+        window.rkOpenDebtDeleteModal({
+          name: ddBtn.getAttribute('data-debt-del') || '',
+          dir: ddBtn.getAttribute('data-ddir') || 'u',
+          sisa: +ddBtn.getAttribute('data-dsisa') || 0,
+          shell: 'browser'
+        });
+      }
+      return;
+    }
     var dpBtn = t.closest('[data-debt-pay]');
     if (dpBtn) {
       var P0 = kasLinked(), nm = dpBtn.dataset.debtPay, dkind = dpBtn.dataset.dk, damt = +dpBtn.dataset.damt || 0;
       if (P0 && damt > 0) {
         var dmPay = brDebtKindMeta(dkind);
-        P0.tx.push({ id: kid('k'), d: todayISO(), t: dmPay.dir, amt: damt, cat: dmPay.cat, note: 'Pelunasan ' + nm, pay: '', debt: true, debtKind: dkind, debtName: nm });
+        P0.tx.push({ id: kid('k'), d: todayISO(), apkRecordedAt: Date.now(), t: dmPay.dir, amt: damt, cat: dmPay.cat, note: 'Pelunasan ' + nm, pay: '', debt: true, debtKind: dkind, debtName: nm });
         save(); renderAll(); toast('Utang/piutang ' + nm + ' dilunasi');
       }
       return;
@@ -4855,25 +5180,12 @@ function brBindEvents() {
       }, 'Ya, hapus');
       return;
     }
-    if (t.closest('#btn-copy-next-yr')) {
-      var targetY = +S.year + 1;
-      if (!ALL.data[targetY]) ALL.data[targetY] = { year: targetY, saldo: 0, startMonth: 0, items: [], paid: {}, skip: {}, adj: [] };
-      var existing = ALL.data[targetY].items, copied = 0;
-      S.items.forEach(function (it) {
-        if (!existing.some(function (x) { return x.name.toLowerCase() === it.name.toLowerCase(); })) {
-          existing.push(JSON.parse(JSON.stringify(Object.assign({}, it, { id: Date.now() + copied++ }))));
-        }
-      });
-      save(); renderAll(); toast(copied ? copied + ' item disalin ke ' + targetY : 'Semua item sudah ada di ' + targetY);
-      return;
-    }
 
     // 7. Simulasi tab
     var smDel = t.closest('[data-br-smdel]');
     if (smDel) { SIM.splice(+smDel.dataset.brSmdel, 1); renderSim(); return; }
+    if (t.closest('#btn-clear-sim')) { SIM = []; renderSim(); toast('Simulasi direset'); return; }
     if (t.closest('#btn-apply-sim')) {
-      SIM = SIM.filter(function (x) { return !x.off; });
-      if (!SIM.length) return toast('Tidak ada skenario aktif untuk diterapkan');
       simApply(); return;
     }
 
@@ -4932,8 +5244,17 @@ function brBindEvents() {
     var icalMv = t.closest('[data-ical-mv]');
     if (icalMv) {
       e.stopPropagation();
+      if (icalMv.disabled) return;
       var p2 = icalMv.dataset.icalMv.split('|'), v2 = BR_STATE.inlineCalView[p2[0]];
-      if (v2) { v2.m += (+p2[3]); if (v2.m < 0) { v2.m = 11; v2.y--; } if (v2.m > 11) { v2.m = 0; v2.y++; } brDrawInlineCal(p2[0], p2[1], p2[2]); }
+      if (v2) {
+        if (p2[0] === 'item-start-cal') {
+          v2.y = brActiveYear();
+          v2.m = Math.max(0, Math.min(11, v2.m + (+p2[3])));
+        } else {
+          v2.m += (+p2[3]); if (v2.m < 0) { v2.m = 11; v2.y--; } if (v2.m > 11) { v2.m = 0; v2.y++; }
+        }
+        brDrawInlineCal(p2[0], p2[1], p2[2]);
+      }
       return;
     }
     var icalPk = t.closest('[data-ical-pick]');
@@ -5194,6 +5515,13 @@ function brBindEvents() {
       var sIdx = +t.dataset.brSmtog;
       if (SIM[sIdx]) { SIM[sIdx].off = !t.checked; renderSim(); }
     }
+    else if (t.id === 'sim-new-mode' || t.id === 'sim-new-rep' || t.id === 'sim-new-item') {
+      if (typeof brSyncSimFormMode === 'function') brSyncSimFormMode();
+    }
+    else if (t.dataset && t.dataset.krngMonSel) {
+      BR_STATE.kasRangeViewMonth = Math.max(0, Math.min(11, +t.value || 0));
+      brDrawKasRangeCal();
+    }
     else if (t.id === 'kp-use-budget') syncDeskTripBudgetWrap();
     else if (t.id === 'kp-multi-cur' && typeof tripHandleFxsToggleChange === 'function') {
       var trEditTogD = BR_STATE.tripModalMode === 'edit' && BR_STATE.tripEditId ? ALL.kas.pr[BR_STATE.tripEditId] : null;
@@ -5261,7 +5589,7 @@ function brBindEvents() {
       if (isDebt) {
         var dkind = $('kas-debt-kind') ? $('kas-debt-kind').value : (BR_STATE.kasDebtKind || 'utang');
         var person = ($('kas-debt-person') && $('kas-debt-person').value || '').trim().slice(0, 40);
-        if (!person) { rkShakeInvalid($('kas-debt-person')); toast('Isi nama orang / utang.'); return; }
+        if (!person) { rkShakeInvalid($('kas-debt-person')); toast('Isi nama orang.'); return; }
         var dMeta = brDebtKindMeta(dkind);
         entry = {
           id: BR_STATE.kasEditId || kid('k'),
@@ -5276,13 +5604,17 @@ function brBindEvents() {
           debtName: person,
         };
       } else {
+        note = note.slice(0, 40);
+        if (!note) { rkShakeInvalid($('kas-note')); toast('Isi nama transaksi.'); return; }
         entry = {
           id: BR_STATE.kasEditId || kid('k'),
           d: dDate,
           t: BR_STATE.kasType,
           amt: amt,
           cat: BR_STATE.kasCat,
-          note: note || BR_STATE.kasCat,
+          note: note,
+          brandMode: (window.__rkDeskKasBrand && window.__rkDeskKasBrand.brandMode) || 'auto',
+          brandOnlineDomain: (window.__rkDeskKasBrand && window.__rkDeskKasBrand.brandOnlineDomain) || '',
           pay: '',
         };
       }
@@ -5292,6 +5624,7 @@ function brBindEvents() {
         BR_STATE.kasEditId = null;
         if ($('kas-cancel-edit')) $('kas-cancel-edit').hidden = true;
       } else {
+        entry.apkRecordedAt = Date.now();
         P.tx.push(entry);
         linkedMatch = entry.t === '-' && !entry.debt && typeof autoMatchTx === 'function' ? autoMatchTx(entry) : null;
       }
@@ -5308,7 +5641,9 @@ function brBindEvents() {
       var Pq = kasLinked(), amtQ = getRpVal('qtx-amt'), catQ = $('qtx-cat') ? $('qtx-cat').value : 'Lainnya',
         noteQ = ($('qtx-note') && $('qtx-note').value || '').trim(), dQ = todayISO();
       if (!Pq || !(amtQ > 0)) { rkShakeInvalid($('qtx-amt')); return; }
-      Pq.tx.push({ id: kid('q'), d: dQ, t: BR_STATE.quickTxType, amt: amtQ, cat: catQ, note: noteQ || catQ, pay: '' });
+      noteQ = noteQ.slice(0, 40);
+      if (!noteQ) { rkShakeInvalid($('qtx-note')); toast('Isi nama transaksi.'); return; }
+      Pq.tx.push({ id: kid('q'), apkRecordedAt: Date.now(), d: dQ, t: BR_STATE.quickTxType, amt: amtQ, cat: catQ, note: noteQ, brandMode: 'auto', brandOnlineDomain: window.__rkDeskQtxDom || '', pay: '' }); window.__rkDeskQtxDom = '';
       f.reset(); brCloseModal('modal-quick-tx'); save(); renderAll(); toast('Transaksi kilat tersimpan');
     } else if (f.id === 'item-form') {
       e.preventDefault();
@@ -5323,7 +5658,7 @@ function brBindEvents() {
         }
         S.items = S.items.map(function (x) {
           if (x.id != BR_STATE.itemEditId) return x;
-          return Object.assign({}, x, { name: nameI, cat: catI });
+          var dItE = window.__rkDeskItemBrand || {}; var updItD = Object.assign({}, x, { name: nameI, cat: catI, brandMode: dItE.brandMode || 'auto', brandOnlineDomain: dItE.brandOnlineDomain || '' }); if (typeof window.rkSyncPaidTxsForBillItem === 'function') window.rkSyncPaidTxsForBillItem(updItD); return updItD;
         });
         save(); resetForm(); renderAll(); toast('Item "' + nameI + '" diperbarui');
         return;
@@ -5339,20 +5674,52 @@ function brBindEvents() {
         rkShakeInvalid(errTarget);
         return;
       }
-      var objI = { id: Date.now() + Math.floor(Math.random() * 1000), name: nameI, price: priceI, n: cycResI.n, unit: cycResI.unit, start: startI, end: '', cnt: 0, cat: catI, ch: [] };
+      var dItA = window.__rkDeskItemBrand || {}; var objI = { id: Date.now() + Math.floor(Math.random() * 1000), name: nameI, price: priceI, n: cycResI.n, unit: cycResI.unit, start: startI, end: '', cnt: 0, cat: catI, brandMode: dItA.brandMode || 'auto', brandOnlineDomain: dItA.brandOnlineDomain || '', ch: [] };
       S.items.push(objI);
       save(); resetForm(); renderAll(); toast('Item "' + objI.name + '" disimpan');
     } else if (f.id === 'sim-add-form') {
       e.preventDefault();
       var setSimErr = function (msg) { if ($('sim-err')) $('sim-err').textContent = msg; };
       setSimErr('');
-      var dirS = $('sim-new-dir') ? $('sim-new-dir').value : '1',
-        titleS = ($('sim-new-title') && $('sim-new-title').value || '').trim(),
-        amtS = getRpVal('sim-new-amt');
-      if (!titleS) { setSimErr('Isi nama skenario.'); rkShakeInvalid($('sim-new-title')); return; }
-      if (!(amtS > 0)) { setSimErr('Isi nominal yang valid.'); rkShakeInvalid($('sim-new-amt')); return; }
-      SIM.push({ k: dirS === '-1' ? 'out' : 'in', name: titleS, amt: amtS, m: smEff(), rep: 'bulanan', n: 1 });
-      f.reset(); renderSim(); toast('Skenario ditambahkan');
+      var modeS = $('sim-new-mode') ? $('sim-new-mode').value : 'cashflow';
+      var yS = brActiveYear();
+      if (modeS === 'saldo') {
+        var newSalS = getRpVal('sim-new-amt');
+        if ($('sim-new-amt') && $('sim-new-amt').value.trim() === '') { setSimErr('Isi saldo awal baru.'); rkShakeInvalid($('sim-new-amt')); return; }
+        SIM.push({ k: 'saldo', name: 'Saldo Awal Baru', amt: Math.max(0, newSalS), m: smEff() });
+      } else if (modeS === 'stop' || modeS === 'price' || modeS === 'shift') {
+        var itIdS = $('sim-new-item') ? $('sim-new-item').value : '';
+        if (!itIdS) { setSimErr('Pilih tagihan yang masih punya jadwal tersisa.'); rkShakeInvalid($('sim-new-item')); return; }
+        if (modeS === 'shift') {
+          var fromS = $('sim-new-shift-from') ? $('sim-new-shift-from').value : '';
+          var toS = $('sim-new-shift-to') ? $('sim-new-shift-to').value : '';
+          if (!fromS || !toS || toS.slice(0, 4) !== String(yS)) { setSimErr('Pilih tanggal geser yang valid di tahun ' + yS + '.'); rkShakeInvalid($('sim-new-shift-to')); return; }
+          if (fromS === toS) { setSimErr('Tanggal baru harus berbeda dari tanggal asal.'); rkShakeInvalid($('sim-new-shift-to')); return; }
+          SIM.push({ k: 'shift', id: itIdS, m: +fromS.slice(5, 7) - 1, from: fromS, to: toS });
+        } else {
+          var mmS = $('sim-new-month') && $('sim-new-month').value !== '' ? +$('sim-new-month').value : smEff();
+          if (modeS === 'price') {
+            var pS = getRpVal('sim-new-amt');
+            if (!(pS > 0)) { setSimErr('Isi harga baru yang valid.'); rkShakeInvalid($('sim-new-amt')); return; }
+            SIM.push({ k: 'price', id: itIdS, m: mmS, amt: pS });
+          } else {
+            SIM.push({ k: 'stop', id: itIdS, m: mmS });
+          }
+        }
+      } else {
+        var dirS = $('sim-new-dir') ? $('sim-new-dir').value : '1',
+          titleS = ($('sim-new-title') && $('sim-new-title').value || '').trim().slice(0, 30),
+          amtS = getRpVal('sim-new-amt'),
+          repS = $('sim-new-rep') ? $('sim-new-rep').value : 'bulan',
+          mmCf = $('sim-new-month') && $('sim-new-month').value !== '' ? +$('sim-new-month').value : smEff(),
+          cntS = Math.max(1, Math.min(12, parseInt($('sim-new-cnt') ? $('sim-new-cnt').value : '3', 10) || 1));
+        if (!titleS) { setSimErr('Isi nama skenario.'); rkShakeInvalid($('sim-new-title')); return; }
+        if (!(amtS > 0)) { setSimErr('Isi nominal yang valid.'); rkShakeInvalid($('sim-new-amt')); return; }
+        SIM.push({ k: dirS === '-1' ? 'out' : 'in', name: titleS, amt: amtS, m: mmCf, rep: repS, n: cntS });
+      }
+      f.reset();
+      if ($('sim-new-mode')) $('sim-new-mode').value = modeS;
+      renderSim(); toast('Skenario ditambahkan');
     } else if (f.id === 'trip-meta-form') {
       e.preventDefault();
       var nmT = ($('kp-name') && $('kp-name').value || '').trim();
@@ -5659,6 +6026,25 @@ function brBindEvents() {
     }
   });
 
+  if ($('kas-range-popover') && !$('kas-range-popover').__rkHoverBound) {
+    $('kas-range-popover').__rkHoverBound = true;
+    $('kas-range-popover').addEventListener('mouseover', function (e) {
+      if (!BR_STATE.kasRangeDraftStart) return;
+      var dayBtn = e.target.closest('[data-krng-d]');
+      if (!dayBtn) return;
+      var ds = dayBtn.dataset.krngD || '';
+      if (BR_STATE.kasRangeHoverDate !== ds) {
+        BR_STATE.kasRangeHoverDate = ds;
+        brPaintKasRangePreview($('kas-range-popover'));
+      }
+    });
+    $('kas-range-popover').addEventListener('mouseleave', function () {
+      if (!BR_STATE.kasRangeDraftStart || !BR_STATE.kasRangeHoverDate) return;
+      BR_STATE.kasRangeHoverDate = '';
+      brPaintKasRangePreview($('kas-range-popover'));
+    });
+  }
+
   // Global close popovers & N shortcut
   document.addEventListener('click', function (e) {
     if (!e.target.closest('#notif-popover, #btn-notif') && $('notif-popover')) {
@@ -5709,3 +6095,4 @@ function renderBrowserApp() {
   brRenderLgModal();
   renderDesktopNotifs();
 }
+

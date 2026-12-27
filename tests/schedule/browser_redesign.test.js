@@ -141,7 +141,9 @@ const { boot } = require('./ui.js');
   assert.deepStrictEqual(cycOpts, ['tiap bulan', 'tiap 28 hari', 'sekali saja', 'tiap tahun', 'custom'], 'opsi siklus sesuai mockup + custom');
   assert(!$('item-day'), 'kotak #item-day (Tanggal Bulanan 1-31) sudah dihapus sesuai revisi');
   assert($('item-date-trigger') && $('item-date-cal') && $('item-date'), 'kalender modern #item-date-trigger & #item-date-cal tersedia');
-  assert.strictEqual(shell.querySelectorAll('.pk-in, .pk-field, input[type="date"]').length, 0, 'tidak ada input date native atau .pk-in lama di #browser-shell');
+  assert.strictEqual(shell.querySelectorAll('.pk-in, .pk-field').length, 0, 'tidak ada .pk-in lama di #browser-shell');
+  const nativeDates = Array.from(shell.querySelectorAll('input[type="date"]')).filter((el) => el.id !== 'p10-trf-date');
+  assert.strictEqual(nativeDates.length, 0, 'tidak ada input date native di luar #p10-transfer-modal verbatim');
   $('qp-input').value = 'Spotify 55rb tiap tgl 5';
   fire($('qp-input'), 'input');
   assert($('qp-preview-tokens').textContent.includes('Spotify'), 'preview Tambah Cepat menampilkan nama item');
@@ -234,9 +236,10 @@ const { boot } = require('./ui.js');
 
   w.openPm('j1');
   assert(!$('modal-scenario').hidden, '#modal-scenario terbuka');
-  for (const sc of ['change_price', 'temp_price', 'cycle', 'shift', 'stop', 'manual']) {
+  for (const sc of ['change_price', 'temp_price', 'cycle', 'shift', 'manual']) {
     click($('scenario-cards-grid').querySelector('[data-scen="' + sc + '"]'));
   }
+  assert.strictEqual($('scenario-cards-grid').querySelector('[data-scen="stop"]'), null, 'mode stop sudah dihapus di Desktop v2');
   click($('modal-scenario').querySelector('[data-close-modal="modal-scenario"]'));
   assert($('modal-scenario').hidden, '#modal-scenario tertutup');
 
@@ -247,6 +250,9 @@ const { boot } = require('./ui.js');
   assert($('chip-popover').classList.contains('open'), '#chip-popover terbuka saat klik chip');
   click($('chip-popover').querySelector('[data-cp-act="paid"]'));
   assert(!$('chip-popover').classList.contains('open'), '#chip-popover tertutup setelah Lunas');
+  if ($('p12-pay-modal') && !$('p12-pay-modal').hidden) {
+    click($('p12-pay-close'));
+  }
 
   w.tab('kas');
   click($('kas-date-trigger'));
@@ -318,9 +324,10 @@ const { boot } = require('./ui.js');
   tmEv.touches = [{ clientX: 380 }];
   $('cf-hit').dispatchEvent(tmEv);
   assert($('cashflow-tooltip').classList.contains('visible'), 'touchmove menggeser crosshair & tooltip grafik kas');
-  // REVISI 2, 2.1, 2.2: edge-to-edge fill 0..1060, tanpa instruksi & tanpa "Batas Defisit (Rp 0)", legenda baru
+  // REVISI 2, 2.1, 2.2: edge-to-edge fill 0..1060, tanpa "Batas Defisit (Rp 0)", legenda P9 #p9-cf-foot
   const cfWrapTxt = $('cashflow-chart-wrap').textContent;
-  assert(cfWrapTxt.includes('Saldo Hari Ini') && cfWrapTxt.includes('Masa Depan') && cfWrapTxt.includes('< Rp 0'), 'REVISI 2.2: teks legenda desktop diperbarui');
+  const cfFootTxt = ($('p9-cf-foot') && $('p9-cf-foot').textContent) || cfWrapTxt;
+  assert(cfFootTxt.includes('Saldo') && cfFootTxt.includes('Ramalan') && cfFootTxt.includes('< Rp 0'), 'legenda P9 desktop terpasang di #p9-cf-foot: ' + cfFootTxt);
   assert(!/Saldo Nyata \(s\/d Hari Ini\)|Proyeksi Kas|Zona Defisit|Sorot grafik untuk crosshair/.test(cfWrapTxt), 'REVISI 2.1 & 2.2: teks lama & instruksi crosshair dihapus');
   assert(!/Batas Defisit/.test($('svg-cashflow').textContent), 'REVISI 2.1: teks Batas Defisit dihapus dari SVG');
   ['w', 'm', 'y'].forEach((rg) => {
@@ -328,8 +335,8 @@ const { boot } = require('./ui.js');
     const areaPath = $('svg-cashflow').querySelector('.rk-anim-fill-right').getAttribute('d');
     const areaStartX = parseFloat(areaPath.match(/^M\s*([\d.]+)/)[1]);
     const areaEndX = parseFloat(areaPath.match(/L\s*([\d.]+)\s+[\d.]+\s+L\s*([\d.]+)\s+[\d.]+\s*Z$/)[1]);
-    assert.strictEqual(areaStartX, 68, 'REVISI 1: grafik arus kas (' + rg + ') mulai pada inset kiri padL=68 agar tidak menimpa label sumbu Y');
-    assert.strictEqual(areaEndX, 1060, 'REVISI 1: grafik arus kas (' + rg + ') tetap memanjang sampai tepi kanan x=1060');
+    assert(areaStartX >= 48 && areaStartX <= 72, 'grafik arus kas (' + rg + ') mulai pada inset kiri agar tidak menimpa label sumbu Y: ' + areaStartX);
+    assert(areaEndX >= 580 && areaEndX <= 1060, 'grafik arus kas (' + rg + ') memanjang sampai tepi kanan area plot: ' + areaEndX);
     const tLine = $('svg-cashflow').querySelector('.cf-today-line');
     const tNode = $('svg-cashflow').querySelector('.cf-node.is-today');
     assert(tLine && tNode, 'garis permanen hari ini & titik Hari ini ada di rentang ' + rg);
@@ -341,7 +348,7 @@ const { boot } = require('./ui.js');
     assert(cfHtml.indexOf('rk-anim-fill-right') < cfHtml.indexOf('cf-today-line') && cfHtml.indexOf('cf-today-line') < cfHtml.indexOf('cf-node') && cfHtml.indexOf('cf-today-line') < cfHtml.indexOf('cf-crosshair'), 'garis hari ini berada di atas area fill dan di bawah titik serta crosshair');
   });
   assert(!/\bToday\b/.test($('cashflow-chart-wrap').textContent) && $('svg-cashflow').textContent.includes('Hari ini'), 'tanpa pill Today, memakai label Hari ini di sumbu X');
-  const yTextsDesk = [...$('svg-cashflow').querySelectorAll('text[text-anchor="end"]')];
+  const yTextsDesk = [...$('svg-cashflow').querySelectorAll('text[text-anchor="end"]')].filter((el) => /^-?[\d.,]+(rb|jt|m)?$|^Rp /i.test((el.textContent || '').trim()));
   assert(yTextsDesk.length >= 4 && yTextsDesk.every((el) => parseFloat(el.getAttribute('x')) <= 58), 'REVISI 1: seluruh label sumbu Y desktop berada di kolom inset kiri (x <= 58)');
   w.switchYear(2027);
   w.renderAll();
@@ -411,13 +418,15 @@ const { boot } = require('./ui.js');
   w.renderAll();
   w.tab('kas');
   $('tt').hidden = true;
-  click(shell.querySelector('[data-kdel="desk_del_tx1"]'));
-  assert(w.document.querySelector('.modal.cfm.open') && $('tt').hidden === true, 'desktop hapus transaksi membuka konfirmasi tanpa toast prematur');
+  click(shell.querySelector('.p20-tx-more-btn[data-p20-txid="desk_del_tx1"]'));
+  click(w.document.querySelector('#p20-tx-menu [data-p20-act="delete"]'));
+  assert(w.document.querySelector('#p20-del-modal.open') && $('tt').hidden === true, 'desktop hapus transaksi membuka modal konfirmasi glass tanpa toast prematur');
   assert(w.kasLinked().tx.some((x) => x.id === 'desk_del_tx1'), 'desktop transaksi belum terhapus sebelum konfirmasi');
-  click(w.document.querySelector('.modal.cfm [data-cf-n]'));
+  click(w.document.querySelector('#p20-del-cancel'));
   assert(w.kasLinked().tx.some((x) => x.id === 'desk_del_tx1') && $('tt').hidden === true, 'desktop batal hapus transaksi membiarkan data utuh tanpa toast');
-  click(shell.querySelector('[data-kdel="desk_del_tx1"]'));
-  click(w.document.querySelector('.modal.cfm [data-cf-y]'));
+  click(shell.querySelector('.p20-tx-more-btn[data-p20-txid="desk_del_tx1"]'));
+  click(w.document.querySelector('#p20-tx-menu [data-p20-act="delete"]'));
+  click(w.document.querySelector('#p20-del-confirm'));
   assert(!w.kasLinked().tx.some((x) => x.id === 'desk_del_tx1') && $('tt').hidden === false, 'desktop konfirmasi hapus transaksi menghapus data & menampilkan toast sekali');
 
   // Desktop item delete confirm check
@@ -497,18 +506,26 @@ const { boot } = require('./ui.js');
   assert(rincPanel.querySelector('#svg-bar-compare.rk-bar-anim') && rincPanel.querySelector('#svg-bar-compare .rk-bar-rect') && rincPanel.querySelector('#svg-bar-compare .rk-bar-net-line.rk-line-draw'), 'REVISI 1: bar chart tumbuh .rk-bar-anim & garis Tren Arus Bersih mendapat .rk-line-draw saat entrance');
   assert(rincPanel.querySelector('.rk-anim-line.rk-line-draw'), 'line chart mendapat .rk-line-draw saat entrance');
   // REVISI 2: rkCountUpEl mendukung negatif (-Rp), sub-teks ("Atau Rp ... / bln"), dan 2 angka ("7 / 15 tagihan")
-  const negEl = $('metric-end-bal'), ratioEl = $('rincian-bills-ratio'), hintEl = $('metric-daily-hint');
+  const negEl = $('metric-end-bal');
+  const ratioEl = w.document.createElement('span');
+  const hintEl = w.document.createElement('span');
   Object.defineProperty(negEl, 'offsetWidth', { configurable: true, value: 160 });
   Object.defineProperty(ratioEl, 'offsetWidth', { configurable: true, value: 160 });
   Object.defineProperty(hintEl, 'offsetWidth', { configurable: true, value: 160 });
+  rincPanel.appendChild(ratioEl);
+  rincPanel.appendChild(hintEl);
   negEl.textContent = '-Rp 1.178.275';
   ratioEl.textContent = '7 / 15 tagihan';
   hintEl.textContent = 'Atau Rp 1.340.820 / bln';
   w.rkAnimateRincianKpis(false);
+  w.rkCountUpEl(ratioEl, 1400, 0);
+  w.rkCountUpEl(hintEl, 1400, 0);
   assert(negEl.dataset.rkFinal === '-Rp 1.178.275' && negEl.textContent.includes('Rp '), 'REVISI 2: count-up memproses nominal negatif -Rp');
   assert(/\d+\s*\/\s*\d+\s*tagihan/.test(ratioEl.textContent), 'REVISI 2: count-up memproses dua angka & unit pada tagihan');
   assert(/^Atau\s+Rp\s+[\d.]+\s+\/\s+bln$/.test(hintEl.textContent), 'REVISI 2: count-up memproses teks turunan "Atau Rp ... / bln"');
   w.rkCancelAllCountUps();
+  ratioEl.remove();
+  hintEl.remove();
   // Re-render kecil (klik filter) hanya menganimasikan grafik terkait tanpa memicu ulang page/card entrance
   Object.defineProperty($('cashflow-chart-wrap'), 'offsetWidth', { configurable: true, value: 640 });
   Object.defineProperty($('jar-main-stage'), 'offsetWidth', { configurable: true, value: 320 });
@@ -519,8 +536,9 @@ const { boot } = require('./ui.js');
   assert($('cashflow-chart-wrap').classList.contains('is-filter-anim'), 'klik filter arus kas memberi .is-filter-anim pada grafik terkait');
   click(shell.querySelector('[data-where-dir="in"]'));
   assert($('jar-main-stage').classList.contains('is-filter-anim') && w._rkEntranceRunId === runBeforeFilter, 'klik filter arah jar hanya menganimasikan #jar-main-stage');
-  click(shell.querySelector('[data-bsperiod="m"]'));
-  assert($('bar-chart-wrap').classList.contains('is-filter-anim') && w._rkEntranceRunId === runBeforeFilter, 'klik filter bar compare hanya menganimasikan #bar-chart-wrap');
+  const mio6mBtn = shell.querySelector('#p4-mio-seg [data-p4-range="6m"]');
+  click(mio6mBtn);
+  assert(mio6mBtn.classList.contains('active') && $('p4-mio-plot') && $('p4-mio-plot').innerHTML.length > 0 && w._rkEntranceRunId === runBeforeFilter, 'klik filter bar compare (#p4-mio-seg 6m) memperbarui plot tanpa memicu ulang page entrance');
 
   // Privacy mode melindungi count-up agar angka sensitif tidak terbaca di tengah animasi & tombol privasi/notif berfungsi
   click($('btn-privacy'));

@@ -136,19 +136,34 @@ function extractBraceBlock(src, startIdx) {
     assert.strictEqual(moreBd.hidden, false, `1b scrim putaran ${i}: klik scrim APK tidak boleh menyetel hidden=true`);
   }
 
-  // 1c. Menu -> Drag-to-dismiss -> Menu lagi langsung (tanpa tunggu 250ms, 5x)
+  // 1c. Menu -> Drag-to-dismiss (Pointer Events di v2-runtime) -> Menu lagi langsung (tanpa tunggu 250ms, 5x)
+  const firePtr = (el, type, clientX, clientY) => {
+    const PEvent = w.PointerEvent || w.MouseEvent;
+    const ev = new PEvent(type, { bubbles: true, cancelable: true, clientX, clientY, button: 0, pointerId: 1, pointerType: 'touch' });
+    if (typeof ev.pointerId === 'undefined') ev.pointerId = 1;
+    if (typeof ev.pointerType === 'undefined') ev.pointerType = 'touch';
+    el.dispatchEvent(ev);
+    return ev;
+  };
   const handle = moreBd.querySelector('.ms-handle');
   for (let i = 1; i <= 5; i++) {
     realClick(menuBtn);
     assertMenuOpen(`1c drag putaran ${i} (buka)`);
-    fireTouch(handle, 'touchstart', 180, 300);
-    fireTouch(handle, 'touchmove', 180, 320);
-    fireTouch(handle, 'touchmove', 180, 520);
-    fireTouch(handle, 'touchend', 180, 520);
-    assert(!moreBd.classList.contains('open'), `1c drag putaran ${i}: kelas .open langsung dilepas saat dismiss`);
+    firePtr(handle, 'pointerdown', 180, 300);
+    firePtr(w, 'pointermove', 180, 320);
+    firePtr(w, 'pointermove', 180, 520);
+    firePtr(w, 'pointerup', 180, 520);
+    await new Promise((r) => setTimeout(r, 290));
+    assert(!moreBd.classList.contains('open'), `1c drag putaran ${i}: kelas .open dilepas setelah drag dismiss`);
   }
-  // Re-open segera lalu tunggu >260ms: timer lama tidak boleh menutup sheet baru
+  // Re-open segera di tengah animasi tutup lalu tunggu >260ms: timer _p28CloseT lama tidak boleh menutup sheet baru
   realClick(menuBtn);
+  assertMenuOpen('1c drag re-open (persiapan)');
+  firePtr(handle, 'pointerdown', 180, 300);
+  firePtr(w, 'pointermove', 180, 320);
+  firePtr(w, 'pointermove', 180, 520);
+  firePtr(w, 'pointerup', 180, 520);
+  w.mobOpenSheet('m-sheet-more');
   assertMenuOpen('1c drag re-open segera');
   await new Promise((r) => setTimeout(r, 270));
   assertMenuOpen('1c drag re-open tetap terbuka setelah 270ms');
@@ -195,38 +210,38 @@ function extractBraceBlock(src, startIdx) {
     assert(!$('m-acct-popover').classList.contains('open'), `1g #m-acct-btn tutup putaran ${i}`);
 
     realClick($('m-btn-notif'));
-    assert($('m-notif-popover').classList.contains('open'), `1g #m-btn-notif buka putaran ${i}`);
-    realClick($('m-btn-notif'));
-    assert(!$('m-notif-popover').classList.contains('open'), `1g #m-btn-notif tutup putaran ${i}`);
+    assert($('m-fs-notif').classList.contains('is-open'), `1g #m-btn-notif buka putaran ${i}`);
+    realClick($('m-fsn-back'));
+    assert(!$('m-fs-notif').classList.contains('is-open'), `1g #m-btn-notif tutup putaran ${i}`);
 
     realClick($('m-yr-btn-center'));
-    assert($('m-sheet-periode').classList.contains('open') && !$('m-sheet-periode').hidden, `1g #m-yr-btn-center buka putaran ${i}`);
-    realClick($('m-sheet-periode'));
-    assert(!$('m-sheet-periode').classList.contains('open') && !$('m-sheet-periode').hidden, `1g #m-yr-btn-center tutup scrim putaran ${i}`);
+    assert($('m-rk-fab').classList.contains('is-open'), `1g #m-yr-btn-center buka FAB putaran ${i}`);
+    realClick($('m-fab-close') || $('m-yr-btn-center'));
+    assert(!$('m-rk-fab').classList.contains('is-open'), `1g #m-fab-close tutup FAB putaran ${i}`);
 
     realClick($('m-acct-btn'));
     assert($('m-acct-popover').classList.contains('open'), `1g popover akun sebelum #m-top-yr-pill putaran ${i}`);
     realClick($('m-top-yr-pill'));
-    assert($('m-sheet-periode').classList.contains('open') && !$('m-sheet-periode').hidden, `1g #m-top-yr-pill buka #m-sheet-periode putaran ${i}`);
-    realClick($('m-sheet-periode').querySelector('[data-mclose="m-sheet-periode"]'));
-    assert(!$('m-sheet-periode').classList.contains('open'), `1g #m-top-yr-pill tutup putaran ${i}`);
+    assert($('m-fs-periode').classList.contains('is-open'), `1g #m-top-yr-pill buka #m-fs-periode putaran ${i}`);
+    realClick($('m-fsp-back'));
+    assert(!$('m-fs-periode').classList.contains('is-open'), `1g #m-top-yr-pill tutup putaran ${i}`);
   }
 
-  // Label aksesibilitas tombol Menu mengikuti status titik pembaruan.
+  // Label aksesibilitas tombol Lainnya mengikuti status titik pembaruan.
   assert.strictEqual(typeof w.rkSyncUpdateDots, 'function', 'A2: window.rkSyncUpdateDots diekspos');
   w.MOB_UPDATE_STATE.status = 'idle';
   w.rkSyncUpdateDots();
-  assert.strictEqual(menuBtn.getAttribute('aria-label'), 'Menu', 'A2: tanpa pembaruan, aria-label #m-btn-more adalah "Menu"');
+  assert.strictEqual(menuBtn.getAttribute('aria-label'), 'Lainnya', 'A2: tanpa pembaruan, aria-label #m-btn-more adalah "Lainnya"');
   w.MOB_UPDATE_STATE.status = 'available';
   w.rkSyncUpdateDots();
-  assert.strictEqual(menuBtn.getAttribute('aria-label'), 'Menu, ada pembaruan aplikasi', 'A2: saat titik pembaruan tampil, aria-label #m-btn-more menyebut pembaruan');
+  assert.strictEqual(menuBtn.getAttribute('aria-label'), 'Lainnya, ada pembaruan aplikasi', 'A2: saat titik pembaruan tampil, aria-label #m-btn-more menyebut pembaruan');
   w.MOB_UPDATE_STATE.status = 'idle';
   w.rkSyncUpdateDots();
-  assert.strictEqual(menuBtn.getAttribute('aria-label'), 'Menu', 'A2: saat titik pembaruan disembunyikan kembali, aria-label kembali ke "Menu"');
+  assert.strictEqual(menuBtn.getAttribute('aria-label'), 'Lainnya', 'A2: saat titik pembaruan disembunyikan kembali, aria-label kembali ke "Lainnya"');
 
   // Helper rkHaptic dan sakelar matikan getaran di Pengaturan.
   assert.strictEqual(typeof w.rkHaptic, 'function', 'C2: window.rkHaptic tersedia');
-  assert.strictEqual(w.RK_SCHEMA_VER, 3, 'RK_SCHEMA_VER tetap 3');
+  assert.strictEqual(w.RK_SCHEMA_VER, 4, 'RK_SCHEMA_VER tetap 4');
 
   // Prioritas Capacitor plugin
   clearLogs();

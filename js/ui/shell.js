@@ -106,7 +106,7 @@ function syncSidebarBadges(c) {
     bj.className = 'nav-badge ' + (openCnt ? 'warn' : 'ok');
   }
   if (bi) bi.textContent = String(S.items.length);
-  if (bs) bs.textContent = (typeof SIM !== 'undefined' && SIM ? SIM.length : 0) + ' aktif';
+  if (bs) bs.textContent = (typeof SIM !== 'undefined' && Array.isArray(SIM) ? SIM.filter(function (x) { return x && !x.off; }).length : 0) + ' aktif';
   var trList = typeof trips === 'function' ? trips() : [];
   if (bt) bt.textContent = trList.length + ' trip';
   if (btnTrip) {
@@ -128,7 +128,11 @@ function renderShell(c, R) {
   var du = rkDisplayUser();
   USER_NAME = du.name;
   var s = ringkasLine(c, R),
-    sum = '<span class="rk-date">' + longDate() + '</span>' + (s.html ? ' &middot; ' + s.html : '');
+    isCurYr = typeof rkTodayYear === 'function' ? (+S.year === rkTodayYear()) : (+S.year === new Date().getFullYear()),
+    headDateHtml = isCurYr
+      ? '<span class="rk-date">' + longDate() + '</span>'
+      : '<span class="rk-year-ctx">Tahun ' + S.year + '</span>',
+    sum = headDateHtml + (s.html ? ' &middot; ' + s.html : '');
   h.innerHTML =
     '<h1 class="rk-h1">Selamat ' + greetWord() + ', ' + esc(du.name) + '</h1>' +
     '<p class="rk-sum"' + (s.title ? ' title="' + esc(s.title) + '"' : '') + '>' + sum + '</p>';

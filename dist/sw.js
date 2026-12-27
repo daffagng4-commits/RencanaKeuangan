@@ -1,7 +1,7 @@
 /**
  * Service Worker untuk Rencana Keuangan: offline cache & notifikasi lokal tagihan.
  */
-const CACHE_NAME = 'rk-cache-v44';
+const CACHE_NAME = 'rk-cache-v46';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -54,6 +54,8 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   // Supabase API & Google OAuth callback bypass cache agar sesi login tidak terganggu
   if (url.hostname.includes('supabase.co') || url.hostname.includes('accounts.google.com') || url.searchParams.has('code') || url.searchParams.has('error')) return;
+  // Hanya tangani aset same-origin agar respons opaque/error CDN tidak ikut tercache
+  if (url.origin !== self.location.origin) return;
 
   // Network-First untuk dokumen HTML agar pembaruan program selalu langsung muncul saat online
   const isHtml = e.request.mode === 'navigate' || (e.request.headers.get('accept') && e.request.headers.get('accept').includes('text/html'));
@@ -61,28 +63,57 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       fetch(e.request)
         .then((res) => {
-          if (res && res.status === 200) {
+          if (res && res.ok && res.status === 200) {
             const clone = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(e.request, clone));
           }
           return res;
         })
-        .catch(() => caches.match(e.request, { ignoreSearch: true }).then((cached) => cached || caches.match('./index.html') || caches.match('./')))
+        .catch(() =>
+          caches.match(e.request, { ignoreSearch: true })
+            .then((cached) => cached || caches.match('./index.html') || caches.match('./') || Response.error())
+        )
     );
     return;
   }
 
-  // Cache-First dengan background revalidate untuk aset statis lain
+  // Runtime Cache-First + background revalidate khusus aset gambar kartu (/assets/cards/*.webp)
+  const isCardWebp = /\/assets\/cards\/[^/]+\.webp$/i.test(url.pathname);
+  if (isCardWebp) {
+    e.respondWith(
+      caches.match(e.request).then((cached) => {
+        const revalidate = fetch(e.request).then((res) => {
+          if (res && res.ok && res.status === 200) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(e.request, clone));
+          }
+          return res;
+        }).catch(() => cached || caches.match(e.request, { ignoreSearch: true }) || Response.error());
+        if (cached) {
+          e.waitUntil(revalidate);
+          return cached;
+        }
+        return revalidate;
+      })
+    );
+    return;
+  }
+
+  // Cache-First dengan background revalidate untuk aset statis same-origin lain
   e.respondWith(
     caches.match(e.request).then((cached) => {
-      const fetchPromise = fetch(e.request).then((res) => {
-        if (res && res.status === 200) {
+      const revalidate = fetch(e.request).then((res) => {
+        if (res && res.ok && res.status === 200) {
           const clone = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(e.request, clone));
         }
         return res;
-      }).catch(() => cached || caches.match(e.request, { ignoreSearch: true }));
-      return cached || fetchPromise;
+      }).catch(() => cached || caches.match(e.request, { ignoreSearch: true }) || Response.error());
+      if (cached) {
+        e.waitUntil(revalidate);
+        return cached;
+      }
+      return revalidate;
     })
   );
 });

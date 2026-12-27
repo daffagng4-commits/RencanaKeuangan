@@ -23,6 +23,8 @@ const { boot } = require('./ui.js');
     $('kas-amount').value = amt;
     fire($('kas-amount'), 'input');
     $('kas-note').value = note;
+    const kCardM = w.document.querySelector('#p13-kas-card-picker [data-p13-kas-cid]:not([disabled])');
+    if (kCardM && !kCardM.classList.contains('is-selected') && kCardM.getAttribute('aria-checked') !== 'true') click(kCardM);
     w.document.querySelector('#kas-form button[type="submit"]').click();
   };
 
@@ -30,6 +32,7 @@ const { boot } = require('./ui.js');
   w.switchYear(2026);
   w.S.startMonth = 0; w.S.smManual = true;
   w.S.saldo = 10000000;
+  w.S.cards = [w.rkHydrateCard({ id: 'c_match_t', bankId: 'bca', tierId: 'bca-gpn-platinum', alias: 'Utama', last4: '9104', bal: 10000000, active: true })];
   w.S.items = [
     it({ id: 'l', name: 'Listrik PLN', price: 200000, start: '2026-01-05' }),
     it({ id: 'n', name: 'Netflix', price: 50000, start: '2026-01-20' }),

@@ -6,12 +6,12 @@ const { boot } = require('./ui.js');
   const t = boot();
   await t.ready();
   const { w, $, click, errs } = t;
-  const bar = w.document.querySelector('.mobile-bottom-nav'), keys = () => [...bar.querySelectorAll('button[data-tab]')].map((b) => b.dataset.tab);
+  const bar = w.document.querySelector('.mobile-bottom-nav'), keys = () => [...bar.querySelectorAll('button[data-tab]')].map((b) => b.dataset.tab).filter((k) => k !== 'item');
   const tripBtn = () => w.document.getElementById('nav-btn-trip');
 
   // Tombol Perjalanan di sidebar selalu siap sesuai mockup
   assert(tripBtn() && !tripBtn().hidden, 'tombol Perjalanan #nav-btn-trip tampil di sidebar');
-  assert.deepStrictEqual(keys(), ['rincian', 'kas', 'jadwal', 'item'], 'bilah bawah memakai 4 tab inti');
+  assert.deepStrictEqual(keys(), ['rincian', 'kas', 'jadwal'], 'bilah bawah memakai 3 tab inti');
 
   // Klik di menu Alat langsung ke Perjalanan
   click($('alat-btn'));

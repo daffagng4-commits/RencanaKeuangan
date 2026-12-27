@@ -2569,22 +2569,31 @@ function goalDel() {
 
 /* ===== Simulasi "bagaimana jika" ===== */
 function simMonths(x) {
-  var e = x.rep === 'sekali' ? x.m : x.rep === 'n' ? Math.min(11, x.m + Math.max(1, x.n) - 1) : 11, r = [];
-  for (var m = x.m; m <= e; m++) r.push(m);
+  var isMonthly = x.rep === 'bulan' || x.rep === 'bulanan';
+  var startM = Math.max(0, Math.min(11, +x.m || 0));
+  var e = x.rep === 'sekali' ? startM : isMonthly ? 11 : x.rep === 'n' ? Math.min(11, startM + Math.max(1, +x.n || 1) - 1) : 11, r = [];
+  for (var m = startM; m <= e; m++) r.push(m);
   return r;
 }
 /** Hitung Rincian dengan skenario diterapkan sementara; data asli tidak berubah. */
 function simCalc(list) {
+  var activeList = (Array.isArray(list) ? list : []).filter(function (x) { return x && !x.off; });
   var keepS = S, KL = kasLinked(), keepTx = KL ? KL.tx : null, extra = [], C = JSON.parse(JSON.stringify(S)), y = +S.year;
-  list.forEach(function (x) {
-    if (x.k === 'in' || x.k === 'out') simMonths(x).forEach(function (mm) { extra.push({ d: y + '-' + pad2(mm + 1) + '-01', t: x.k === 'in' ? '+' : '-', amt: x.amt }); });
-    else
+  activeList.forEach(function (x, idx) {
+    if (x.k === 'saldo') {
+      C.saldo = Math.max(0, Math.round(+x.amt || 0));
+    } else if (x.k === 'in' || x.k === 'out') {
+      simMonths(x).forEach(function (mm, mi) {
+        extra.push({ id: 'sim-' + idx + '-' + mi, d: y + '-' + pad2(mm + 1) + '-01', t: x.k === 'in' ? '+' : '-', amt: Math.max(0, Math.round(+x.amt || 0)) });
+      });
+    } else {
       C.items.forEach(function (it) {
         if (it.id != x.id) return;
         if (x.k === 'stop') { it.end = isoD(Date.UTC(y, x.m, 0)); it.cnt = 0; }
         else if (x.k === 'cycle' || x.k === 'shift') simPutChg(it, simChg(it, x));
         else it.ch = (it.ch || []).concat([{ from: y + '-' + pad2(x.m + 1) + '-01', to: '', price: x.amt, n: null, unit: null, cut: false }]);
       });
+    }
   });
   S = C;
   if (KL) KL.tx = keepTx.concat(extra);
@@ -2677,12 +2686,23 @@ function simName(id) {
   return it ? it.name : '(item dihapus)';
 }
 function simDesc(x) {
-  var m = MON[x.m];
+  var m = MON[x.m != null ? x.m : 0];
+  if (x.k === 'saldo') return 'Ubah saldo awal jadi <b>' + rp(x.amt) + '</b>';
   if (x.k === 'stop') return 'Hentikan <b>' + esc(simName(x.id)) + '</b> mulai ' + m;
   if (x.k === 'cycle') return 'Ganti siklus <b>' + esc(simName(x.id)) + '</b> jadi tiap ' + x.n + ' ' + x.unit + ' mulai ' + fmtD(x.from);
   if (x.k === 'shift') return 'Geser tagihan <b>' + esc(simName(x.id)) + '</b> dari ' + fmtD(x.from) + ' jadi ' + fmtD(x.to) + ' (bulan berikutnya mengikuti)';
   if (x.k === 'price') return 'Harga <b>' + esc(simName(x.id)) + '</b> jadi ' + rp(x.amt) + ' mulai ' + m;
-  return (x.k === 'in' ? 'Pemasukan ' : 'Pengeluaran ') + '<b>' + esc(x.name) + '</b> ' + rp(x.amt) + ' ' + (x.rep === 'sekali' ? 'sekali di ' + m : x.rep === 'n' ? x.n + ' kali mulai ' + m : 'tiap bulan mulai ' + m + ' sampai Des');
+  var isMonthly = x.rep === 'bulan' || x.rep === 'bulanan';
+  return (x.k === 'in' ? 'Pemasukan ' : 'Pengeluaran ') + '<b>' + esc(x.name) + '</b> ' + rp(x.amt) + ' ' + (x.rep === 'sekali' ? 'sekali di ' + m : x.rep === 'n' ? x.n + ' kali mulai ' + m : isMonthly ? 'tiap bulan mulai ' + m + ' sampai Des' : 'tiap bulan mulai ' + m + ' sampai Des');
+}
+function simTitleText(x) {
+  if (x.name) return String(x.name);
+  if (x.k === 'saldo') return 'Ubah Saldo Awal';
+  if (x.k === 'stop') return 'Hentikan ' + simName(x.id);
+  if (x.k === 'price') return 'Ubah Harga ' + simName(x.id);
+  if (x.k === 'shift') return 'Geser ' + simName(x.id);
+  if (x.k === 'cycle') return 'Ganti Siklus ' + simName(x.id);
+  return 'Skenario';
 }
 function simChart(A, B) {
   var n = A.rows.length;
@@ -2723,13 +2743,58 @@ function renderSim() {
     '<div class="card"><h2>Per bulan</h2>' + B.rows.map(function (r, i) { var a = A.rows[i].ak, df = r.ak - a; return '<div class="it2"><div><b>' + MON[r.m] + '</b> <span class="sub">asli ' + rp(a) + '</span></div><div><b' + (r.ak < 0 ? ' style="color:var(--wr)"' : '') + '>' + rp(r.ak) + '</b> <span class="sub">' + (df === 0 ? '' : (df > 0 ? '+' : '&minus;') + rp(Math.abs(df))) + '</span></div></div>'; }).join('') + '</div>';
   el.innerHTML = out;
 }
-/** Terapkan semua skenario ke data asli (dengan cadangan agar bisa diurungkan). */
+/** Terapkan semua skenario aktif ke data asli (dengan cadangan agar bisa diurungkan). */
 function simApply() {
+  var active = (Array.isArray(SIM) ? SIM : []).filter(function (x) { return x && !x.off; });
+  if (!active.length) {
+    if (typeof toast === 'function') toast('Tidak ada skenario aktif untuk diterapkan');
+    return false;
+  }
   var sn = snap('Sebelum menerapkan simulasi'), y = +S.year, KL = kasLinked(), n = 0;
-  SIM.forEach(function (x) {
-    if (x.k === 'out') S.items.push({ id: Date.now() + n++, name: x.name, price: x.amt, n: 1, unit: x.rep === 'sekali' ? 'sekali' : 'bulan', start: y + '-' + pad2(x.m + 1) + '-01', end: x.rep === 'bulan' ? y + '-12-31' : '', cnt: x.rep === 'n' ? x.n : 0, cat: 'Simulasi', ch: [] });
-    else if (x.k === 'in') { if (KL && Array.isArray(KL.tx)) simMonths(x).forEach(function (mm) { KL.tx.push({ id: kid('s'), d: y + '-' + pad2(mm + 1) + '-01', t: '+', amt: x.amt, cat: 'Simulasi', note: x.name, pay: '' }); }); }
-    else
+  var actCards = Array.isArray(S.cards) ? S.cards.filter(function (c) { return c && c.active !== false; }) : [];
+  var defCardId = actCards.length ? actCards[0].id : '';
+  active.forEach(function (x) {
+    var isMonthly = x.rep === 'bulan' || x.rep === 'bulanan';
+    if (x.k === 'saldo') {
+      var newSal = Math.max(0, Math.round(+x.amt || 0));
+      if (actCards.length > 0) {
+        var delta = newSal - (typeof totalCardsInitialBal === 'function' ? totalCardsInitialBal(S.cards, true) : (+S.saldo || 0));
+        if (delta >= 0) {
+          actCards[0].bal = Math.round((+actCards[0].bal || 0) + delta);
+        } else {
+          var rem = -delta;
+          for (var ci = 0; ci < actCards.length && rem > 0; ci++) {
+            var curB = Math.max(0, Math.round(+actCards[ci].bal || 0));
+            var take = Math.min(curB, rem);
+            actCards[ci].bal = curB - take;
+            rem -= take;
+          }
+        }
+        S.saldo = typeof totalCardsInitialBal === 'function' ? totalCardsInitialBal(S.cards, true) : newSal;
+      } else {
+        S.saldo = newSal;
+      }
+      if (typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[y]) ALL.data[y].saldo = S.saldo;
+    } else if (x.k === 'out') {
+      S.items.push({
+        id: Date.now() + n++,
+        name: x.name,
+        price: x.amt,
+        n: 1,
+        unit: x.rep === 'sekali' ? 'sekali' : 'bulan',
+        start: y + '-' + pad2(x.m + 1) + '-01',
+        end: isMonthly ? (y + '-12-31') : '',
+        cnt: x.rep === 'n' ? Math.max(1, +x.n || 1) : 0,
+        cat: 'Simulasi',
+        ch: []
+      });
+    } else if (x.k === 'in') {
+      if (KL && Array.isArray(KL.tx)) {
+        simMonths(x).forEach(function (mm) {
+          KL.tx.push({ id: kid('s'), d: y + '-' + pad2(mm + 1) + '-01', t: '+', amt: x.amt, cat: 'Simulasi', name: x.name, note: x.name, pay: '', cardId: defCardId });
+        });
+      }
+    } else {
       S.items.forEach(function (it) {
         if (it.id != x.id) return;
         if (x.k === 'stop') { it.end = isoD(Date.UTC(y, x.m, 0)); it.cnt = 0; }
@@ -2740,12 +2805,19 @@ function simApply() {
           });
         else (it.ch = it.ch || []).push({ from: y + '-' + pad2(x.m + 1) + '-01', to: '', price: x.amt, n: null, unit: null, cut: false });
       });
+    }
   });
   SIM = [];
   save();
+  if (typeof window.rkSyncV2StoresFromState === 'function') window.rkSyncV2StoresFromState('simApply');
   renderAll();
-  tab('sim');
+  if (document.body && document.body.getAttribute('data-shell') === 'mobile-app') {
+    if (typeof renderMobSim === 'function') renderMobSim();
+  } else {
+    tab('sim');
+  }
   toast('Simulasi diterapkan ke data.', function () { restoreSnap(sn.t); });
+  return true;
 }
 function simAdd() {
   var x = { k: simK, m: $('smm') ? +$('smm').value : 0 }, err = function (t) { $('smerr').textContent = t; };

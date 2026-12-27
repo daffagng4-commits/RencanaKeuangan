@@ -1,4 +1,4 @@
-// Kartu "Pemasukan vs pengeluaran per bulan": stacked bar, Penyesuaian saldo tidak dihitung, layout kolom benar.
+// Kartu "Uang Masuk & Keluar" (Verdelo .p4-mio-card): Penyesuaian saldo tidak dihitung, rentang bulan/tahun sinkron.
 const assert = require('assert');
 const { boot } = require('./ui.js');
 (async () => {
@@ -6,6 +6,7 @@ const { boot } = require('./ui.js');
   await t.ready();
   const { w, $, click } = t;
   w.__today = '2026-12-01';
+  w.matchMedia = (q) => ({ matches: /prefers-reduced-motion/.test(q), media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent() { return false; } });
   w.switchYear(2026);
   w.S.adj = []; w.S.startMonth = 10; w.S.smManual = true; w.S.saldo = 5000000; w.S.items = []; w.S.paid = {}; w.S.skip = {};
   const P = w.kasLinked();
@@ -17,23 +18,13 @@ const { boot } = require('./ui.js');
   ];
   w.renderAll();
   const root = $('tab-rincian');
-  const svg = root.querySelector('#svg-bar-compare');
-  assert(svg, 'grafik bar perbandingan #svg-bar-compare ada');
-  assert(svg.querySelectorAll('.bar-col').length >= 2, 'kolom bar bulan ter-render');
-  const detail = $('bar-month-detail').textContent.replace(/\s+/g, ' ');
-  assert(/Masuk Rp 2\.000\.000/.test(detail), 'penyesuaian tidak dihitung sebagai pemasukan: ' + detail);
-  assert(/Keluar Rp 800\.000/.test(detail), 'total keluar: ' + detail);
-  assert(/\+Rp 1\.200\.000/.test(detail), 'surplus 1,2jt: ' + detail);
-  click(root.querySelector('[data-bsperiod="y"]'));
-  assert.strictEqual(svg.querySelectorAll('.bar-col').length, 12, 'mode tahun: 12 kolom bulan Jan-Des');
-  const novCol = svg.querySelector('.bar-col[data-bidx="10"]');
-  assert(novCol, 'kolom November (idx 10) ada');
-  novCol.dispatchEvent(new w.MouseEvent('mouseenter', { bubbles: true }));
-  assert($('bar-tooltip').classList.contains('visible'), 'tooltip bar tampil saat hover');
-  const tipText = $('bar-tooltip').textContent.replace(/\s+/g, ' ');
-  assert(/November 2026/.test(tipText) && /Masuk: Rp 2\.000\.000/.test(tipText) && /Keluar: Rp 500\.000/.test(tipText), 'isi tooltip November benar: ' + tipText);
-  novCol.dispatchEvent(new w.MouseEvent('mouseleave', { bubbles: true }));
-  assert(!$('bar-tooltip').classList.contains('visible'), 'mouseleave menutup tooltip');
+  const mio = root.querySelector('.p4-mio-card');
+  assert(mio, 'kartu Verdelo .p4-mio-card ada');
+  click(mio.querySelector('[data-p4-range="year"]'));
+  assert.strictEqual(mio.querySelectorAll('.p4-mio-col').length, 12, 'mode tahun: 12 kolom bulan Jan-Des');
+  assert.strictEqual($('p4-val-inc').textContent.trim(), 'Rp 2.000.000', 'penyesuaian tidak dihitung sebagai pemasukan');
+  assert.strictEqual($('p4-val-exp').textContent.trim(), 'Rp 800.000', 'total keluar 800.000');
+  assert.strictEqual($('p4-val-net').textContent.trim(), 'Rp 1.200.000', 'selisih bersih 1.200.000');
 
   const html = w.monthFlowCard({ entries: [
     { d: '2026-11-01', t: '+', amt: 693000, cat: 'Gaji' },
@@ -45,7 +36,8 @@ const { boot } = require('./ui.js');
   assert(html.includes('Rp 3.193.000') && html.includes('Rp 11.362.500'), 'sanity check agregasi sesuai spesifikasi (fixture)');
   P.tx = [];
   w.renderAll();
-  assert(/Masuk Rp 0/.test($('bar-month-detail').textContent), 'total kembali Rp 0 saat kosong');
+  assert.strictEqual($('p4-val-inc').textContent.trim(), 'Rp 0', 'total masuk kembali Rp 0 saat kosong');
+  assert.strictEqual($('p4-val-exp').textContent.trim(), 'Rp 0', 'total keluar kembali Rp 0 saat kosong');
   console.log('OK flow_monthly');
   w.close();
 })().catch((e) => { console.error(e); process.exit(1); });

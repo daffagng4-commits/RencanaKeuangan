@@ -15,6 +15,7 @@ const { boot } = require('./ui.js');
     t.w.ALL = t.w.norm(JSON.parse(rawData));
     t.w.ALL.year = 2026;
     t.w.S = t.w.ALL.data[2026];
+    t.w.S.cards = [t.w.rkHydrateCard({ id: 'c_jtab', bankId: 'bca', tierId: 'bca-gpn-platinum', alias: 'Utama', last4: '9104', bal: 10000000, active: true })];
     t.w.save();
     if (t.w.switchYear) t.w.switchYear('2026');
     if (t.w.render) t.w.render();
@@ -30,12 +31,12 @@ const { boot } = require('./ui.js');
 
     // 2. Verifikasi Tabel Mempertahankan 12 Kolom Bulan Penuh (Jan-Des)
     const ths = Array.from(doc.querySelectorAll('#tab-jadwal thead th')).map(th => th.textContent.trim());
-    assert.strictEqual(ths.length, 15, 'Tabel harus memiliki 15 kolom (Item, Biaya, 12 Bulan Jan-Des, Total)');
+    assert.strictEqual(ths.length, 14, 'Tabel harus memiliki 14 kolom (Item, 12 Bulan Jan-Des, Total — tanpa kolom Biaya)');
     assert.strictEqual(ths[0], 'Item');
-    assert.strictEqual(ths[1], 'Biaya');
-    assert.strictEqual(ths[2], 'Jan');
-    assert.strictEqual(ths[13], 'Des');
-    assert.strictEqual(ths[14], 'Total');
+    assert.strictEqual(ths.includes('Biaya'), false, 'Kolom Biaya sudah dihapus');
+    assert.strictEqual(ths[1], 'Jan');
+    assert.strictEqual(ths[12], 'Des');
+    assert.strictEqual(ths[13], 'Total');
 
     // 3. Verifikasi Filter Segmen (Semua 9, Belum lunas 8, Lunas 1)
     const btnAll = doc.querySelector('#tab-jadwal [data-jfilter="all"]');
@@ -54,9 +55,9 @@ const { boot } = require('./ui.js');
     assert.strictEqual(rows.length, 9, 'Filter Semua harus menampilkan seluruh 9 item');
     let footCells = Array.from(doc.querySelectorAll('#jadwal-tfoot td')).map(td => td.textContent.trim());
     assert.strictEqual(footCells[0], 'Total per bulan', 'Footer Semua tidak memiliki keterangan filter');
-    assert(footCells[12].includes('3,17') || footCells[12].includes('3.165') || footCells[12].includes('3,2'), 'Total Nov: ' + footCells[12]);
-    assert(footCells[13].includes('4,44') || footCells[13].includes('4.435') || footCells[13].includes('4,4'), 'Total Des: ' + footCells[13]);
-    assert(footCells[14].includes('7.600.000'), 'Total keseluruhan harus 7.600.000');
+    assert(footCells[11].includes('3,17') || footCells[11].includes('3.165') || footCells[11].includes('3,2'), 'Total Nov: ' + footCells[11]);
+    assert(footCells[12].includes('4,44') || footCells[12].includes('4.435') || footCells[12].includes('4,4'), 'Total Des: ' + footCells[12]);
+    assert(footCells[13].includes('7.600.000'), 'Total keseluruhan harus 7.600.000');
 
     const jktItem = t.w.S.items.find(x => x.name.includes('JKT48'));
     const vidioItem = t.w.S.items.find(x => x.name.includes('Vidio'));
@@ -71,7 +72,7 @@ const { boot } = require('./ui.js');
     assert(!ids.includes(String(jktItem.id)), 'JKT48 harus tidak ada di Belum lunas');
     footCells = Array.from(doc.querySelectorAll('#jadwal-tfoot td')).map(td => td.textContent.trim());
     assert(footCells[0].includes('Total per bulan') && footCells[0].includes('(filter: Belum lunas)'), 'Footer harus berlabel (filter: Belum lunas)');
-    assert(footCells[14].includes('7.250.000'), 'Total keseluruhan Belum lunas harus 7.250.000');
+    assert(footCells[13].includes('7.250.000'), 'Total keseluruhan Belum lunas harus 7.250.000');
 
     // 6. Verifikasi Filter 'Lunas'
     btnDone.click();
@@ -81,7 +82,7 @@ const { boot } = require('./ui.js');
     assert.strictEqual(rows[0].getAttribute('data-r'), String(jktItem.id), 'Item lunas harus JKT48');
     footCells = Array.from(doc.querySelectorAll('#jadwal-tfoot td')).map(td => td.textContent.trim());
     assert(footCells[0].includes('(filter: Lunas)'), 'Footer harus berlabel (filter: Lunas)');
-    assert(footCells[14].includes('350.000'), 'Total keseluruhan Lunas harus 350.000');
+    assert(footCells[13].includes('350.000'), 'Total keseluruhan Lunas harus 350.000');
 
     // 7. Verifikasi Perilaku Menandai Lunas Saat Filter Belum Lunas Aktif via UI (Tidak Melompat)
     btnOpen.click();
@@ -92,6 +93,18 @@ const { boot } = require('./ui.js');
     assert(vidioChip, 'Chip Vidio harus ada');
     vidioChip.click();
     doc.querySelector('#chip-popover [data-cp-act="paid"]').click();
+    const payModal = doc.getElementById('p12-pay-modal');
+    if (payModal && !payModal.hidden) {
+      if (!t.w.S.cards || !t.w.S.cards.length) {
+        t.w.S.cards = [t.w.rkHydrateCard({ id: 'c_jtab', bankId: 'bca', tierId: 'bca-gpn-platinum', alias: 'Utama', last4: '9104', bal: 10000000, active: true })];
+        t.w.renderAll();
+        vidioChip.click();
+        doc.querySelector('#chip-popover [data-cp-act="paid"]').click();
+      }
+      const cBtn = doc.querySelector('#p12-pay-card-list [data-p12-cid]:not([disabled])');
+      if (cBtn && !cBtn.classList.contains('is-selected') && cBtn.getAttribute('aria-checked') !== 'true') cBtn.click();
+      doc.getElementById('p12-pay-confirm').click();
+    }
     await new Promise(r => setTimeout(r, 60));
 
     // Baris Vidio tetap harus tampil di DOM (tidak langsung hilang mendadak)
@@ -122,11 +135,16 @@ const { boot } = require('./ui.js');
     const biayaCell = etfRow.querySelector('td:nth-child(2)');
     assert(!biayaCell.querySelector('.badge'), 'Kolom Biaya TIDAK boleh memuat lencana');
 
-    // 9. Verifikasi 0 mutasi DOM di luar #tab-jadwal saat filter diganti
+    // 9. Verifikasi 0 mutasi struktural pada tab lain di luar Tagihan (#tab-jadwal / #p6-*) saat filter diganti
+    t.w.matchMedia = (q) => ({ matches: /prefers-reduced-motion/.test(q), media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent() { return false; } });
+    await new Promise(r => setTimeout(r, 360));
     let outsideMutations = 0;
+    const otherTabs = ['tab-rincian', 'tab-kas', 'tab-sim', 'tab-trip'].map((id) => doc.getElementById(id)).filter(Boolean);
+    const ignoredIds = new Set(['p4-val-inc', 'p4-val-exp', 'p4-lbl-net', 'p4-val-net', 'item-edit-lock-note']);
     const mo = new t.w.MutationObserver((muts) => {
       for (const m of muts) {
-        if (!doc.getElementById('tab-jadwal').contains(m.target)) outsideMutations++;
+        if (ignoredIds.has(m.target.id)) continue;
+        if (otherTabs.some((tb) => tb.contains(m.target))) outsideMutations++;
       }
     });
     mo.observe(doc.querySelector('.workspace'), { childList: true, subtree: true, attributes: true, characterData: true });
@@ -135,7 +153,7 @@ const { boot } = require('./ui.js');
     }
     await new Promise(r => setTimeout(r, 40));
     mo.disconnect();
-    assert.strictEqual(outsideMutations, 0, 'Tidak boleh ada mutasi DOM di luar #tab-jadwal saat mengganti filter');
+    assert.strictEqual(outsideMutations, 0, 'Tidak boleh ada mutasi DOM pada tab lain di luar Tagihan saat mengganti filter');
 
     // 10. Ganti tahun mempertahankan daftar kosong yang rapi
     btnDone.click();
