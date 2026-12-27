@@ -147,29 +147,24 @@ test('2. apk-catat.js: #m-fs-catat 1-layar, shake validation, Auto Brand Logo, m
     assert.ok(needBtn && submitBtn, 'tombol #m-fsc-need-amt dan #m-fsc-submit tersedia');
     assert.match(needBtn.textContent, /masukkan nominal/i, 'CTA awal meminta masukkan nominal');
 
+    // Pastikan tidak ada kotak "Jadwalkan saja" & #m-kas-note benar-benar opsional
+    assert.equal($('m-kas-sched-wrap'), null, '#m-kas-sched-wrap sudah dihapus');
+    assert.equal($('m-kas-sched-only'), null, '#m-kas-sched-only sudah dihapus');
+    const noteEl = $('m-kas-note');
+    assert.equal(noteEl.hasAttribute('required'), false, '#m-kas-note tidak boleh memiliki atribut required');
+
     // Ketik nominal 500.000 (melebihi saldo kartu 100.000) -> validasi shake saat submit
     click(fs.querySelector('[data-ikp="5"]'));
     click(fs.querySelector('[data-ikp="0"]'));
     click(fs.querySelector('[data-ikp="0"]'));
     click(fs.querySelector('[data-ikp="aux"]'));
-
-    // Kosongkan nama -> shake & tidak simpan
-    const noteEl = $('m-kas-note');
     noteEl.value = '';
     fire(noteEl, 'input');
     click(submitBtn);
-    assert.equal(w.kasLinked().tx.length, 0, 'tidak menyimpan transaksi saat nama kosong');
-    assert.ok(fs.querySelector('.is-fsc-shaking, .is-fsc-invalid'), 'muncul feedback shake saat validasi gagal');
+    assert.equal(w.kasLinked().tx.length, 0, 'tidak menyimpan transaksi saat saldo kurang');
+    assert.ok(fs.querySelector('.is-fsc-shaking, .is-fsc-invalid'), 'muncul feedback shake saat saldo kurang');
 
-    // Auto Brand Logo: Netflix.com -> strip tanpa Offline/Online & tanpa Pakai Kategori
-    noteEl.value = 'Netflix.com';
-    fire(noteEl, 'input');
-    const strip = $('m-kas-brand-strip');
-    assert.ok(strip && strip.innerHTML.trim().length > 0, '#m-kas-brand-strip tampil saat mengetik Netflix.com');
-    assert.equal(/\b(Offline|Online)\b/i.test(strip.textContent), false, 'strip brand tanpa label Offline/Online');
-    assert.equal(/Pakai Kategori/i.test(strip.textContent), false, 'tanpa tombol Pakai Kategori');
-
-    // Turunkan nominal ke 50.000 & pastikan kartu c_bca terpilih -> simpan -> domain .com di-strip dari note & disimpan ke brandOnlineDomain
+    // Nominal 50.000 dengan kartu c_bca terpilih & #m-kas-note KOSONG -> tersimpan mulus tanpa shake
     click(fs.querySelector('[data-ikp="back"]'));
     click(fs.querySelector('[data-ikp="back"]'));
     click(fs.querySelector('[data-ikp="back"]'));
@@ -181,12 +176,43 @@ test('2. apk-catat.js: #m-fs-catat 1-layar, shake validation, Auto Brand Logo, m
       const pickCard = fs.querySelector('#m-kas-source-card input[type="radio"][value="c_bca"]');
       if (pickCard) { pickCard.checked = true; fire(pickCard, 'change'); }
     }
+    noteEl.value = '';
+    fire(noteEl, 'input');
     click(submitBtn);
-    const savedTx = w.kasLinked().tx[0];
-    assert.ok(savedTx, 'transaksi valid tersimpan (amt=' + $('m-kas-amt').value + ')');
+    assert.equal(fs.querySelector('.is-fsc-shaking, .is-fsc-invalid'), null, 'tidak ada shake error saat note kosong');
+    const emptyNoteTx = w.kasLinked().tx[0];
+    assert.ok(emptyNoteTx, 'transaksi dengan note kosong tetap tersimpan');
+    assert.equal(emptyNoteTx.note, '', 'note kosong tersimpan sebagai string kosong');
+    assert.equal(emptyNoteTx.amt, 50000, 'nominal tersimpan 50000');
+    assert.equal(emptyNoteTx.realized, true, 'transaksi UI langsung realized:true');
+    assert.equal(w.cardCurrentBal(w.S.cards.find((c) => c.id === 'c_bca'), w.S.year, w.kasLinked()), 50000, 'saldo kartu langsung berkurang 50.000');
+
+    // Buka ulang -> Auto Brand Logo: Netflix.com -> strip tanpa Offline/Online & simpan 25.000
+    await new Promise((r) => setTimeout(r, 40));
+    w.rkOpenApkKasForm();
+    const noteEl2 = $('m-kas-note');
+    noteEl2.value = 'Netflix.com';
+    fire(noteEl2, 'input');
+    const strip = $('m-kas-brand-strip');
+    assert.ok(strip && strip.innerHTML.trim().length > 0, '#m-kas-brand-strip tampil saat mengetik Netflix.com');
+    assert.equal(/\b(Offline|Online)\b/i.test(strip.textContent), false, 'strip brand tanpa label Offline/Online');
+    assert.equal(/Pakai Kategori/i.test(strip.textContent), false, 'tanpa tombol Pakai Kategori');
+
+    click(fs.querySelector('[data-ikp="2"]'));
+    click(fs.querySelector('[data-ikp="5"]'));
+    click(fs.querySelector('[data-ikp="aux"]'));
+    const cardOpenBtn2 = fs.querySelector('[data-entry-open="card"]');
+    if (cardOpenBtn2) {
+      click(cardOpenBtn2);
+      const pickCard2 = fs.querySelector('#m-kas-source-card input[type="radio"][value="c_bca"]');
+      if (pickCard2) { pickCard2.checked = true; fire(pickCard2, 'change'); }
+    }
+    click(fs.querySelector('#m-fsc-submit'));
+    const savedTx = w.kasLinked().tx[1];
+    assert.ok(savedTx, 'transaksi Netflix valid tersimpan (amt=' + $('m-kas-amt').value + ')');
     assert.match(savedTx.note, /^netflix$/i, 'domain .com di-strip dari tx.note: ' + savedTx.note);
     assert.equal(savedTx.brandOnlineDomain, 'netflix.com', 'domain disimpan di tx.brandOnlineDomain');
-    assert.equal(savedTx.amt, 50000, 'nominal tersimpan 50000');
+    assert.equal(savedTx.amt, 25000, 'nominal tersimpan 25000');
 
     // Buka ulang & uji Tambah Cepat multi-item + silenceMs === 10000
     w.rkOpenApkKasForm();

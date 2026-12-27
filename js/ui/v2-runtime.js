@@ -7698,7 +7698,6 @@ var ID_DEBIT_CATALOG = [
   var p13KasCardInvalid = false;
   var p13PendingKasCardId = null;
   var p13PendingKasEditId = null;
-  var p13PendingKasRealized = null;
   var p13PendingQuickTx = false;
   var p13InRenderAll = false;
 
@@ -8170,47 +8169,6 @@ var ID_DEBIT_CATALOG = [
     return host;
   }
 
-  function p13MountKasSchedOpt() {
-    var form = document.getElementById('kas-form');
-    if (!form) return null;
-    var wrap = document.getElementById('p13-kas-sched-wrap');
-    if (!wrap) {
-      wrap = document.createElement('div');
-      wrap.id = 'p13-kas-sched-wrap';
-      wrap.className = 'rk-sched-opt-wrap';
-      wrap.hidden = true;
-      wrap.innerHTML =
-        '<label class="rk-sched-opt-label" for="p13-kas-sched-only">' +
-          '<input type="checkbox" id="p13-kas-sched-only" />' +
-          '<span>Jadwalkan saja (belum ubah saldo sekarang)</span>' +
-        '</label>';
-      var picker = document.getElementById('p13-kas-card-picker');
-      var saveBtn = document.getElementById('kas-save-btn');
-      var saveRow = saveBtn ? saveBtn.parentNode : null;
-      if (saveRow && saveRow.parentNode === form) {
-        form.insertBefore(wrap, saveRow);
-      } else if (picker && picker.parentNode === form) {
-        form.insertBefore(wrap, picker.nextSibling);
-      } else {
-        form.appendChild(wrap);
-      }
-    }
-    return wrap;
-  }
-
-  function p13SyncKasSchedOption(resetChecked) {
-    var wrap = p13MountKasSchedOpt();
-    if (!wrap) return;
-    var cb = document.getElementById('p13-kas-sched-only');
-    var td = typeof todayISO === 'function' ? String(todayISO()).slice(0, 10) : '';
-    var d = (typeof BR_STATE !== 'undefined' && BR_STATE.kasDate)
-      ? String(BR_STATE.kasDate).slice(0, 10)
-      : td;
-    var isFut = !!(d && td && /^\d{4}-\d{2}-\d{2}$/.test(d) && /^\d{4}-\d{2}-\d{2}$/.test(td) && d > td);
-    wrap.hidden = !isFut;
-    if (cb && (!isFut || resetChecked)) cb.checked = false;
-  }
-
   function p13RenderKasCardPicker() {
     var host = p13MountKasCardPicker();
     if (!host) return;
@@ -8263,8 +8221,6 @@ var ID_DEBIT_CATALOG = [
       '</div>' +
       (p13KasCardInvalid ? '<div class="p13-picker-err" id="p13-picker-err" role="alert">Pilih kartu terlebih dahulu</div>' : '') +
       (showLowWarn ? '<div class="p13-picker-warn" id="p13-picker-warn">Perhatian: saldo kartu terpilih lebih kecil dari nominal transaksi.</div>' : '');
-
-    p13SyncKasSchedOption(false);
 
     host.querySelectorAll('[data-p13-kas-cid]').forEach(function (btn) {
       btn.onclick = function () {
@@ -8400,16 +8356,10 @@ var ID_DEBIT_CATALOG = [
       }
       p13PendingKasCardId = String(selCard.id);
       p13PendingKasEditId = (typeof BR_STATE !== 'undefined' && BR_STATE.kasEditId) ? BR_STATE.kasEditId : null;
-      var dSubP13 = (typeof BR_STATE !== 'undefined' && BR_STATE.kasDate) ? String(BR_STATE.kasDate).slice(0, 10) : (typeof todayISO === 'function' ? String(todayISO()).slice(0, 10) : '');
-      var tdSubP13 = typeof todayISO === 'function' ? String(todayISO()).slice(0, 10) : '';
-      var isFutSubP13 = !!(dSubP13 && tdSubP13 && dSubP13 > tdSubP13);
-      var cbSubP13 = document.getElementById('p13-kas-sched-only');
-      p13PendingKasRealized = isFutSubP13 ? !(cbSubP13 && cbSubP13.checked) : null;
       p13KasCardInvalid = false;
       setTimeout(function () {
         p13PendingKasCardId = null;
         p13PendingKasEditId = null;
-        p13PendingKasRealized = null;
         syncDesktopTxCharCounters();
       }, 0);
     }, true);
@@ -8475,10 +8425,6 @@ var ID_DEBIT_CATALOG = [
         p13KasCardInvalid = false;
         setTimeout(function () {
           p13RenderKasCardPicker();
-          var cbEd = document.getElementById('p13-kas-sched-only');
-          if (cbEd && tx0 && tx0.d && typeof todayISO === 'function' && String(tx0.d).slice(0, 10) > String(todayISO()).slice(0, 10)) {
-            cbEd.checked = !(tx0.realized === true);
-          }
           syncDesktopTxCharCounters();
         }, 0);
         return;
@@ -8489,7 +8435,6 @@ var ID_DEBIT_CATALOG = [
         p13KasCardInvalid = false;
         setTimeout(function () {
           p13RenderKasCardPicker();
-          p13SyncKasSchedOption(true);
           syncDesktopTxCharCounters();
         }, 0);
         return;
@@ -8752,10 +8697,8 @@ var ID_DEBIT_CATALOG = [
       if (p13PendingKasCardId) {
         var cidToStamp = String(p13PendingKasCardId);
         var editIdToStamp = p13PendingKasEditId;
-        var realizedToStamp = p13PendingKasRealized;
         p13PendingKasCardId = null;
         p13PendingKasEditId = null;
-        p13PendingKasRealized = null;
         var Ps = typeof kasLinked === 'function' ? kasLinked() : null;
         if (Ps && Array.isArray(Ps.tx) && Ps.tx.length) {
           var targetTx = null;
@@ -8767,12 +8710,9 @@ var ID_DEBIT_CATALOG = [
           }
           if (targetTx) {
             targetTx.cardId = cidToStamp;
-            if (realizedToStamp === true) targetTx.realized = true;
-            else if (realizedToStamp === false) delete targetTx.realized;
+            targetTx.realized = true;
           }
         }
-        var cbResetSave = document.getElementById('p13-kas-sched-only');
-        if (cbResetSave) cbResetSave.checked = false;
         p13SelectedKasCardId = null;
       }
       if (p13PendingQuickTx) {
@@ -8790,10 +8730,7 @@ var ID_DEBIT_CATALOG = [
               var qFb = qCards.find(isProtoCardActive) || qCards[0];
               if (qFb) qLast.cardId = String(qFb.id);
             }
-            var tdQSave = typeof todayISO === 'function' ? String(todayISO()).slice(0, 10) : '';
-            if (qLast.d && tdQSave && String(qLast.d).slice(0, 10) > tdQSave) {
-              qLast.realized = true;
-            }
+            qLast.realized = true;
           }
         }
       }
@@ -11446,10 +11383,6 @@ var ID_DEBIT_CATALOG = [
     if (document.getElementById('kas-cancel-edit')) document.getElementById('kas-cancel-edit').hidden = false;
     if (typeof window.__rkDeskHydrateKasBrand === 'function') window.__rkDeskHydrateKasBrand(tx0);
     if (typeof renderKas === 'function') renderKas();
-    var cbEditP20 = document.getElementById('p13-kas-sched-only');
-    if (cbEditP20 && tx0.d && typeof todayISO === 'function' && String(tx0.d).slice(0, 10) > String(todayISO()).slice(0, 10)) {
-      cbEditP20.checked = !(tx0.realized === true);
-    }
     var formEl = document.getElementById('kas-form');
     if (formEl && typeof formEl.scrollIntoView === 'function') {
       formEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -18619,7 +18552,6 @@ var ID_DEBIT_CATALOG = [
           catatVoiceState.text = '';
           catatVoiceState.result = null;
           if (typeof mobSetDateVal === 'function') mobSetDateVal('m-kas-date', defaultKasDate());
-          syncApkCatatSchedOption(true);
           if (typeof window.renderMobKas === 'function') window.renderMobKas();
           var smartId = resolveSmartDefaultCardId();
           catatAutoCardId = smartId || '';
@@ -19167,7 +19099,6 @@ var ID_DEBIT_CATALOG = [
           }
           if (et && et.id === 'm-kas-date') {
             clearCatatInvalid(form.querySelector('.m-fsc-drow-date .cal-trigger'));
-            syncApkCatatSchedOption(false);
           }
           if (et && et.id === 'm-kas-debt-kind') {
             clearCatatInvalid();
@@ -19235,13 +19166,6 @@ var ID_DEBIT_CATALOG = [
               var dnWrap = form.querySelector('#m-kas-debt-name-wrap');
               if (dnWrap) invalidTargets.push(dnWrap);
               missingNames.push('Nama Orang');
-            }
-          } else {
-            var noteInp = form.querySelector('#m-kas-note');
-            if (!(noteInp ? noteInp.value : '').trim()) {
-              var noteWrap = form.querySelector('#m-kas-note-wrap');
-              if (noteWrap) invalidTargets.push(noteWrap);
-              missingNames.push('Nama Transaksi');
             }
           }
           var dInp = form.querySelector('#m-kas-date');
@@ -19322,7 +19246,6 @@ var ID_DEBIT_CATALOG = [
             setCatatKeypadVisible(true);
             refreshAmount();
             syncCardSource();
-            syncApkCatatSchedOption(true);
             saveButton.disabled = false;
           });
         });
@@ -19399,23 +19322,9 @@ var ID_DEBIT_CATALOG = [
         }
       }
 
-      function syncApkCatatSchedOption(resetChecked) {
-        var wrap = document.getElementById('m-kas-sched-wrap');
-        if (!wrap) return;
-        var cb = document.getElementById('m-kas-sched-only');
-        var dInp = document.getElementById('m-kas-date');
-        var td = typeof todayISO === 'function' ? String(todayISO()).slice(0, 10) : '';
-        var d = (dInp && dInp.value) ? String(dInp.value).slice(0, 10) : defaultKasDate();
-        var isFut = !!(d && td && /^\d{4}-\d{2}-\d{2}$/.test(d) && /^\d{4}-\d{2}-\d{2}$/.test(td) && d > td);
-        wrap.hidden = !isFut;
-        if (cb && (!isFut || resetChecked)) cb.checked = false;
-      }
-      window.rkSyncApkCatatSchedOption = syncApkCatatSchedOption;
-
       function syncCardSource(preferredCardId) {
         var form = document.querySelector('#mobile-app-shell #m-kas-pane-form #m-kas-form');
         if (!form) return;
-        syncApkCatatSchedOption(false);
         var picker = form.querySelector('#m-kas-source-card');
         var yearChanged = sourceYear !== S.year;
         var active = p11GetYearCards(S.year).filter(isProtoCardActive);
@@ -21881,24 +21790,24 @@ var ID_DEBIT_CATALOG = [
           }
           if (!tx.debt) {
             var rawTxNote = String(tx.note || '').trim();
-            if (!rawTxNote) {
-              document.getElementById('m-kas-note').focus();
-              showMobToast('Isi nama transaksi');
-              return false;
-            }
-            var extAs = (window.rkBrandEngine && typeof window.rkBrandEngine.extractDomainAndCleanName === 'function')
-              ? window.rkBrandEngine.extractDomainAndCleanName(rawTxNote)
-              : { domain: '', cleanName: rawTxNote };
-            tx.note = String(extAs.cleanName || rawTxNote).trim().slice(0, 40);
             tx.brandMode = catatBrandState.brandMode || 'auto';
-            var domAs = extAs.domain || catatBrandState.brandOnlineDomain || '';
-            if (domAs) {
-              tx.brandOnlineDomain = domAs;
-              if (window.rkBrandEngine && typeof window.rkBrandEngine.saveCache === 'function') {
-                window.rkBrandEngine.saveCache(tx.note, domAs);
-              }
-            } else {
+            if (!rawTxNote) {
+              tx.note = '';
               delete tx.brandOnlineDomain;
+            } else {
+              var extAs = (window.rkBrandEngine && typeof window.rkBrandEngine.extractDomainAndCleanName === 'function')
+                ? window.rkBrandEngine.extractDomainAndCleanName(rawTxNote)
+                : { domain: '', cleanName: rawTxNote };
+              tx.note = String(extAs.cleanName || rawTxNote).trim().slice(0, 40);
+              var domAs = extAs.domain || catatBrandState.brandOnlineDomain || '';
+              if (domAs) {
+                tx.brandOnlineDomain = domAs;
+                if (window.rkBrandEngine && typeof window.rkBrandEngine.saveCache === 'function') {
+                  window.rkBrandEngine.saveCache(tx.note, domAs);
+                }
+              } else {
+                delete tx.brandOnlineDomain;
+              }
             }
           }
           var active = p11GetYearCards(S.year).filter(isProtoCardActive);
@@ -21926,12 +21835,7 @@ var ID_DEBIT_CATALOG = [
           tx.cardId = String(id);
           tx.apkCardSource = true;
           tx.apkRecordedAt = Date.now();
-          var tdNowAs = typeof todayISO === 'function' ? String(todayISO()).slice(0, 10) : '';
-          var isFutAs = !!(tx.d && tdNowAs && String(tx.d).slice(0, 10) > tdNowAs);
-          var schedCbAs = document.getElementById('m-kas-sched-only');
-          var schedOnlyAs = isFutAs && !!(schedCbAs && schedCbAs.checked);
-          if (isFutAs && !schedOnlyAs) tx.realized = true;
-          else delete tx.realized;
+          tx.realized = true;
           return true;
         }
       };

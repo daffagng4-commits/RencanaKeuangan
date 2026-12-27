@@ -131,9 +131,6 @@ function mobSetDateVal(id, ds) {
     }
   }
   if (ds && ISO_RE.test(ds)) MOB_CAL_VIEW[id] = { y: +ds.slice(0, 4), m: +ds.slice(5, 7) - 1 };
-  if (id === 'm-kas-date' && typeof window.rkSyncApkCatatSchedOption === 'function') {
-    window.rkSyncApkCatatSchedOption(false);
-  }
 }
 
 function mobCalMinDate(id) {
@@ -1117,11 +1114,10 @@ function mobShellTemplate() {
         '<div id="m-kas-remainder" class="m-fsc-drow is-static" hidden><span class="m-fsc-row-meta"><span class="m-fsc-row-k">Sisa</span><span class="m-fsc-row-v pv"></span></span></div>' +
       '</div>' +
       '<div class="m-fsc-split-row">' +
-        '<label id="m-kas-note-wrap" class="m-fsc-note-box" for="m-kas-note"><span class="m-fsc-note-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><input id="m-kas-note" type="text" maxlength="40" placeholder="Nama transaksi (opsional)" required><span class="m-fsc-cnt-slot" id="m-fsc-note-cnt"></span></label>' +
+        '<label id="m-kas-note-wrap" class="m-fsc-note-box" for="m-kas-note"><span class="m-fsc-note-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><input id="m-kas-note" type="text" maxlength="40" placeholder="Nama transaksi (opsional)"><span class="m-fsc-cnt-slot" id="m-fsc-note-cnt"></span></label>' +
         '<label id="m-kas-debt-name-wrap" class="m-fsc-note-box" for="m-kas-debt-name" style="display:none"><span class="m-fsc-note-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><input id="m-kas-debt-name" type="text" maxlength="40" placeholder="Nama orang (mis. Raka / Dina)"><span class="m-fsc-cnt-slot" id="m-fsc-dname-cnt"></span></label>' +
         '<div class="m-fsc-date-box m-fsc-drow-date">' + mobDateFieldHtml('m-kas-date', '', false).replace(/<svg[\s\S]*?<\/svg><\/button>/, '</button>').replace('<span id="m-kas-date-lbl">', '<svg class="m-fsc-cal-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span id="m-kas-date-lbl">') + '</div>' +
       '</div>' +
-      '<div id="m-kas-sched-wrap" class="m-fsc-sched-opt" hidden><label class="rk-sched-opt-label" for="m-kas-sched-only"><input type="checkbox" id="m-kas-sched-only" /><span>Jadwalkan saja (belum ubah saldo sekarang)</span></label></div>' +
     '</div>' +
     '</div>' +
     '<div class="m-fsc-dock">' +

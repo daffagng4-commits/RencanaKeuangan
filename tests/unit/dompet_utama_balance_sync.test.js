@@ -175,15 +175,13 @@ test('APK & Desktop E2E 2027: Bayar Now Foods, Keluar 100rb, Masuk 500rb, Jadwal
     assert.equal($('rincian-saldo-now').textContent.trim(), 'Rp 30.485.000', 'Hero Desktop wajib Rp 30.485.000');
     assert.equal(w.kasBal(P).bal, 30485000);
 
-    // --- Scenario B: Keluar 100.000 pada 2027-01-01 via APK #m-fs-catat ---
+    // --- Scenario B: Keluar 100.000 pada 2027-01-01 via APK #m-fs-catat DENGAN note kosong (opsional) ---
     w.setShellMode('mobile-app');
     w.renderAll();
     w.rkProtoApkKas.openCatatOverlay();
-    const mSchedWrap = $('m-kas-sched-wrap');
-    const mSchedCb = $('m-kas-sched-only');
-    assert.ok(mSchedWrap && mSchedCb, 'Checkbox jadwal APK wajib tersedia di #m-kas-form');
-    assert.equal(mSchedWrap.hidden, false, 'Checkbox jadwal APK wajib tampil saat tanggal 2027 > 2026-12-27');
-    assert.equal(mSchedCb.checked, false, 'Checkbox jadwal APK default tidak dicentang');
+    assert.equal($('m-kas-sched-wrap'), null, 'Kotak #m-kas-sched-wrap sudah dihapus dari APK');
+    assert.equal($('m-kas-sched-only'), null, 'Checkbox #m-kas-sched-only sudah dihapus dari APK');
+    assert.equal($('m-kas-note').hasAttribute('required'), false, '#m-kas-note tidak boleh memiliki atribut required');
 
     const mDate = $('m-kas-date');
     mDate.value = '2027-01-01';
@@ -195,25 +193,24 @@ test('APK & Desktop E2E 2027: Bayar Now Foods, Keluar 100rb, Masuk 500rb, Jadwal
     w.document.querySelector('#m-kas-form [data-mktype="-"]').click();
     $('m-kas-amt').value = '100.000';
     $('m-kas-amt').dispatchEvent(new w.Event('input', { bubbles: true }));
-    $('m-kas-note').value = 'Beli kopi';
+    $('m-kas-note').value = '';
     $('m-kas-note').dispatchEvent(new w.Event('input', { bubbles: true }));
     $('m-kas-form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
 
-    const outTx = P.tx.find((x) => x.note === 'Beli kopi');
-    assert.ok(outTx, 'Transaksi Beli kopi wajib tersimpan');
+    assert.equal(w.document.querySelector('#m-fs-catat .is-fsc-shaking, #m-fs-catat .is-fsc-invalid'), null, 'Tidak boleh ada shake/invalid saat note kosong');
+    const outTx = P.tx.find((x) => x.t === '-' && x.amt === 100000 && !x.billItemId);
+    assert.ok(outTx, 'Transaksi keluar Rp 100.000 dengan note kosong wajib tersimpan');
+    assert.equal(outTx.note, '', 'note kosong tersimpan sebagai ""');
     assert.equal(outTx.cardId, 'legacy-main');
     assert.equal(outTx.realized, true, 'Transaksi 2027 default wajib realized:true');
     assert.equal(w.cardCurrentBal(dompet, 2027, P, '2026-12-27'), 30385000);
     assert.equal($('m-rincian-saldo').textContent.trim(), 'Rp 30.385.000');
 
-    // --- Scenario C: Masuk 500.000 pada 2027-01-01 via Desktop #kas-form ---
+    // --- Scenario C: Masuk 500.000 pada 2027-01-01 via Desktop #kas-form (tanpa checkbox jadwalkan) ---
     w.setShellMode('browser');
     w.renderAll();
-    const dSchedWrap = $('p13-kas-sched-wrap');
-    const dSchedCb = $('p13-kas-sched-only');
-    assert.ok(dSchedWrap && dSchedCb, 'Checkbox jadwal Desktop wajib tersedia di #kas-form');
-    assert.equal(dSchedWrap.hidden, false, 'Checkbox jadwal Desktop wajib tampil saat tanggal 2027 > 2026-12-27');
-    assert.equal(dSchedCb.checked, false, 'Checkbox jadwal Desktop default tidak dicentang');
+    assert.equal($('p13-kas-sched-wrap'), null, 'Kotak #p13-kas-sched-wrap sudah dihapus dari Desktop');
+    assert.equal($('p13-kas-sched-only'), null, 'Checkbox #p13-kas-sched-only sudah dihapus dari Desktop');
 
     w.BR_STATE.kasDate = '2027-01-01';
     click(w.document.querySelector('#kas-form [data-kas-type="in"]'));
@@ -229,33 +226,17 @@ test('APK & Desktop E2E 2027: Bayar Now Foods, Keluar 100rb, Masuk 500rb, Jadwal
     assert.equal(w.cardCurrentBal(dompet, 2027, P, '2026-12-27'), 30885000);
     assert.equal($('rincian-saldo-now').textContent.trim(), 'Rp 30.885.000');
 
-    // --- Scenario D: Jadwalkan saja (+2.000.000, 2027-02-25) lalu 1-klik "Terapkan ke Saldo" ---
-    w.setShellMode('mobile-app');
+    // --- Scenario D: Transaksi Terjadwal lama (tanpa realized:true) -> 1-klik "Terapkan ke Saldo" ---
+    const schedTx = { id: 'sched_bonus_feb', d: '2027-02-25', t: '+', amt: 2000000, cat: 'Bonus', note: 'Bonus Feb', cardId: 'legacy-main' };
+    P.tx.push(schedTx);
+    w.save();
     w.renderAll();
-    w.rkProtoApkKas.openCatatOverlay();
-    w.document.querySelector('#m-kas-form [data-mktype="+"]').click();
-    $('m-kas-date').value = '2027-02-25';
-    $('m-kas-date').dispatchEvent(new w.Event('change', { bubbles: true }));
-    const mCardRadio2 = w.document.querySelector('#m-kas-source-card input[value="legacy-main"]');
-    mCardRadio2.checked = true;
-    mCardRadio2.dispatchEvent(new w.Event('change', { bubbles: true }));
-    $('m-kas-amt').value = '2.000.000';
-    $('m-kas-amt').dispatchEvent(new w.Event('input', { bubbles: true }));
-    $('m-kas-note').value = 'Bonus Feb';
-    $('m-kas-note').dispatchEvent(new w.Event('input', { bubbles: true }));
-    $('m-kas-sched-only').checked = true;
-    $('m-kas-form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
 
-    const schedTx = P.tx.find((x) => x.note === 'Bonus Feb');
-    assert.ok(schedTx, 'Transaksi Bonus Feb wajib tersimpan');
-    assert.notEqual(schedTx.realized, true, 'Saat Jadwalkan saja dicentang, realized tidak boleh true');
     assert.equal(w.rkIsTxRealized(schedTx, '2026-12-27'), false);
     assert.equal(w.cardCurrentBal(dompet, 2027, P, '2026-12-27'), 30885000, 'Saldo tetap 30.885.000 sebelum diterapkan');
-    assert.equal($('m-rincian-saldo').textContent.trim(), 'Rp 30.885.000');
+    assert.equal($('rincian-saldo-now').textContent.trim(), 'Rp 30.885.000');
 
     // Verifikasi tombol 1-klik "Terapkan ke Saldo" muncul di Riwayat Desktop & APK
-    w.setShellMode('browser');
-    w.renderAll();
     const deskRealizeBtn = w.document.querySelector('#kas-history-list [data-tx-realize="' + schedTx.id + '"]');
     assert.ok(deskRealizeBtn, 'Tombol Terapkan ke Saldo harus muncul di Riwayat Desktop');
 
@@ -299,19 +280,15 @@ test('APK & Desktop E2E 2027: Bayar Now Foods, Keluar 100rb, Masuk 500rb, Jadwal
     assert.equal(bot.cardCurrentBal(daffa, 2027, P, '2026-12-27'), 1000000);
     assert.equal(bot.totalCardsCurrentBal(w.S.cards, 2027, P, true, '2026-12-27'), 32885000);
 
-    // --- Scenario G: Checkbox disembunyikan bila tanggal <= todayISO() (tahun 2026) ---
-    w.switchYear(2026);
-    w.setShellMode('browser');
-    w.BR_STATE.kasDate = '2026-12-27';
-    w.renderAll();
-    assert.equal($('p13-kas-sched-wrap').hidden, true, 'Checkbox Desktop wajib tersembunyi untuk tanggal hari ini 2026-12-27');
-
-    w.setShellMode('mobile-app');
-    w.renderAll();
-    w.rkProtoApkKas.openCatatOverlay();
-    w.document.getElementById('m-kas-date').value = '2026-12-27';
-    w.document.getElementById('m-kas-date').dispatchEvent(new w.Event('change', { bubbles: true }));
-    assert.equal($('m-kas-sched-wrap').hidden, true, 'Checkbox APK wajib tersembunyi untuk tanggal hari ini 2026-12-27');
+    // --- Scenario G: Tombol Scan Struk punya aksen emerald/teal terpisah dari keypad & Mic ---
+    const fsNode = require('node:fs');
+    const pathNode = require('node:path');
+    const v2Css = fsNode.readFileSync(pathNode.join(__dirname, '..', '..', 'css', 'v2-ui.css'), 'utf8');
+    assert.ok(v2Css.includes('#m-fsc-btn-scan'), 'CSS #m-fsc-btn-scan harus tersedia');
+    assert.ok(v2Css.includes('#ECFDF5') && v2Css.includes('#A7F3D0') && v2Css.includes('#059669'), 'Light mode Scan Struk wajib emerald/teal (#ECFDF5/#A7F3D0/#059669)');
+    assert.ok(v2Css.includes('rgba(16, 185, 129, 0.16)') && v2Css.includes('#34D399'), 'Dark mode Scan Struk wajib emerald/teal translucent');
+    const scanBtnEl = $('m-fsc-btn-scan');
+    assert.ok(scanBtnEl && !scanBtnEl.classList.contains('is-voice'), '#m-fsc-btn-scan tidak boleh memakai kelas .is-voice');
   } finally {
     w.close();
   }

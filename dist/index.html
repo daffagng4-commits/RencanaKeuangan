@@ -11219,40 +11219,6 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     vertical-align: middle;
     white-space: nowrap;
   }
-  .rk-sched-opt-wrap[hidden],
-  .m-fsc-sched-opt[hidden] {
-    display: none !important;
-  }
-  .rk-sched-opt-wrap {
-    padding: 8px 12px;
-    border-radius: 10px;
-    background: var(--bg-subtle, var(--accent-soft));
-    border: 1px solid var(--border-subtle);
-  }
-  .m-fsc-sched-opt {
-    margin-top: 8px;
-    padding: 8px 12px;
-    border-radius: 12px;
-    background: var(--bg-surface);
-    border: 1px solid var(--border-subtle);
-  }
-  .rk-sched-opt-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--text-secondary);
-    cursor: pointer;
-    user-select: none;
-  }
-  .rk-sched-opt-label input[type="checkbox"] {
-    width: 16px;
-    height: 16px;
-    margin: 0;
-    accent-color: var(--accent);
-    flex-shrink: 0;
-  }
   .rk-realize-btn {
     display: inline-flex;
     align-items: center;
@@ -28213,6 +28179,15 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     border-color: color-mix(in srgb, var(--accent) 30%, var(--border-subtle));
     color: var(--accent);
   }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat #m-fsc-btn-scan {
+    background: #ECFDF5;
+    border: 1px solid #A7F3D0;
+    color: #059669;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat #m-fsc-btn-scan:hover,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat #m-fsc-btn-scan:active {
+    background: #D1FAE5;
+  }
   body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .sr-only,
   body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .sr-only {
     position: absolute;
@@ -28280,11 +28255,20 @@ body[data-shell="mobile-app"] #mobile-app-shell {
   html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-note-box,
   html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-date-box,
   html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-date-box,
-  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-cta-ico:not(.is-voice),
+  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-cta-ico:not(.is-voice):not(#m-fsc-btn-scan),
   html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-cta-ico:not(.is-voice) {
     background: #161F30 !important;
     border-color: rgba(255, 255, 255, 0.09) !important;
     box-shadow: none !important;
+  }
+  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat #m-fsc-btn-scan {
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    color: #34D399;
+    box-shadow: none;
+  }
+  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat #m-fsc-btn-scan:active {
+    background: rgba(16, 185, 129, 0.24);
   }
   body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-bf-drow-date .cal-trigger > svg {
     display: none !important;
@@ -62108,9 +62092,6 @@ function mobSetDateVal(id, ds) {
     }
   }
   if (ds && ISO_RE.test(ds)) MOB_CAL_VIEW[id] = { y: +ds.slice(0, 4), m: +ds.slice(5, 7) - 1 };
-  if (id === 'm-kas-date' && typeof window.rkSyncApkCatatSchedOption === 'function') {
-    window.rkSyncApkCatatSchedOption(false);
-  }
 }
 
 function mobCalMinDate(id) {
@@ -63094,11 +63075,10 @@ function mobShellTemplate() {
         '<div id="m-kas-remainder" class="m-fsc-drow is-static" hidden><span class="m-fsc-row-meta"><span class="m-fsc-row-k">Sisa</span><span class="m-fsc-row-v pv"></span></span></div>' +
       '</div>' +
       '<div class="m-fsc-split-row">' +
-        '<label id="m-kas-note-wrap" class="m-fsc-note-box" for="m-kas-note"><span class="m-fsc-note-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><input id="m-kas-note" type="text" maxlength="40" placeholder="Nama transaksi (opsional)" required><span class="m-fsc-cnt-slot" id="m-fsc-note-cnt"></span></label>' +
+        '<label id="m-kas-note-wrap" class="m-fsc-note-box" for="m-kas-note"><span class="m-fsc-note-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><input id="m-kas-note" type="text" maxlength="40" placeholder="Nama transaksi (opsional)"><span class="m-fsc-cnt-slot" id="m-fsc-note-cnt"></span></label>' +
         '<label id="m-kas-debt-name-wrap" class="m-fsc-note-box" for="m-kas-debt-name" style="display:none"><span class="m-fsc-note-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><input id="m-kas-debt-name" type="text" maxlength="40" placeholder="Nama orang (mis. Raka / Dina)"><span class="m-fsc-cnt-slot" id="m-fsc-dname-cnt"></span></label>' +
         '<div class="m-fsc-date-box m-fsc-drow-date">' + mobDateFieldHtml('m-kas-date', '', false).replace(/<svg[\s\S]*?<\/svg><\/button>/, '</button>').replace('<span id="m-kas-date-lbl">', '<svg class="m-fsc-cal-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span id="m-kas-date-lbl">') + '</div>' +
       '</div>' +
-      '<div id="m-kas-sched-wrap" class="m-fsc-sched-opt" hidden><label class="rk-sched-opt-label" for="m-kas-sched-only"><input type="checkbox" id="m-kas-sched-only" /><span>Jadwalkan saja (belum ubah saldo sekarang)</span></label></div>' +
     '</div>' +
     '</div>' +
     '<div class="m-fsc-dock">' +
@@ -77612,7 +77592,6 @@ var ID_DEBIT_CATALOG = [
   var p13KasCardInvalid = false;
   var p13PendingKasCardId = null;
   var p13PendingKasEditId = null;
-  var p13PendingKasRealized = null;
   var p13PendingQuickTx = false;
   var p13InRenderAll = false;
 
@@ -78084,47 +78063,6 @@ var ID_DEBIT_CATALOG = [
     return host;
   }
 
-  function p13MountKasSchedOpt() {
-    var form = document.getElementById('kas-form');
-    if (!form) return null;
-    var wrap = document.getElementById('p13-kas-sched-wrap');
-    if (!wrap) {
-      wrap = document.createElement('div');
-      wrap.id = 'p13-kas-sched-wrap';
-      wrap.className = 'rk-sched-opt-wrap';
-      wrap.hidden = true;
-      wrap.innerHTML =
-        '<label class="rk-sched-opt-label" for="p13-kas-sched-only">' +
-          '<input type="checkbox" id="p13-kas-sched-only" />' +
-          '<span>Jadwalkan saja (belum ubah saldo sekarang)</span>' +
-        '</label>';
-      var picker = document.getElementById('p13-kas-card-picker');
-      var saveBtn = document.getElementById('kas-save-btn');
-      var saveRow = saveBtn ? saveBtn.parentNode : null;
-      if (saveRow && saveRow.parentNode === form) {
-        form.insertBefore(wrap, saveRow);
-      } else if (picker && picker.parentNode === form) {
-        form.insertBefore(wrap, picker.nextSibling);
-      } else {
-        form.appendChild(wrap);
-      }
-    }
-    return wrap;
-  }
-
-  function p13SyncKasSchedOption(resetChecked) {
-    var wrap = p13MountKasSchedOpt();
-    if (!wrap) return;
-    var cb = document.getElementById('p13-kas-sched-only');
-    var td = typeof todayISO === 'function' ? String(todayISO()).slice(0, 10) : '';
-    var d = (typeof BR_STATE !== 'undefined' && BR_STATE.kasDate)
-      ? String(BR_STATE.kasDate).slice(0, 10)
-      : td;
-    var isFut = !!(d && td && /^\d{4}-\d{2}-\d{2}$/.test(d) && /^\d{4}-\d{2}-\d{2}$/.test(td) && d > td);
-    wrap.hidden = !isFut;
-    if (cb && (!isFut || resetChecked)) cb.checked = false;
-  }
-
   function p13RenderKasCardPicker() {
     var host = p13MountKasCardPicker();
     if (!host) return;
@@ -78177,8 +78115,6 @@ var ID_DEBIT_CATALOG = [
       '</div>' +
       (p13KasCardInvalid ? '<div class="p13-picker-err" id="p13-picker-err" role="alert">Pilih kartu terlebih dahulu</div>' : '') +
       (showLowWarn ? '<div class="p13-picker-warn" id="p13-picker-warn">Perhatian: saldo kartu terpilih lebih kecil dari nominal transaksi.</div>' : '');
-
-    p13SyncKasSchedOption(false);
 
     host.querySelectorAll('[data-p13-kas-cid]').forEach(function (btn) {
       btn.onclick = function () {
@@ -78314,16 +78250,10 @@ var ID_DEBIT_CATALOG = [
       }
       p13PendingKasCardId = String(selCard.id);
       p13PendingKasEditId = (typeof BR_STATE !== 'undefined' && BR_STATE.kasEditId) ? BR_STATE.kasEditId : null;
-      var dSubP13 = (typeof BR_STATE !== 'undefined' && BR_STATE.kasDate) ? String(BR_STATE.kasDate).slice(0, 10) : (typeof todayISO === 'function' ? String(todayISO()).slice(0, 10) : '');
-      var tdSubP13 = typeof todayISO === 'function' ? String(todayISO()).slice(0, 10) : '';
-      var isFutSubP13 = !!(dSubP13 && tdSubP13 && dSubP13 > tdSubP13);
-      var cbSubP13 = document.getElementById('p13-kas-sched-only');
-      p13PendingKasRealized = isFutSubP13 ? !(cbSubP13 && cbSubP13.checked) : null;
       p13KasCardInvalid = false;
       setTimeout(function () {
         p13PendingKasCardId = null;
         p13PendingKasEditId = null;
-        p13PendingKasRealized = null;
         syncDesktopTxCharCounters();
       }, 0);
     }, true);
@@ -78389,10 +78319,6 @@ var ID_DEBIT_CATALOG = [
         p13KasCardInvalid = false;
         setTimeout(function () {
           p13RenderKasCardPicker();
-          var cbEd = document.getElementById('p13-kas-sched-only');
-          if (cbEd && tx0 && tx0.d && typeof todayISO === 'function' && String(tx0.d).slice(0, 10) > String(todayISO()).slice(0, 10)) {
-            cbEd.checked = !(tx0.realized === true);
-          }
           syncDesktopTxCharCounters();
         }, 0);
         return;
@@ -78403,7 +78329,6 @@ var ID_DEBIT_CATALOG = [
         p13KasCardInvalid = false;
         setTimeout(function () {
           p13RenderKasCardPicker();
-          p13SyncKasSchedOption(true);
           syncDesktopTxCharCounters();
         }, 0);
         return;
@@ -78666,10 +78591,8 @@ var ID_DEBIT_CATALOG = [
       if (p13PendingKasCardId) {
         var cidToStamp = String(p13PendingKasCardId);
         var editIdToStamp = p13PendingKasEditId;
-        var realizedToStamp = p13PendingKasRealized;
         p13PendingKasCardId = null;
         p13PendingKasEditId = null;
-        p13PendingKasRealized = null;
         var Ps = typeof kasLinked === 'function' ? kasLinked() : null;
         if (Ps && Array.isArray(Ps.tx) && Ps.tx.length) {
           var targetTx = null;
@@ -78681,12 +78604,9 @@ var ID_DEBIT_CATALOG = [
           }
           if (targetTx) {
             targetTx.cardId = cidToStamp;
-            if (realizedToStamp === true) targetTx.realized = true;
-            else if (realizedToStamp === false) delete targetTx.realized;
+            targetTx.realized = true;
           }
         }
-        var cbResetSave = document.getElementById('p13-kas-sched-only');
-        if (cbResetSave) cbResetSave.checked = false;
         p13SelectedKasCardId = null;
       }
       if (p13PendingQuickTx) {
@@ -78704,10 +78624,7 @@ var ID_DEBIT_CATALOG = [
               var qFb = qCards.find(isProtoCardActive) || qCards[0];
               if (qFb) qLast.cardId = String(qFb.id);
             }
-            var tdQSave = typeof todayISO === 'function' ? String(todayISO()).slice(0, 10) : '';
-            if (qLast.d && tdQSave && String(qLast.d).slice(0, 10) > tdQSave) {
-              qLast.realized = true;
-            }
+            qLast.realized = true;
           }
         }
       }
@@ -81360,10 +81277,6 @@ var ID_DEBIT_CATALOG = [
     if (document.getElementById('kas-cancel-edit')) document.getElementById('kas-cancel-edit').hidden = false;
     if (typeof window.__rkDeskHydrateKasBrand === 'function') window.__rkDeskHydrateKasBrand(tx0);
     if (typeof renderKas === 'function') renderKas();
-    var cbEditP20 = document.getElementById('p13-kas-sched-only');
-    if (cbEditP20 && tx0.d && typeof todayISO === 'function' && String(tx0.d).slice(0, 10) > String(todayISO()).slice(0, 10)) {
-      cbEditP20.checked = !(tx0.realized === true);
-    }
     var formEl = document.getElementById('kas-form');
     if (formEl && typeof formEl.scrollIntoView === 'function') {
       formEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -88533,7 +88446,6 @@ var ID_DEBIT_CATALOG = [
           catatVoiceState.text = '';
           catatVoiceState.result = null;
           if (typeof mobSetDateVal === 'function') mobSetDateVal('m-kas-date', defaultKasDate());
-          syncApkCatatSchedOption(true);
           if (typeof window.renderMobKas === 'function') window.renderMobKas();
           var smartId = resolveSmartDefaultCardId();
           catatAutoCardId = smartId || '';
@@ -89081,7 +88993,6 @@ var ID_DEBIT_CATALOG = [
           }
           if (et && et.id === 'm-kas-date') {
             clearCatatInvalid(form.querySelector('.m-fsc-drow-date .cal-trigger'));
-            syncApkCatatSchedOption(false);
           }
           if (et && et.id === 'm-kas-debt-kind') {
             clearCatatInvalid();
@@ -89149,13 +89060,6 @@ var ID_DEBIT_CATALOG = [
               var dnWrap = form.querySelector('#m-kas-debt-name-wrap');
               if (dnWrap) invalidTargets.push(dnWrap);
               missingNames.push('Nama Orang');
-            }
-          } else {
-            var noteInp = form.querySelector('#m-kas-note');
-            if (!(noteInp ? noteInp.value : '').trim()) {
-              var noteWrap = form.querySelector('#m-kas-note-wrap');
-              if (noteWrap) invalidTargets.push(noteWrap);
-              missingNames.push('Nama Transaksi');
             }
           }
           var dInp = form.querySelector('#m-kas-date');
@@ -89236,7 +89140,6 @@ var ID_DEBIT_CATALOG = [
             setCatatKeypadVisible(true);
             refreshAmount();
             syncCardSource();
-            syncApkCatatSchedOption(true);
             saveButton.disabled = false;
           });
         });
@@ -89313,23 +89216,9 @@ var ID_DEBIT_CATALOG = [
         }
       }
 
-      function syncApkCatatSchedOption(resetChecked) {
-        var wrap = document.getElementById('m-kas-sched-wrap');
-        if (!wrap) return;
-        var cb = document.getElementById('m-kas-sched-only');
-        var dInp = document.getElementById('m-kas-date');
-        var td = typeof todayISO === 'function' ? String(todayISO()).slice(0, 10) : '';
-        var d = (dInp && dInp.value) ? String(dInp.value).slice(0, 10) : defaultKasDate();
-        var isFut = !!(d && td && /^\d{4}-\d{2}-\d{2}$/.test(d) && /^\d{4}-\d{2}-\d{2}$/.test(td) && d > td);
-        wrap.hidden = !isFut;
-        if (cb && (!isFut || resetChecked)) cb.checked = false;
-      }
-      window.rkSyncApkCatatSchedOption = syncApkCatatSchedOption;
-
       function syncCardSource(preferredCardId) {
         var form = document.querySelector('#mobile-app-shell #m-kas-pane-form #m-kas-form');
         if (!form) return;
-        syncApkCatatSchedOption(false);
         var picker = form.querySelector('#m-kas-source-card');
         var yearChanged = sourceYear !== S.year;
         var active = p11GetYearCards(S.year).filter(isProtoCardActive);
@@ -91795,24 +91684,24 @@ var ID_DEBIT_CATALOG = [
           }
           if (!tx.debt) {
             var rawTxNote = String(tx.note || '').trim();
-            if (!rawTxNote) {
-              document.getElementById('m-kas-note').focus();
-              showMobToast('Isi nama transaksi');
-              return false;
-            }
-            var extAs = (window.rkBrandEngine && typeof window.rkBrandEngine.extractDomainAndCleanName === 'function')
-              ? window.rkBrandEngine.extractDomainAndCleanName(rawTxNote)
-              : { domain: '', cleanName: rawTxNote };
-            tx.note = String(extAs.cleanName || rawTxNote).trim().slice(0, 40);
             tx.brandMode = catatBrandState.brandMode || 'auto';
-            var domAs = extAs.domain || catatBrandState.brandOnlineDomain || '';
-            if (domAs) {
-              tx.brandOnlineDomain = domAs;
-              if (window.rkBrandEngine && typeof window.rkBrandEngine.saveCache === 'function') {
-                window.rkBrandEngine.saveCache(tx.note, domAs);
-              }
-            } else {
+            if (!rawTxNote) {
+              tx.note = '';
               delete tx.brandOnlineDomain;
+            } else {
+              var extAs = (window.rkBrandEngine && typeof window.rkBrandEngine.extractDomainAndCleanName === 'function')
+                ? window.rkBrandEngine.extractDomainAndCleanName(rawTxNote)
+                : { domain: '', cleanName: rawTxNote };
+              tx.note = String(extAs.cleanName || rawTxNote).trim().slice(0, 40);
+              var domAs = extAs.domain || catatBrandState.brandOnlineDomain || '';
+              if (domAs) {
+                tx.brandOnlineDomain = domAs;
+                if (window.rkBrandEngine && typeof window.rkBrandEngine.saveCache === 'function') {
+                  window.rkBrandEngine.saveCache(tx.note, domAs);
+                }
+              } else {
+                delete tx.brandOnlineDomain;
+              }
             }
           }
           var active = p11GetYearCards(S.year).filter(isProtoCardActive);
@@ -91840,12 +91729,7 @@ var ID_DEBIT_CATALOG = [
           tx.cardId = String(id);
           tx.apkCardSource = true;
           tx.apkRecordedAt = Date.now();
-          var tdNowAs = typeof todayISO === 'function' ? String(todayISO()).slice(0, 10) : '';
-          var isFutAs = !!(tx.d && tdNowAs && String(tx.d).slice(0, 10) > tdNowAs);
-          var schedCbAs = document.getElementById('m-kas-sched-only');
-          var schedOnlyAs = isFutAs && !!(schedCbAs && schedCbAs.checked);
-          if (isFutAs && !schedOnlyAs) tx.realized = true;
-          else delete tx.realized;
+          tx.realized = true;
           return true;
         }
       };
