@@ -426,25 +426,22 @@ test('9. #modal-scenario 4 mode Desktop & #m-scen-active-rules APK: baca from/to
     assert.equal(/harga\s*awal/i.test($('modal-scenario').textContent), false, 'Desktop tanpa label "Harga awal"');
     $('modal-scenario').hidden = true;
 
-    // APK: aturan aktif kanonik di #m-scen-active-rules
+    // APK: panel #m-scen-active-rules dihapus di seluruh 4 mode, perhitungan it.ch[] tetap akurat
     w.setShellMode('mobile-app');
     w.renderAll();
     w.openMobScenarioSheet(it, '2026-12-18');
-    const rulesEl = $('m-scen-active-rules');
-    assert.ok(rulesEl, '#m-scen-active-rules harus ada di APK');
-    const txt = rulesEl.textContent;
-    assert.equal(txt.includes('Rp 0'), false, 'tidak boleh tampil Rp 0 pada aturan aktif: ' + txt);
-    assert.ok(txt.includes('420.000'), 'menampilkan harga baru 420.000: ' + txt);
-    assert.ok(txt.includes('299.000') && txt.includes('250.000'), 'menampilkan harga sementara 299.000 & 250.000: ' + txt);
-    assert.ok(/10 Des.*18 Des 2026/.test(txt), 'menampilkan geser tanggal 10 Des -> 18 Des: ' + txt);
-    assert.ok(txt.includes('tiap 2 bulan'), 'menampilkan ganti siklus tiap 2 bulan: ' + txt);
-
-    const delMvBtn = Array.from(rulesEl.querySelectorAll('[data-apk-scen-del]')).find((b) => /mv/i.test(b.getAttribute('data-apk-scen-del') || ''));
-    assert.ok(delMvBtn, 'tombol hapus aturan geser tanggal tersedia');
-    click(delMvBtn);
-    const occAfter = w.occ(w.item(920), 2026).map(w.isoD);
-    assert.ok(occAfter.includes('2026-12-10') || occAfter.includes('2026-12-05'), 'setelah aturan mv dihapus, jadwal langsung ter-update tanpa tanggal 2026-12-18');
-    assert.equal(occAfter.includes('2026-12-18'), false, 'tanggal geseran 2026-12-18 sudah hilang dari occ()');
+    const shApk = $('m-sheet-scenario');
+    ['change_price', 'temp_price', 'cycle', 'shift'].forEach((k) => {
+      const tabBtn = shApk.querySelector('#m-scen-tabs [data-mscen="' + k + '"]');
+      if (tabBtn && !tabBtn.disabled) click(tabBtn);
+      assert.equal($('m-scen-active-rules'), null, '#m-scen-active-rules tidak tampil di mode ' + k);
+      assert.equal(/Aturan Aktif/i.test(shApk.textContent), false, 'teks "Aturan Aktif" tidak tampil di mode ' + k);
+    });
+    const itChk = w.item(920);
+    assert.equal(w.priceAt(itChk, Date.UTC(2026, 9, 15)), 250000, 'harga sementara tanggal 2026-10-15 tetap 250.000');
+    assert.equal(w.priceAt(itChk, Date.UTC(2026, 8, 10)), 299000, 'harga sementara rentang tetap 299.000');
+    assert.equal(w.priceAt(itChk, Date.UTC(2026, 11, 1)), 420000, 'harga permanen tetap 420.000');
+    assert.equal(w.occ(itChk, 2026).map(w.isoD).includes('2026-12-05'), true, 'jadwal siklus tiap 2 bulan (anchor 2026-06-05) tetap akurat di occ()');
     assert.equal(errs.length, 0, 'tanpa error JS: ' + errs.join('; '));
   } finally {
     w.close();

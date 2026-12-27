@@ -226,3 +226,48 @@ test('Hapus Utang/Piutang (Desktop & APK): popup checkbox wajib, 0 efek saldo ka
     w.close();
   }
 });
+
+test('Invarian saldo tunggal: paid bill tanpa realTx (kasDerived) === Home Desktop === Home APK === Total Saldo Kartu Aktif', async () => {
+  const t = boot();
+  await t.ready();
+  const { w, $ } = t;
+  try {
+    w.__today = '2026-12-27';
+    w.switchYear(2026);
+    w.S.startMonth = 0;
+    w.S.smManual = true;
+    w.S.items = [
+      { id: 'bill_dec', name: 'Cicilan Besar', price: 4060500, n: 1, unit: 'bulan', start: '2026-12-10', end: '', cnt: 1, cat: 'Tagihan rutin', ch: [] },
+    ];
+    w.S.paid = { 'bill_dec|2026-12-10': 1 };
+    w.S.skip = {};
+    w.S.real = {};
+    const cMain = w.rkHydrateCard({ id: 'legacy-main', bankId: 'tunai', alias: 'Dompet Utama', last4: '', bal: 5000000, active: true }, 0);
+    w.S.cards = [cMain];
+    w.S.saldo = 5000000;
+    const P = w.kasLinked();
+    P.tx = [
+      { id: 'tx_in', d: '2026-12-05', t: '+', amt: 1000000, cat: 'Bonus', note: 'Bonus Des', cardId: 'legacy-main' },
+      { id: 'tx_out', d: '2026-12-15', t: '-', amt: 332275, cat: 'Makanan', note: 'Belanja', cardId: 'legacy-main' },
+      { id: 'tx_orphan', d: '2026-12-16', t: '-', amt: 200000, cat: 'Lainnya', note: 'Orphan', cardId: '' },
+      { id: 'tx_fut', d: '2026-12-30', t: '-', amt: 500000, cat: 'Lainnya', note: 'Masa depan', cardId: 'legacy-main' },
+    ];
+    w.save();
+    w.rkSyncV2StoresFromState('test');
+    w.setShellMode('browser');
+    w.renderAll();
+
+    // 5.000.000 + 1.000.000 - 332.275 - 4.060.500 = 1.607.225 (orphan & future dikecualikan)
+    const expected = 1607225;
+    assert.equal(w.cardCurrentBal(w.S.cards[0], 2026, P, '2026-12-27'), expected, 'cardCurrentBal wajib memasukkan kasDerived (paid bill tanpa realTx)');
+    assert.equal(w.totalCardsCurrentBal(w.S.cards, 2026, P, true, '2026-12-27'), expected, 'totalCardsCurrentBal wajib === 1.607.225');
+    assert.equal(w.kasBal(P).bal, expected, 'kasBal.bal wajib === 1.607.225');
+    assert.equal($('rincian-saldo-now').textContent.trim(), 'Rp 1.607.225', 'Hero Desktop === Rp 1.607.225');
+
+    w.setShellMode('mobile-app');
+    w.renderAll();
+    assert.equal($('m-rincian-saldo').textContent.trim(), 'Rp 1.607.225', 'Hero APK === Rp 1.607.225');
+  } finally {
+    w.close();
+  }
+});

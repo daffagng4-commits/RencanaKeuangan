@@ -252,12 +252,11 @@ test('S15-S17: Kombinasi 4-mode berantai + hapus aturan aktif + Atur manual Desk
     ['change_price', 'temp_price', 'cycle', 'shift'].forEach((k) => {
       const btn = sh.querySelector(`[data-mscen="${k}"]`);
       if (btn && !btn.disabled) click(btn);
+      assert.equal(sh.querySelector('#m-scen-active-rules'), null, `APK tidak menampilkan #m-scen-active-rules di mode ${k}`);
+      assert.equal(/Aturan Aktif/i.test(sh.textContent), false, `APK tidak menampilkan teks Aturan Aktif di mode ${k}`);
     });
     assert.ok(!/Rp\s*NaN|NaN/.test(sh.textContent), 'APK sheet bebas NaN');
-    const delBtns = sh.querySelectorAll('#m-scen-active-rules [data-apk-scen-del]');
-    assert.ok(delBtns.length >= 2, 'APK menampilkan daftar aturan aktif');
-    click(delBtns[0]);
-    assert.ok(!/NaN/.test(sh.textContent), 'Setelah hapus 1 aturan tetap bersih tanpa NaN');
+    assert.ok(sh.querySelector('#m-scen-preview'), 'APK tetap menampilkan pratinjau #m-scen-preview');
   } finally {
     w.close();
   }

@@ -8935,15 +8935,22 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     height: 36px;
   }
   #browser-shell #kas-range-popover {
-    width: 296px !important;
-    padding: 14px !important;
-    background: var(--bg-surface) !important;
+    --rdp-accent-color: var(--accent);
+    --rdp-accent-background-color: var(--accent-soft);
+    --rdp-range_middle-background-color: #eef2ff;
+    --rdp-range_middle-color: var(--accent-ink);
+    --rdp-today-color: var(--accent);
+    --rdp-day-width: 38px;
+    --rdp-day-height: 38px;
+    width: 300px !important;
+    padding: 16px !important;
+    background: #FFFFFF !important;
     opacity: 1 !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
     border: 1px solid var(--border-subtle) !important;
     border-radius: 16px !important;
-    box-shadow: 0 20px 44px -10px rgba(15, 23, 42, 0.24), 0 4px 12px -2px rgba(15, 23, 42, 0.08) !important;
+    box-shadow: 0 20px 44px -10px rgba(15, 23, 42, 0.22), 0 4px 12px -2px rgba(15, 23, 42, 0.08) !important;
     z-index: 460 !important;
   }
   #browser-shell #kas-range-popover.open-up {
@@ -8952,59 +8959,61 @@ body[data-shell="mobile-app"] #mobile-app-shell {
   }
   [data-theme="dark"] #browser-shell #kas-range-popover,
   [data-theme="bwd"] #browser-shell #kas-range-popover {
+    --rdp-accent-background-color: rgba(77, 142, 255, 0.22);
+    --rdp-range_middle-background-color: rgba(77, 142, 255, 0.18);
+    --rdp-range_middle-color: #BFDBFE;
+    background: #121A28 !important;
     border-color: var(--border-strong) !important;
     box-shadow: 0 22px 48px -8px rgba(0, 0, 0, 0.62), 0 6px 16px -4px rgba(0, 0, 0, 0.4) !important;
   }
-  #browser-shell #kas-range-popover .rdp-presets {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 10px;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--border-subtle);
-  }
-  #browser-shell #kas-range-popover .cal-preset-pill {
-    padding: 5px 10px;
-    border-radius: 999px;
-    font-size: 0.74rem;
-    font-weight: 700;
-    border: 1px solid var(--border-subtle);
-    background: var(--bg-subtle);
-    color: var(--text-secondary);
-    cursor: pointer;
-    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
-  }
-  #browser-shell #kas-range-popover .cal-preset-pill.is-active {
-    background: var(--accent) !important;
-    color: #ffffff !important;
-    border-color: var(--accent) !important;
+  #browser-shell #kas-range-popover .rdp-root {
+    font-family: inherit;
   }
   #browser-shell #kas-range-popover .rdp-month_caption {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 10px;
+    margin-bottom: 12px;
   }
-  #browser-shell #kas-range-popover .rdp-caption-sel {
+  #browser-shell #kas-range-popover .rdp-caption_label {
     display: inline-flex;
     align-items: center;
     gap: 6px;
   }
+  #browser-shell #kas-range-popover .rdp-dropdown_root {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
   #browser-shell #kas-range-popover .rdp-months_dropdown {
+    appearance: none;
+    -webkit-appearance: none;
     height: 30px;
-    padding: 0 8px;
+    padding: 0 20px 0 6px;
+    border: 0;
     border-radius: 8px;
-    border: 1px solid var(--border-subtle);
-    background: var(--bg-subtle);
+    background: transparent;
     color: var(--text-primary);
     font: inherit;
-    font-size: 0.82rem;
+    font-size: 0.92rem;
     font-weight: 700;
     cursor: pointer;
+    transition: background-color 140ms ease;
+  }
+  #browser-shell #kas-range-popover .rdp-months_dropdown:hover {
+    background: var(--bg-subtle);
+  }
+  #browser-shell #kas-range-popover .rdp-chevron-sm {
+    position: absolute;
+    right: 4px;
+    width: 14px;
+    height: 14px;
+    pointer-events: none;
+    color: var(--text-secondary);
   }
   #browser-shell #kas-range-popover .rdp-year-lbl {
-    font-size: 0.84rem;
+    font-size: 0.92rem;
     font-weight: 700;
     color: var(--text-secondary);
     font-variant-numeric: tabular-nums;
@@ -9012,56 +9021,83 @@ body[data-shell="mobile-app"] #mobile-app-shell {
   #browser-shell #kas-range-popover .rdp-nav {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 2px;
   }
   #browser-shell #kas-range-popover .rdp-nav-btn {
     width: 30px;
     height: 30px;
     border-radius: 8px;
-    border: 1px solid var(--border-subtle);
-    background: var(--bg-subtle);
-    color: var(--text-primary);
-    font-size: 16px;
-    line-height: 1;
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary);
     display: inline-grid;
     place-items: center;
+    padding: 0;
     cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+  #browser-shell #kas-range-popover .rdp-nav-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+  #browser-shell #kas-range-popover .rdp-nav-btn:hover:not(:disabled) {
+    background: var(--bg-subtle);
+    color: var(--text-primary);
   }
   #browser-shell #kas-range-popover .rdp-nav-btn:disabled {
-    opacity: 0.35;
+    opacity: 0.3;
     cursor: not-allowed;
   }
-  #browser-shell #kas-range-popover .rdp-grid {
+  #browser-shell #kas-range-popover .rdp-month_grid {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  #browser-shell #kas-range-popover .rdp-weekdays,
+  #browser-shell #kas-range-popover .rdp-days {
     display: grid;
-    grid-template-columns: repeat(7, 36px);
+    grid-template-columns: repeat(7, var(--rdp-day-width));
     justify-content: center;
-    row-gap: 4px;
     column-gap: 0;
   }
-  #browser-shell #kas-range-popover .cal-dow {
-    height: 24px;
+  #browser-shell #kas-range-popover .rdp-days {
+    row-gap: 3px;
+  }
+  #browser-shell #kas-range-popover .rdp-weekday {
+    height: 26px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.7rem;
-    font-weight: 700;
+    font-size: 0.72rem;
+    font-weight: 600;
     color: var(--text-muted);
   }
-  #browser-shell #kas-range-popover .rdp-empty {
-    width: 36px;
-    height: 36px;
+  #browser-shell #kas-range-popover .rdp-day.rdp-outside {
+    width: var(--rdp-day-width);
+    height: var(--rdp-day-height);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+    opacity: 0.38;
+    user-select: none;
   }
   #browser-shell #kas-range-popover .rdp-day_button {
-    width: 36px;
-    height: 36px;
+    position: relative;
+    z-index: 1;
+    width: var(--rdp-day-width);
+    height: var(--rdp-day-height);
     padding: 0;
     border: 0;
-    border-radius: 10px;
+    border-radius: 999px;
     background: transparent;
     color: var(--text-primary);
     font: inherit;
-    font-size: 0.8rem;
-    font-weight: 600;
+    font-size: 0.82rem;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
     display: inline-flex;
     align-items: center;
@@ -9069,44 +9105,46 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     cursor: pointer;
     transition: background-color 110ms ease, color 110ms ease;
   }
-  #browser-shell #kas-range-popover .rdp-day_button:hover {
+  #browser-shell #kas-range-popover .rdp-day_button:hover:not(.rdp-range_start):not(.rdp-range_end) {
     background: var(--bg-subtle);
   }
-  #browser-shell #kas-range-popover .rdp-day_button.rdp-today {
-    box-shadow: inset 0 0 0 1.5px var(--accent);
+  #browser-shell #kas-range-popover .rdp-day_button.rdp-today:not(.rdp-range_start):not(.rdp-range_end) {
+    color: var(--rdp-today-color);
     font-weight: 800;
+    box-shadow: inset 0 0 0 1.5px var(--rdp-today-color);
   }
   #browser-shell #kas-range-popover .rdp-day_button.rdp-range_middle,
   #browser-shell #kas-range-popover .rdp-day_button.rdp-range_preview {
-    background: var(--accent-soft);
-    color: var(--accent-ink);
+    background: var(--rdp-range_middle-background-color);
+    color: var(--rdp-range_middle-color);
     border-radius: 0;
-    font-weight: 700;
+    font-weight: 600;
   }
-  [data-theme="dark"] #browser-shell #kas-range-popover .rdp-day_button.rdp-range_middle,
-  [data-theme="dark"] #browser-shell #kas-range-popover .rdp-day_button.rdp-range_preview,
-  [data-theme="bwd"] #browser-shell #kas-range-popover .rdp-day_button.rdp-range_middle,
-  [data-theme="bwd"] #browser-shell #kas-range-popover .rdp-day_button.rdp-range_preview {
-    background: rgba(77, 142, 255, 0.2);
-    color: #BFDBFE;
+  #browser-shell #kas-range-popover .rdp-day_button.rdp-range_start,
+  #browser-shell #kas-range-popover .rdp-day_button.rdp-range_end {
+    color: #ffffff;
+    font-weight: 700;
+    border-radius: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  #browser-shell #kas-range-popover .rdp-day_button.rdp-range_start::before,
+  #browser-shell #kas-range-popover .rdp-day_button.rdp-range_end::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: var(--rdp-accent-color);
+    z-index: -1;
   }
   #browser-shell #kas-range-popover .rdp-day_button.rdp-range_start {
-    background: var(--accent);
-    color: #ffffff;
-    font-weight: 700;
-    border-radius: 10px 0 0 10px;
+    background: linear-gradient(to right, transparent 50%, var(--rdp-range_middle-background-color) 50%);
   }
   #browser-shell #kas-range-popover .rdp-day_button.rdp-range_end {
-    background: var(--accent);
-    color: #ffffff;
-    font-weight: 700;
-    border-radius: 0 10px 10px 0;
+    background: linear-gradient(to left, transparent 50%, var(--rdp-range_middle-background-color) 50%);
   }
   #browser-shell #kas-range-popover .rdp-day_button.rdp-range_single {
-    background: var(--accent);
-    color: #ffffff;
-    font-weight: 700;
-    border-radius: 10px;
+    background: transparent;
   }
   #browser-shell #kas-range-popover .rdp-footer {
     display: flex;
@@ -9114,9 +9152,9 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     justify-content: space-between;
     gap: 8px;
     margin-top: 12px;
-    padding-top: 10px;
+    padding-top: 12px;
     border-top: 1px solid var(--border-subtle);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     color: var(--text-secondary);
   }
   #browser-shell #kas-range-popover .rdp-foot-sum {
@@ -9124,12 +9162,36 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
   #browser-shell #kas-range-popover .rdp-foot-acts {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     flex-shrink: 0;
+  }
+  #browser-shell #kas-range-popover .rdp-reset-btn {
+    padding: 5px 8px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+  #browser-shell #kas-range-popover .rdp-reset-btn:hover {
+    background: var(--bg-subtle);
+    color: var(--text-primary);
+  }
+  #browser-shell #kas-range-popover .rdp-apply-btn {
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 700;
   }
 
   /* 2. Tombol menu titik tiga (...) pada baris Riwayat Transaksi + Pop-over kaca + Modal Konfirmasi Hapus */
@@ -18204,54 +18266,27 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     overflow: visible;
   }
 
-  /* Tab Kartu Hero (#m-kas-wallet-hero) */
+  /* Tab Kartu Hero (#m-kas-wallet-hero) — Toolbar 4 ikon simetris tanpa Total Saldo Kartu Aktif */
   body[data-shell="mobile-app"] #mobile-app-shell #m-tab-kas .m-kas-wallet-hero {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 2px 2px 4px;
+    display: block;
+    padding: 2px 0 4px;
     margin: 0 0 10px;
     border-radius: 0;
     background: transparent;
     border: 0;
     box-shadow: none;
   }
-  body[data-shell="mobile-app"] #mobile-app-shell #m-tab-kas .m-kas-hero-meta {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell #m-tab-kas .m-kas-hero-k {
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--text-muted);
-    line-height: 1.2;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell #m-tab-kas .m-kas-hero-v {
-    font-size: clamp(19px, 5.4vw, 22.5px);
-    font-weight: 800;
-    letter-spacing: -0.025em;
-    font-variant-numeric: tabular-nums;
-    color: var(--text-primary);
-    line-height: 1.15;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    transition: filter 160ms ease;
-  }
   body[data-shell="mobile-app"] #mobile-app-shell #m-tab-kas .m-kas-hero-acts {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    flex-shrink: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
   }
   body[data-shell="mobile-app"] #mobile-app-shell #m-tab-kas .m-kas-hero-ico {
     position: relative;
-    width: 36px;
-    height: 36px;
-    border-radius: 12px;
+    width: 100%;
+    height: 40px;
+    border-radius: 13px;
     border: 1px solid var(--border-subtle);
     background: var(--bg-surface);
     color: var(--text-primary);
@@ -21393,138 +21428,6 @@ body[data-shell="mobile-app"] #mobile-app-shell {
   }
   body[data-shell="mobile-app"] #mobile-app-shell .m-fsc-scan-cam.is-split .m-fsc-cam-sub {
     font-size: 11.5px;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-scenario #m-scen-active-rules {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-subtle);
-    border-radius: 16px;
-    padding: 11px 13px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    flex: 0 0 auto;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-scenario #m-scen-active-rules[hidden] {
-    display: none !important;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-hd {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-title {
-    font-size: 11.5px;
-    font-weight: 800;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-    color: var(--text-muted);
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-reset {
-    border: 1px solid color-mix(in srgb, var(--crimson) 32%, var(--border-subtle));
-    background: color-mix(in srgb, var(--crimson) 8%, var(--bg-surface));
-    color: var(--crimson);
-    border-radius: 999px;
-    padding: 4px 10px;
-    font-family: var(--font-sans);
-    font-size: 11px;
-    font-weight: 700;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-confirm {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 9px 10px;
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--crimson) 8%, var(--bg-canvas));
-    border: 1px solid color-mix(in srgb, var(--crimson) 30%, var(--border-subtle));
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-primary);
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-confirm[hidden] {
-    display: none !important;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-confirm-acts {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-cbtn {
-    min-height: 34px;
-    border-radius: 10px;
-    font-family: var(--font-sans);
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    border: 1px solid var(--border-subtle);
-    background: var(--bg-surface);
-    color: var(--text-primary);
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-cbtn.is-danger {
-    background: var(--crimson);
-    border-color: var(--crimson);
-    color: #FFFFFF;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-list {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 6px 8px 6px 10px;
-    border-radius: 12px;
-    background: var(--bg-canvas);
-    border: 1px solid var(--border-subtle);
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-txt {
-    flex: 1 1 auto;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-primary);
-    line-height: 1.3;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 999px;
-    flex: 0 0 auto;
-    background: var(--accent);
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-dot.is-temp_price { background: #D97706; }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-dot.is-mv,
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-dot.is-anchor { background: #0EA5E9; }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-dot.is-root_cycle,
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-dot.is-seg_cycle { background: #7C3AED; }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-del {
-    width: 32px;
-    height: 32px;
-    min-width: 32px;
-    border-radius: 999px;
-    border: 1px solid var(--border-subtle);
-    background: var(--bg-surface);
-    color: var(--text-muted);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    flex-shrink: 0;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-del:active {
-    background: color-mix(in srgb, var(--crimson) 12%, var(--bg-surface));
-    color: var(--crimson);
   }
   body[data-shell="mobile-app"] #mobile-app-shell .m-scen-overwrite-note {
     margin-top: 8px;

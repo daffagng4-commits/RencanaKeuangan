@@ -99,24 +99,22 @@ const click = (w, el) => el.dispatchEvent(new w.MouseEvent('click', { bubbles: t
     ok(occBefore.includes('2026-12-18'), 'sebelum hapus aturan mv, tanggal 2026-12-18 ada di occ()');
     ms.hidden = true;
 
-    // 2. APK #m-sheet-scenario: 4 mode tanpa stop, siklus 2 hari, aturan aktif & hapus aturan mv
+    // 2. APK #m-sheet-scenario: 4 mode tanpa stop, siklus 2 hari, tanpa panel #m-scen-active-rules
     w.setShellMode('mobile-app');
     w.renderAll();
     w.openMobScenarioSheet(it, '2026-12-18');
     const sh = $('m-sheet-scenario');
     ok(sh && sh.classList.contains('open'), 'APK #m-sheet-scenario terbuka');
-    const arBiz = $('m-scen-active-rules');
-    const rulesTxt = (arBiz && arBiz.textContent) || '';
-    ok(!rulesTxt.includes('Rp 0'), 'APK aturan aktif bebas Rp 0: ' + rulesTxt.slice(0, 80));
-    ok(rulesTxt.includes('420.000') && rulesTxt.includes('299.000') && rulesTxt.includes('tiap 2 bulan'), 'APK menampilkan harga baru, sementara & siklus');
+    ['change_price', 'temp_price', 'cycle', 'shift'].forEach((k) => {
+      const b = sh.querySelector('#m-scen-tabs [data-mscen="' + k + '"]');
+      if (b && !b.disabled) click(w, b);
+      ok(!$('m-scen-active-rules'), 'APK #m-scen-active-rules tidak ada di mode ' + k);
+      ok(!/Aturan Aktif/i.test(sh.textContent), 'APK teks "Aturan Aktif" tidak ada di mode ' + k);
+    });
+    ok(w.priceAt(w.item(920), Date.UTC(2026, 11, 1)) === 420000 && w.priceAt(w.item(920), Date.UTC(2026, 8, 10)) === 299000 && w.priceAt(w.item(920), Date.UTC(2026, 9, 15)) === 250000, 'APK matematika harga permanen & sementara tetap akurat');
+    ok(w.occ(w.item(920), 2026).map(w.isoD).includes('2026-12-18'), 'APK tanggal geseran 2026-12-18 tetap akurat di occ()');
 
-    const mvDelBtn = Array.from(arBiz.querySelectorAll('[data-apk-scen-del]')).find((b) => /mv/i.test(b.getAttribute('data-apk-scen-del') || ''));
-    ok(!!mvDelBtn, 'APK tombol hapus aturan mv tersedia');
-    click(w, mvDelBtn);
-    const occAfter = w.occ(w.item(920), 2026).map(w.isoD);
-    ok(!occAfter.includes('2026-12-18'), 'setelah hapus aturan mv, tanggal 2026-12-18 hilang dari occ()');
-
-    // APK item 2-hari: temp_price aktif, shift terkunci 2026, hapus aturan mengembalikan harga awal
+    // APK item 2-hari: temp_price aktif, shift terkunci 2026, tanpa #m-scen-active-rules
     w.openMobScenarioSheet(it2d, '2026-12-18');
     const modes = Array.from(sh.querySelectorAll('#m-scen-tabs [data-mscen]')).map((b) => b.getAttribute('data-mscen'));
     ok(modes.join(',') === 'change_price,temp_price,cycle,shift', 'APK tepat 4 mode: ' + modes.join(','));
@@ -130,11 +128,8 @@ const click = (w, el) => el.dispatchEvent(new w.MouseEvent('click', { bubbles: t
     ok(!!(origSel && monSel), 'APK shift memakai #m-sc-shift-orig & #m-sc-month');
     const origVals = Array.from(origSel.options).map((o) => o.value);
     ok(origVals.length > 0 && origVals.every((v) => v.startsWith('2026-')), 'APK opsi shift terkunci di S.year=2026');
-
-    const ar = $('m-scen-active-rules');
-    ok(ar && ar.querySelectorAll('[data-apk-scen-del]').length === 1, 'APK menampilkan 1 aturan aktif');
-    click(w, ar.querySelector('[data-apk-scen-del]'));
-    ok(it2d.ch.length === 0 && w.priceAt(it2d, Date.UTC(2026, 11, 22)) === 25000, 'APK hapus aturan aktif mengembalikan harga awal 25.000');
+    ok(!$('m-scen-active-rules') && !/Aturan Aktif/i.test(sh.textContent), 'APK item 2-hari tanpa panel #m-scen-active-rules');
+    ok(it2d.ch.length === 1 && w.priceAt(it2d, Date.UTC(2026, 11, 22)) === 30000, 'APK data it2d.ch[] tetap utuh');
     ok(errs.length === 0, 'tanpa error runtime: ' + errs.join(' | '));
   } finally {
     w.close();

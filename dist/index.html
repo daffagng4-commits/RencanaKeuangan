@@ -18404,15 +18404,22 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     height: 36px;
   }
   #browser-shell #kas-range-popover {
-    width: 296px !important;
-    padding: 14px !important;
-    background: var(--bg-surface) !important;
+    --rdp-accent-color: var(--accent);
+    --rdp-accent-background-color: var(--accent-soft);
+    --rdp-range_middle-background-color: #eef2ff;
+    --rdp-range_middle-color: var(--accent-ink);
+    --rdp-today-color: var(--accent);
+    --rdp-day-width: 38px;
+    --rdp-day-height: 38px;
+    width: 300px !important;
+    padding: 16px !important;
+    background: #FFFFFF !important;
     opacity: 1 !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
     border: 1px solid var(--border-subtle) !important;
     border-radius: 16px !important;
-    box-shadow: 0 20px 44px -10px rgba(15, 23, 42, 0.24), 0 4px 12px -2px rgba(15, 23, 42, 0.08) !important;
+    box-shadow: 0 20px 44px -10px rgba(15, 23, 42, 0.22), 0 4px 12px -2px rgba(15, 23, 42, 0.08) !important;
     z-index: 460 !important;
   }
   #browser-shell #kas-range-popover.open-up {
@@ -18421,59 +18428,61 @@ body[data-shell="mobile-app"] #mobile-app-shell {
   }
   [data-theme="dark"] #browser-shell #kas-range-popover,
   [data-theme="bwd"] #browser-shell #kas-range-popover {
+    --rdp-accent-background-color: rgba(77, 142, 255, 0.22);
+    --rdp-range_middle-background-color: rgba(77, 142, 255, 0.18);
+    --rdp-range_middle-color: #BFDBFE;
+    background: #121A28 !important;
     border-color: var(--border-strong) !important;
     box-shadow: 0 22px 48px -8px rgba(0, 0, 0, 0.62), 0 6px 16px -4px rgba(0, 0, 0, 0.4) !important;
   }
-  #browser-shell #kas-range-popover .rdp-presets {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 10px;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--border-subtle);
-  }
-  #browser-shell #kas-range-popover .cal-preset-pill {
-    padding: 5px 10px;
-    border-radius: 999px;
-    font-size: 0.74rem;
-    font-weight: 700;
-    border: 1px solid var(--border-subtle);
-    background: var(--bg-subtle);
-    color: var(--text-secondary);
-    cursor: pointer;
-    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
-  }
-  #browser-shell #kas-range-popover .cal-preset-pill.is-active {
-    background: var(--accent) !important;
-    color: #ffffff !important;
-    border-color: var(--accent) !important;
+  #browser-shell #kas-range-popover .rdp-root {
+    font-family: inherit;
   }
   #browser-shell #kas-range-popover .rdp-month_caption {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 10px;
+    margin-bottom: 12px;
   }
-  #browser-shell #kas-range-popover .rdp-caption-sel {
+  #browser-shell #kas-range-popover .rdp-caption_label {
     display: inline-flex;
     align-items: center;
     gap: 6px;
   }
+  #browser-shell #kas-range-popover .rdp-dropdown_root {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
   #browser-shell #kas-range-popover .rdp-months_dropdown {
+    appearance: none;
+    -webkit-appearance: none;
     height: 30px;
-    padding: 0 8px;
+    padding: 0 20px 0 6px;
+    border: 0;
     border-radius: 8px;
-    border: 1px solid var(--border-subtle);
-    background: var(--bg-subtle);
+    background: transparent;
     color: var(--text-primary);
     font: inherit;
-    font-size: 0.82rem;
+    font-size: 0.92rem;
     font-weight: 700;
     cursor: pointer;
+    transition: background-color 140ms ease;
+  }
+  #browser-shell #kas-range-popover .rdp-months_dropdown:hover {
+    background: var(--bg-subtle);
+  }
+  #browser-shell #kas-range-popover .rdp-chevron-sm {
+    position: absolute;
+    right: 4px;
+    width: 14px;
+    height: 14px;
+    pointer-events: none;
+    color: var(--text-secondary);
   }
   #browser-shell #kas-range-popover .rdp-year-lbl {
-    font-size: 0.84rem;
+    font-size: 0.92rem;
     font-weight: 700;
     color: var(--text-secondary);
     font-variant-numeric: tabular-nums;
@@ -18481,56 +18490,83 @@ body[data-shell="mobile-app"] #mobile-app-shell {
   #browser-shell #kas-range-popover .rdp-nav {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 2px;
   }
   #browser-shell #kas-range-popover .rdp-nav-btn {
     width: 30px;
     height: 30px;
     border-radius: 8px;
-    border: 1px solid var(--border-subtle);
-    background: var(--bg-subtle);
-    color: var(--text-primary);
-    font-size: 16px;
-    line-height: 1;
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary);
     display: inline-grid;
     place-items: center;
+    padding: 0;
     cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+  #browser-shell #kas-range-popover .rdp-nav-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+  #browser-shell #kas-range-popover .rdp-nav-btn:hover:not(:disabled) {
+    background: var(--bg-subtle);
+    color: var(--text-primary);
   }
   #browser-shell #kas-range-popover .rdp-nav-btn:disabled {
-    opacity: 0.35;
+    opacity: 0.3;
     cursor: not-allowed;
   }
-  #browser-shell #kas-range-popover .rdp-grid {
+  #browser-shell #kas-range-popover .rdp-month_grid {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  #browser-shell #kas-range-popover .rdp-weekdays,
+  #browser-shell #kas-range-popover .rdp-days {
     display: grid;
-    grid-template-columns: repeat(7, 36px);
+    grid-template-columns: repeat(7, var(--rdp-day-width));
     justify-content: center;
-    row-gap: 4px;
     column-gap: 0;
   }
-  #browser-shell #kas-range-popover .cal-dow {
-    height: 24px;
+  #browser-shell #kas-range-popover .rdp-days {
+    row-gap: 3px;
+  }
+  #browser-shell #kas-range-popover .rdp-weekday {
+    height: 26px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.7rem;
-    font-weight: 700;
+    font-size: 0.72rem;
+    font-weight: 600;
     color: var(--text-muted);
   }
-  #browser-shell #kas-range-popover .rdp-empty {
-    width: 36px;
-    height: 36px;
+  #browser-shell #kas-range-popover .rdp-day.rdp-outside {
+    width: var(--rdp-day-width);
+    height: var(--rdp-day-height);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+    opacity: 0.38;
+    user-select: none;
   }
   #browser-shell #kas-range-popover .rdp-day_button {
-    width: 36px;
-    height: 36px;
+    position: relative;
+    z-index: 1;
+    width: var(--rdp-day-width);
+    height: var(--rdp-day-height);
     padding: 0;
     border: 0;
-    border-radius: 10px;
+    border-radius: 999px;
     background: transparent;
     color: var(--text-primary);
     font: inherit;
-    font-size: 0.8rem;
-    font-weight: 600;
+    font-size: 0.82rem;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
     display: inline-flex;
     align-items: center;
@@ -18538,44 +18574,46 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     cursor: pointer;
     transition: background-color 110ms ease, color 110ms ease;
   }
-  #browser-shell #kas-range-popover .rdp-day_button:hover {
+  #browser-shell #kas-range-popover .rdp-day_button:hover:not(.rdp-range_start):not(.rdp-range_end) {
     background: var(--bg-subtle);
   }
-  #browser-shell #kas-range-popover .rdp-day_button.rdp-today {
-    box-shadow: inset 0 0 0 1.5px var(--accent);
+  #browser-shell #kas-range-popover .rdp-day_button.rdp-today:not(.rdp-range_start):not(.rdp-range_end) {
+    color: var(--rdp-today-color);
     font-weight: 800;
+    box-shadow: inset 0 0 0 1.5px var(--rdp-today-color);
   }
   #browser-shell #kas-range-popover .rdp-day_button.rdp-range_middle,
   #browser-shell #kas-range-popover .rdp-day_button.rdp-range_preview {
-    background: var(--accent-soft);
-    color: var(--accent-ink);
+    background: var(--rdp-range_middle-background-color);
+    color: var(--rdp-range_middle-color);
     border-radius: 0;
-    font-weight: 700;
+    font-weight: 600;
   }
-  [data-theme="dark"] #browser-shell #kas-range-popover .rdp-day_button.rdp-range_middle,
-  [data-theme="dark"] #browser-shell #kas-range-popover .rdp-day_button.rdp-range_preview,
-  [data-theme="bwd"] #browser-shell #kas-range-popover .rdp-day_button.rdp-range_middle,
-  [data-theme="bwd"] #browser-shell #kas-range-popover .rdp-day_button.rdp-range_preview {
-    background: rgba(77, 142, 255, 0.2);
-    color: #BFDBFE;
+  #browser-shell #kas-range-popover .rdp-day_button.rdp-range_start,
+  #browser-shell #kas-range-popover .rdp-day_button.rdp-range_end {
+    color: #ffffff;
+    font-weight: 700;
+    border-radius: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  #browser-shell #kas-range-popover .rdp-day_button.rdp-range_start::before,
+  #browser-shell #kas-range-popover .rdp-day_button.rdp-range_end::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: var(--rdp-accent-color);
+    z-index: -1;
   }
   #browser-shell #kas-range-popover .rdp-day_button.rdp-range_start {
-    background: var(--accent);
-    color: #ffffff;
-    font-weight: 700;
-    border-radius: 10px 0 0 10px;
+    background: linear-gradient(to right, transparent 50%, var(--rdp-range_middle-background-color) 50%);
   }
   #browser-shell #kas-range-popover .rdp-day_button.rdp-range_end {
-    background: var(--accent);
-    color: #ffffff;
-    font-weight: 700;
-    border-radius: 0 10px 10px 0;
+    background: linear-gradient(to left, transparent 50%, var(--rdp-range_middle-background-color) 50%);
   }
   #browser-shell #kas-range-popover .rdp-day_button.rdp-range_single {
-    background: var(--accent);
-    color: #ffffff;
-    font-weight: 700;
-    border-radius: 10px;
+    background: transparent;
   }
   #browser-shell #kas-range-popover .rdp-footer {
     display: flex;
@@ -18583,9 +18621,9 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     justify-content: space-between;
     gap: 8px;
     margin-top: 12px;
-    padding-top: 10px;
+    padding-top: 12px;
     border-top: 1px solid var(--border-subtle);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     color: var(--text-secondary);
   }
   #browser-shell #kas-range-popover .rdp-foot-sum {
@@ -18593,12 +18631,36 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
   #browser-shell #kas-range-popover .rdp-foot-acts {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     flex-shrink: 0;
+  }
+  #browser-shell #kas-range-popover .rdp-reset-btn {
+    padding: 5px 8px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+  #browser-shell #kas-range-popover .rdp-reset-btn:hover {
+    background: var(--bg-subtle);
+    color: var(--text-primary);
+  }
+  #browser-shell #kas-range-popover .rdp-apply-btn {
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 700;
   }
 
   /* 2. Tombol menu titik tiga (...) pada baris Riwayat Transaksi + Pop-over kaca + Modal Konfirmasi Hapus */
@@ -27673,54 +27735,27 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     overflow: visible;
   }
 
-  /* Tab Kartu Hero (#m-kas-wallet-hero) */
+  /* Tab Kartu Hero (#m-kas-wallet-hero) — Toolbar 4 ikon simetris tanpa Total Saldo Kartu Aktif */
   body[data-shell="mobile-app"] #mobile-app-shell #m-tab-kas .m-kas-wallet-hero {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 2px 2px 4px;
+    display: block;
+    padding: 2px 0 4px;
     margin: 0 0 10px;
     border-radius: 0;
     background: transparent;
     border: 0;
     box-shadow: none;
   }
-  body[data-shell="mobile-app"] #mobile-app-shell #m-tab-kas .m-kas-hero-meta {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell #m-tab-kas .m-kas-hero-k {
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--text-muted);
-    line-height: 1.2;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell #m-tab-kas .m-kas-hero-v {
-    font-size: clamp(19px, 5.4vw, 22.5px);
-    font-weight: 800;
-    letter-spacing: -0.025em;
-    font-variant-numeric: tabular-nums;
-    color: var(--text-primary);
-    line-height: 1.15;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    transition: filter 160ms ease;
-  }
   body[data-shell="mobile-app"] #mobile-app-shell #m-tab-kas .m-kas-hero-acts {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    flex-shrink: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
   }
   body[data-shell="mobile-app"] #mobile-app-shell #m-tab-kas .m-kas-hero-ico {
     position: relative;
-    width: 36px;
-    height: 36px;
-    border-radius: 12px;
+    width: 100%;
+    height: 40px;
+    border-radius: 13px;
     border: 1px solid var(--border-subtle);
     background: var(--bg-surface);
     color: var(--text-primary);
@@ -30863,138 +30898,6 @@ body[data-shell="mobile-app"] #mobile-app-shell {
   body[data-shell="mobile-app"] #mobile-app-shell .m-fsc-scan-cam.is-split .m-fsc-cam-sub {
     font-size: 11.5px;
   }
-  body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-scenario #m-scen-active-rules {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-subtle);
-    border-radius: 16px;
-    padding: 11px 13px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    flex: 0 0 auto;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-scenario #m-scen-active-rules[hidden] {
-    display: none !important;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-hd {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-title {
-    font-size: 11.5px;
-    font-weight: 800;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-    color: var(--text-muted);
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-reset {
-    border: 1px solid color-mix(in srgb, var(--crimson) 32%, var(--border-subtle));
-    background: color-mix(in srgb, var(--crimson) 8%, var(--bg-surface));
-    color: var(--crimson);
-    border-radius: 999px;
-    padding: 4px 10px;
-    font-family: var(--font-sans);
-    font-size: 11px;
-    font-weight: 700;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-confirm {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 9px 10px;
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--crimson) 8%, var(--bg-canvas));
-    border: 1px solid color-mix(in srgb, var(--crimson) 30%, var(--border-subtle));
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-primary);
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-confirm[hidden] {
-    display: none !important;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-confirm-acts {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-cbtn {
-    min-height: 34px;
-    border-radius: 10px;
-    font-family: var(--font-sans);
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    border: 1px solid var(--border-subtle);
-    background: var(--bg-surface);
-    color: var(--text-primary);
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-cbtn.is-danger {
-    background: var(--crimson);
-    border-color: var(--crimson);
-    color: #FFFFFF;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-list {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 6px 8px 6px 10px;
-    border-radius: 12px;
-    background: var(--bg-canvas);
-    border: 1px solid var(--border-subtle);
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-txt {
-    flex: 1 1 auto;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-primary);
-    line-height: 1.3;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 999px;
-    flex: 0 0 auto;
-    background: var(--accent);
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-dot.is-temp_price { background: #D97706; }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-dot.is-mv,
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-dot.is-anchor { background: #0EA5E9; }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-dot.is-root_cycle,
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-dot.is-seg_cycle { background: #7C3AED; }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-del {
-    width: 32px;
-    height: 32px;
-    min-width: 32px;
-    border-radius: 999px;
-    border: 1px solid var(--border-subtle);
-    background: var(--bg-surface);
-    color: var(--text-muted);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    flex-shrink: 0;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell .m-scen-ar-del:active {
-    background: color-mix(in srgb, var(--crimson) 12%, var(--bg-surface));
-    color: var(--crimson);
-  }
   body[data-shell="mobile-app"] #mobile-app-shell .m-scen-overwrite-note {
     margin-top: 8px;
     padding: 7px 10px;
@@ -33783,16 +33686,76 @@ function rkIsTxRealized(tx, todayIsoStr) {
   return d <= td;
 }
 
-/** Akumulasi mutasi saldo satu kartu pada tahun tertentu (hanya transaksi terealisasi <= hari ini, termasuk out/in/fee Pindah Saldo). */
-function cardTxDelta(cardId, year, P, todayIsoStr) {
+/** Ambil daftar kartu untuk tahun tertentu (opsional override). */
+function rkYearCardsForLedger(year, cardsOpt) {
+  if (Array.isArray(cardsOpt)) return cardsOpt;
+  var yr = +year;
+  if (typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[yr] && Array.isArray(ALL.data[yr].cards)) {
+    return ALL.data[yr].cards;
+  }
+  if (typeof S !== 'undefined' && S && +S.year === yr && Array.isArray(S.cards)) {
+    return S.cards;
+  }
+  return [];
+}
+
+/** Kartu penerima baris turunan (tagihan lunas tanpa realTx & tabungan perjalanan): prioritaskan legacy-main bila aktif. */
+function rkPrimaryDerivedCardId(cards) {
+  var list = Array.isArray(cards) ? cards : [];
+  for (var i = 0; i < list.length; i++) {
+    if (list[i] && String(list[i].id || '') === 'legacy-main' && isCardActive(list[i])) {
+      return 'legacy-main';
+    }
+  }
+  return rkPrimaryActiveCardId(list);
+}
+
+/** Tentukan cardId efektif satu baris transaksi (baris turunan tagihan/tabungan diarahkan ke kartu utama aktif). */
+function rkEffectiveTxCardId(tx, cards) {
+  if (!tx) return '';
+  if (tx.ro === 'tagihan' || tx.ro === 'tabungan') {
+    return rkPrimaryDerivedCardId(cards);
+  }
+  return tx.cardId != null && tx.cardId !== '' ? String(tx.cardId) : '';
+}
+
+/** Ledger terpadu tahun tertentu yang teratribusi ke kartu aktif (single source of truth Home === Kartu). */
+function rkCardAttributedLedger(year, P, cardsOpt) {
+  if (!P) return [];
+  var yr = +year;
+  var cards = rkYearCardsForLedger(yr, cardsOpt);
+  var activeMap = {};
+  var hasCards = cards.length > 0;
+  if (hasCards) {
+    cards.forEach(function (c) {
+      if (c && c.id != null) activeMap[String(c.id)] = isCardActive(c);
+    });
+  }
+  var raw = (typeof kasRows === 'function' && typeof S !== 'undefined' && S && +S.year === yr)
+    ? kasRows(P)
+    : (Array.isArray(P.tx) ? P.tx.filter(function (x) { return x && +String(x.d || '').slice(0, 4) === yr; }) : []);
+  if (!hasCards) return raw;
+  return raw.filter(function (x) {
+    if (!x) return false;
+    var cid = rkEffectiveTxCardId(x, cards);
+    if (!cid) return false;
+    return activeMap[cid] === true;
+  });
+}
+
+/** Akumulasi mutasi saldo satu kartu pada tahun tertentu (hanya transaksi terealisasi <= hari ini, termasuk out/in/fee Pindah Saldo & baris turunan kasDerived). */
+function cardTxDelta(cardId, year, P, todayIsoStr, cardsOpt) {
   if (!cardId || !P || !Array.isArray(P.tx)) return 0;
   var cid = String(cardId);
   var yr = +year;
+  var cards = rkYearCardsForLedger(yr, cardsOpt);
+  var rows = cards.length > 0 ? rkCardAttributedLedger(yr, P, cards) : P.tx;
   var delta = 0;
-  P.tx.forEach(function (x) {
+  rows.forEach(function (x) {
     if (!x || !(+x.amt > 0) || (x.t !== '+' && x.t !== '-')) return;
     if (+String(x.d || '').slice(0, 4) !== yr) return;
-    if (String(x.cardId || '') !== cid) return;
+    var effCid = cards.length > 0 ? rkEffectiveTxCardId(x, cards) : String(x.cardId || '');
+    if (effCid !== cid) return;
     if (!rkIsTxRealized(x, todayIsoStr)) return;
     delta += x.t === '+' ? +x.amt : -x.amt;
   });
@@ -33800,9 +33763,9 @@ function cardTxDelta(cardId, year, P, todayIsoStr) {
 }
 
 /** Saldo terkini satu kartu (saldo awal + delta transaksi terealisasi tahun berjalan). */
-function cardCurrentBal(card, year, P, todayIsoStr) {
+function cardCurrentBal(card, year, P, todayIsoStr, cardsOpt) {
   if (!card) return 0;
-  return Math.round((+card.bal || 0) + cardTxDelta(card.id, year, P, todayIsoStr));
+  return Math.round((+card.bal || 0) + cardTxDelta(card.id, year, P, todayIsoStr, cardsOpt));
 }
 
 /** Total saldo awal daftar kartu (default hanya kartu aktif). */
@@ -33827,29 +33790,7 @@ function rkPrimaryActiveCardId(cards) {
 
 /** Baris transaksi tahun tertentu yang teratribusi ke kartu aktif (kecualikan kartu nonaktif & transaksi belum pilih kartu bila kartu ada). */
 function rkCardAttributedRows(year, P) {
-  if (!P) return [];
-  var yr = +year;
-  var cards = (typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[yr] && Array.isArray(ALL.data[yr].cards))
-    ? ALL.data[yr].cards
-    : ((typeof S !== 'undefined' && S && +S.year === yr && Array.isArray(S.cards)) ? S.cards : []);
-  var activeMap = {};
-  var hasCards = cards.length > 0;
-  if (hasCards) {
-    cards.forEach(function (c) {
-      if (c && c.id != null) activeMap[String(c.id)] = isCardActive(c);
-    });
-  }
-  var raw = (typeof kasRows === 'function' && typeof S !== 'undefined' && S && +S.year === yr)
-    ? kasRows(P)
-    : (Array.isArray(P.tx) ? P.tx.filter(function (x) { return x && +String(x.d || '').slice(0, 4) === yr; }) : []);
-  if (!hasCards) return raw;
-  return raw.filter(function (x) {
-    if (!x) return false;
-    if (x.ro === 'tagihan') return true;
-    var cid = x.cardId != null && x.cardId !== '' ? String(x.cardId) : '';
-    if (!cid) return false;
-    return activeMap[cid] === true;
-  });
+  return rkCardAttributedLedger(year, P);
 }
 
 /** Total pemasukan & pengeluaran tahunan terpadu terealisasi (<= hari ini; lewati transfer, penyesuaian saldo, kartu nonaktif, & belum pilih kartu). */
@@ -57696,6 +57637,7 @@ function brDrawKasRangeCal() {
   var m = Math.max(0, Math.min(11, BR_STATE.kasRangeViewMonth != null ? +BR_STATE.kasRangeViewMonth : (+defD.slice(5, 7) - 1)));
   BR_STATE.kasRangeViewMonth = m;
   var firstDay = new Date(Date.UTC(y, m, 1)).getUTCDay(), dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  var prevDim = new Date(Date.UTC(y, m, 0)).getUTCDate();
   var draft = BR_STATE.kasRangeDraftStart || '';
   var hover = BR_STATE.kasRangeHoverDate || '';
   var sStart = draft || BR_STATE.kasDateFrom || '';
@@ -57704,7 +57646,10 @@ function brDrawKasRangeCal() {
   var hi = sStart && sEnd ? (sStart <= sEnd ? sEnd : sStart) : '';
   var isPreview = !!(draft && hover && hover !== draft);
   var cells = '';
-  for (var i = 0; i < firstDay; i++) cells += '<span class="rdp-empty" aria-hidden="true"></span>';
+  for (var i = 0; i < firstDay; i++) {
+    var outPrev = prevDim - firstDay + 1 + i;
+    cells += '<span class="rdp-day rdp-outside" role="gridcell" aria-disabled="true">' + outPrev + '</span>';
+  }
   for (var d = 1; d <= dim; d++) {
     var ds = y + '-' + pad2(m + 1) + '-' + pad2(d);
     var isStart = !!(lo && ds === lo);
@@ -57721,48 +57666,50 @@ function brDrawKasRangeCal() {
       (isPreview && isMid ? ' rdp-range_preview' : '');
     cells += '<button type="button" class="' + cls + '" data-krng-d="' + ds + '">' + d + '</button>';
   }
+  var totalSoFar = firstDay + dim;
+  var trail = totalSoFar % 7 === 0 ? 0 : (7 - (totalSoFar % 7));
+  for (var nx = 1; nx <= trail; nx++) {
+    cells += '<span class="rdp-day rdp-outside" role="gridcell" aria-disabled="true">' + nx + '</span>';
+  }
   var prevDis = m <= 0 ? ' disabled aria-disabled="true"' : '';
   var nextDis = m >= 11 ? ' disabled aria-disabled="true"' : '';
-  var isCurYear = today.slice(0, 4) === String(y);
-  var activePreset = '';
-  if (!BR_STATE.kasDateFrom && !BR_STATE.kasDateTo) activePreset = 'all';
-  else if (isCurYear && BR_STATE.kasDateFrom === today.slice(0, 8) + '01' && BR_STATE.kasDateTo === today) activePreset = 'month';
-  else if (isCurYear) {
-    var s7 = addDaysISO(today, -6);
-    var s7Y = s7.slice(0, 4) === String(y) ? s7 : (y + '-01-01');
-    if (BR_STATE.kasDateFrom === s7Y && BR_STATE.kasDateTo === today) activePreset = '7d';
-  }
   var monthOpts = FULL_MON.map(function (mn, idx) {
     return '<option value="' + idx + '"' + (idx === m ? ' selected' : '') + '>' + mn + '</option>';
   }).join('');
   var footSummary = draft
-    ? ('Mulai <strong>' + brFmtShortIndo(draft) + '</strong> · pilih akhir')
+    ? ('Mulai <strong>' + brFmtShortIndo(draft) + '</strong>')
     : (BR_STATE.kasDateFrom && BR_STATE.kasDateTo
         ? (BR_STATE.kasDateFrom === BR_STATE.kasDateTo
             ? (brFmtShortIndo(BR_STATE.kasDateFrom) + ' ' + y)
             : (brFmtShortIndo(BR_STATE.kasDateFrom) + ' – ' + brFmtShortIndo(BR_STATE.kasDateTo) + ' ' + y))
         : 'Semua tanggal');
   pop.innerHTML =
-    '<div class="cal-presets-row rdp-presets">' +
-      '<button type="button" class="cal-preset-pill' + (activePreset === 'all' ? ' is-active' : '') + '" data-preset-pop="all">Semua</button>' +
-      (isCurYear ? '<button type="button" class="cal-preset-pill' + (activePreset === 'month' ? ' is-active' : '') + '" data-preset-pop="month">Bulan ini</button><button type="button" class="cal-preset-pill' + (activePreset === '7d' ? ' is-active' : '') + '" data-preset-pop="7d">7 Hari</button>' : '') +
-    '</div>' +
-    '<div class="cal-head rdp-month_caption">' +
-      '<div class="rdp-caption-sel">' +
-        '<select class="rdp-months_dropdown" data-krng-mon-sel="1" aria-label="Pilih bulan">' + monthOpts + '</select>' +
-        '<span class="rdp-year-lbl">' + y + '</span>' +
+    '<div class="rdp-root">' +
+      '<div class="rdp-month">' +
+        '<div class="rdp-month_caption">' +
+          '<div class="rdp-caption_label">' +
+            '<span class="rdp-dropdown_root">' +
+              '<select class="rdp-months_dropdown" data-krng-mon-sel="1" aria-label="Pilih bulan">' + monthOpts + '</select>' +
+              '<svg class="rdp-chevron-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>' +
+            '</span>' +
+            '<span class="rdp-year-lbl">' + y + '</span>' +
+          '</div>' +
+          '<nav class="rdp-nav" aria-label="Navigasi bulan">' +
+            '<button type="button" class="rdp-nav-btn rdp-button_previous" data-krng-mv="-1" aria-label="Bulan sebelumnya"' + prevDis + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>' +
+            '<button type="button" class="rdp-nav-btn rdp-button_next" data-krng-mv="1" aria-label="Bulan berikutnya"' + nextDis + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>' +
+          '</nav>' +
+        '</div>' +
+        '<div class="rdp-month_grid" role="grid">' +
+          '<div class="rdp-weekdays" role="row"><span class="rdp-weekday">Min</span><span class="rdp-weekday">Sen</span><span class="rdp-weekday">Sel</span><span class="rdp-weekday">Rab</span><span class="rdp-weekday">Kam</span><span class="rdp-weekday">Jum</span><span class="rdp-weekday">Sab</span></div>' +
+          '<div class="rdp-days">' + cells + '</div>' +
+        '</div>' +
       '</div>' +
-      '<div class="rdp-nav">' +
-        '<button type="button" class="rdp-nav-btn" data-krng-mv="-1" aria-label="Bulan sebelumnya"' + prevDis + '>‹</button>' +
-        '<button type="button" class="rdp-nav-btn" data-krng-mv="1" aria-label="Bulan berikutnya"' + nextDis + '>›</button>' +
-      '</div>' +
-    '</div>' +
-    '<div class="cal-grid rdp-grid"><span class="cal-dow">Min</span><span class="cal-dow">Sen</span><span class="cal-dow">Sel</span><span class="cal-dow">Rab</span><span class="cal-dow">Kam</span><span class="cal-dow">Jum</span><span class="cal-dow">Sab</span>' + cells + '</div>' +
-    '<div class="cal-range-footer rdp-footer">' +
-      '<span class="rdp-foot-sum">' + footSummary + '</span>' +
-      '<div class="rdp-foot-acts">' +
-        '<button type="button" class="btn btn-secondary btn-sm" data-krng-reset="1">Reset</button>' +
-        '<button type="button" class="btn btn-primary btn-sm" data-krng-done="1">Selesai</button>' +
+      '<div class="rdp-footer">' +
+        '<span class="rdp-foot-sum">' + footSummary + '</span>' +
+        '<div class="rdp-foot-acts">' +
+          '<button type="button" class="rdp-reset-btn" data-krng-reset="1">Reset</button>' +
+          '<button type="button" class="btn btn-primary btn-sm rdp-apply-btn" data-krng-done="1">Terapkan</button>' +
+        '</div>' +
       '</div>' +
     '</div>';
 }
@@ -62503,7 +62450,7 @@ function mobShellTemplate() {
     // TAB 2: KAS
     '<section class="tab-panel" id="m-tab-kas"><div class="stack">' +
     '<div class="m-apk-subtabs" id="m-kas-top-subtabs" role="tablist" aria-label="Menu Kartu dan Statistik"><button type="button" class="m-apk-subtab is-active" role="tab" aria-selected="true" data-kview="cards"><svg class="m-apk-subtab-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><line x1="2" y1="10" x2="22" y2="10"/></svg><span>Kartu</span><span class="m-apk-subtab-cnt" id="m-kas-card-cnt">0</span></button><button type="button" class="m-apk-subtab" role="tab" aria-selected="false" data-kview="stats"><svg class="m-apk-subtab-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg><span>Statistik</span></button></div>' +
-    '<div id="m-kas-pane-cards" class="m-kas-pane"><div class="m-kas-wallet-hero" id="m-kas-wallet-hero"><div class="m-kas-hero-meta"><span class="m-kas-hero-k">Total Saldo Kartu Aktif</span><strong class="m-kas-hero-v pv" id="m-kas-active-total">Rp 0</strong></div><div class="m-kas-hero-acts"><button type="button" class="m-kas-hero-ico" id="m-kas-btn-privacy" aria-label="Sembunyikan saldo kartu" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button><button type="button" class="m-kas-hero-ico" id="m-kas-btn-transfer" aria-label="Pindah Saldo Antar Kartu" aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9h14"/><path d="m15 5 4 4-4 4"/><path d="M19 15H5"/><path d="m9 11-4 4 4 4"/></svg></button><button type="button" class="m-kas-hero-ico" id="m-kas-btn-all-hist" aria-label="Semua Riwayat" aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></button><button type="button" class="m-kas-hero-ico" id="m-kas-btn-debt" aria-label="Utang dan Piutang" aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="m-kas-qbadge" id="m-kas-debt-badge" hidden>0</span></button></div></div><div class="card stack" id="m-kas-cards-empty" hidden><p class="m-kas-card-empty">Belum ada kartu debit tersimpan.</p><button type="button" class="btn btn-primary" id="m-kas-manage-cards">Tambah Kartu Pertama</button></div><div id="m-kas-cards-ready" hidden><div class="m-kas-wallet-stack" id="m-kas-wallet-stack" role="list" aria-label="Tumpukan kartu debit"></div></div></div>' +
+    '<div id="m-kas-pane-cards" class="m-kas-pane"><div class="m-kas-wallet-hero" id="m-kas-wallet-hero"><div class="m-kas-hero-acts"><button type="button" class="m-kas-hero-ico" id="m-kas-btn-privacy" aria-label="Sembunyikan saldo kartu" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button><button type="button" class="m-kas-hero-ico" id="m-kas-btn-transfer" aria-label="Pindah Saldo Antar Kartu" aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9h14"/><path d="m15 5 4 4-4 4"/><path d="M19 15H5"/><path d="m9 11-4 4 4 4"/></svg></button><button type="button" class="m-kas-hero-ico" id="m-kas-btn-all-hist" aria-label="Semua Riwayat" aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></button><button type="button" class="m-kas-hero-ico" id="m-kas-btn-debt" aria-label="Utang dan Piutang" aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="m-kas-qbadge" id="m-kas-debt-badge" hidden>0</span></button></div></div><div class="card stack" id="m-kas-cards-empty" hidden><p class="m-kas-card-empty">Belum ada kartu debit tersimpan.</p><button type="button" class="btn btn-primary" id="m-kas-manage-cards">Tambah Kartu Pertama</button></div><div id="m-kas-cards-ready" hidden><div class="m-kas-wallet-stack" id="m-kas-wallet-stack" role="list" aria-label="Tumpukan kartu debit"></div></div></div>' +
     '<div id="m-kas-pane-stats" class="m-kas-pane" hidden></div>' +
     '<div id="m-kas-pane-form" class="m-kas-pane" hidden>' +
     '<div id="m-kas-card-form">' +
@@ -72159,6 +72106,9 @@ var ID_DEBIT_CATALOG = [
     var P = typeof kasLinked === 'function' ? kasLinked() : null;
     if (!P || !Array.isArray(P.tx)) return 0;
     var y = (typeof S !== 'undefined' && S.year) ? +S.year : 2026;
+    if (typeof cardTxDelta === 'function') {
+      return cardTxDelta(cardId, y, P);
+    }
     var delta = 0;
     P.tx.forEach(function (x) {
       if (!x || x.cardId !== cardId) return;
@@ -72340,6 +72290,12 @@ var ID_DEBIT_CATALOG = [
       return typeof rkIsTxRealized === 'function' ? rkIsTxRealized(x) : true;
     });
     var A = window.kasSum(asc);
+    var yrCards = (typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[activeYr] && Array.isArray(ALL.data[activeYr].cards))
+      ? ALL.data[activeYr].cards
+      : ((typeof S !== 'undefined' && S && +S.year === activeYr && Array.isArray(S.cards)) ? S.cards : []);
+    if (yrCards.length > 0) {
+      return { sm: sm, mName: mName, A: A, bal: p11TotalCurrentBalance(yrCards) };
+    }
     var base = typeof kasBase === 'function' ? kasBase(P) : (+S.saldo || 0);
     var netDelta = 0;
     asc.forEach(function (x) {
@@ -87555,6 +87511,23 @@ var ID_DEBIT_CATALOG = [
         syncedActiveYear: '',
         selectedCat: null
       };
+      // Hold uncommitted filter edits until Terapkan is tapped.
+      var statsFilterDraft = null;
+      function cloneStatsFilterDraft() {
+        resolveStatsMeta(statsState);
+        return {
+          tab: statsState.tab,
+          cardId: statsState.cardId,
+          periodMode: statsState.periodMode,
+          month: statsState.month,
+          year: statsState.year,
+          syncedActiveYear: statsState.syncedActiveYear
+        };
+      }
+      function activeStatsFilterDraft() {
+        if (!statsFilterDraft) statsFilterDraft = cloneStatsFilterDraft();
+        return statsFilterDraft;
+      }
       var statsDayState = {
         open: false,
         scope: 'day',
@@ -88950,43 +88923,52 @@ var ID_DEBIT_CATALOG = [
             if (ev.target === fltSheet) closeStatsFilterSheet();
           });
           fltSheet.querySelector('#m-ssf-close').onclick = closeStatsFilterSheet;
-          fltSheet.querySelector('#m-ssf-apply').onclick = closeStatsFilterSheet;
+          fltSheet.querySelector('#m-ssf-apply').onclick = function () {
+            var draft = activeStatsFilterDraft();
+            resolveStatsMeta(draft);
+            statsState.tab = draft.tab;
+            statsState.cardId = draft.cardId;
+            statsState.periodMode = draft.periodMode;
+            statsState.year = draft.year;
+            statsState.month = draft.month;
+            statsState.syncedActiveYear = draft.syncedActiveYear || getActiveYearStr();
+            statsState.selectedCat = null;
+            renderStatsOverlay();
+            closeStatsFilterSheet();
+          };
           fltSheet.querySelector('#m-ssf-reset').onclick = function () {
             var y = getActiveYearStr();
-            statsState.tab = 'out';
-            statsState.cardId = 'all';
-            statsState.periodMode = 'month';
-            statsState.year = y;
-            statsState.month = defaultMonthForYear(y);
-            statsState.syncedActiveYear = y;
-            statsState.selectedCat = null;
+            var draft = activeStatsFilterDraft();
+            draft.tab = 'out';
+            draft.cardId = 'all';
+            draft.periodMode = 'month';
+            draft.year = y;
+            draft.month = defaultMonthForYear(y);
+            draft.syncedActiveYear = y;
             renderStatsFilterSheet();
-            renderStatsOverlay();
           };
           fltSheet.querySelectorAll('[data-ssf-tab]').forEach(function (btn) {
             btn.onclick = function () {
               var nextTab = btn.getAttribute('data-ssf-tab') === 'in' ? 'in' : 'out';
-              if (statsState.tab === nextTab) return;
-              statsState.tab = nextTab;
-              statsState.selectedCat = null;
+              var draft = activeStatsFilterDraft();
+              if (draft.tab === nextTab) return;
+              draft.tab = nextTab;
               renderStatsFilterSheet();
-              renderStatsOverlay();
             };
           });
           fltSheet.querySelectorAll('[data-ssf-pmode]').forEach(function (btn) {
             btn.onclick = function () {
               var nextMode = btn.getAttribute('data-ssf-pmode') || 'month';
-              if (statsState.periodMode === nextMode) return;
-              statsState.periodMode = nextMode;
-              statsState.selectedCat = null;
+              var draft = activeStatsFilterDraft();
+              if (draft.periodMode === nextMode) return;
+              draft.periodMode = nextMode;
               if (nextMode === 'year') {
-                statsState.year = (statsState.month && statsState.month.slice(0, 4)) || statsState.year || getActiveYearStr();
+                draft.year = (draft.month && draft.month.slice(0, 4)) || draft.year || getActiveYearStr();
               } else {
-                var mo = (statsState.month && statsState.month.slice(5, 7)) || pad2((typeof smEff === 'function' ? smEff() : 11) + 1);
-                statsState.month = (statsState.year || getActiveYearStr()) + '-' + mo;
+                var mo = (draft.month && draft.month.slice(5, 7)) || pad2((typeof smEff === 'function' ? smEff() : 11) + 1);
+                draft.month = (draft.year || getActiveYearStr()) + '-' + mo;
               }
               renderStatsFilterSheet();
-              renderStatsOverlay();
             };
           });
           fltSheet.querySelector('#m-ssf-pick-card').onclick = function () { openStatsSubSheet('card'); };
@@ -89324,9 +89306,10 @@ var ID_DEBIT_CATALOG = [
       function renderStatsFilterSheet() {
         var fltSheet = document.querySelector('#mobile-app-shell #m-sheet-stats-flt');
         if (!fltSheet) return;
-        var meta = resolveStatsMeta(statsState);
+        var draft = activeStatsFilterDraft();
+        var meta = resolveStatsMeta(draft);
         fltSheet.querySelectorAll('[data-ssf-tab]').forEach(function (btn) {
-          var on = btn.getAttribute('data-ssf-tab') === statsState.tab;
+          var on = btn.getAttribute('data-ssf-tab') === draft.tab;
           btn.classList.toggle('is-active', on);
           btn.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
@@ -89335,7 +89318,7 @@ var ID_DEBIT_CATALOG = [
         fltSheet.querySelector('#m-ssf-period-val').textContent = meta.periodTitle;
         fltSheet.querySelector('#m-ssf-period-sub').textContent = meta.periodSub;
         fltSheet.querySelectorAll('[data-ssf-pmode]').forEach(function (btn) {
-          var on = btn.getAttribute('data-ssf-pmode') === statsState.periodMode;
+          var on = btn.getAttribute('data-ssf-pmode') === draft.periodMode;
           btn.classList.toggle('is-active', on);
           btn.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
@@ -89343,6 +89326,7 @@ var ID_DEBIT_CATALOG = [
 
       function openStatsFilterSheet() {
         ensureStatsHosts();
+        statsFilterDraft = cloneStatsFilterDraft();
         renderStatsFilterSheet();
         var fltSheet = document.querySelector('#mobile-app-shell #m-sheet-stats-flt');
         var fltBtn = document.querySelector('#mobile-app-shell #m-fss-filter-btn');
@@ -89356,6 +89340,7 @@ var ID_DEBIT_CATALOG = [
 
       function closeStatsFilterSheet() {
         closeStatsSubSheet();
+        statsFilterDraft = null;
         var fltSheet = document.querySelector('#mobile-app-shell #m-sheet-stats-flt');
         var fltBtn = document.querySelector('#mobile-app-shell #m-fss-filter-btn');
         if (fltSheet) fltSheet.classList.remove('open');
@@ -89369,7 +89354,8 @@ var ID_DEBIT_CATALOG = [
         ensureStatsHosts();
         var subSheet = document.querySelector('#mobile-app-shell #m-sheet-stats-sub');
         if (!subSheet) return;
-        var meta = resolveStatsMeta(statsState);
+        var draft = activeStatsFilterDraft();
+        var meta = resolveStatsMeta(draft);
         var titleEl = subSheet.querySelector('#m-sss-title');
         var listEl = subSheet.querySelector('#m-sss-list');
         var hintEl = subSheet.querySelector('#m-sss-hint');
@@ -89379,20 +89365,20 @@ var ID_DEBIT_CATALOG = [
         if (kind === 'card') {
           titleEl.textContent = 'Pilih Kartu';
           itemCount = meta.cardsForYear.length + 1;
-          var allOn = statsState.cardId === 'all';
+          var allOn = draft.cardId === 'all';
           html =
             '<button type="button" class="m-sss-opt' + (allOn ? ' is-active' : '') + '" data-sss-type="card" data-sss-val="all">' +
               '<span class="m-sss-opt-copy"><span class="m-sss-opt-title">Semua Kartu</span><span class="m-sss-opt-sub">Gabungan seluruh kartu</span></span>' +
               (allOn ? '<span class="m-sss-chk" aria-hidden="true">✓</span>' : '') +
             '</button>' +
             meta.cardsForYear.map(function (c) {
-              var on = String(statsState.cardId) === String(c.id);
+              var on = String(draft.cardId) === String(c.id);
               return '<button type="button" class="m-sss-opt' + (on ? ' is-active' : '') + '" data-sss-type="card" data-sss-val="' + esc(c.id) + '">' +
                 '<span class="m-sss-opt-copy"><span class="m-sss-opt-title">' + esc(c.alias || c.bank || 'Kartu Debit') + '</span><span class="m-sss-opt-sub">' + esc(fmtCardSubline(c)) + '</span></span>' +
                 (on ? '<span class="m-sss-chk" aria-hidden="true">✓</span>' : '') +
               '</button>';
             }).join('');
-        } else if (statsState.periodMode === 'year') {
+        } else if (draft.periodMode === 'year') {
           titleEl.textContent = 'Pilih Tahun';
           var years = statsAvailableYears();
           itemCount = years.length;
@@ -89410,7 +89396,7 @@ var ID_DEBIT_CATALOG = [
           var mRows = [];
           for (var m = 12; m >= 1; m--) {
             var ymVal = yNumStr + '-' + pad2(m);
-            var onM = statsState.month === ymVal;
+            var onM = draft.month === ymVal;
             mRows.push(
               '<button type="button" class="m-sss-opt' + (onM ? ' is-active' : '') + '" data-sss-type="month" data-sss-val="' + ymVal + '">' +
                 '<span class="m-sss-opt-copy"><span class="m-sss-opt-title">' + esc(K_FULL_MON[m - 1] + ' ' + yNumStr) + '</span></span>' +
@@ -89430,19 +89416,17 @@ var ID_DEBIT_CATALOG = [
             var t = optBtn.getAttribute('data-sss-type');
             var v = optBtn.getAttribute('data-sss-val');
             if (t === 'card') {
-              statsState.cardId = v || 'all';
+              draft.cardId = v || 'all';
             } else if (t === 'month') {
-              statsState.month = v;
-              statsState.year = String(v || '').slice(0, 4) || statsState.year;
+              draft.month = v;
+              draft.year = String(v || '').slice(0, 4) || draft.year;
             } else if (t === 'year') {
-              statsState.year = v;
-              var curMo = (statsState.month && statsState.month.slice(5, 7)) || '12';
-              statsState.month = v + '-' + curMo;
+              draft.year = v;
+              var curMo = (draft.month && draft.month.slice(5, 7)) || '12';
+              draft.month = v + '-' + curMo;
             }
-            statsState.selectedCat = null;
             closeStatsSubSheet();
             renderStatsFilterSheet();
-            renderStatsOverlay();
           };
         });
 
@@ -92119,236 +92103,6 @@ var ID_DEBIT_CATALOG = [
         return monArr[mIdx] + ' ' + ds.slice(0, 4);
       }
 
-      function getApkActiveScenRules(it) {
-        var out = [];
-        if (!it) return out;
-        var ch = Array.isArray(it.ch) ? it.ch : [];
-        ch.forEach(function (c, idx) {
-          if (!c) return;
-          if (c.price != null) {
-            var isTemp = !!c.to || (Array.isArray(c.dates) && c.dates.length > 0);
-            if (isTemp) {
-              var spanTxt = '';
-              if (Array.isArray(c.dates) && c.dates.length) {
-                spanTxt = c.dates.length === 1
-                  ? fmtApkShortDayMon(c.dates[0], true)
-                  : (c.dates.length + ' tgl');
-              } else if (c.from && c.to) {
-                var sameMonthSpan = c.from.slice(0, 7) === c.to.slice(0, 7);
-                if (c.from === c.to) spanTxt = fmtApkShortDayMon(c.from, true);
-                else if (sameMonthSpan && c.from.slice(8, 10) === '01' && parseInt(c.to.slice(8, 10), 10) >= 28) spanTxt = fmtApkMonthYear(c.from);
-                else if (sameMonthSpan) spanTxt = parseInt(c.from.slice(8, 10), 10) + '–' + fmtApkShortDayMon(c.to, true);
-                else spanTxt = fmtApkShortDayMon(c.from, false) + ' – ' + fmtApkShortDayMon(c.to, true);
-              }
-              out.push({
-                id: 'p:' + idx,
-                kind: 'temp_price',
-                chIdx: idx,
-                label: 'Harga sementara · ' + rp(c.price) + (spanTxt ? ' (' + spanTxt + ')' : '')
-              });
-            } else {
-              var fromLbl = (c.from && c.from.slice(8, 10) === '01') ? fmtApkMonthYear(c.from) : fmtApkShortDayMon(c.from, true);
-              out.push({
-                id: 'p:' + idx,
-                kind: 'change_price',
-                chIdx: idx,
-                label: 'Harga berubah · ' + rp(c.price) + ' mulai ' + fromLbl
-              });
-            }
-          }
-          if (c.mv && typeof c.mv === 'object') {
-            Object.keys(c.mv).sort().forEach(function (mk) {
-              var dst = c.mv[mk];
-              if (!dst || dst === mk) return;
-              out.push({
-                id: 'mv:' + idx + ':' + mk,
-                kind: 'mv',
-                chIdx: idx,
-                mvKey: mk,
-                destIso: dst,
-                label: 'Ganti tanggal · ' + fmtApkShortDayMon(mk, false) + ' → ' + fmtApkShortDayMon(dst, true)
-              });
-            });
-          }
-          if (c.anchor) {
-            out.push({
-              id: 'anc:' + idx,
-              kind: 'anchor',
-              chIdx: idx,
-              label: 'Ganti tanggal (seterusnya) · mulai ' + fmtApkShortDayMon(c.anchor, true)
-            });
-          }
-          if (c.n || c.unit) {
-            var cycLbl = typeof every === 'function' ? every({ n: c.n || it.n || 1, unit: c.unit || it.unit || 'bulan' }) : ('Tiap ' + (c.n || 1) + ' ' + (c.unit || 'bulan'));
-            out.push({
-              id: 'sc:' + idx,
-              kind: 'seg_cycle',
-              chIdx: idx,
-              label: 'Ganti siklus · ' + cycLbl + ' mulai ' + fmtApkMonthYear(c.from || '')
-            });
-          }
-        });
-        if (it._apkBase && (Number(it.n) !== Number(it._apkBase.n) || String(it.unit) !== String(it._apkBase.unit))) {
-          var curCL = typeof every === 'function' ? every({ n: it.n || 1, unit: it.unit || 'bulan' }) : ('Tiap ' + it.n + ' ' + it.unit);
-          var oldCL = typeof every === 'function' ? every({ n: it._apkBase.n || 1, unit: it._apkBase.unit || 'bulan' }) : ('Tiap ' + it._apkBase.n + ' ' + it._apkBase.unit);
-          out.push({
-            id: 'rc:0',
-            kind: 'root_cycle',
-            chIdx: -1,
-            label: 'Ganti siklus · ' + curCL + ' (awal: ' + oldCL + ')'
-          });
-        }
-        return out;
-      }
-
-      var apkResetConfirmOpen = false;
-
-      function renderApkActiveScenRules(it) {
-        var sheet = document.querySelector('#mobile-app-shell #m-sheet-scenario');
-        if (!sheet) return;
-        var prevEl = sheet.querySelector('#m-scen-preview');
-        var box = sheet.querySelector('#m-scen-active-rules');
-        if (!box && prevEl && prevEl.parentNode) {
-          box = document.createElement('div');
-          box.id = 'm-scen-active-rules';
-          box.hidden = true;
-          prevEl.parentNode.insertBefore(box, prevEl);
-        }
-        if (!box) return;
-        var rules = getApkActiveScenRules(it);
-        if (!rules.length) {
-          apkResetConfirmOpen = false;
-          box.hidden = true;
-          box.innerHTML = '';
-          return;
-        }
-        box.hidden = false;
-        box.innerHTML =
-          '<div class="m-scen-ar-hd">' +
-            '<span class="m-scen-ar-title">Aturan Aktif (' + rules.length + ')</span>' +
-            '<button type="button" class="m-scen-ar-reset" id="m-scen-reset-btn">Reset ke Jadwal Awal</button>' +
-          '</div>' +
-          '<div class="m-scen-ar-confirm" id="m-scen-reset-confirm"' + (apkResetConfirmOpen ? '' : ' hidden') + '>' +
-            '<span>Kembalikan semua harga, tanggal &amp; siklus ke jadwal awal?</span>' +
-            '<div class="m-scen-ar-confirm-acts">' +
-              '<button type="button" class="m-scen-ar-cbtn" id="m-scen-reset-cancel">Batal</button>' +
-              '<button type="button" class="m-scen-ar-cbtn is-danger" id="m-scen-reset-yes">Ya, Reset</button>' +
-            '</div>' +
-          '</div>' +
-          '<div class="m-scen-ar-list">' +
-            rules.map(function (r) {
-              return '<div class="m-scen-ar-row">' +
-                '<span class="m-scen-ar-txt"><span class="m-scen-ar-dot is-' + esc(r.kind) + '" aria-hidden="true"></span><span>' + esc(r.label) + '</span></span>' +
-                '<button type="button" class="m-scen-ar-del" data-apk-scen-del="' + esc(r.id) + '" aria-label="Hapus aturan">✕</button>' +
-              '</div>';
-            }).join('') +
-          '</div>';
-
-        var resetBtn = box.querySelector('#m-scen-reset-btn');
-        if (resetBtn) {
-          resetBtn.onclick = function () {
-            apkResetConfirmOpen = !apkResetConfirmOpen;
-            renderApkActiveScenRules(it);
-          };
-        }
-        var cancelBtn = box.querySelector('#m-scen-reset-cancel');
-        if (cancelBtn) {
-          cancelBtn.onclick = function () {
-            apkResetConfirmOpen = false;
-            renderApkActiveScenRules(it);
-          };
-        }
-        var yesBtn = box.querySelector('#m-scen-reset-yes');
-        if (yesBtn) {
-          yesBtn.onclick = function () {
-            var sn = typeof snap === 'function' ? snap('Sebelum reset jadwal ' + it.name) : null;
-            var doReset = function () {
-              if (it._apkBase) {
-                it.price = it._apkBase.price;
-                it.n = it._apkBase.n;
-                it.unit = it._apkBase.unit;
-                it.start = it._apkBase.start || it.start;
-                it.end = it._apkBase.end || '';
-                it.cnt = it._apkBase.cnt || 0;
-                delete it._apkBase;
-              }
-              it.ch = [];
-            };
-            if (typeof trackSchedule === 'function') trackSchedule(it, doReset);
-            else doReset();
-            apkResetConfirmOpen = false;
-            if (typeof save === 'function') save();
-            if (typeof syncUI === 'function') syncUI();
-            if (typeof window.openMobScenarioSheet === 'function') {
-              window.renderMobScenFields(MOB_STATE.scenMode || 'change_price', it);
-            }
-            if (sn && typeof toast === 'function') toast('Jadwal dikembalikan ke awal', function () { restoreSnap(sn.t); });
-            else if (typeof showMobToast === 'function') showMobToast('Jadwal dikembalikan ke awal');
-          };
-        }
-        box.querySelectorAll('[data-apk-scen-del]').forEach(function (delBtn) {
-          delBtn.onclick = function () {
-            var rid = delBtn.getAttribute('data-apk-scen-del') || '';
-            var targetRule = rules.filter(function (x) { return x.id === rid; })[0];
-            if (!targetRule) return;
-            if (typeof snap === 'function') snap('Sebelum hapus aturan ' + it.name);
-            var ch = Array.isArray(it.ch) ? it.ch : [];
-            if (targetRule.kind === 'root_cycle' && it._apkBase) {
-              var restoreCyc = function () {
-                it.n = it._apkBase.n;
-                it.unit = it._apkBase.unit;
-                apkPruneOrphanShifts(it);
-              };
-              if (typeof trackSchedule === 'function') trackSchedule(it, restoreCyc);
-              else restoreCyc();
-            } else if (targetRule.chIdx >= 0 && ch[targetRule.chIdx]) {
-              var seg = ch[targetRule.chIdx];
-              if (targetRule.kind === 'temp_price' || targetRule.kind === 'change_price') {
-                delete seg.price;
-                delete seg.to;
-                delete seg.dates;
-                delete seg._apkRuleKind;
-                if (!apkHasSchedFields(seg)) ch.splice(targetRule.chIdx, 1);
-              } else if (targetRule.kind === 'mv') {
-                if (seg.mv) delete seg.mv[targetRule.mvKey];
-                if (targetRule.destIso && targetRule.mvKey && typeof moveStatusExact === 'function') {
-                  moveStatusExact(it.id, [[targetRule.destIso, targetRule.mvKey]], [S.paid, S.skip], [S.real || {}]);
-                }
-                if ((!seg.mv || !Object.keys(seg.mv).length) && seg.price == null && !seg.n && !seg.unit && !seg.anchor && !seg.cut) {
-                  ch.splice(targetRule.chIdx, 1);
-                } else if (!seg.mv || !Object.keys(seg.mv).length) {
-                  delete seg.mv;
-                }
-              } else if (targetRule.kind === 'anchor') {
-                var rmAnc = function () {
-                  delete seg.anchor;
-                  if (seg.price == null && !apkHasSchedFields(seg)) ch.splice(targetRule.chIdx, 1);
-                };
-                if (typeof trackSchedule === 'function') trackSchedule(it, rmAnc);
-                else rmAnc();
-              } else if (targetRule.kind === 'seg_cycle') {
-                var rmSc = function () {
-                  delete seg.n;
-                  delete seg.unit;
-                  if (seg.price == null && !apkHasSchedFields(seg)) ch.splice(targetRule.chIdx, 1);
-                };
-                if (typeof trackSchedule === 'function') trackSchedule(it, rmSc);
-                else rmSc();
-              }
-            }
-            if (!getApkActiveScenRules(it).length && it._apkBase) {
-              delete it._apkBase;
-            }
-            if (typeof save === 'function') save();
-            if (typeof syncUI === 'function') syncUI();
-            if (typeof window.renderMobScenFields === 'function') {
-              window.renderMobScenFields(MOB_STATE.scenMode || 'change_price', it);
-            }
-            if (typeof showMobToast === 'function') showMobToast('Aturan dihapus');
-          };
-        });
-      }
-
       function buildApkOverwriteNotice(it, scen, opts) {
         if (!it || !Array.isArray(it.ch) || !it.ch.length) return '';
         opts = opts || {};
@@ -92651,8 +92405,8 @@ var ID_DEBIT_CATALOG = [
           var msBody = sheet.querySelector('.ms-body');
           if (msBody) msBody.scrollTop = 0;
         }
-        var activeItNow = (typeof item === 'function' && typeof MOB_STATE !== 'undefined') ? item(MOB_STATE.scenItemId) : null;
-        renderApkActiveScenRules(activeItNow);
+        var staleAr = sheet.querySelector('#m-scen-active-rules');
+        if (staleAr && staleAr.parentNode) staleAr.parentNode.removeChild(staleAr);
       }
 
       upgradeAllApkSheetsChrome();
@@ -95772,11 +95526,15 @@ var ID_DEBIT_CATALOG = [
         }
         var statsFltEl = ms.querySelector('#m-sheet-stats-flt.open');
         if (statsFltEl) {
-          statsFltEl.classList.remove('open');
-          var fltB = ms.querySelector('#m-fss-filter-btn');
-          if (fltB) {
-            fltB.setAttribute('aria-expanded', 'false');
-            fltB.focus({ preventScroll: true });
+          if (window.rkProtoApkKas && typeof window.rkProtoApkKas.closeStatsFilterSheet === 'function') {
+            window.rkProtoApkKas.closeStatsFilterSheet();
+          } else {
+            statsFltEl.classList.remove('open');
+            var fltB = ms.querySelector('#m-fss-filter-btn');
+            if (fltB) {
+              fltB.setAttribute('aria-expanded', 'false');
+              fltB.focus({ preventScroll: true });
+            }
           }
           return;
         }

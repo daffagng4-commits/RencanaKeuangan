@@ -356,11 +356,15 @@ test('5. apk-scenario.js: #m-sheet-scenario 4 mode (tanpa stop), tanpa "Harga aw
     const origVals = Array.from(origSel.options).map((o) => o.value);
     assert.ok(origVals.length > 0 && origVals.every((v) => v.startsWith('2026-')), 'opsi tanggal asal shift terkunci tahun 2026');
 
-    // Active rules section + delete via [data-apk-scen-del]
-    const ar = $('m-scen-active-rules');
-    assert.ok(ar && ar.querySelectorAll('[data-apk-scen-del]').length === 1, '#m-scen-active-rules menampilkan 1 aturan aktif');
-    click(ar.querySelector('[data-apk-scen-del]'));
-    assert.equal(w.S.items[0].ch.length, 0, 'hapus aturan menghapus entri dari it.ch[]');
+    // Active rules section (#m-scen-active-rules) must be absent across all 4 modes in APK
+    ['change_price', 'temp_price', 'cycle', 'shift'].forEach((k) => {
+      const btn = sh.querySelector('#m-scen-tabs [data-mscen="' + k + '"]');
+      if (btn && !btn.disabled) click(btn);
+      assert.equal($('m-scen-active-rules'), null, '#m-scen-active-rules tidak tampil di mode ' + k);
+      assert.equal(/Aturan Aktif/i.test(sh.textContent), false, 'teks "Aturan Aktif" tidak tampil di mode ' + k);
+    });
+    assert.ok($('m-scen-preview'), 'pratinjau #m-scen-preview tetap tersedia');
+    assert.equal(w.S.items[0].ch.length, 1, 'data it.ch[] tetap utuh');
     assert.equal(errs.length, 0, 'tanpa error JS: ' + errs.join('; '));
   } finally {
     w.close();

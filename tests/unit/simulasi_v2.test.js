@@ -360,9 +360,16 @@ test('Regresi 7 perbaikan: #kas-range-popover rdp, Dilewati Desktop & APK, dropd
     click($('kas-range-trigger'));
     const pop = $('kas-range-popover');
     assert.ok(pop && pop.classList.contains('open'), 'Item 1: #kas-range-popover terbuka');
+    assert.ok(pop.querySelector('.rdp-root'), 'Item 1: wadah .rdp-root RDP v9 tersedia');
+    assert.ok(pop.querySelector('.rdp-month_caption'), 'Item 1: .rdp-month_caption tersedia');
+    assert.ok(pop.querySelector('.rdp-month_grid'), 'Item 1: .rdp-month_grid tersedia');
+    assert.ok(pop.querySelector('.rdp-outside'), 'Item 1: showOutsideDays menampilkan sel .rdp-outside');
+    assert.equal(pop.querySelector('.cal-presets-row'), null, 'Item 1: baris preset atas dihapus total');
+    assert.equal(pop.querySelector('[data-preset-pop="all"]'), null, 'Item 1: pil Semua dihapus total');
     assert.ok(pop.querySelector('[data-krng-mon-sel]'), 'Item 1: dropdown bulan [data-krng-mon-sel] tersedia');
     assert.ok(pop.querySelector('[data-krng-reset]'), 'Item 1: tombol Reset tersedia');
-    assert.ok(pop.querySelector('[data-krng-done]'), 'Item 1: tombol Selesai tersedia');
+    const doneBtn = pop.querySelector('[data-krng-done]');
+    assert.ok(doneBtn && /Terapkan/i.test(doneBtn.textContent), 'Item 1: tombol Terapkan tersedia');
     assert.equal(pop.querySelector('[data-preset-pop="month"]'), null, 'Item 1: Bulan ini disembunyikan di luar tahun berjalan');
     assert.equal(pop.querySelector('[data-preset-pop="7d"]'), null, 'Item 1: 7 Hari disembunyikan di luar tahun berjalan');
     click(pop.querySelector('[data-krng-d="2027-01-18"]'));
@@ -455,6 +462,13 @@ test('Regresi 7 perbaikan: #kas-range-popover rdp, Dilewati Desktop & APK, dropd
     click(stopOpt);
     assert.equal($('m-sim-mode').value, 'stop', 'Item 7: memilih opsi memperbarui #m-sim-mode.value');
     assert.match(modeTrig.textContent, /Hentikan Tagihan/, 'Item 7: label trigger ikut tersinkron');
+    // Item 3 APK Tab Kartu: tidak ada "Total Saldo Kartu Aktif" / #m-kas-active-total, 4 tombol ikon tetap ada
+    w.switchMobileTab('kas');
+    const kPane = $('m-kas-pane-cards');
+    assert.equal($('m-kas-active-total'), null, 'Item 3 APK: #m-kas-active-total dihapus');
+    assert.ok(!/Total Saldo Kartu Aktif/i.test(kPane.textContent), 'Item 3 APK: teks Total Saldo Kartu Aktif dihapus');
+    assert.equal(kPane.querySelectorAll('.m-kas-hero-ico').length, 4, 'Item 3 APK: 4 tombol ikon aksi tetap utuh');
+
     assert.equal(errs.length, 0, 'APK tanpa error JS: ' + errs.join('; '));
   } finally {
     tm.w.close();

@@ -2572,6 +2572,7 @@ function brDrawKasRangeCal() {
   var m = Math.max(0, Math.min(11, BR_STATE.kasRangeViewMonth != null ? +BR_STATE.kasRangeViewMonth : (+defD.slice(5, 7) - 1)));
   BR_STATE.kasRangeViewMonth = m;
   var firstDay = new Date(Date.UTC(y, m, 1)).getUTCDay(), dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  var prevDim = new Date(Date.UTC(y, m, 0)).getUTCDate();
   var draft = BR_STATE.kasRangeDraftStart || '';
   var hover = BR_STATE.kasRangeHoverDate || '';
   var sStart = draft || BR_STATE.kasDateFrom || '';
@@ -2580,7 +2581,10 @@ function brDrawKasRangeCal() {
   var hi = sStart && sEnd ? (sStart <= sEnd ? sEnd : sStart) : '';
   var isPreview = !!(draft && hover && hover !== draft);
   var cells = '';
-  for (var i = 0; i < firstDay; i++) cells += '<span class="rdp-empty" aria-hidden="true"></span>';
+  for (var i = 0; i < firstDay; i++) {
+    var outPrev = prevDim - firstDay + 1 + i;
+    cells += '<span class="rdp-day rdp-outside" role="gridcell" aria-disabled="true">' + outPrev + '</span>';
+  }
   for (var d = 1; d <= dim; d++) {
     var ds = y + '-' + pad2(m + 1) + '-' + pad2(d);
     var isStart = !!(lo && ds === lo);
@@ -2597,48 +2601,50 @@ function brDrawKasRangeCal() {
       (isPreview && isMid ? ' rdp-range_preview' : '');
     cells += '<button type="button" class="' + cls + '" data-krng-d="' + ds + '">' + d + '</button>';
   }
+  var totalSoFar = firstDay + dim;
+  var trail = totalSoFar % 7 === 0 ? 0 : (7 - (totalSoFar % 7));
+  for (var nx = 1; nx <= trail; nx++) {
+    cells += '<span class="rdp-day rdp-outside" role="gridcell" aria-disabled="true">' + nx + '</span>';
+  }
   var prevDis = m <= 0 ? ' disabled aria-disabled="true"' : '';
   var nextDis = m >= 11 ? ' disabled aria-disabled="true"' : '';
-  var isCurYear = today.slice(0, 4) === String(y);
-  var activePreset = '';
-  if (!BR_STATE.kasDateFrom && !BR_STATE.kasDateTo) activePreset = 'all';
-  else if (isCurYear && BR_STATE.kasDateFrom === today.slice(0, 8) + '01' && BR_STATE.kasDateTo === today) activePreset = 'month';
-  else if (isCurYear) {
-    var s7 = addDaysISO(today, -6);
-    var s7Y = s7.slice(0, 4) === String(y) ? s7 : (y + '-01-01');
-    if (BR_STATE.kasDateFrom === s7Y && BR_STATE.kasDateTo === today) activePreset = '7d';
-  }
   var monthOpts = FULL_MON.map(function (mn, idx) {
     return '<option value="' + idx + '"' + (idx === m ? ' selected' : '') + '>' + mn + '</option>';
   }).join('');
   var footSummary = draft
-    ? ('Mulai <strong>' + brFmtShortIndo(draft) + '</strong> · pilih akhir')
+    ? ('Mulai <strong>' + brFmtShortIndo(draft) + '</strong>')
     : (BR_STATE.kasDateFrom && BR_STATE.kasDateTo
         ? (BR_STATE.kasDateFrom === BR_STATE.kasDateTo
             ? (brFmtShortIndo(BR_STATE.kasDateFrom) + ' ' + y)
             : (brFmtShortIndo(BR_STATE.kasDateFrom) + ' – ' + brFmtShortIndo(BR_STATE.kasDateTo) + ' ' + y))
         : 'Semua tanggal');
   pop.innerHTML =
-    '<div class="cal-presets-row rdp-presets">' +
-      '<button type="button" class="cal-preset-pill' + (activePreset === 'all' ? ' is-active' : '') + '" data-preset-pop="all">Semua</button>' +
-      (isCurYear ? '<button type="button" class="cal-preset-pill' + (activePreset === 'month' ? ' is-active' : '') + '" data-preset-pop="month">Bulan ini</button><button type="button" class="cal-preset-pill' + (activePreset === '7d' ? ' is-active' : '') + '" data-preset-pop="7d">7 Hari</button>' : '') +
-    '</div>' +
-    '<div class="cal-head rdp-month_caption">' +
-      '<div class="rdp-caption-sel">' +
-        '<select class="rdp-months_dropdown" data-krng-mon-sel="1" aria-label="Pilih bulan">' + monthOpts + '</select>' +
-        '<span class="rdp-year-lbl">' + y + '</span>' +
+    '<div class="rdp-root">' +
+      '<div class="rdp-month">' +
+        '<div class="rdp-month_caption">' +
+          '<div class="rdp-caption_label">' +
+            '<span class="rdp-dropdown_root">' +
+              '<select class="rdp-months_dropdown" data-krng-mon-sel="1" aria-label="Pilih bulan">' + monthOpts + '</select>' +
+              '<svg class="rdp-chevron-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>' +
+            '</span>' +
+            '<span class="rdp-year-lbl">' + y + '</span>' +
+          '</div>' +
+          '<nav class="rdp-nav" aria-label="Navigasi bulan">' +
+            '<button type="button" class="rdp-nav-btn rdp-button_previous" data-krng-mv="-1" aria-label="Bulan sebelumnya"' + prevDis + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>' +
+            '<button type="button" class="rdp-nav-btn rdp-button_next" data-krng-mv="1" aria-label="Bulan berikutnya"' + nextDis + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>' +
+          '</nav>' +
+        '</div>' +
+        '<div class="rdp-month_grid" role="grid">' +
+          '<div class="rdp-weekdays" role="row"><span class="rdp-weekday">Min</span><span class="rdp-weekday">Sen</span><span class="rdp-weekday">Sel</span><span class="rdp-weekday">Rab</span><span class="rdp-weekday">Kam</span><span class="rdp-weekday">Jum</span><span class="rdp-weekday">Sab</span></div>' +
+          '<div class="rdp-days">' + cells + '</div>' +
+        '</div>' +
       '</div>' +
-      '<div class="rdp-nav">' +
-        '<button type="button" class="rdp-nav-btn" data-krng-mv="-1" aria-label="Bulan sebelumnya"' + prevDis + '>‹</button>' +
-        '<button type="button" class="rdp-nav-btn" data-krng-mv="1" aria-label="Bulan berikutnya"' + nextDis + '>›</button>' +
-      '</div>' +
-    '</div>' +
-    '<div class="cal-grid rdp-grid"><span class="cal-dow">Min</span><span class="cal-dow">Sen</span><span class="cal-dow">Sel</span><span class="cal-dow">Rab</span><span class="cal-dow">Kam</span><span class="cal-dow">Jum</span><span class="cal-dow">Sab</span>' + cells + '</div>' +
-    '<div class="cal-range-footer rdp-footer">' +
-      '<span class="rdp-foot-sum">' + footSummary + '</span>' +
-      '<div class="rdp-foot-acts">' +
-        '<button type="button" class="btn btn-secondary btn-sm" data-krng-reset="1">Reset</button>' +
-        '<button type="button" class="btn btn-primary btn-sm" data-krng-done="1">Selesai</button>' +
+      '<div class="rdp-footer">' +
+        '<span class="rdp-foot-sum">' + footSummary + '</span>' +
+        '<div class="rdp-foot-acts">' +
+          '<button type="button" class="rdp-reset-btn" data-krng-reset="1">Reset</button>' +
+          '<button type="button" class="btn btn-primary btn-sm rdp-apply-btn" data-krng-done="1">Terapkan</button>' +
+        '</div>' +
       '</div>' +
     '</div>';
 }
