@@ -21446,7 +21446,7 @@ body[data-shell="mobile-app"] #mobile-app-shell {
   body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-stats-sub {
     z-index: 970 !important;
   }
-  body[data-shell="mobile-app"] #mobile-app-shell :is(#m-sheet-catat-scan, #m-sheet-catat-voice) {
+  body[data-shell="mobile-app"] #mobile-app-shell :is(#m-sheet-catat-scan, #m-sheet-catat-voice, #m-sheet-catat-type) {
     z-index: 965 !important;
   }
   body[data-shell="mobile-app"] #mobile-app-shell :is(#m-sheet-kas-debt, #m-sheet-stats-flt, #m-sheet-stats-sub, #m-sheet-stats-day, #m-sheet-catat-scan) .modal-sheet {
@@ -27733,6 +27733,508 @@ body[data-shell="mobile-app"] #mobile-app-shell {
   body[data-shell="mobile-app"] #mobile-app-shell #m-fs-stats.is-inline .m-fss-body {
     padding: 0 0 14px;
     overflow: visible;
+  }
+
+  /* ========================================================================
+     REDESIGN APK: Tambah Transaksi (#m-fs-catat) & Tambah Tagihan (#m-fs-bill-form)
+     Scoped ketat ke body[data-shell="mobile-app"] #mobile-app-shell (0 efek Desktop)
+     ======================================================================== */
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-legacy-hidden {
+    display: none !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-scroll,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-bf-scroll {
+    padding: 4px 16px 8px !important;
+    gap: 10px !important;
+    justify-content: space-between;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-hero,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-bf-hero {
+    flex: 1 1 auto !important;
+    min-height: 92px !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 8px 0 6px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 10px !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-type-dd {
+    border: 1px solid rgba(239, 68, 68, 0.28);
+    background: #fef2f2;
+    color: #b91c1c;
+    border-radius: 999px;
+    padding: 6px 14px 6px 15px;
+    font: 800 12.5px/1.2 var(--font-sans);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: transform 110ms ease, background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-type-dd:active {
+    transform: scale(0.96);
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-type-dd.is-in {
+    border-color: rgba(29, 78, 216, 0.28);
+    background: #eff6ff;
+    color: #1d4ed8;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-type-dd.is-debt {
+    border-color: rgba(109, 40, 217, 0.28);
+    background: #f5f3ff;
+    color: #6d28d9;
+  }
+  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-type-dd {
+    border-color: rgba(239, 68, 68, 0.36);
+    background: rgba(239, 68, 68, 0.16);
+    color: #fca5a5;
+  }
+  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-type-dd.is-in {
+    border-color: rgba(59, 130, 246, 0.38);
+    background: rgba(59, 130, 246, 0.18);
+    color: #93c5fd;
+  }
+  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-type-dd.is-debt {
+    border-color: rgba(139, 92, 246, 0.38);
+    background: rgba(139, 92, 246, 0.18);
+    color: #c4b5fd;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-rp,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-bf-hero-cur {
+    font-size: 22px !important;
+    font-weight: 700 !important;
+    color: var(--text-muted) !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .kas-amount .m-fsc-amt-disp,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-bf-hero-amt {
+    font-size: 42px !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.03em !important;
+    line-height: 1.06 !important;
+    font-variant-numeric: tabular-nums !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-lower,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-bf-lower {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+    gap: 10px !important;
+    flex-shrink: 0 !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-detail-card,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-bf-detail-card {
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border-subtle) !important;
+    border-radius: 20px !important;
+    overflow: hidden !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-detail-card .m-fsc-drow,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-bf-detail-card .m-bf-drow {
+    width: 100% !important;
+    min-height: 56px !important;
+    height: auto !important;
+    padding: 8px 13px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 12px !important;
+    text-align: left !important;
+    box-shadow: none !important;
+    color: var(--text-primary) !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-detail-card .m-fsc-drow + .m-fsc-drow,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-detail-card #m-kas-warning + .m-fsc-drow,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-bf-detail-card .m-bf-drow + .m-bf-drow {
+    border-top: 1px solid var(--border-subtle) !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-detail-card .m-fsc-drow[hidden],
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-bf-detail-card .m-bf-drow[hidden] {
+    display: none !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-row-ico,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-row-ico {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    background: var(--bg-subtle);
+    color: var(--text-primary);
+    overflow: hidden;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-row-ico.is-card {
+    background: transparent;
+    border-radius: 8px;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-row-ico.is-card .m-fs-mini-thumb {
+    width: 36px !important;
+    height: 24px !important;
+    border-radius: 6px !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-row-ico.has-brand,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-row-ico.has-brand {
+    background: transparent;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-row-ico.is-debt {
+    background: #f5f3ff;
+    color: #6d28d9;
+    font-size: 16px;
+    font-weight: 800;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-row-ico.is-cyc {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-row-ico.is-debt {
+    background: rgba(139, 92, 246, 0.2);
+    color: #c4b5fd;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-row-meta,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-row-meta {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-row-k,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-row-k {
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--text-muted);
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-row-v,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-row-v,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-detail-card .m-fsc-row-v.entry-value {
+    width: 100% !important;
+    margin-left: 0 !important;
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start !important;
+    text-align: left !important;
+    gap: 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-card-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    overflow: hidden;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-card-bal {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    flex-shrink: 0;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-auto-badge,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-auto-badge {
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-brand-inline,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-brand-inline {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-brand-inline[hidden],
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-brand-inline[hidden] {
+    display: none !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-brand-link,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-brand-link {
+    border: 0;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font: 700 10.5px/1.2 var(--font-sans);
+    padding: 3px 8px;
+    border-radius: 999px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-chev,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-bf-chev {
+    margin-left: auto;
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-split-row,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-bf-split-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-note-box,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-note-box {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 50px;
+    border-radius: 16px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: text;
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-note-box:focus-within,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-note-box:focus-within {
+    border-color: var(--accent);
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-note-ico,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-note-ico {
+    color: var(--text-muted);
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-note-box input,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form #m-item-name.m-bf-name-inp {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    border: 0 !important;
+    outline: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    text-align: left !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    color: var(--text-primary) !important;
+    padding: 0 !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-date-box,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-date-box {
+    flex-shrink: 0;
+    height: 50px;
+    border-radius: 16px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-date-box .picker-wrap,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-date-box .picker-wrap {
+    width: auto !important;
+    height: 100%;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-date-box .cal-trigger,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-date-box .cal-trigger {
+    width: auto !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    padding: 0 13px !important;
+    border: 0 !important;
+    border-radius: 16px !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    font: 800 12.5px/1 var(--font-sans) !important;
+    color: var(--text-primary) !important;
+    white-space: nowrap !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-cal-ico,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-cal-ico {
+    color: var(--text-muted);
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-dock,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-bf-dock {
+    padding: 4px 16px max(14px, env(safe-area-inset-bottom, 0px)) !important;
+    gap: 8px !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat #m-fsc-inline-kp,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form #m-bf-inline-kp {
+    gap: 7px !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat #m-fsc-inline-kp .m-fsp-ikp-key,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form #m-bf-inline-kp .m-fsp-ikp-key {
+    height: 48px !important;
+    min-height: 48px !important;
+    border-radius: 14px !important;
+    font-size: 19px !important;
+    font-weight: 700 !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-foot,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-bf-cta-row {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat #m-fsc-need-amt,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat #m-fsc-submit,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form #m-item-save-btn {
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: 50px !important;
+    min-height: 50px !important;
+    border-radius: 15px !important;
+    font-size: 14.5px !important;
+    font-weight: 800 !important;
+    margin: 0 !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-cta-ico,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-cta-ico {
+    width: 50px;
+    height: 50px;
+    min-width: 50px;
+    border-radius: 15px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    display: inline-grid;
+    place-items: center;
+    padding: 0;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 110ms ease, background-color 140ms ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-cta-ico:active,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-cta-ico:active {
+    transform: scale(0.95);
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-cta-ico[hidden],
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-cta-ico[hidden],
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form.is-edit-mode #m-bf-btn-quick {
+    display: none !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-cta-ico.is-voice,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-cta-ico.is-voice {
+    background: var(--accent-soft);
+    border-color: color-mix(in srgb, var(--accent) 30%, var(--border-subtle));
+    color: var(--accent);
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .sr-only,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form #m-bf-name-row.is-bf-invalid {
+    border-color: var(--crimson, #C93B3B) !important;
+    background: rgba(201, 59, 59, 0.08) !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form #m-bf-name-row.is-bf-shaking {
+    animation: m-fs-shake 360ms ease !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-catat-type .m-fsc-type-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-catat-type .m-fsc-type-opt {
+    width: 100%;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-subtle);
+    color: var(--text-primary);
+    border-radius: 14px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: left;
+    cursor: pointer;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-catat-type .m-fsc-type-opt.is-sel {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-catat-type .m-fsc-type-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-catat-type .m-fsc-type-copy strong {
+    font-size: 13.5px;
+    font-weight: 800;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-catat-type .m-fsc-type-copy small {
+    font-size: 11.5px;
+    color: var(--text-muted);
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-sheet-catat-type .m-fsc-type-chk {
+    font-size: 15px;
+    font-weight: 900;
+    color: var(--accent);
+  }
+  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-detail-card,
+  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-bf-detail-card,
+  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-note-box,
+  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-note-box,
+  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-date-box,
+  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-date-box,
+  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-cta-ico:not(.is-voice),
+  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-fsc-cta-ico:not(.is-voice) {
+    background: #161F30 !important;
+    border-color: rgba(255, 255, 255, 0.09) !important;
+    box-shadow: none !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-bf-drow-date .cal-trigger > svg {
+    display: none !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-bf-drow-date .m-fsc-cal-ico svg {
+    display: block !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-bf-drow-date #m-item-start-lbl {
+    font: 800 12.5px/1 var(--font-sans) !important;
+    color: var(--text-primary) !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form .m-bf-drow-date:not(.is-locked) .m-bf-dlock {
+    display: none !important;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-bill-form #m-bf-cyc-row:not(.is-locked) .m-bf-dlock {
+    display: none !important;
   }
 
   /* Tab Kartu Hero (#m-kas-wallet-hero) — 4 tombol ikon kompak rata kanan tanpa Total Saldo Kartu Aktif */
@@ -47262,6 +47764,12 @@ function sbInit() {
     sbStat('Mode lokal (offline, sinkron cloud tidak tersedia)');
     return;
   }
+  if (typeof rkCloudActive === 'function' && !rkCloudActive()) {
+    sbSessionResolved = true;
+    acctUI(null);
+    sbStat('Mode lokal (tidak tersinkron ke cloud)');
+    return;
+  }
   var u0;
   try {
     u0 = new URL(SB_URL.trim()).origin;
@@ -47369,6 +47877,9 @@ function rkResetToEmptyState(prevUid) {
       localStorage.removeItem('rk-tool-ibkr');
     }
   } catch (e) {}
+  if (typeof window !== 'undefined' && typeof window.rkSyncV2StoresFromState === 'function') {
+    try { window.rkSyncV2StoresFromState('reset'); } catch (e) {}
+  }
 }
 
 /** Dipanggil saat sesi login berubah; pastikan akun baru kosong total & mode logout tidak menampilkan localStorage. */
@@ -47383,7 +47894,24 @@ function setUser(s) {
   if (!sameUser) {
     syncBlocked = false;
     syncSchemaBlocked = false;
-    rkResetToEmptyState(was && was.id);
+    var prevUid = was && was.id;
+    var nextUid = u && u.id;
+    var storedSyncUid = null;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        var rawSync = localStorage.getItem('rk-sync');
+        var parsedSync = rawSync ? JSON.parse(rawSync) : null;
+        if (parsedSync && parsedSync.u) storedSyncUid = String(parsedSync.u);
+      }
+    } catch (_) {}
+    var isSameAccountHydrate = !prevUid && !!nextUid && (!storedSyncUid || storedSyncUid === String(nextUid));
+    if (isSameAccountHydrate) {
+      rkStopRealtime();
+      clearTimeout(pushT);
+      pushT = null;
+    } else {
+      rkResetToEmptyState(prevUid || storedSyncUid);
+    }
     if (u && typeof loadState === 'function') {
       loadState(u.id);
     }
@@ -47530,10 +48058,13 @@ function pull() {
       if (!row) {
         syncSchemaBlocked = false;
         syncBlocked = false;
-        ALL = typeof emptyAllState === 'function' ? emptyAllState() : norm(null);
-        S = ALL.data[ALL.year];
+        var hasOwnLocalData = typeof isPristine === 'function' && !isPristine();
+        if (!hasOwnLocalData) {
+          ALL = typeof emptyAllState === 'function' ? emptyAllState() : norm(null);
+          S = ALL.data[ALL.year];
+        }
         lastData = dsig();
-        ALL.rev = Date.now();
+        ALL.rev = Math.max(+ALL.rev || 0, Date.now());
         try { if (typeof rkWriteCache === 'function') rkWriteCache(ALL); } catch (e) {}
         syncUI();
         finishSync(true);
@@ -61490,10 +62021,9 @@ function mobSetDateVal(id, ds) {
   var inp = $(id), lbl = $(id + '-lbl');
   if (inp) inp.value = ds || '';
   if (lbl) {
-    if (id === 'm-kas-date' && document.body.dataset.shell === 'mobile-app' && ds && ISO_RE.test(ds)) {
-      var tdM = todayISO(), yestM = isoD(Date.parse(tdM + 'T00:00:00Z') - 86400000);
+    if ((id === 'm-kas-date' || id === 'm-item-start') && document.body.dataset.shell === 'mobile-app' && ds && ISO_RE.test(ds)) {
       var shortM = (+ds.slice(8, 10)) + ' ' + ((typeof MON !== 'undefined' && MON[+ds.slice(5, 7) - 1]) || '');
-      lbl.textContent = ds === tdM ? ('Hari ini · ' + shortM) : ds === yestM ? ('Kemarin · ' + shortM) : mobFmtCalLbl(ds);
+      lbl.textContent = shortM.trim();
     } else {
       lbl.textContent = ds ? mobFmtCalLbl(ds) : 'Pilih tanggal';
     }
@@ -62460,30 +62990,31 @@ function mobShellTemplate() {
     '<div id="m-kas-pane-form" class="m-kas-pane" hidden>' +
     '<div id="m-kas-card-form">' +
     '<form id="m-kas-form" aria-label="Tambah Transaksi" novalidate>' +
+    '<div class="m-fsc-legacy-hidden" hidden>' +
+      '<div class="kas-modes" role="group" aria-label="Jenis transaksi"><button type="button" class="active" data-mktype="-">Keluar</button><button type="button" class="" data-mktype="+">Masuk</button><button type="button" class="" data-mktype="debt">Utang/Piutang</button></div>' +
+      '<div id="m-kas-cat-field"><div class="kas-category-head"><h2>Kategori</h2><button type="button" data-entry-open="category" aria-label="Semua kategori" aria-haspopup="dialog">Semua</button></div><div id="m-kas-cat-pills" role="group" aria-label="Kategori"></div></div>' +
+      '<select id="m-kas-debt-kind" hidden></select>' +
+    '</div>' +
     '<div class="m-fsc-scroll">' +
-    '<div class="kas-modes" role="group" aria-label="Jenis transaksi"><button type="button" class="active" data-mktype="-">Keluar</button><button type="button" class="" data-mktype="+">Masuk</button><button type="button" class="" data-mktype="debt">Utang/Piutang</button></div>' +
     '<div class="m-fsc-hero">' +
+      '<button type="button" class="m-fsc-type-dd" id="m-fsc-type-dd" aria-haspopup="dialog" aria-label="Pilih jenis transaksi"><span id="m-fsc-type-dd-lbl">Keluar</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>' +
       '<label class="kas-amount is-empty" for="m-kas-amt"><span class="m-fsc-rp">Rp</span><span class="m-fsc-amt-disp" id="m-kas-amt-disp" aria-hidden="true">0</span><input id="m-kas-amt" type="text" inputmode="none" readonly autocomplete="off" aria-label="Nominal Rupiah" aria-describedby="m-kas-limit" data-num-fmt="rp" data-slider-sync="m-kas-slider" placeholder="0" required></label>' +
       '<p role="status" id="m-kas-limit" hidden>Nominal melebihi batas aman. Masukkan maksimal Rp 9.007.199.254.740.991.</p>' +
     '</div>' +
     '<div class="m-fsc-lower">' +
       '<div id="m-fsc-ai-banner" role="status" hidden><span id="m-fsc-ai-banner-txt"></span><button type="button" id="m-fsc-ai-banner-close" aria-label="Tutup info">✕</button></div>' +
-      '<div class="m-fsc-shortcuts" id="m-fsc-shortcuts">' +
-        '<button type="button" class="m-fsc-sc-btn" id="m-fsc-btn-scan" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M20 7V5a1 1 0 0 0-1-1h-2M4 17v2a1 1 0 0 0 1 1h2M20 17v2a1 1 0 0 1-1 1h-2"/><line x1="4" y1="12" x2="20" y2="12"/></svg><span>Scan Struk</span></button>' +
-        '<button type="button" class="m-fsc-sc-btn" id="m-fsc-btn-voice" aria-label="Tambah Cepat (Ketik atau Suara)" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span id="m-fsc-voice-lbl">Tambah Cepat</span></button>' +
-      '</div>' +
-      '<div id="m-kas-cat-field"><div class="kas-category-head"><h2>Kategori</h2><button type="button" data-entry-open="category" aria-label="Semua kategori" aria-haspopup="dialog">Semua<svg class="kas-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div><div id="m-kas-cat-pills" role="group" aria-label="Kategori"></div></div>' +
       '<div class="m-fsc-detail-card">' +
-        '<button type="button" id="m-kas-kind-open" data-entry-open="kind" aria-haspopup="dialog" class="m-fsc-drow" hidden><span class="m-fsc-row-lbl">Jenis Utang/Piutang</span><span class="entry-value" id="m-kas-kind-val">Terima Utang</span><svg class="m-fsc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>' +
-        '<select id="m-kas-debt-kind" hidden></select>' +
-        '<button type="button" id="m-kas-debt-active-wrap" data-entry-open="debt" aria-haspopup="dialog" class="m-fsc-drow" style="display:none"><span class="m-fsc-row-lbl">Pilih Daftar Aktif</span><span class="entry-value"><span class="m-fsc-card-txt">Pilih dari daftar aktif</span></span><svg class="m-fsc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>' +
-        '<div id="m-kas-remainder" class="m-fsc-drow is-static" hidden><span class="m-fsc-row-lbl">Sisa</span><span class="m-fsc-row-val pv"></span></div>' +
-        '<button type="button" id="m-kas-card-open" data-entry-open="card" aria-haspopup="dialog" class="m-fsc-drow"><span class="m-fsc-row-lbl" id="m-kas-card-label">Sumber Dana</span><span class="entry-value"></span><svg class="m-fsc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>' +
+        '<button type="button" id="m-kas-card-open" data-entry-open="card" aria-haspopup="dialog" class="m-fsc-drow"><span class="m-fsc-row-ico is-card" id="m-fsc-card-ico" aria-hidden="true"></span><span class="m-fsc-row-meta"><span class="m-fsc-row-k" id="m-kas-card-label">Sumber Dana</span><span class="m-fsc-row-v entry-value"></span></span><svg class="m-fsc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>' +
         '<p role="status" id="m-kas-warning" hidden>Saldo kartu kurang dari nominal transaksi.</p>' +
-        '<div class="m-fsc-drow-date">' + mobDateFieldHtml('m-kas-date', '', false).replace('<span id="m-kas-date-lbl">', '<span class="m-fsc-row-lbl">Tanggal</span><span class="m-fsc-row-val"><span id="m-kas-date-lbl">').replace(/<svg[\s\S]*?<\/svg><\/button>/, '<svg class="m-fsc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></button>') + '</div>' +
-        '<label id="m-kas-note-wrap" for="m-kas-note"><span class="m-fsc-row-lbl">Nama Transaksi</span><span class="m-fsc-note-right"><input id="m-kas-note" type="text" maxlength="40" placeholder="mis. Kopi pagi" required><span class="m-fsc-cnt-slot" id="m-fsc-note-cnt"></span></span></label>' +
-        '<div class="rk-brand-strip is-apk-row" id="m-kas-brand-strip" hidden></div>' +
-        '<label id="m-kas-debt-name-wrap" for="m-kas-debt-name" style="display:none"><span class="m-fsc-row-lbl">Nama Orang</span><span class="m-fsc-note-right"><input id="m-kas-debt-name" type="text" maxlength="40" placeholder="mis. Raka / Dina"><span class="m-fsc-cnt-slot" id="m-fsc-dname-cnt"></span></span></label>' +
+        '<button type="button" id="m-kas-cat-open" data-entry-open="category" aria-haspopup="dialog" class="m-fsc-drow"><span class="m-fsc-row-ico is-cat" id="m-fsc-cat-ico" aria-hidden="true"></span><span class="m-fsc-row-meta"><span class="m-fsc-row-k">Kategori</span><span class="m-fsc-row-v"><span id="m-fsc-cat-val">Makanan</span><span class="m-fsc-brand-inline" id="m-kas-brand-strip" hidden></span></span></span><svg class="m-fsc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>' +
+        '<button type="button" id="m-kas-kind-open" data-entry-open="kind" aria-haspopup="dialog" class="m-fsc-drow" hidden><span class="m-fsc-row-ico is-debt" aria-hidden="true">⇄</span><span class="m-fsc-row-meta"><span class="m-fsc-row-k">Jenis Utang/Piutang</span><span class="m-fsc-row-v entry-value" id="m-kas-kind-val">Terima Utang</span></span><svg class="m-fsc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>' +
+        '<button type="button" id="m-kas-debt-active-wrap" data-entry-open="debt" aria-haspopup="dialog" class="m-fsc-drow" style="display:none"><span class="m-fsc-row-ico is-debt" aria-hidden="true">👤</span><span class="m-fsc-row-meta"><span class="m-fsc-row-k">Pilih Daftar Aktif</span><span class="m-fsc-row-v entry-value"><span class="m-fsc-card-txt">Pilih dari daftar aktif</span></span></span><svg class="m-fsc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>' +
+        '<div id="m-kas-remainder" class="m-fsc-drow is-static" hidden><span class="m-fsc-row-meta"><span class="m-fsc-row-k">Sisa</span><span class="m-fsc-row-v pv"></span></span></div>' +
+      '</div>' +
+      '<div class="m-fsc-split-row">' +
+        '<label id="m-kas-note-wrap" class="m-fsc-note-box" for="m-kas-note"><span class="m-fsc-note-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><input id="m-kas-note" type="text" maxlength="40" placeholder="Nama transaksi (opsional)" required><span class="m-fsc-cnt-slot" id="m-fsc-note-cnt"></span></label>' +
+        '<label id="m-kas-debt-name-wrap" class="m-fsc-note-box" for="m-kas-debt-name" style="display:none"><span class="m-fsc-note-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><input id="m-kas-debt-name" type="text" maxlength="40" placeholder="Nama orang (mis. Raka / Dina)"><span class="m-fsc-cnt-slot" id="m-fsc-dname-cnt"></span></label>' +
+        '<div class="m-fsc-date-box m-fsc-drow-date">' + mobDateFieldHtml('m-kas-date', '', false).replace(/<svg[\s\S]*?<\/svg><\/button>/, '</button>').replace('<span id="m-kas-date-lbl">', '<svg class="m-fsc-cal-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span id="m-kas-date-lbl">') + '</div>' +
       '</div>' +
     '</div>' +
     '</div>' +
@@ -62494,7 +63025,9 @@ function mobShellTemplate() {
       '</div>' +
       '<div class="m-fsc-foot">' +
         '<button type="button" id="m-fsc-need-amt">Masukkan nominal</button>' +
-        '<button type="submit" id="m-fsc-submit" class="btn btn-primary" hidden><svg class="kas-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg><span>Buat Transaksi</span></button>' +
+        '<button type="submit" id="m-fsc-submit" class="btn btn-primary" hidden><span>Simpan</span></button>' +
+        '<button type="button" class="m-fsc-cta-ico" id="m-fsc-btn-scan" aria-label="Scan Struk" aria-haspopup="dialog"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg></button>' +
+        '<button type="button" class="m-fsc-cta-ico is-voice" id="m-fsc-btn-voice" aria-label="Tambah Cepat (Ketik atau Suara)" aria-haspopup="dialog"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="21"/></svg><span class="sr-only" id="m-fsc-voice-lbl">Tambah Cepat</span></button>' +
       '</div>' +
     '</div>' +
     '<div class="entry-overlay" hidden><div class="entry-sheet" role="dialog" aria-modal="true" aria-labelledby="m-kas-sheet-title"><header><h3 id="m-kas-sheet-title"></h3><button type="button" aria-label="Tutup" data-entry-close><svg class="kas-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>' +
@@ -62985,13 +63518,19 @@ function rkInitCapacitorBackButton() {
   if (!appPlugin || typeof appPlugin.addListener !== 'function') return;
   window._rkCapBackBound = true;
   appPlugin.addListener('backButton', function () {
-    rkHandleAndroidBack();
+    if (typeof window.rkHandleAndroidBack === 'function') window.rkHandleAndroidBack();
+    else rkHandleAndroidBack();
   });
 }
 
 if (typeof window !== 'undefined') {
   window.rkHandleAndroidBack = rkHandleAndroidBack;
   window.rkInitCapacitorBackButton = rkInitCapacitorBackButton;
+  window.rkIsForceUpdateBlocking = function () {
+    if (_rkForceUpdateActive) return 'force-update-blocked';
+    if (_rkForceUpdateLocked) return 'force-update-locked';
+    return '';
+  };
 }
 
 function rkBuildNavNotchPath(w, h) {
@@ -86444,18 +86983,37 @@ var ID_DEBIT_CATALOG = [
         var noteEl = form.querySelector('#m-kas-note');
         var txt = noteEl ? String(noteEl.value || '') : '';
         var cat = (typeof MOB_STATE !== 'undefined' && MOB_STATE.kasCat) || 'Lainnya';
+        var catValEl = form.querySelector('#m-fsc-cat-val');
+        if (catValEl) catValEl.textContent = cat;
+        var catIcoEl = form.querySelector('#m-fsc-cat-ico');
         var strip = form.querySelector('#m-kas-brand-strip');
+        var excluded = (typeof isExcludedBrandInput === 'function')
+          ? isExcludedBrandInput({ name: txt, cat: cat }, { isDebt: isDebt })
+          : false;
+        var detected = (!isDebt && !excluded && txt.trim() && typeof window.rkResolveItemBrand === 'function')
+          ? window.rkResolveItemBrand({ name: txt, cat: cat, brandMode: 'auto', brandOnlineDomain: catatBrandState.brandOnlineDomain }, { ignoreOverride: true })
+          : null;
+        if (catIcoEl) {
+          if (detected && catatBrandState.brandMode !== 'category' && typeof window.rkBrandIconHtml === 'function') {
+            catIcoEl.innerHTML = window.rkBrandIconHtml({ name: txt, cat: cat, brandMode: 'auto', brandOnlineDomain: catatBrandState.brandOnlineDomain }, 36);
+            catIcoEl.classList.add('has-brand');
+          } else {
+            catIcoEl.innerHTML = (typeof mobCatLogo === 'function') ? mobCatLogo(cat, 22) : '';
+            catIcoEl.classList.remove('has-brand');
+          }
+        }
         if (!strip) return;
-        var stripHtml = (!isDebt && typeof window.rkBrandPreviewStripHtml === 'function')
-          ? window.rkBrandPreviewStripHtml({
-              prefix: 'tx',
-              text: txt,
-              cat: cat,
-              brandMode: catatBrandState.brandMode,
-              brandOnlineDomain: catatBrandState.brandOnlineDomain,
-              isDebt: isDebt
-            })
-          : '';
+        var escF = (typeof esc === 'function') ? esc : function (s) { return String(s || ''); };
+        var stripHtml = '';
+        if (!isDebt && !excluded && txt.trim()) {
+          if (detected && catatBrandState.brandMode !== 'category') {
+            stripHtml = '<span class="m-fsc-auto-badge">' + escF(detected.name) + '</span>';
+          } else if (detected && catatBrandState.brandMode === 'category') {
+            stripHtml = '<button type="button" class="m-fsc-brand-link" data-brand-action="tx-use-brand">Logo ' + escF(detected.name) + '</button>';
+          } else if (txt.trim().length >= 3) {
+            stripHtml = '<button type="button" class="m-fsc-brand-link" data-brand-action="tx-find-online">Cari online</button>';
+          }
+        }
         strip.innerHTML = stripHtml;
         strip.hidden = !stripHtml;
       }
@@ -87247,7 +87805,6 @@ var ID_DEBIT_CATALOG = [
                   '<button type="button" class="m-bf-qp-mic-btn" id="m-scv-mic" aria-label="Input suara Bahasa Indonesia" aria-pressed="false">' + K_CATAT_MIC_SVG + '</button>' +
                 '</div>' +
                 '<div id="m-scv-status" class="m-bf-qp-vstatus" role="status" aria-live="polite" hidden></div>' +
-                '<p class="m-bf-qp-microhint" id="m-scv-microhint">Ketik atau ketuk mikrofon — otomatis baca jenis, nominal, kategori &amp; nama transaksi.</p>' +
                 '<div class="m-bf-qp-preview" id="m-scv-preview" hidden></div>' +
               '</div>' +
               '<div class="m-bf-qp-acts" id="m-scv-acts" style="grid-template-columns:1fr" hidden>' +
@@ -87833,7 +88390,7 @@ var ID_DEBIT_CATALOG = [
         if (subBtn) {
           subBtn.hidden = !validPos;
           var subSpan = subBtn.querySelector('span');
-          if (subSpan) subSpan.textContent = 'Buat Transaksi';
+          if (subSpan) subSpan.textContent = 'Simpan';
         }
 
         var dispEl = form.querySelector('#m-kas-amt-disp');
@@ -87994,6 +88551,7 @@ var ID_DEBIT_CATALOG = [
         });
         form.addEventListener('click', function (event) {
           var target = event.target;
+          if (target.closest && target.closest('[data-brand-action]')) return;
           var button = target.closest('[data-entry-open]');
           if (button) return open(button);
           if (target.closest('.kas-date') && !target.closest('.picker-wrap, label')) {
@@ -88105,6 +88663,66 @@ var ID_DEBIT_CATALOG = [
         if (scanBtn) scanBtn.addEventListener('click', openCatatScanSheet);
         var voiceBtn = form.querySelector('#m-fsc-btn-voice');
         if (voiceBtn) voiceBtn.addEventListener('click', openCatatVoiceSheet);
+        var typeDdBtn = form.querySelector('#m-fsc-type-dd');
+        if (typeDdBtn) {
+          typeDdBtn.addEventListener('click', function (ev) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            if (window.rkApkNumpad && window.rkApkNumpad.isOpen()) window.rkApkNumpad.confirm();
+            var ms0 = document.querySelector('#mobile-app-shell .mob-shell');
+            if (!ms0) return;
+            var tSheet = ms0.querySelector('#m-sheet-catat-type');
+            if (!tSheet) {
+              tSheet = document.createElement('div');
+              tSheet.id = 'm-sheet-catat-type';
+              tSheet.className = 'modal-backdrop';
+              tSheet.setAttribute('role', 'dialog');
+              tSheet.setAttribute('aria-modal', 'true');
+              tSheet.setAttribute('aria-label', 'Pilih Jenis Transaksi');
+              tSheet.innerHTML =
+                '<div class="modal-sheet m-bf-sh-card">' +
+                  '<div class="m-bf-sh-handle" aria-hidden="true"></div>' +
+                  '<div class="m-bf-sh-hd">' +
+                    '<h3 class="m-bf-sh-title">Pilih Jenis Transaksi</h3>' +
+                    '<button type="button" class="m-bf-sh-close" id="m-sct-close" aria-label="Tutup">' + K_CLOSE_SVG + '</button>' +
+                  '</div>' +
+                  '<div class="m-bf-sh-body m-fsc-type-list" id="m-sct-body"></div>' +
+                '</div>';
+              ms0.appendChild(tSheet);
+              tSheet.addEventListener('click', function (e2) {
+                if (e2.target === tSheet) tSheet.classList.remove('open');
+              });
+              tSheet.querySelector('#m-sct-close').onclick = function () { tSheet.classList.remove('open'); };
+              tSheet.querySelector('#m-sct-body').addEventListener('click', function (e2) {
+                var opt = e2.target && e2.target.closest ? e2.target.closest('[data-pick-type]') : null;
+                if (!opt) return;
+                var val = opt.getAttribute('data-pick-type');
+                tSheet.classList.remove('open');
+                var legBtn = form.querySelector('.m-fsc-legacy-hidden [data-mktype="' + val + '"]');
+                if (legBtn) legBtn.click();
+                else if (typeof MOB_STATE !== 'undefined') MOB_STATE.kasType = val;
+                clearCatatInvalid();
+                syncCardSource();
+                refreshCatatBrandUI();
+                updateKasAmount(form);
+              });
+            }
+            var curType = (typeof MOB_STATE !== 'undefined' && MOB_STATE.kasType) || '-';
+            var optsHtml = [
+              { v: '-', t: 'Keluar', s: 'Pengeluaran / belanja harian' },
+              { v: '+', t: 'Masuk', s: 'Gaji, bonus, atau pemasukan lain' },
+              { v: 'debt', t: 'Utang/Piutang', s: 'Catat pinjaman atau cicilan' }
+            ].map(function (o) {
+              var sel = curType === o.v;
+              return '<button type="button" class="m-fsc-type-opt' + (sel ? ' is-sel' : '') + '" data-pick-type="' + o.v + '">' +
+                '<span class="m-fsc-type-copy"><strong>' + o.t + '</strong><small>' + o.s + '</small></span>' +
+                (sel ? '<span class="m-fsc-type-chk" aria-hidden="true">✓</span>' : '') +
+              '</button>';
+            }).join('');
+            tSheet.querySelector('#m-sct-body').innerHTML = optsHtml;
+            tSheet.classList.add('open');
+          });
+        }
 
         var saveButton = form.querySelector('[type=submit]');
         function clearCatatInvalid(onlyTarget) {
@@ -88463,10 +89081,25 @@ var ID_DEBIT_CATALOG = [
         var kinds = { utang: 'Terima Utang', piutang: 'Beri Piutang', 'bayar-utang': 'Bayar Utang', 'bayar-piutang': 'Terima Piutang' };
         var kindOpenBtn = form.querySelector('#m-kas-kind-open');
         var kindValEl = form.querySelector('#m-kas-kind-val');
+        var catOpenBtn = form.querySelector('#m-kas-cat-open');
+        if (catOpenBtn) catOpenBtn.hidden = isDebt;
         if (kindOpenBtn) kindOpenBtn.hidden = !isDebt;
         if (kindValEl) kindValEl.textContent = kinds[kind] || 'Terima Utang';
+        var typeDdEl = form.querySelector('#m-fsc-type-dd');
+        var typeDdLblEl = form.querySelector('#m-fsc-type-dd-lbl');
+        if (typeDdEl) {
+          typeDdEl.classList.toggle('is-in', !isDebt && MOB_STATE.kasType === '+');
+          typeDdEl.classList.toggle('is-debt', isDebt);
+        }
+        if (typeDdLblEl) {
+          typeDdLblEl.textContent = isDebt ? 'Utang/Piutang' : (MOB_STATE.kasType === '+' ? 'Masuk' : 'Keluar');
+        }
         var debtActWrap = form.querySelector('#m-kas-debt-active-wrap');
-        if (debtActWrap) debtActWrap.style.display = (isDebt && paying) ? '' : 'none';
+        if (debtActWrap) {
+          var showDebtAct = isDebt && paying;
+          debtActWrap.hidden = !showDebtAct;
+          debtActWrap.style.display = showDebtAct ? '' : 'none';
+        }
         var kindPanel = form.querySelector('[data-entry-panel=kind]');
         if (kindPanel && !kindPanel.children.length) {
           kindPanel.innerHTML = Object.keys(kinds).map(function (key) {
@@ -88498,6 +89131,7 @@ var ID_DEBIT_CATALOG = [
         if (scRow) scRow.classList.toggle('is-debt', isDebt);
         if (scanBtnEl) scanBtnEl.hidden = isDebt;
         if (voiceLblEl) voiceLblEl.textContent = 'Tambah Cepat';
+        refreshCatatBrandUI();
 
         form.querySelectorAll('[data-mktype]').forEach(function (btn) {
           var onM = btn.getAttribute('data-mktype') === MOB_STATE.kasType;
@@ -88520,17 +89154,20 @@ var ID_DEBIT_CATALOG = [
         }
         picker.querySelectorAll('input').forEach(function (radio) { radio.checked = radio.value === previous; });
         var selectedCard = active.find(function (card) { return card.id === previous; });
+        var cardIcoEl = form.querySelector('#m-fsc-card-ico');
         cardRow.disabled = !active.length;
         if (selectedCard) {
           var isAutoCard = String(selectedCard.id) === String(catatAutoCardId);
+          var selBal = p11CardCurrentBal(selectedCard);
+          if (cardIcoEl) cardIcoEl.innerHTML = apkCardThumbHtml(selectedCard, 'span', 'm-fs-mini-thumb', true);
           cardRow.querySelector('.entry-value').innerHTML =
             '<span class="m-fsc-card-inline">' +
-              (isAutoCard ? '<span class="m-fsc-auto-badge">Auto</span>' : '') +
-              apkCardThumbHtml(selectedCard, 'span', 'm-fs-mini-thumb', true) +
               '<span class="m-fsc-card-txt">' + esc(selectedCard.alias) + '</span>' +
-              '<span class="m-fsc-card-l4">' + esc(isCashCard(selectedCard) ? 'Tunai' : ('•••• ' + (selectedCard.last4 || '0000'))) + '</span>' +
+              '<span class="m-fsc-card-bal pv"> · ' + esc(fmtRpFull(selBal)) + '</span>' +
+              (isAutoCard ? '<span class="m-fsc-auto-badge">Auto</span>' : '') +
             '</span>';
         } else {
+          if (cardIcoEl) cardIcoEl.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2.5"/><line x1="2" y1="10" x2="22" y2="10"/></svg>';
           cardRow.querySelector('.entry-value').innerHTML =
             '<span>' + (active.length ? 'Pilih kartu' : 'Tanpa kartu') + '</span>';
         }
@@ -95553,6 +96190,11 @@ var ID_DEBIT_CATALOG = [
           debtSheetEl.classList.remove('open');
           return;
         }
+        var catatTypeEl = ms.querySelector('#m-sheet-catat-type.open');
+        if (catatTypeEl) {
+          catatTypeEl.classList.remove('open');
+          return;
+        }
         if (window.rkProtoApkKas && typeof window.rkProtoApkKas.closeCatatSubSheets === 'function' && window.rkProtoApkKas.closeCatatSubSheets()) {
           return;
         }
@@ -95936,18 +96578,37 @@ var ID_DEBIT_CATALOG = [
         var nmEl = document.getElementById('m-item-name');
         var txt = nmEl ? String(nmEl.value || '') : '';
         var cat = (typeof MOB_STATE !== 'undefined' && MOB_STATE.itemCat) || 'Tagihan rutin';
+        var catValEl = host.querySelector('#m-bf-cat-val');
+        if (catValEl) catValEl.textContent = cat;
+        var catIcoEl = host.querySelector('#m-bf-cat-ico');
         var strip = host.querySelector('#m-bf-brand-strip');
+        var excluded = (typeof isExcludedBrandInput === 'function')
+          ? isExcludedBrandInput({ name: txt, cat: cat }, { isDebt: false })
+          : false;
+        var detected = (!excluded && txt.trim() && typeof window.rkResolveItemBrand === 'function')
+          ? window.rkResolveItemBrand({ name: txt, cat: cat, brandMode: 'auto', brandOnlineDomain: bfBrandState.brandOnlineDomain }, { ignoreOverride: true })
+          : null;
+        if (catIcoEl) {
+          if (detected && bfBrandState.brandMode !== 'category' && typeof window.rkBrandIconHtml === 'function') {
+            catIcoEl.innerHTML = window.rkBrandIconHtml({ name: txt, cat: cat, brandMode: 'auto', brandOnlineDomain: bfBrandState.brandOnlineDomain }, 36);
+            catIcoEl.classList.add('has-brand');
+          } else {
+            catIcoEl.innerHTML = (typeof mobCatLogo === 'function') ? mobCatLogo(cat, 22) : '';
+            catIcoEl.classList.remove('has-brand');
+          }
+        }
         if (!strip) return;
-        var htmlStr = (typeof window.rkBrandPreviewStripHtml === 'function')
-          ? window.rkBrandPreviewStripHtml({
-              prefix: 'bf',
-              text: txt,
-              cat: cat,
-              brandMode: bfBrandState.brandMode,
-              brandOnlineDomain: bfBrandState.brandOnlineDomain,
-              isDebt: false
-            })
-          : '';
+        var escF = (typeof esc === 'function') ? esc : function (s) { return String(s || ''); };
+        var htmlStr = '';
+        if (!excluded && txt.trim()) {
+          if (detected && bfBrandState.brandMode !== 'category') {
+            htmlStr = '<span class="m-fsc-auto-badge">' + escF(detected.name) + '</span>';
+          } else if (detected && bfBrandState.brandMode === 'category') {
+            htmlStr = '<button type="button" class="m-fsc-brand-link" data-brand-action="bf-use-brand">Logo ' + escF(detected.name) + '</button>';
+          } else if (txt.trim().length >= 3) {
+            htmlStr = '<button type="button" class="m-fsc-brand-link" data-brand-action="bf-find-online">Cari online</button>';
+          }
+        }
         strip.innerHTML = htmlStr;
         strip.hidden = !htmlStr;
       }
@@ -96187,14 +96848,16 @@ var ID_DEBIT_CATALOG = [
       }
 
       function renderBfCatGrid() {
+        var cat = (typeof MOB_STATE !== 'undefined' && MOB_STATE.itemCat) ? MOB_STATE.itemCat : 'Tagihan rutin';
+        var catValEl = document.querySelector('#mobile-app-shell #m-bf-cat-val');
+        if (catValEl) catValEl.textContent = cat;
         var grid = document.querySelector('#mobile-app-shell #m-bf-cat-grid');
         if (!grid) return;
-        var activeCat = (typeof MOB_STATE !== 'undefined' && MOB_STATE.itemCat) ? MOB_STATE.itemCat : 'Tagihan rutin';
-        var slots = getVisibleBfCats(activeCat);
-        grid.innerHTML = slots.map(function (cat) {
-          var active = cat === activeCat;
-          var ico = typeof mobCatLogo === 'function' ? mobCatLogo(cat, 22) : '';
-          var escCat = typeof esc === 'function' ? esc(cat) : cat;
+        var slots = getVisibleBfCats(cat);
+        grid.innerHTML = slots.map(function (c) {
+          var active = c === cat;
+          var ico = typeof mobCatLogo === 'function' ? mobCatLogo(c, 22) : '';
+          var escCat = typeof esc === 'function' ? esc(c) : c;
           return '<button type="button" class="m-bf-cat-tile' + (active ? ' is-active' : '') + '" data-bf-cat="' + escCat + '" aria-pressed="' + (active ? 'true' : 'false') + '">' +
             '<span class="m-bf-cat-ico">' + ico + '</span>' +
             '<span class="m-bf-cat-lbl">' + escCat + '</span>' +
@@ -96576,7 +97239,6 @@ var ID_DEBIT_CATALOG = [
                   '<button type="button" class="m-bf-qp-mic-btn" id="m-bf-qp-mic" aria-label="Input suara Bahasa Indonesia" aria-pressed="false">' + J_MIC_SVG + '</button>' +
                 '</div>' +
                 '<div class="m-bf-qp-vstatus" id="m-bf-qp-vstatus" hidden></div>' +
-                '<p class="m-bf-qp-microhint" id="m-bf-qp-microhint">Ketik atau ketuk mikrofon — otomatis baca nama, nominal, siklus &amp; tanggal.</p>' +
                 '<div class="m-bf-qp-preview" id="m-bf-qp-preview" hidden></div>' +
               '</div>' +
               '<div class="m-bf-qp-acts" id="m-bf-qp-acts" hidden>' +
@@ -96590,7 +97252,7 @@ var ID_DEBIT_CATALOG = [
           if (quickInputEl && inpWrap) {
             quickInputEl.className = '';
             quickInputEl.removeAttribute('style');
-            quickInputEl.setAttribute('placeholder', 'mis. Netflix 186k tiap tgl 5');
+            quickInputEl.setAttribute('placeholder', 'mis. Netflix 186rb tiap bulan, WiFi 375rb tgl 10');
             quickInputEl.setAttribute('autocomplete', 'off');
             inpWrap.insertBefore(quickInputEl, clrBtn);
           }
@@ -96972,24 +97634,24 @@ var ID_DEBIT_CATALOG = [
                 '<span>Terisi dari Tambah Cepat · cek sebelum simpan</span>' +
                 '<button type="button" class="m-bf-ai-close" id="m-bf-ai-close" aria-label="Tutup banner">✕</button>' +
               '</div>' +
-              '<button type="button" class="m-bf-btn-quick" id="m-bf-btn-quick" aria-label="Tambah Cepat (Ketik atau Suara)">' + J_BOLT_SVG + '<span>Tambah Cepat</span></button>' +
-              '<div class="m-bf-cat-sec" id="m-bf-cat-sec">' +
-                '<div class="m-bf-sec-hd">' +
-                  '<span class="m-bf-sec-lbl">KATEGORI</span>' +
-                  '<button type="button" class="m-bf-sec-all" id="m-bf-cat-all">Semua ' + J_CHEV_SVG + '</button>' +
-                '</div>' +
-                '<div class="m-bf-cat-grid" id="m-bf-cat-grid"></div>' +
-              '</div>' +
               '<div class="m-bf-detail-card">' +
-                '<button type="button" class="m-bf-drow" id="m-bf-cyc-row">' +
-                  '<span class="m-bf-dlbl">Siklus</span>' +
-                  '<span class="m-bf-dval"><span class="m-bf-dval-txt" id="m-bf-cyc-val">Tiap 1 bulan</span><span class="m-bf-chev">' + J_CHEV_SVG + '</span><span class="m-bf-dlock">' + J_LOCK_SVG + '</span></span>' +
+                '<button type="button" class="m-bf-drow" id="m-bf-cat-all">' +
+                  '<span class="m-fsc-row-ico is-cat" id="m-bf-cat-ico" aria-hidden="true"></span>' +
+                  '<span class="m-fsc-row-meta"><span class="m-fsc-row-k">Kategori</span><span class="m-fsc-row-v"><span id="m-bf-cat-val">Tagihan rutin</span><span class="m-fsc-brand-inline" id="m-bf-brand-strip" hidden></span></span></span>' +
+                  '<span class="m-bf-chev">' + J_CHEV_SVG + '</span>' +
                 '</button>' +
-                '<div class="m-bf-drow m-bf-drow-date" id="m-bf-date-row"></div>' +
-                '<label class="m-bf-drow" id="m-bf-name-row" for="m-item-name">' +
-                  '<span class="m-bf-dlbl">Nama Tagihan <span class="m-bf-cnt" id="m-item-name-count">0/40</span></span>' +
+                '<button type="button" class="m-bf-drow" id="m-bf-cyc-row">' +
+                  '<span class="m-fsc-row-ico is-cyc" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></span>' +
+                  '<span class="m-fsc-row-meta"><span class="m-fsc-row-k">Siklus Tagihan</span><span class="m-fsc-row-v" id="m-bf-cyc-val">Tiap 1 bulan</span></span>' +
+                  '<span class="m-bf-chev">' + J_CHEV_SVG + '</span><span class="m-bf-dlock">' + J_LOCK_SVG + '</span>' +
+                '</button>' +
+              '</div>' +
+              '<div class="m-bf-split-row">' +
+                '<label class="m-fsc-note-box" id="m-bf-name-row" for="m-item-name">' +
+                  '<span class="m-fsc-note-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>' +
+                  '<span class="m-bf-cnt" id="m-item-name-count">0/40</span>' +
                 '</label>' +
-                '<div class="rk-brand-strip is-apk-row" id="m-bf-brand-strip" hidden></div>' +
+                '<div class="m-fsc-date-box m-bf-drow-date" id="m-bf-date-row"></div>' +
               '</div>' +
             '</div>';
           itemForm.appendChild(scrollEl);
@@ -97000,44 +97662,44 @@ var ID_DEBIT_CATALOG = [
             var calTrig = origDateWrap.querySelector('.cal-trigger');
             var calLbl = origDateWrap.querySelector('#m-item-start-lbl');
             if (calTrig && calLbl) {
-              var leftLbl = document.createElement('span');
-              leftLbl.className = 'm-bf-dlbl';
-              leftLbl.textContent = 'Tanggal Mulai';
-              var rightVal = document.createElement('span');
-              rightVal.className = 'm-bf-dval';
-              rightVal.appendChild(calLbl);
-              var cSpan = document.createElement('span');
-              cSpan.className = 'm-bf-chev';
-              cSpan.innerHTML = J_CHEV_SVG;
+              var calIco = document.createElement('span');
+              calIco.className = 'm-fsc-cal-ico';
+              calIco.setAttribute('aria-hidden', 'true');
+              calIco.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>';
               var lSpan = document.createElement('span');
               lSpan.className = 'm-bf-dlock';
               lSpan.innerHTML = J_LOCK_SVG;
-              rightVal.appendChild(cSpan);
-              rightVal.appendChild(lSpan);
-              calTrig.insertBefore(rightVal, calTrig.firstChild);
-              calTrig.insertBefore(leftLbl, rightVal);
+              calTrig.insertBefore(lSpan, calTrig.firstChild);
+              calTrig.insertBefore(calLbl, lSpan);
+              calTrig.insertBefore(calIco, calLbl);
             }
           }
 
           if (origNameInp) {
             var nameRow = scrollEl.querySelector('#m-bf-name-row');
+            var cntSpan = scrollEl.querySelector('#m-item-name-count');
             origNameInp.className = 'm-bf-name-inp';
             origNameInp.setAttribute('maxlength', '40');
-            origNameInp.setAttribute('placeholder', 'mis. WiFi Biznet');
+            origNameInp.setAttribute('placeholder', 'mis. Netflix / WiFi Biznet');
             origNameInp.setAttribute('autocomplete', 'off');
             origNameInp.setAttribute('enterkeyhint', 'done');
-            nameRow.appendChild(origNameInp);
+            nameRow.insertBefore(origNameInp, cntSpan);
           }
 
           var dockEl = document.createElement('div');
           dockEl.className = 'm-bf-dock';
           dockEl.innerHTML =
             '<button type="button" class="m-bf-kp-restore" id="m-bf-kp-restore" hidden>' + J_KP_SVG + '<span>Mode ketik nama aktif · Tampilkan keypad angka</span></button>' +
-            '<div id="m-bf-inline-kp"></div>';
-          if (origSaveBtn) {
+            '<div id="m-bf-inline-kp"></div>' +
+            '<div class="m-bf-cta-row" id="m-bf-cta-row">' +
+              '<button type="button" class="m-fsc-cta-ico is-voice" id="m-bf-btn-quick" aria-label="Tambah Cepat (Ketik atau Suara)">' + J_MIC_SVG + '<span class="sr-only">Tambah Cepat</span></button>' +
+            '</div>';
+          var ctaRowEl = dockEl.querySelector('#m-bf-cta-row');
+          var qBtnDock = dockEl.querySelector('#m-bf-btn-quick');
+          if (origSaveBtn && ctaRowEl) {
             origSaveBtn.className = 'is-empty';
             origSaveBtn.textContent = 'Masukkan Nominal';
-            dockEl.appendChild(origSaveBtn);
+            ctaRowEl.insertBefore(origSaveBtn, qBtnDock);
           }
           itemForm.appendChild(dockEl);
 
@@ -97088,14 +97750,16 @@ var ID_DEBIT_CATALOG = [
             var b = document.getElementById('m-bf-ai-banner');
             if (b) b.hidden = true;
           };
-          scrollEl.querySelector('#m-bf-btn-quick').onclick = function () {
+          dockEl.querySelector('#m-bf-btn-quick').onclick = function () {
             if (typeof MOB_STATE !== 'undefined' && MOB_STATE.itemEditId) return;
             openBfSubSheet('m-sheet-bf-quick');
           };
-          scrollEl.querySelector('#m-bf-cat-all').onclick = function () {
+          scrollEl.querySelector('#m-bf-cat-all').onclick = function (ev) {
+            if (ev && ev.target && ev.target.closest && ev.target.closest('[data-brand-action]')) return;
             openBfSubSheet('m-sheet-bf-cats');
           };
-          scrollEl.querySelector('#m-bf-cat-grid').addEventListener('click', function (ev) {
+          var oldBfCatGrid = scrollEl.querySelector('#m-bf-cat-grid');
+          if (oldBfCatGrid) oldBfCatGrid.addEventListener('click', function (ev) {
             var tile = ev.target && ev.target.closest ? ev.target.closest('[data-bf-cat]') : null;
             if (!tile) return;
             var chosen = tile.getAttribute('data-bf-cat') || 'Tagihan rutin';
@@ -99844,6 +100508,167 @@ var ID_DEBIT_CATALOG = [
         syncFab: syncFabVisibility
       };
     })();
+
+    // Bungkus window.rkHandleAndroidBack agar tombol Back bawaan Android menutup seluruh overlay v2 1 lapis demi 1 lapis.
+    if (!window.__rkV2BackWrapped && typeof window.rkHandleAndroidBack === 'function') {
+      window.__rkV2BackWrapped = true;
+      var origHandleAndroidBack = window.rkHandleAndroidBack;
+      window.rkHandleAndroidBack = function () {
+        if (typeof rkIsCapacitorNative === 'function' && !rkIsCapacitorNative()) return false;
+        if (typeof getShellMode === 'function' && getShellMode() !== 'mobile-app') return false;
+        if (typeof window.rkIsForceUpdateBlocking === 'function' && window.rkIsForceUpdateBlocking()) {
+          return origHandleAndroidBack();
+        }
+        var ms = document.querySelector('#mobile-app-shell .mob-shell');
+        if (!ms) return origHandleAndroidBack();
+
+        // 1. Numpad & wheel calendar
+        if (window.rkApkNumpad && typeof window.rkApkNumpad.isOpen === 'function' && window.rkApkNumpad.isOpen()) {
+          window.rkApkNumpad.close();
+          return 'v2-numpad';
+        }
+        if (window.rkApkWheelCal && typeof window.rkApkWheelCal.isOpen === 'function' && window.rkApkWheelCal.isOpen()) {
+          window.rkApkWheelCal.close(true);
+          return 'v2-wheel-cal';
+        }
+
+        // 2. Sub-sheet, dialog konfirmasi, & sheet NFC
+        if (window.rkApkNfc && typeof window.rkApkNfc.isOpen === 'function' && window.rkApkNfc.isOpen()) {
+          window.rkApkNfc.closeSheet();
+          return 'v2-nfc';
+        }
+        var openEntryOv = ms.querySelector('#m-kas-pane-form .entry-overlay:not([hidden]), #m-kas-card-hist .entry-overlay:not([hidden])');
+        if (openEntryOv) {
+          var clsEntry = openEntryOv.querySelector('[data-entry-close]');
+          if (clsEntry) clsEntry.click();
+          else openEntryOv.hidden = true;
+          return 'v2-entry-overlay';
+        }
+        var catatTypeSh = ms.querySelector('#m-sheet-catat-type.open');
+        if (catatTypeSh) {
+          catatTypeSh.classList.remove('open');
+          return 'v2-sheet-catat-type';
+        }
+        if (ms.querySelector('#m-sheet-stats-sub.open')) {
+          ms.querySelector('#m-sheet-stats-sub.open').classList.remove('open');
+          return 'v2-sheet-stats-sub';
+        }
+        if (ms.querySelector('#m-sheet-stats-flt.open')) {
+          if (window.rkProtoApkKas && typeof window.rkProtoApkKas.closeStatsFilterSheet === 'function') window.rkProtoApkKas.closeStatsFilterSheet();
+          else ms.querySelector('#m-sheet-stats-flt.open').classList.remove('open');
+          return 'v2-sheet-stats-flt';
+        }
+        if (ms.querySelector('#m-sheet-stats-day.open')) {
+          if (window.rkProtoApkKas && typeof window.rkProtoApkKas.closeStatsDaySheet === 'function') window.rkProtoApkKas.closeStatsDaySheet();
+          else ms.querySelector('#m-sheet-stats-day.open').classList.remove('open');
+          return 'v2-sheet-stats-day';
+        }
+        var hdsEl = ms.querySelector('#m-sheet-hist-date-sub.open');
+        if (hdsEl) {
+          var hdsCls = hdsEl.querySelector('#m-hds-close');
+          if (hdsCls) hdsCls.click();
+          else hdsEl.classList.remove('open');
+          return 'v2-sheet-hist-date-sub';
+        }
+        var simpleSubIds = [
+          'm-sheet-hist-date', 'm-sheet-hist-sub', 'm-sheet-hist-flt',
+          'm-sheet-fsp-picker', 'm-sheet-fsp-period', 'm-sheet-fsp-card-act',
+          'm-sheet-tx-cards', 'm-sheet-tx-cats', 'm-sheet-tx-del-confirm',
+          'm-sheet-bill-del-confirm', 'm-sheet-bill-cards', 'm-sheet-bill-more',
+          'm-sheet-trf-cards', 'm-sheet-debt-del', 'm-sheet-kas-debt', 'm-sheet-sim-picker'
+        ];
+        for (var si = 0; si < simpleSubIds.length; si++) {
+          var subEl = ms.querySelector('#' + simpleSubIds[si] + '.open');
+          if (subEl) {
+            subEl.classList.remove('open');
+            return 'v2-' + simpleSubIds[si];
+          }
+        }
+        if (ms.querySelector('#m-sheet-catat-scan.open, #m-sheet-catat-voice.open')) {
+          if (window.rkProtoApkKas && typeof window.rkProtoApkKas.closeCatatSubSheets === 'function') window.rkProtoApkKas.closeCatatSubSheets();
+          else {
+            ms.querySelectorAll('#m-sheet-catat-scan.open, #m-sheet-catat-voice.open').forEach(function (el) { el.classList.remove('open'); });
+          }
+          return 'v2-sheet-catat-sub';
+        }
+        var bfSubMap = [
+          ['m-sheet-bf-quick', '#m-bf-qsh-close'],
+          ['m-sheet-bf-cats', '#m-bf-csh-close'],
+          ['m-sheet-bf-cycle', '#m-bf-cysh-close']
+        ];
+        for (var bi = 0; bi < bfSubMap.length; bi++) {
+          var bfEl = ms.querySelector('#' + bfSubMap[bi][0] + '.open');
+          if (bfEl) {
+            var bfCls = bfEl.querySelector(bfSubMap[bi][1]);
+            if (bfCls) bfCls.click();
+            else bfEl.classList.remove('open');
+            return 'v2-' + bfSubMap[bi][0];
+          }
+        }
+        if (ms.querySelector('#m-sheet-scenario.open')) {
+          if (typeof mobCloseSheet === 'function') mobCloseSheet('m-sheet-scenario');
+          else ms.querySelector('#m-sheet-scenario.open').classList.remove('open');
+          return 'v2-sheet-scenario';
+        }
+        var spotEl = ms.querySelector('#m-kas-spotlight.is-open');
+        if (spotEl && !spotEl.hidden) {
+          if (window.rkProtoApkKas && typeof window.rkProtoApkKas.closeSpotlight === 'function') window.rkProtoApkKas.closeSpotlight();
+          return 'v2-spotlight';
+        }
+
+        // 3. Full-screen page v2
+        var fspEl = ms.querySelector('#m-fs-periode.is-open');
+        if (fspEl) {
+          var fspBack = fspEl.querySelector('#m-fsp-back');
+          if (fspBack) fspBack.click();
+          else fspEl.classList.remove('is-open');
+          return 'v2-fs-periode';
+        }
+        if (ms.querySelector('#m-fs-catat.is-open')) {
+          if (window.rkProtoApkKas && typeof window.rkProtoApkKas.closeCatatOverlay === 'function') window.rkProtoApkKas.closeCatatOverlay();
+          return 'v2-fs-catat';
+        }
+        if (ms.querySelector('#m-fs-bill-form.is-open')) {
+          if (window.rkProtoApkBillOverlay && typeof window.rkProtoApkBillOverlay.close === 'function') window.rkProtoApkBillOverlay.close();
+          return 'v2-fs-bill-form';
+        }
+        if (ms.querySelector('#m-fs-transfer.is-open')) {
+          if (window.rkProtoApkKas && typeof window.rkProtoApkKas.closeTransferOverlay === 'function') window.rkProtoApkKas.closeTransferOverlay();
+          return 'v2-fs-transfer';
+        }
+        if (ms.querySelector('#m-fs-bill.is-open')) {
+          closeApkBillFs();
+          return 'v2-fs-bill';
+        }
+        if (ms.querySelector('#m-fs-tx.is-open, #m-fs-tx.open')) {
+          closeApkTxFs();
+          return 'v2-fs-tx';
+        }
+        if (ms.querySelector('#m-fs-all-hist.is-open')) {
+          if (window.rkProtoApkKas && typeof window.rkProtoApkKas.closeAllHistoryOverlay === 'function') window.rkProtoApkKas.closeAllHistoryOverlay();
+          return 'v2-fs-all-hist';
+        }
+        if (ms.querySelector('#m-fs-stats:not(.is-inline).is-open')) {
+          if (window.rkProtoApkKas && typeof window.rkProtoApkKas.closeStatsOverlay === 'function') window.rkProtoApkKas.closeStatsOverlay();
+          return 'v2-fs-stats';
+        }
+        if (ms.querySelector('#m-fs-notif.is-open')) {
+          closeAllApkFs();
+          return 'v2-fs-notif';
+        }
+
+        // 4. Speed-Dial FAB (hanya saat benar-benar terbuka .is-open, bukan sekadar :focus-within)
+        var fabOpenEl = ms.querySelector('#m-rk-fab.is-open');
+        if (fabOpenEl) {
+          if (window.rkApkFab && typeof window.rkApkFab.close === 'function') window.rkApkFab.close();
+          else fabOpenEl.classList.remove('is-open');
+          return 'v2-fab';
+        }
+
+        // 5. Fallback ke handler bawaan
+        return origHandleAndroidBack();
+      };
+    }
 
     p15OpenApkOnboarding();
   })();
