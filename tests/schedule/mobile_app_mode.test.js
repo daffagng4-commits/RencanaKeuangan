@@ -9,6 +9,14 @@ const { boot } = require('./ui.js');
   await t.ready();
   const { w, $, click, fire, errs } = t;
   const doc = w.document;
+  // JSDOM FileReader dispatches load after 2 nested setImmediate ticks; flush both ticks deterministically.
+  const flushFileReader = async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+    await new Promise(setImmediate);
+    await new Promise(setImmediate);
+    await new Promise((r) => setTimeout(r, 30));
+  };
 
   // Seed data awal yang deterministik untuk tahun aktif
   w.__today = '2026-11-12';
@@ -2062,7 +2070,7 @@ const { boot } = require('./ui.js');
   const fakeFxFile = new w.File([new Uint8Array([1, 2])], 'Tokyo_Sample_Real.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   Object.defineProperty(xlfDesk, 'files', { configurable: true, get: () => [fakeFxFile] });
   fire(xlfDesk, 'change');
-  await new Promise((r) => setTimeout(r, 30));
+  await flushFileReader();
   const deskXlModal = $('modal-trip-xl');
   assert(deskXlModal && !deskXlModal.hidden && deskXlModal.classList.contains('open'), 'D1: file Excel berisi yen membuka modal #modal-trip-xl di desktop');
   assert.strictEqual(Object.keys(w.ALL.kas.pr).length, countTripsBefore, 'D1: profil TIDAK dibuat sebelum kode mata uang & kurs valid');
@@ -2081,7 +2089,7 @@ const { boot } = require('./ui.js');
   w.XLSX.utils.sheet_to_json = () => [['Tanggal', 'Jam', 'Keterangan', 'Biaya'], ['2026-06-01', '09.00', 'Kereta Argo', 250000]];
   Object.defineProperty(xlfDesk, 'files', { configurable: true, get: () => [noFxFile] });
   fire(xlfDesk, 'change');
-  await new Promise((r) => setTimeout(r, 30));
+  await flushFileReader();
   assert(deskXlModal.hidden && Object.values(w.ALL.kas.pr).some((p) => p.name === 'Bandung Lokal'), 'D1: Excel tanpa FX tetap impor langsung di desktop');
   w.XLSX = origXlsx28;
 
@@ -2358,7 +2366,7 @@ const { boot } = require('./ui.js');
   });
   Object.defineProperty(xlFileB4, 'files', { configurable: true, get: () => [fileB4] });
   fire(xlFileB4, 'change');
-  await new Promise((r) => setTimeout(r, 30));
+  await flushFileReader();
   $('m-xl-cur').value = 'JPY';
   $('m-xl-rate').value = '115';
   fire($('m-trip-xl-form'), 'submit');
@@ -2378,7 +2386,7 @@ const { boot } = require('./ui.js');
   });
   Object.defineProperty($('xlf'), 'files', { configurable: true, get: () => [deskFileB4] });
   fire($('xlf'), 'change');
-  await new Promise((r) => setTimeout(r, 30));
+  await flushFileReader();
   assert.strictEqual(w.mode, 'trip', 'B1 desktop: impor Excel pindah ke mode trip');
   assert.strictEqual(w.BR_STATE.tripView, 'detail', 'B1 desktop: impor Excel dari luar Mode Perjalanan tetap berakhir di detail');
   assert(
@@ -2394,7 +2402,7 @@ const { boot } = require('./ui.js');
   };
   w.setShellMode('mobile-app');
   fire(xlFileB4, 'change');
-  await new Promise((r) => setTimeout(r, 30));
+  await flushFileReader();
   $('m-xl-name').value = 'Trip Online B4';
   $('m-xl-cur').value = 'JPY';
   $('m-xl-rate').value = '115';

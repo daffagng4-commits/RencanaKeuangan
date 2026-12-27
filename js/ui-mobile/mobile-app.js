@@ -1179,20 +1179,34 @@ function mobShellTemplate() {
     '</div>' +
     '</div></section>' +
     // TAB 5: SIMULASI
-    '<section class="tab-panel" id="m-tab-sim"><div class="stack">' +
+    '<section class="tab-panel" id="m-tab-sim"><div class="stack" style="padding-bottom:28px">' +
     '<div class="bento-3"><div class="m-tile"><div class="m-tile-k">Asli Des</div><div class="m-tile-v pv" id="m-sim-base">Rp 0</div></div>' +
     '<div class="m-tile" style="background:var(--emerald-soft);border-color:var(--emerald-border)"><div class="m-tile-k" style="color:var(--emerald)">Simulasi</div><div class="m-tile-v pv" id="m-sim-end">Rp 0</div></div>' +
     '<div class="m-tile"><div class="m-tile-k">Selisih</div><div class="m-tile-v pv" id="m-sim-delta" style="color:var(--accent-ink)">Rp 0</div></div></div>' +
+    '<div id="m-sim-status-hint" style="font-size:0.74rem;font-weight:700;padding:8px 12px;border-radius:10px;background:var(--bg-surface);border:1px solid var(--border-subtle);color:var(--emerald)">Aman · Saldo tetap positif</div>' +
     '<div class="card"><div class="card-hd"><h2 class="card-title">Kurva Simulasi</h2><div style="display:flex;gap:5px"><button type="button" class="btn btn-secondary btn-sm" id="m-btn-clear-sim">Reset</button><button type="button" class="btn btn-emerald btn-sm" id="m-btn-apply-sim">Terapkan</button></div></div>' +
+    '<div style="display:flex;gap:12px;font-size:0.69rem;color:var(--text-muted);margin-bottom:6px"><span style="display:inline-flex;align-items:center;gap:4px"><span style="width:8px;height:8px;border-radius:50%;background:var(--crimson)"></span>Asli</span><span style="display:inline-flex;align-items:center;gap:4px"><span style="width:8px;height:8px;border-radius:50%;background:var(--emerald)"></span>Simulasi</span></div>' +
     '<div class="chart-stage"><svg id="m-svg-sim-chart" viewBox="0 0 340 190" style="width:100%;height:auto;display:block"></svg></div></div>' +
     '<div class="card"><div class="card-hd"><h2 class="card-title">Skenario Aktif</h2></div><div class="stack" style="gap:7px" id="m-sim-list"></div></div>' +
     '<div class="card"><div class="card-hd"><h2 class="card-title">Tambah Skenario</h2></div>' +
     '<form id="m-sim-form" class="stack" style="gap:10px" novalidate>' +
+    '<select class="input" id="m-sim-mode"><option value="cashflow">Arus Kas (+ / −)</option><option value="stop">Hentikan Tagihan</option><option value="price">Ubah Harga Tagihan</option><option value="shift">Geser Tanggal Tagihan</option><option value="saldo">Ubah Saldo Awal</option></select>' +
     '<select class="input" id="m-sim-kind"><option value="out">− Pengeluaran / Cicilan Baru</option><option value="in">+ Pemasukan / Hemat</option></select>' +
     '<input class="input" id="m-sim-title" maxlength="30" placeholder="mis. Cicilan motor / Bonus" required />' +
-    '<div class="field"><label class="field-label" for="m-sim-price">Nominal per Bulan (Rp)</label><input class="input mono" id="m-sim-price" type="text" inputmode="numeric" data-num-fmt="rp" data-slider-sync="m-sim-slider" placeholder="500.000" required /></div>' +
-    '<div class="slider-wrap"><div class="slider-hd"><span style="font-weight:700">Geser Nominal</span><span class="slider-val-pill pv" id="m-sim-readout">Rp 500.000</span></div>' +
+    '<div class="field" id="m-sim-item-wrap" hidden><label class="field-label" for="m-sim-item">Pilih Tagihan</label><select class="input" id="m-sim-item"></select></div>' +
+    '<div class="field" id="m-sim-amt-wrap"><label class="field-label" for="m-sim-price" id="m-sim-price-lbl">Nominal per Bulan (Rp)</label><input class="input mono" id="m-sim-price" type="text" inputmode="numeric" data-num-fmt="rp" data-slider-sync="m-sim-slider" placeholder="500.000" required /></div>' +
+    '<div class="slider-wrap" id="m-sim-slider-wrap"><div class="slider-hd"><span style="font-weight:700">Geser Nominal</span><span class="slider-val-pill pv" id="m-sim-readout">Rp 500.000</span></div>' +
     '<input type="range" class="modern-slider" id="m-sim-slider" min="50000" max="10000000" step="50000" value="500000" data-num-target="m-sim-price" /></div>' +
+    '<div class="bento-2" id="m-sim-freq-wrap" style="gap:8px">' +
+    '<div class="field"><label class="field-label" for="m-sim-month">Mulai Bulan</label><select class="input" id="m-sim-month"></select></div>' +
+    '<div class="field" id="m-sim-rep-wrap"><label class="field-label" for="m-sim-rep">Frekuensi</label><select class="input" id="m-sim-rep"><option value="bulan">Tiap bulan</option><option value="sekali">Sekali saja</option><option value="n">Sekian kali</option></select></div>' +
+    '</div>' +
+    '<div class="field" id="m-sim-cnt-wrap" hidden><label class="field-label" for="m-sim-cnt">Jumlah Bulan</label><input class="input mono" id="m-sim-cnt" type="number" min="1" max="12" value="3" /></div>' +
+    '<div class="bento-2" id="m-sim-shift-wrap" style="gap:8px" hidden>' +
+    '<div class="field"><label class="field-label" for="m-sim-shift-from">Dari Tanggal</label><select class="input" id="m-sim-shift-from"></select></div>' +
+    '<div class="field"><label class="field-label" for="m-sim-shift-to">Ke Tanggal</label><input class="input" id="m-sim-shift-to" type="text" placeholder="YYYY-MM-DD" /></div>' +
+    '</div>' +
+    '<div class="err" id="m-sim-err" style="min-height:1em;font-size:0.74rem;color:var(--crimson)"></div>' +
     '<button type="submit" class="btn btn-primary">Tambahkan ke Simulasi</button></form></div>' +
     '</div></section>' +
     // TAB 6: PERJALANAN
@@ -2731,11 +2745,77 @@ function renderMobItems() {
   mobPaintAllSliders();
 }
 
+function mobSyncSimFormMode() {
+  var modeEl = $('m-sim-mode');
+  if (!modeEl) return;
+  var m = modeEl.value || 'cashflow';
+  var isCf = m === 'cashflow';
+  var isItem = m === 'stop' || m === 'price' || m === 'shift';
+  var isShift = m === 'shift';
+  var isSaldo = m === 'saldo';
+  if ($('m-sim-kind')) $('m-sim-kind').hidden = !isCf;
+  if ($('m-sim-title')) $('m-sim-title').hidden = !isCf;
+  if ($('m-sim-item-wrap')) $('m-sim-item-wrap').hidden = !isItem;
+  var showAmt = !(m === 'stop' || isShift);
+  if ($('m-sim-amt-wrap')) $('m-sim-amt-wrap').hidden = !showAmt;
+  if ($('m-sim-slider-wrap')) $('m-sim-slider-wrap').hidden = !showAmt;
+  if ($('m-sim-price-lbl')) {
+    $('m-sim-price-lbl').textContent = isSaldo ? 'Saldo Awal Baru (Rp)' : m === 'price' ? 'Harga Baru (Rp)' : 'Nominal per Bulan (Rp)';
+  }
+  if ($('m-sim-freq-wrap')) $('m-sim-freq-wrap').hidden = (isShift || isSaldo);
+  if ($('m-sim-rep-wrap')) $('m-sim-rep-wrap').hidden = !isCf;
+  var repV = $('m-sim-rep') ? $('m-sim-rep').value : 'bulan';
+  if ($('m-sim-cnt-wrap')) $('m-sim-cnt-wrap').hidden = !(isCf && repV === 'n');
+  if ($('m-sim-shift-wrap')) $('m-sim-shift-wrap').hidden = !isShift;
+
+  var y = +S.year || 2026, sm = smEff();
+  var itSel = $('m-sim-item');
+  if (itSel && typeof simOpenItems === 'function') {
+    var prevIt = itSel.value;
+    var openIts = simOpenItems();
+    itSel.innerHTML = openIts.length
+      ? openIts.map(function (it) { return '<option value="' + esc(it.id) + '">' + esc(it.name) + '</option>'; }).join('')
+      : '<option value="">(tidak ada tagihan tersisa)</option>';
+    if (prevIt && openIts.some(function (it) { return String(it.id) === String(prevIt); })) itSel.value = prevIt;
+  }
+  var monSel = $('m-sim-month');
+  if (monSel) {
+    var prevM = monSel.value;
+    var months = [];
+    if (isItem && itSel && itSel.value && typeof simOpenMonths === 'function') {
+      months = simOpenMonths(itSel.value);
+    } else {
+      for (var mi = sm; mi < 12; mi++) months.push(mi);
+    }
+    monSel.innerHTML = months.length
+      ? months.map(function (mm) { return '<option value="' + mm + '">' + MON[mm] + ' ' + y + '</option>'; }).join('')
+      : '<option value="">(tidak ada bulan tersisa)</option>';
+    if (prevM !== '' && months.indexOf(+prevM) >= 0) monSel.value = prevM;
+  }
+  if (isShift && itSel) {
+    var fSel = $('m-sim-shift-from');
+    var tIn = $('m-sim-shift-to');
+    var openD = typeof simOpen === 'function' ? simOpen(item(itSel.value)) : [];
+    if (fSel) {
+      var prevF = fSel.value;
+      fSel.innerHTML = openD.length
+        ? openD.map(function (ds) { return '<option value="' + ds + '">' + fmtD(ds) + '</option>'; }).join('')
+        : '<option value="">(tidak ada jadwal tersisa)</option>';
+      if (prevF && openD.indexOf(prevF) >= 0) fSel.value = prevF;
+    }
+    if (tIn && (!tIn.value || tIn.value.slice(0, 4) !== String(y))) {
+      tIn.value = (fSel && fSel.value) || (y + '-' + pad2(sm + 1) + '-01');
+    }
+  }
+}
+
 function renderMobSim() {
   var A = calc(),
-    activeSim = SIM.filter(function (x) { return !x.off; }),
+    activeSim = SIM.filter(function (x) { return x && !x.off; }),
     B = activeSim.length ? simCalc(activeSim) : A,
     d = B.end - A.end;
+  var negMonths = B.rows.filter(function (r) { return r.ak < 0; }).map(function (r) { return MON[r.m]; });
+  var hasDeficit = negMonths.length > 0;
   if ($('m-sim-base')) $('m-sim-base').textContent = mobFmtShort(A.end);
   if ($('m-sim-end')) {
     $('m-sim-end').textContent = mobFmtShort(B.end);
@@ -2745,6 +2825,14 @@ function renderMobSim() {
     $('m-sim-delta').textContent = (d >= 0 ? '+' : '') + mobFmtShort(d);
     $('m-sim-delta').style.color = d >= 0 ? 'var(--emerald)' : 'var(--crimson)';
   }
+  if ($('m-sim-status-hint')) {
+    $('m-sim-status-hint').textContent = hasDeficit
+      ? ('Defisit di ' + negMonths.slice(0, 4).join(', ') + (negMonths.length > 4 ? ' +' + (negMonths.length - 4) : ''))
+      : 'Aman · Saldo tetap positif sepanjang tahun';
+    $('m-sim-status-hint').style.color = hasDeficit ? 'var(--crimson)' : 'var(--emerald)';
+  }
+  if ($('m-menu-cnt-sim')) $('m-menu-cnt-sim').textContent = activeSim.length + ' aktif';
+
   var list = $('m-sim-list');
   if (list) {
     list.innerHTML = SIM.length
@@ -2753,32 +2841,45 @@ function renderMobSim() {
         }).join('')
       : '<div style="font-size:0.77rem;color:var(--text-muted);text-align:center;padding:8px">Belum ada skenario simulasi.</div>';
   }
+  if (typeof mobSyncSimFormMode === 'function') mobSyncSimFormMode();
+
   var svg = $('m-svg-sim-chart');
   if (svg && A.rows.length) {
-    var W = 340, H = 185, pL = 38, pR = 12, pT = 14, pB = 22, n = A.rows.length;
+    var rowsA = A.rows.length === 1
+      ? [{ ak: +A.open || 0, lbl: 'Awal' }, { ak: +A.rows[0].ak || 0, lbl: MON[A.rows[0].m] }]
+      : A.rows.map(function (r) { return { ak: +r.ak || 0, lbl: MON[r.m] }; });
+    var rowsB = B.rows.length === 1
+      ? [{ ak: +B.open || 0, lbl: 'Awal' }, { ak: +B.rows[0].ak || 0, lbl: MON[B.rows[0].m] }]
+      : B.rows.map(function (r) { return { ak: +r.ak || 0, lbl: MON[r.m] }; });
+    var W = 340, H = 185, pL = 42, pR = 12, pT = 14, pB = 24, n = rowsA.length;
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
     svg.style.touchAction = 'pan-y';
-    var vals = A.rows.map(function (r) { return +r.ak || 0; }).concat(B.rows.map(function (r) { return +r.ak || 0; }), [0]);
+    var vals = rowsA.map(function (r) { return r.ak; }).concat(rowsB.map(function (r) { return r.ak; }), [0]);
     var minV = Math.min.apply(null, vals) - 200000, maxV = Math.max.apply(null, vals) + 200000;
-    if (!isFinite(minV) || !isFinite(maxV)) { minV = -200000; maxV = 200000; }
-    if (maxV === minV) maxV = minV + 100000;
+    if (!isFinite(minV) || !isFinite(maxV) || maxV <= minV) { minV = -200000; maxV = 200000; }
     var xAt = function (i) { return pL + (i * (W - pL - pR)) / Math.max(1, n - 1); };
     var yAt = function (v) {
       var val = isFinite(+v) ? +v : 0;
-      return pT + ((maxV - val) / (maxV - minV)) * (H - pT - pB);
+      return pT + ((maxV - val) / (maxV - minV || 1)) * (H - pT - pB);
     };
-    var ptsA = A.rows.map(function (r, i) { return { x: xAt(i), y: yAt(r.ak) }; }),
-      ptsB = B.rows.map(function (r, i) { return { x: xAt(i), y: yAt(r.ak) }; }),
+    var ptsA = rowsA.map(function (r, i) { return { x: xAt(i), y: yAt(r.ak) }; }),
+      ptsB = rowsB.map(function (r, i) { return { x: xAt(i), y: yAt(r.ak) }; }),
       pathFn = typeof brCubicPath === 'function' ? brCubicPath : function (cs) { return cs.map(function (c, ix) { return (ix ? ' L ' : 'M ') + c.x.toFixed(1) + ' ' + c.y.toFixed(1); }).join(''); };
     var pathA = pathFn(ptsA), pathB = pathFn(ptsB);
     var revA = ptsA.slice().reverse().map(function (c) { return ' L ' + c.x.toFixed(1) + ' ' + c.y.toFixed(1); }).join('');
     var zeroY = yAt(0);
+    var polyClr = B.end >= A.end ? 'var(--emerald)' : 'var(--crimson)';
+    var labelStep = n > 6 ? 2 : 1;
     svg.innerHTML =
       '<line x1="' + pL + '" y1="' + zeroY.toFixed(1) + '" x2="' + (W - pR) + '" y2="' + zeroY.toFixed(1) + '" stroke="var(--crimson)" stroke-dasharray="3 3"/>' +
-      (B.end >= A.end ? '<path class="rk-anim-fill-right" d="' + pathB + revA + ' Z" fill="var(--emerald)" opacity="0.16"/>' : '') +
+      '<text x="' + (pL - 5) + '" y="' + (zeroY + 3).toFixed(1) + '" text-anchor="end" fill="var(--text-muted)" font-size="8.5" font-family="var(--font-mono)">Rp 0</text>' +
+      '<path class="rk-anim-fill-right" d="' + pathB + revA + ' Z" fill="' + polyClr + '" opacity="0.16"/>' +
       '<path d="' + pathA + '" fill="none" stroke="var(--crimson)" stroke-width="2" stroke-dasharray="4 3"/>' +
       '<path class="rk-anim-line" d="' + pathB + '" fill="none" stroke="var(--emerald)" stroke-width="2.8" stroke-linecap="round"/>' +
-      A.rows.map(function (r, i) { return '<text x="' + xAt(i).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" fill="var(--text-muted)" font-size="8.5" font-family="var(--font-mono)">' + MON[r.m][0] + '</text>'; }).join('');
+      rowsA.map(function (r, i) {
+        if (i % labelStep !== 0 && i !== n - 1) return '';
+        return '<text x="' + xAt(i).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" fill="var(--text-muted)" font-size="8.5" font-family="var(--font-mono)">' + r.lbl + '</text>';
+      }).join('');
   }
   mobPaintAllSliders();
 }
@@ -4327,7 +4428,7 @@ function renderMobMetaMenus() {
     }).join('');
   }
   if ($('m-menu-cnt-item')) $('m-menu-cnt-item').textContent = S.items.length + ' item';
-  if ($('m-menu-cnt-sim')) $('m-menu-cnt-sim').textContent = (typeof SIM !== 'undefined' ? SIM.length : 0) + ' aktif';
+  if ($('m-menu-cnt-sim')) $('m-menu-cnt-sim').textContent = (typeof SIM !== 'undefined' ? SIM.filter(function (x) { return x && !x.off; }).length : 0) + ' aktif';
   var trs = mobTrips();
   if ($('m-menu-cnt-trip')) $('m-menu-cnt-trip').textContent = trs.length + ' trip';
   if ($('m-menu-trip-lbl')) $('m-menu-trip-lbl').textContent = trs[0] ? trs[0].name : 'Buat perjalanan';
@@ -4335,6 +4436,24 @@ function renderMobMetaMenus() {
     $('m-menu-thm-lbl').textContent = THEME_NAME[themeCur()] || 'Terang';
   }
 }
+
+function rkScrollMobMainTo(targetEl, instant) {
+  var ms = document.querySelector('#mobile-app-shell .mob-shell');
+  if (ms) { ms.scrollTop = 0; ms.scrollLeft = 0; }
+  if (document.documentElement) document.documentElement.scrollTop = 0;
+  if (document.body) document.body.scrollTop = 0;
+  var mainEl = document.getElementById('m-main');
+  if (!mainEl || !targetEl || !mainEl.contains(targetEl)) return;
+  var mainRect = mainEl.getBoundingClientRect();
+  var elRect = targetEl.getBoundingClientRect();
+  var top = Math.max(0, mainEl.scrollTop + (elRect.top - mainRect.top) - 12);
+  if (typeof mainEl.scrollTo === 'function') {
+    mainEl.scrollTo({ top: top, behavior: instant ? 'auto' : 'smooth' });
+  } else {
+    mainEl.scrollTop = top;
+  }
+}
+window.rkScrollMobMainTo = rkScrollMobMainTo;
 
 function renderMobileApp() {
   if (typeof getShellMode === 'function' && getShellMode() !== 'mobile-app') return;
@@ -5898,8 +6017,10 @@ function bindMobileShellEvents(root) {
         if (typeof rkSyncNotifOpenUI === 'function') rkSyncNotifOpenUI();
       }
       switchMobileTab('settings');
-      if (toNotifCard && $('m-card-settings-notif') && $('m-card-settings-notif').scrollIntoView) {
-        $('m-card-settings-notif').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      var msReset = document.querySelector('#mobile-app-shell .mob-shell');
+      if (msReset) { msReset.scrollTop = 0; msReset.scrollLeft = 0; }
+      if (toNotifCard) {
+        setTimeout(function () { rkScrollMobMainTo($('m-card-settings-notif')); }, 40);
       }
       return;
     }
@@ -6474,8 +6595,15 @@ function bindMobileShellEvents(root) {
     // Sim handlers
     var msd = e.target.closest('[data-msimdel]');
     if (msd) { SIM.splice(+msd.getAttribute('data-msimdel'), 1); renderMobSim(); return; }
-    if (e.target.closest('#m-btn-clear-sim')) { SIM = []; renderMobSim(); return; }
-    if (e.target.closest('#m-btn-apply-sim')) { simApply(); showMobToast('Simulasi diterapkan'); return; }
+    if (e.target.closest('#m-btn-clear-sim')) { SIM = []; renderMobSim(); showMobToast('Simulasi direset'); return; }
+    if (e.target.closest('#m-btn-apply-sim')) {
+      if (!SIM.some(function (x) { return x && !x.off; })) {
+        showMobToast('Tidak ada skenario aktif untuk diterapkan');
+        return;
+      }
+      simApply();
+      return;
+    }
 
     // Trip handlers
     if (e.target.closest('#m-btn-trip-new') || e.target.closest('#m-btn-trip-new-pill')) {
@@ -7061,6 +7189,8 @@ function bindMobileShellEvents(root) {
     } else if (t.dataset && t.dataset.msimtog != null) {
       var ix = +t.dataset.msimtog;
       if (SIM[ix]) { SIM[ix].off = !t.checked; renderMobSim(); }
+    } else if (t.id === 'm-sim-mode' || t.id === 'm-sim-rep' || t.id === 'm-sim-item') {
+      if (typeof mobSyncSimFormMode === 'function') mobSyncSimFormMode();
     } else if (t.id === 'm-set-rmh') {
       MOB_STATE.notifHorizon = +t.value || 7;
       if (typeof remHz !== 'undefined') { remHz = MOB_STATE.notifHorizon; if (typeof saveRemPrefs === 'function') saveRemPrefs(); }
@@ -7228,13 +7358,63 @@ function bindMobileShellEvents(root) {
       syncUI();
       showMobToast(nm + ' tersimpan');
     } else if (f.id === 'm-sim-form') {
-      var sk = $('m-sim-kind').value, sn = $('m-sim-title').value.trim(), sa = getRpVal('m-sim-price');
-      if (!sn || !(sa > 0)) {
-        if (typeof rkShakeInvalid === 'function') rkShakeInvalid(!sn ? $('m-sim-title') : $('m-sim-price'));
-        return;
+      var mMode = $('m-sim-mode') ? $('m-sim-mode').value : 'cashflow';
+      var setMErr = function (msg) { if ($('m-sim-err')) $('m-sim-err').textContent = msg; };
+      setMErr('');
+      var yM = +S.year || 2026;
+      if (mMode === 'saldo') {
+        if ($('m-sim-price') && $('m-sim-price').value.trim() === '') {
+          setMErr('Isi saldo awal baru.');
+          if (typeof rkShakeInvalid === 'function') rkShakeInvalid($('m-sim-price'));
+          return;
+        }
+        SIM.push({ k: 'saldo', name: 'Saldo Awal Baru', amt: Math.max(0, getRpVal('m-sim-price')), m: smEff() });
+      } else if (mMode === 'stop' || mMode === 'price' || mMode === 'shift') {
+        var mItId = $('m-sim-item') ? $('m-sim-item').value : '';
+        if (!mItId) {
+          setMErr('Pilih tagihan yang masih punya jadwal tersisa.');
+          if (typeof rkShakeInvalid === 'function') rkShakeInvalid($('m-sim-item'));
+          return;
+        }
+        if (mMode === 'shift') {
+          var mfD = $('m-sim-shift-from') ? $('m-sim-shift-from').value : '';
+          var mtD = $('m-sim-shift-to') ? $('m-sim-shift-to').value.trim() : '';
+          if (!mfD || !/^\d{4}-\d{2}-\d{2}$/.test(mtD) || mtD.slice(0, 4) !== String(yM) || mfD === mtD) {
+            setMErr('Isi tanggal baru valid di tahun ' + yM + ' (format YYYY-MM-DD).');
+            if (typeof rkShakeInvalid === 'function') rkShakeInvalid($('m-sim-shift-to'));
+            return;
+          }
+          SIM.push({ k: 'shift', id: mItId, m: +mfD.slice(5, 7) - 1, from: mfD, to: mtD });
+        } else {
+          var mMm = $('m-sim-month') && $('m-sim-month').value !== '' ? +$('m-sim-month').value : smEff();
+          if (mMode === 'price') {
+            var mp = getRpVal('m-sim-price');
+            if (!(mp > 0)) {
+              setMErr('Isi harga baru lebih dari 0.');
+              if (typeof rkShakeInvalid === 'function') rkShakeInvalid($('m-sim-price'));
+              return;
+            }
+            SIM.push({ k: 'price', id: mItId, m: mMm, amt: mp });
+          } else {
+            SIM.push({ k: 'stop', id: mItId, m: mMm });
+          }
+        }
+      } else {
+        var sk = $('m-sim-kind').value, sn = $('m-sim-title').value.trim(), sa = getRpVal('m-sim-price');
+        var mRep = $('m-sim-rep') ? $('m-sim-rep').value : 'bulan';
+        var mMon = $('m-sim-month') && $('m-sim-month').value !== '' ? +$('m-sim-month').value : smEff();
+        var mCnt = Math.max(1, Math.min(12, parseInt($('m-sim-cnt') ? $('m-sim-cnt').value : '3', 10) || 1));
+        if (!sn || !(sa > 0)) {
+          setMErr(!sn ? 'Isi nama skenario.' : 'Isi nominal lebih dari 0.');
+          if (typeof rkShakeInvalid === 'function') rkShakeInvalid(!sn ? $('m-sim-title') : $('m-sim-price'));
+          return;
+        }
+        SIM.push({ k: sk, name: sn.slice(0, 30), amt: sa, m: mMon, rep: mRep, n: mCnt });
       }
-      SIM.push({ k: sk, name: sn.slice(0, 30), amt: sa, m: smEff(), rep: 'bulan', n: 12 });
       f.reset();
+      if ($('m-sim-mode')) $('m-sim-mode').value = mMode;
+      if ($('m-sim-slider')) $('m-sim-slider').value = '500000';
+      if ($('m-sim-readout')) $('m-sim-readout').textContent = 'Rp 0';
       renderMobSim();
       showMobToast('Skenario ditambahkan');
     } else if (f.id === 'm-trip-meta-form') {

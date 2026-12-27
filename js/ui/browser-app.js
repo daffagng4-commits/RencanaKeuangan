@@ -3039,57 +3039,148 @@ function resetForm() {
 /* ==========================================================================
    TAB 5: SIMULASI (REAL SIM, simCalc(), simApply())
    ========================================================================== */
+function brSyncSimFormMode() {
+  var modeEl = $('sim-new-mode');
+  if (!modeEl) return;
+  var m = modeEl.value || 'cashflow';
+  var isCf = m === 'cashflow';
+  var isItem = m === 'stop' || m === 'price' || m === 'shift';
+  var isShift = m === 'shift';
+  var isSaldo = m === 'saldo';
+  if ($('sim-title-wrap')) $('sim-title-wrap').hidden = !isCf;
+  if ($('sim-dir-wrap')) $('sim-dir-wrap').hidden = !isCf;
+  if ($('sim-item-wrap')) $('sim-item-wrap').hidden = !isItem;
+  if ($('sim-amt-wrap')) $('sim-amt-wrap').hidden = (m === 'stop' || isShift);
+  if ($('sim-new-amt-lbl')) {
+    $('sim-new-amt-lbl').textContent = isSaldo ? 'Saldo Awal Baru (Rp)' : m === 'price' ? 'Harga Baru (Rp)' : 'Nominal (Rp)';
+  }
+  if ($('sim-freq-wrap')) $('sim-freq-wrap').hidden = (isShift || isSaldo);
+  if ($('sim-rep-wrap')) $('sim-rep-wrap').hidden = !isCf;
+  var repVal = $('sim-new-rep') ? $('sim-new-rep').value : 'bulan';
+  if ($('sim-cnt-wrap')) $('sim-cnt-wrap').hidden = !(isCf && repVal === 'n');
+  if ($('sim-shift-wrap')) $('sim-shift-wrap').hidden = !isShift;
+
+  var y = brActiveYear(), sm = smEff();
+  var monSel = $('sim-new-month');
+  if (monSel) {
+    var prevM = monSel.value;
+    var openItemId = isItem && $('sim-new-item') ? $('sim-new-item').value : '';
+    var months = [];
+    if (isItem && openItemId && typeof simOpenMonths === 'function') {
+      months = simOpenMonths(openItemId);
+    } else {
+      for (var mi = sm; mi < 12; mi++) months.push(mi);
+    }
+    monSel.innerHTML = months.length
+      ? months.map(function (mm) { return '<option value="' + mm + '">' + MON[mm] + ' ' + y + '</option>'; }).join('')
+      : '<option value="">(tidak ada bulan tersisa)</option>';
+    if (prevM !== '' && months.indexOf(+prevM) >= 0) monSel.value = prevM;
+  }
+
+  var itSel = $('sim-new-item');
+  if (itSel && typeof simOpenItems === 'function') {
+    var prevIt = itSel.value;
+    var openIts = simOpenItems();
+    itSel.innerHTML = openIts.length
+      ? openIts.map(function (it) { return '<option value="' + esc(it.id) + '">' + esc(it.name) + '</option>'; }).join('')
+      : '<option value="">(tidak ada tagihan tersisa)</option>';
+    if (prevIt && openIts.some(function (it) { return String(it.id) === String(prevIt); })) itSel.value = prevIt;
+  }
+
+  if (isShift && itSel) {
+    var fSel = $('sim-new-shift-from');
+    var tIn = $('sim-new-shift-to');
+    var openDates = typeof simOpen === 'function' ? simOpen(item(itSel.value)) : [];
+    if (fSel) {
+      var prevF = fSel.value;
+      fSel.innerHTML = openDates.length
+        ? openDates.map(function (ds) { return '<option value="' + ds + '">' + fmtD(ds) + '</option>'; }).join('')
+        : '<option value="">(tidak ada jadwal tersisa)</option>';
+      if (prevF && openDates.indexOf(prevF) >= 0) fSel.value = prevF;
+    }
+    if (tIn) {
+      tIn.min = y + '-01-01';
+      tIn.max = y + '-12-31';
+      if (!tIn.value || tIn.value.slice(0, 4) !== String(y)) {
+        tIn.value = (fSel && fSel.value) || brDefaultDateInActiveYear();
+      }
+    }
+  }
+}
+
 function renderSim() {
-  var A = calc(), activeSim = SIM.filter(function (x) { return !x.off; }),
+  var A = calc(), activeSim = SIM.filter(function (x) { return x && !x.off; }),
     B = activeSim.length ? simCalc(activeSim) : A, diff = B.end - A.end;
+  var negMonths = B.rows.filter(function (r) { return r.ak < 0; }).map(function (r) { return MON[r.m]; });
+  var hasDeficit = negMonths.length > 0;
   if ($('sim-base-end')) {
     $('sim-base-end').textContent = rp(A.end);
     $('sim-base-end').style.color = A.end < 0 ? 'var(--crimson)' : 'var(--text-primary)';
   }
   if ($('sim-end-bal')) {
-    $('sim-end-bal').textContent = (B.end >= 0 ? '+' : '') + rp(B.end);
+    $('sim-end-bal').textContent = rp(B.end);
     $('sim-end-bal').style.color = B.end >= 0 ? 'var(--emerald)' : 'var(--crimson)';
   }
-  if ($('sim-delta-val')) $('sim-delta-val').textContent = (diff >= 0 ? '+' : '-') + rp(Math.abs(diff));
+  if ($('sim-delta-val')) {
+    $('sim-delta-val').textContent = (diff >= 0 ? '+' : '-') + rp(Math.abs(diff));
+    $('sim-delta-val').style.color = diff >= 0 ? 'var(--emerald)' : 'var(--crimson)';
+  }
   if ($('sim-active-cnt')) $('sim-active-cnt').textContent = activeSim.length + ' skenario aktif';
-  if ($('sim-status-hint')) $('sim-status-hint').textContent = B.end >= 0 ? 'Aman · Saldo tidak pernah minus' : 'Masih defisit. Uji penghematan tambahan.';
+  if ($('sim-status-hint')) {
+    $('sim-status-hint').textContent = hasDeficit
+      ? ('Defisit di ' + negMonths.slice(0, 4).join(', ') + (negMonths.length > 4 ? ' +' + (negMonths.length - 4) : ''))
+      : 'Aman · Saldo tetap positif sepanjang tahun';
+    $('sim-status-hint').style.color = hasDeficit ? 'var(--crimson)' : 'var(--emerald)';
+  }
+  if ($('m-menu-cnt-sim')) $('m-menu-cnt-sim').textContent = activeSim.length + ' aktif';
+  if ($('nav-badge-sim')) $('nav-badge-sim').textContent = activeSim.length + ' aktif';
 
   var listEl = $('sim-scenarios-list');
   if (listEl) {
     listEl.innerHTML = SIM.length ? SIM.map(function (x, i) {
       var on = !x.off;
+      var plainTitle = typeof simTitleText === 'function' ? simTitleText(x) : (x.name || 'Skenario');
       return '<div class="scenario-chip-card' + (on ? ' active' : '') + '">' +
         '<label style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer;">' +
         '<input type="checkbox"' + (on ? ' checked' : '') + ' data-br-smtog="' + i + '"/>' +
-        '<span><strong style="font-size:0.84rem;display:block;">' + esc(x.name || simDesc(x)) + '</strong>' +
-        '<span style="font-size:0.73rem;color:var(--text-muted);">' + simDesc(x) + '</span></span></label>' +
+        '<span><strong style="font-size:0.84rem;display:block;' + (!on ? 'opacity:0.55;text-decoration:line-through;' : '') + '">' + esc(plainTitle) + '</strong>' +
+        '<span style="font-size:0.73rem;color:var(--text-muted);' + (!on ? 'opacity:0.65;' : '') + '">' + simDesc(x) + '</span></span></label>' +
         '<button type="button" class="btn btn-secondary btn-sm" style="color:var(--crimson);" data-br-smdel="' + i + '">Hapus</button></div>';
     }).join('') : '<div style="padding:18px;text-align:center;color:var(--text-muted);">Belum ada skenario. Tambahkan di form samping untuk melihat kurva perbandingannya.</div>';
   }
+  if (typeof brSyncSimFormMode === 'function') brSyncSimFormMode();
 
-  // SVG Chart comparing A.rows vs B.rows
+  // SVG Chart comparing A.rows vs B.rows (supports 1-row December-only year cleanly)
   var svg = $('svg-sim-chart'), wrap = $('sim-chart-wrap'), tip = $('sim-tooltip');
   if (!svg || !wrap || !A.rows.length) return;
+  var rowsA = A.rows.length === 1
+    ? [{ ak: +A.open || 0, lbl: 'Awal ' + MON[A.rows[0].m] }, { ak: +A.rows[0].ak || 0, lbl: 'Akhir ' + MON[A.rows[0].m] }]
+    : A.rows.map(function (r) { return { ak: +r.ak || 0, lbl: MON[r.m] }; });
+  var rowsB = B.rows.length === 1
+    ? [{ ak: +B.open || 0, lbl: 'Awal ' + MON[B.rows[0].m] }, { ak: +B.rows[0].ak || 0, lbl: 'Akhir ' + MON[B.rows[0].m] }]
+    : B.rows.map(function (r) { return { ak: +r.ak || 0, lbl: MON[r.m] }; });
   var W = 1060, H = 240, padL = 68, padR = 26, padT = 20, padB = 34,
-    allV = A.rows.map(function (r) { return r.ak; }).concat(B.rows.map(function (r) { return r.ak; }), [0]),
-    minV = Math.min.apply(null, allV) - 450000, maxV = Math.max.apply(null, allV) + 550000,
-    xAt = function (i) { return padL + (i * (W - padL - padR)) / Math.max(1, A.rows.length - 1); },
-    yAt = function (v) { return padT + ((maxV - v) / (maxV - minV || 1)) * (H - padT - padB); },
+    allV = rowsA.map(function (r) { return r.ak; }).concat(rowsB.map(function (r) { return r.ak; }), [0]),
+    minV = Math.min.apply(null, allV) - 450000, maxV = Math.max.apply(null, allV) + 550000;
+  if (!Number.isFinite(minV) || !Number.isFinite(maxV) || maxV <= minV) { minV = -500000; maxV = 500000; }
+  var xAt = function (i) { return padL + (i * (W - padL - padR)) / Math.max(1, rowsA.length - 1); },
+    yAt = function (v) { var vv = Number.isFinite(+v) ? +v : 0; return padT + ((maxV - vv) / (maxV - minV || 1)) * (H - padT - padB); },
     zeroY = yAt(0);
-  var cOrig = A.rows.map(function (r, i) { return { x: xAt(i), y: yAt(r.ak), v: r.ak, lbl: MON[r.m], idx: i }; }),
-    cSim = B.rows.map(function (r, i) { return { x: xAt(i), y: yAt(r.ak), v: r.ak, lbl: MON[r.m], idx: i }; }),
-    savePoly = cSim.map(function (c) { return c.x + ',' + c.y; }).concat(cOrig.slice().reverse().map(function (c) { return c.x + ',' + c.y; })).join(' ');
+  var cOrig = rowsA.map(function (r, i) { return { x: xAt(i), y: yAt(r.ak), v: r.ak, lbl: r.lbl, idx: i }; }),
+    cSim = rowsB.map(function (r, i) { return { x: xAt(i), y: yAt(r.ak), v: r.ak, lbl: r.lbl, idx: i }; }),
+    polyColor = B.end >= A.end ? 'var(--emerald)' : 'var(--crimson)',
+    savePoly = cSim.map(function (c) { return c.x.toFixed(1) + ',' + c.y.toFixed(1); }).concat(cOrig.slice().reverse().map(function (c) { return c.x.toFixed(1) + ',' + c.y.toFixed(1); })).join(' ');
   svg.innerHTML =
-    '<line x1="' + padL + '" y1="' + zeroY + '" x2="' + (W - padR) + '" y2="' + zeroY + '" stroke="var(--text-muted)" stroke-dasharray="5 4"/>' +
-    '<text x="' + (padL - 10) + '" y="' + (zeroY + 4) + '" text-anchor="end" fill="var(--text-muted)" font-size="11.5" font-family="var(--font-mono)">Rp 0</text>' +
-    '<polygon class="rk-anim-fill-right" points="' + savePoly + '" fill="var(--emerald)" opacity="0.14"/>' +
+    '<line x1="' + padL + '" y1="' + zeroY.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + zeroY.toFixed(1) + '" stroke="var(--text-muted)" stroke-dasharray="5 4"/>' +
+    '<text x="' + (padL - 10) + '" y="' + (zeroY + 4).toFixed(1) + '" text-anchor="end" fill="var(--text-muted)" font-size="11.5" font-family="var(--font-mono)">Rp 0</text>' +
+    '<polygon class="rk-anim-fill-right" points="' + savePoly + '" fill="' + polyColor + '" opacity="0.14"/>' +
     '<path d="' + brCubicPath(cOrig) + '" fill="none" stroke="var(--crimson)" stroke-width="2.5" stroke-dasharray="6 4"/>' +
     '<path class="rk-anim-line" d="' + brCubicPath(cSim) + '" fill="none" stroke="var(--emerald)" stroke-width="3.2" stroke-linecap="round"/>' +
     '<line id="sim-ch" y1="' + padT + '" y2="' + (H - padB) + '" stroke="var(--emerald)" stroke-width="1.2" stroke-dasharray="3 3" style="display:none;"/>' +
     cSim.map(function (c, i) {
-      return '<circle cx="' + c.x + '" cy="' + cOrig[i].y + '" r="3.8" fill="var(--crimson)" stroke="var(--bg-surface)" stroke-width="1.5"/>' +
-        '<circle cx="' + c.x + '" cy="' + c.y + '" r="5" fill="var(--emerald)" stroke="var(--bg-surface)" stroke-width="2"/>' +
-        '<text x="' + c.x + '" y="' + (H - 10) + '" text-anchor="middle" fill="var(--text-muted)" font-size="11.5" font-family="var(--font-mono)">' + c.lbl + '</text>';
+      return '<circle cx="' + c.x.toFixed(1) + '" cy="' + cOrig[i].y.toFixed(1) + '" r="3.8" fill="var(--crimson)" stroke="var(--bg-surface)" stroke-width="1.5"/>' +
+        '<circle cx="' + c.x.toFixed(1) + '" cy="' + c.y.toFixed(1) + '" r="5" fill="var(--emerald)" stroke="var(--bg-surface)" stroke-width="2"/>' +
+        '<text x="' + c.x.toFixed(1) + '" y="' + (H - 10) + '" text-anchor="middle" fill="var(--text-muted)" font-size="11.5" font-family="var(--font-mono)">' + c.lbl + '</text>';
     }).join('') +
     '<rect id="sim-hit" x="' + padL + '" y="0" width="' + (W - padL - padR) + '" height="' + H + '" fill="transparent"/>';
 
@@ -4956,9 +5047,8 @@ function brBindEvents() {
     // 7. Simulasi tab
     var smDel = t.closest('[data-br-smdel]');
     if (smDel) { SIM.splice(+smDel.dataset.brSmdel, 1); renderSim(); return; }
+    if (t.closest('#btn-clear-sim')) { SIM = []; renderSim(); toast('Simulasi direset'); return; }
     if (t.closest('#btn-apply-sim')) {
-      SIM = SIM.filter(function (x) { return !x.off; });
-      if (!SIM.length) return toast('Tidak ada skenario aktif untuk diterapkan');
       simApply(); return;
     }
 
@@ -5288,6 +5378,9 @@ function brBindEvents() {
       var sIdx = +t.dataset.brSmtog;
       if (SIM[sIdx]) { SIM[sIdx].off = !t.checked; renderSim(); }
     }
+    else if (t.id === 'sim-new-mode' || t.id === 'sim-new-rep' || t.id === 'sim-new-item') {
+      if (typeof brSyncSimFormMode === 'function') brSyncSimFormMode();
+    }
     else if (t.id === 'kp-use-budget') syncDeskTripBudgetWrap();
     else if (t.id === 'kp-multi-cur' && typeof tripHandleFxsToggleChange === 'function') {
       var trEditTogD = BR_STATE.tripModalMode === 'edit' && BR_STATE.tripEditId ? ALL.kas.pr[BR_STATE.tripEditId] : null;
@@ -5447,13 +5540,45 @@ function brBindEvents() {
       e.preventDefault();
       var setSimErr = function (msg) { if ($('sim-err')) $('sim-err').textContent = msg; };
       setSimErr('');
-      var dirS = $('sim-new-dir') ? $('sim-new-dir').value : '1',
-        titleS = ($('sim-new-title') && $('sim-new-title').value || '').trim(),
-        amtS = getRpVal('sim-new-amt');
-      if (!titleS) { setSimErr('Isi nama skenario.'); rkShakeInvalid($('sim-new-title')); return; }
-      if (!(amtS > 0)) { setSimErr('Isi nominal yang valid.'); rkShakeInvalid($('sim-new-amt')); return; }
-      SIM.push({ k: dirS === '-1' ? 'out' : 'in', name: titleS, amt: amtS, m: smEff(), rep: 'bulanan', n: 1 });
-      f.reset(); renderSim(); toast('Skenario ditambahkan');
+      var modeS = $('sim-new-mode') ? $('sim-new-mode').value : 'cashflow';
+      var yS = brActiveYear();
+      if (modeS === 'saldo') {
+        var newSalS = getRpVal('sim-new-amt');
+        if ($('sim-new-amt') && $('sim-new-amt').value.trim() === '') { setSimErr('Isi saldo awal baru.'); rkShakeInvalid($('sim-new-amt')); return; }
+        SIM.push({ k: 'saldo', name: 'Saldo Awal Baru', amt: Math.max(0, newSalS), m: smEff() });
+      } else if (modeS === 'stop' || modeS === 'price' || modeS === 'shift') {
+        var itIdS = $('sim-new-item') ? $('sim-new-item').value : '';
+        if (!itIdS) { setSimErr('Pilih tagihan yang masih punya jadwal tersisa.'); rkShakeInvalid($('sim-new-item')); return; }
+        if (modeS === 'shift') {
+          var fromS = $('sim-new-shift-from') ? $('sim-new-shift-from').value : '';
+          var toS = $('sim-new-shift-to') ? $('sim-new-shift-to').value : '';
+          if (!fromS || !toS || toS.slice(0, 4) !== String(yS)) { setSimErr('Pilih tanggal geser yang valid di tahun ' + yS + '.'); rkShakeInvalid($('sim-new-shift-to')); return; }
+          if (fromS === toS) { setSimErr('Tanggal baru harus berbeda dari tanggal asal.'); rkShakeInvalid($('sim-new-shift-to')); return; }
+          SIM.push({ k: 'shift', id: itIdS, m: +fromS.slice(5, 7) - 1, from: fromS, to: toS });
+        } else {
+          var mmS = $('sim-new-month') && $('sim-new-month').value !== '' ? +$('sim-new-month').value : smEff();
+          if (modeS === 'price') {
+            var pS = getRpVal('sim-new-amt');
+            if (!(pS > 0)) { setSimErr('Isi harga baru yang valid.'); rkShakeInvalid($('sim-new-amt')); return; }
+            SIM.push({ k: 'price', id: itIdS, m: mmS, amt: pS });
+          } else {
+            SIM.push({ k: 'stop', id: itIdS, m: mmS });
+          }
+        }
+      } else {
+        var dirS = $('sim-new-dir') ? $('sim-new-dir').value : '1',
+          titleS = ($('sim-new-title') && $('sim-new-title').value || '').trim().slice(0, 30),
+          amtS = getRpVal('sim-new-amt'),
+          repS = $('sim-new-rep') ? $('sim-new-rep').value : 'bulan',
+          mmCf = $('sim-new-month') && $('sim-new-month').value !== '' ? +$('sim-new-month').value : smEff(),
+          cntS = Math.max(1, Math.min(12, parseInt($('sim-new-cnt') ? $('sim-new-cnt').value : '3', 10) || 1));
+        if (!titleS) { setSimErr('Isi nama skenario.'); rkShakeInvalid($('sim-new-title')); return; }
+        if (!(amtS > 0)) { setSimErr('Isi nominal yang valid.'); rkShakeInvalid($('sim-new-amt')); return; }
+        SIM.push({ k: dirS === '-1' ? 'out' : 'in', name: titleS, amt: amtS, m: mmCf, rep: repS, n: cntS });
+      }
+      f.reset();
+      if ($('sim-new-mode')) $('sim-new-mode').value = modeS;
+      renderSim(); toast('Skenario ditambahkan');
     } else if (f.id === 'trip-meta-form') {
       e.preventDefault();
       var nmT = ($('kp-name') && $('kp-name').value || '').trim();

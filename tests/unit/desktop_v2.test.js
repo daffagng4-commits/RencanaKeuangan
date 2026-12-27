@@ -556,12 +556,19 @@ test('12. #p10-transfer-modal: input tanggal native #p10-trf-date mengalir ke tr
 
     click($('p10-btn-transfer'));
     const dateIn = $('p10-trf-date');
-    assert.ok(dateIn, 'input tanggal #p10-trf-date tersedia');
-    assert.equal(dateIn.type, 'date', '#p10-trf-date bertipe date (verbatim proto)');
+    const dateTrig = $('p10-trf-date-trigger');
+    const calPop = $('p10-trf-cal-popover');
+    assert.ok(dateIn, 'input tanggal tersembunyi #p10-trf-date tersedia');
+    assert.equal(dateIn.type, 'hidden', '#p10-trf-date bertipe hidden (kalender kustom Indonesia)');
+    assert.equal($('p10-transfer-modal').querySelectorAll('input[type="date"]').length, 0, '0 <input type="date"> di #p10-transfer-modal');
     assert.equal(dateIn.value, '2026-12-19', 'nilai tanggal default 2026-12-19');
-
-    dateIn.value = '2026-12-15';
-    fire(dateIn, 'change');
+    click(dateTrig);
+    assert.ok(calPop && calPop.classList.contains('open'), 'popover kalender transfer terbuka');
+    assert.match(calPop.textContent, /Min.*Sen.*Sel.*Rab.*Kam.*Jum.*Sab/, 'header hari Bahasa Indonesia');
+    const d15Btn = calPop.querySelector('[data-ptcal-d="2026-12-15"]');
+    assert.ok(d15Btn, 'tombol tanggal 2026-12-15 tersedia');
+    click(d15Btn);
+    assert.equal(dateIn.value, '2026-12-15', 'memilih 2026-12-15 memperbarui #p10-trf-date');
     $('p10-trf-amt').value = '100000';
     fire($('p10-trf-amt'), 'input');
     fire($('p10-trf-form'), 'submit');

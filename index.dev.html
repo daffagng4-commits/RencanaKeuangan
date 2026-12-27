@@ -751,7 +751,10 @@
                 <h2 class="card-title">Dampak Skenario &ldquo;Bagaimana Jika&rdquo;</h2>
                 <p class="card-sub">Area hijau menunjukkan selisih penyelamatan saldo dibanding jalur asli</p>
               </div>
-              <button type="button" class="btn btn-emerald" id="btn-apply-sim">Terapkan ke Data Asli</button>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <button type="button" class="btn btn-secondary" id="btn-clear-sim">Reset</button>
+                <button type="button" class="btn btn-emerald" id="btn-apply-sim">Terapkan ke Data Asli</button>
+              </div>
             </div>
             <div class="sim-impact-hero">
               <div class="metric-tile">
@@ -776,7 +779,7 @@
                 <div class="legend-items">
                   <span><span class="legend-dot" style="background: var(--crimson);"></span>Kurva Saldo Asli</span>
                   <span><span class="legend-dot" style="background: var(--emerald);"></span>Kurva Saldo Simulasi</span>
-                  <span><span class="legend-dot" style="background: var(--emerald-border);"></span>Area Penyelamatan Saldo</span>
+                  <span><span class="legend-dot" style="background: var(--emerald-border);"></span>Area Selisih Saldo</span>
                 </div>
                 <span style="font-size: 0.72rem; color: var(--text-muted);">Sorot grafik untuk membandingkan selisih tiap bulan</span>
               </div>
@@ -800,25 +803,67 @@
               <div class="card-header">
                 <div>
                   <h2 class="card-title">Tambah Skenario Cepat</h2>
-                  <p class="card-sub">Uji pemasukan tambahan atau penghematan baru</p>
+                  <p class="card-sub">Uji pemasukan, pengeluaran, tagihan, atau saldo awal baru</p>
                 </div>
               </div>
               <form id="sim-add-form" class="stack" style="gap: 12px;" novalidate>
                 <div class="field">
+                  <label class="field-label" for="sim-new-mode">Jenis Skenario</label>
+                  <select class="input" id="sim-new-mode">
+                    <option value="cashflow">Arus Kas (+ / −)</option>
+                    <option value="stop">Hentikan Tagihan</option>
+                    <option value="price">Ubah Harga Tagihan</option>
+                    <option value="shift">Geser Tanggal Tagihan</option>
+                    <option value="saldo">Ubah Saldo Awal</option>
+                  </select>
+                </div>
+                <div class="field" id="sim-title-wrap">
                   <label class="field-label" for="sim-new-title">Nama Skenario</label>
-                  <input class="input" id="sim-new-title" type="text" placeholder="Contoh: Jual barang preloved" required />
+                  <input class="input" id="sim-new-title" type="text" maxlength="30" placeholder="Contoh: Jual barang preloved" required />
+                </div>
+                <div class="field" id="sim-item-wrap" hidden>
+                  <label class="field-label" for="sim-new-item">Pilih Tagihan</label>
+                  <select class="input" id="sim-new-item"></select>
                 </div>
                 <div class="grid-2">
-                  <div class="field">
+                  <div class="field" id="sim-dir-wrap">
                     <label class="field-label" for="sim-new-dir">Dampak ke Saldo</label>
                     <select class="input" id="sim-new-dir">
                       <option value="1">+ Tambah Kas / Hemat</option>
                       <option value="-1">− Pengeluaran Baru</option>
                     </select>
                   </div>
-                  <div class="field">
-                    <label class="field-label" for="sim-new-amt">Nominal (Rp)</label>
+                  <div class="field" id="sim-amt-wrap">
+                    <label class="field-label" for="sim-new-amt" id="sim-new-amt-lbl">Nominal (Rp)</label>
                     <input class="input mono" id="sim-new-amt" type="text" inputmode="numeric" data-num-fmt="rp" placeholder="500.000" required />
+                  </div>
+                </div>
+                <div class="grid-2" id="sim-freq-wrap">
+                  <div class="field">
+                    <label class="field-label" for="sim-new-month">Mulai Bulan</label>
+                    <select class="input" id="sim-new-month"></select>
+                  </div>
+                  <div class="field" id="sim-rep-wrap">
+                    <label class="field-label" for="sim-new-rep">Frekuensi</label>
+                    <select class="input" id="sim-new-rep">
+                      <option value="bulan">Tiap bulan s/d Des</option>
+                      <option value="sekali">Sekali saja</option>
+                      <option value="n">Sekian kali</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field" id="sim-cnt-wrap" hidden>
+                  <label class="field-label" for="sim-new-cnt">Jumlah Bulan</label>
+                  <input class="input mono" id="sim-new-cnt" type="number" min="1" max="12" value="3" />
+                </div>
+                <div class="grid-2" id="sim-shift-wrap" hidden>
+                  <div class="field">
+                    <label class="field-label" for="sim-new-shift-from">Dari Tanggal</label>
+                    <select class="input" id="sim-new-shift-from"></select>
+                  </div>
+                  <div class="field">
+                    <label class="field-label" for="sim-new-shift-to">Ke Tanggal Baru</label>
+                    <input class="input mono" id="sim-new-shift-to" type="text" maxlength="10" placeholder="YYYY-MM-DD" />
                   </div>
                 </div>
                 <div class="err" id="sim-err" style="min-height:1em;"></div>

@@ -1782,12 +1782,70 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     font-size: 12.5px;
   }
   /* Popup Hapus Utang/Piutang (Desktop Modal & APK Bottom Sheet) */
-  #rk-debt-del-modal {
+  #browser-shell #rk-debt-del-modal {
+    position: fixed;
+    inset: 0;
     z-index: 1600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(15, 23, 42, 0.48);
+    backdrop-filter: blur(4px);
+  }
+  #browser-shell #rk-debt-del-modal[hidden] {
+    display: none !important;
+  }
+  #browser-shell #rk-debt-del-modal .modal-box,
+  #browser-shell #rk-debt-del-modal .rk-ddel-box {
+    width: 100%;
+    max-width: 440px;
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border-subtle);
+    border-radius: 18px;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+    overflow: hidden;
+    padding: 0;
+  }
+  #browser-shell #rk-debt-del-modal .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px 14px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  #browser-shell #rk-debt-del-modal .rk-ddel-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 750;
+    color: var(--text-primary);
+  }
+  #browser-shell #rk-debt-del-modal .rk-ddel-x {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-subtle);
+    color: var(--text-secondary);
+    display: inline-grid;
+    place-items: center;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  #browser-shell #rk-debt-del-modal .rk-ddel-x:hover {
+    color: var(--text-primary);
+    border-color: var(--border-strong);
+  }
+  #browser-shell #rk-debt-del-modal .modal-body {
+    padding: 18px 20px 20px;
   }
   #mobile-app-shell #m-sheet-debt-del {
     z-index: 1620;
   }
+  #browser-shell #rk-debt-del-modal .rk-ddel-summary,
   .rk-ddel-summary {
     padding: 12px 14px;
     border-radius: 12px;
@@ -1816,11 +1874,12 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     color: var(--crimson);
     white-space: nowrap;
   }
+  #browser-shell #rk-debt-del-modal .rk-ddel-chk-row,
   .rk-ddel-chk-row {
     display: flex;
     align-items: flex-start;
     gap: 10px;
-    padding: 12px;
+    padding: 12px 14px;
     border-radius: 12px;
     border: 1px solid var(--border-strong);
     background: var(--bg-surface);
@@ -1828,8 +1887,9 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     font-size: 12.5px;
     line-height: 1.45;
     color: var(--text-secondary);
-    margin-bottom: 14px;
+    margin-bottom: 16px;
   }
+  #browser-shell #rk-debt-del-modal .rk-ddel-chk-row input[type="checkbox"],
   .rk-ddel-chk-row input[type="checkbox"] {
     width: 18px;
     height: 18px;
@@ -1838,11 +1898,17 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     accent-color: var(--crimson);
     cursor: pointer;
   }
+  #browser-shell #rk-debt-del-modal .rk-ddel-acts,
   .rk-ddel-acts {
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 8px;
+    gap: 10px;
+    padding-top: 2px;
+  }
+  #browser-shell #rk-debt-del-modal .rk-ddel-acts .btn {
+    padding: 9px 16px;
+    min-height: 38px;
   }
   .rk-ddel-btn-save {
     background: var(--crimson) !important;
@@ -2868,12 +2934,89 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     background: var(--accent);
     color: #FFFFFF;
   }
-  #browser-shell .p6-cal-dots {
+  #browser-shell .p6-cal-logos {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 2px;
     flex-wrap: nowrap;
-    min-height: 8px;
+    flex-shrink: 0;
+    min-height: 18px;
+    max-width: 100%;
+    overflow: visible;
+  }
+  #browser-shell .p6-cal-logo {
+    position: relative;
+    width: 17px;
+    height: 17px;
+    border-radius: 5px;
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    background: var(--bg-surface);
+    box-shadow: 0 0 0 1px var(--border-subtle);
+    overflow: visible;
+  }
+  #browser-shell .p6-cal-logo > * {
+    border-radius: 4px;
+    max-width: 15px;
+    max-height: 15px;
+  }
+  #browser-shell .p6-cal-logo.is-paid {
+    opacity: 0.78;
+    box-shadow: 0 0 0 1.5px var(--emerald);
+  }
+  #browser-shell .p6-cal-logo.is-skip {
+    opacity: 0.45;
+    filter: grayscale(0.7);
+  }
+  #browser-shell .p6-cal-logo.is-overdue {
+    box-shadow: 0 0 0 1.5px var(--crimson);
+  }
+  #browser-shell .p6-cal-logo.is-overdue::after {
+    content: '';
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--crimson);
+  }
+  #browser-shell .p6-cal-logo-more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 15px;
+    height: 17px;
+    padding: 0 3px;
+    border-radius: 999px;
+    font-size: 8.5px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    background: var(--bg-subtle);
+    color: var(--text-secondary);
+    border: 1px solid var(--border-subtle);
+    flex-shrink: 0;
+  }
+  #browser-shell .p6-cal-day[aria-selected="true"] .p6-cal-logo {
+    background: rgba(255, 255, 255, 0.96);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  }
+  #browser-shell .p6-cal-day[aria-selected="true"] .p6-cal-logo.is-paid {
+    box-shadow: 0 0 0 1.5px #34D399, 0 1px 3px rgba(0, 0, 0, 0.28);
+  }
+  #browser-shell .p6-cal-day[aria-selected="true"] .p6-cal-logo.is-overdue {
+    box-shadow: 0 0 0 1.5px #F87171, 0 1px 3px rgba(0, 0, 0, 0.28);
+  }
+  #browser-shell .p6-cal-day[aria-selected="true"] .p6-cal-logo-more {
+    background: rgba(255, 255, 255, 0.18);
+    color: #FFFFFF;
+    border-color: rgba(255, 255, 255, 0.3);
+  }
+  [data-theme="dark"] #browser-shell .p6-cal-day[aria-selected="true"] .p6-cal-logo-more {
+    background: rgba(15, 23, 42, 0.14);
+    color: #0F172A;
+    border-color: rgba(15, 23, 42, 0.2);
   }
   #browser-shell .p6-cal-dot {
     width: 8px;
@@ -2886,8 +3029,6 @@ body[data-shell="mobile-app"] #mobile-app-shell {
   #browser-shell .p6-cal-dot.is-overdue { background: var(--crimson); }
   #browser-shell .p6-cal-dot.is-unpaid { background: var(--accent); }
   #browser-shell .p6-cal-dot.is-skip { background: var(--text-faint); }
-  #browser-shell .p6-cal-day[aria-selected="true"] .p6-cal-dot.is-unpaid { background: #60A5FA; }
-  [data-theme="dark"] #browser-shell .p6-cal-day[aria-selected="true"] .p6-cal-dot.is-unpaid { background: #2563EB; }
   #browser-shell .p6-cal-labels {
     margin-top: auto;
     width: 100%;
@@ -9143,7 +9284,44 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     flex-direction: column;
     gap: 14px;
     max-height: 92vh;
-    overflow-y: auto;
+    overflow: visible;
+  }
+  #browser-shell #p10-transfer-modal .p10-trf-picker-wrap {
+    position: relative;
+    width: 100%;
+  }
+  #browser-shell #p10-transfer-modal #p10-trf-date-trigger {
+    width: 100%;
+    height: 38px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  #browser-shell #p10-transfer-modal .p10-trf-cal-popover {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 40;
+    min-width: 268px;
+    padding: 12px;
+    border-radius: 14px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22);
+    display: none;
+  }
+  #browser-shell #p10-transfer-modal .p10-trf-cal-popover.open {
+    display: block;
   }
   #browser-shell .p10-trf-route {
     display: grid;
@@ -19342,31 +19520,23 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     width: 100%;
     min-height: 82px;
     box-sizing: border-box;
-    padding: 20px 16px;
+    padding: 16px 12px;
     gap: 6px;
     border-radius: 18px;
-    background: #EAEFF6;
-    border: 1.5px solid transparent;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
     cursor: pointer;
-    transition: background-color 140ms ease, border-color 140ms ease;
+    transition: opacity 140ms ease;
   }
-  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-hero.is-editing-amt {
-    background: #E8EEF7;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-hero.is-insufficient {
-    border-color: var(--crimson, #DC2626);
-    background: rgba(220, 38, 38, 0.08);
-  }
-  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-hero {
-    background: #141C2B;
-    border-color: rgba(148, 163, 184, 0.16);
-  }
-  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-hero.is-editing-amt {
-    background: #162033;
-  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-hero.is-editing-amt,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-hero.is-insufficient,
+  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-hero,
+  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-hero.is-editing-amt,
   html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-hero.is-insufficient {
-    border-color: rgba(248, 113, 113, 0.56);
-    background: rgba(239, 68, 68, 0.14);
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
   }
   body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-hero-amt {
     display: inline-flex;
@@ -19630,14 +19800,8 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     background: #E5E9F0;
     pointer-events: none;
   }
-  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-mrow + .m-trf-fee-panel {
-    border-top: 1px solid #E5E9F0;
-  }
   html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-mrow + .m-trf-mrow::before {
     background: rgba(148, 163, 184, 0.2);
-  }
-  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-mrow + .m-trf-fee-panel {
-    border-top-color: rgba(148, 163, 184, 0.2);
   }
   body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-mrow-k {
     font-size: 13.5px;
@@ -19720,67 +19884,35 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     color: #94A3B8;
     opacity: 1;
   }
-  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-fee-btn.is-editing-fee {
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-fee-row {
+    cursor: text;
+    transition: background-color 140ms ease;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-fee-row.is-editing-fee {
     background: rgba(15, 82, 186, 0.06);
   }
-  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-fee-btn.is-editing-fee {
+  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-fee-row.is-editing-fee {
     background: rgba(96, 165, 250, 0.11);
   }
-  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-fee-panel {
-    padding: 8px 14px 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    background: var(--bg-subtle);
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-fee-in {
+    flex: 0 1 140px;
+    width: 140px;
+    min-height: 30px;
+    border: 0;
+    background: transparent;
+    color: var(--text-primary);
+    text-align: right;
+    font: 700 13.5px/18px var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    padding: 4px 2px;
+    outline: none;
   }
-  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-fee-panel[hidden] { display: none !important; }
-  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-fee-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-fee-chip {
-    height: 30px;
-    padding: 0 9px;
-    border-radius: 999px;
-    border: 1px solid #CBD5E1;
-    background: var(--bg-surface);
-    color: #334155;
-    font-family: var(--font-sans);
-    font-size: 11px;
-    font-weight: 700;
-    cursor: pointer;
-  }
-  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-fee-chip {
-    border-color: rgba(148, 163, 184, 0.3);
-    background: #121821;
-    color: #E2E8F0;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-fee-chip.is-active {
-    background: #0F52BA;
-    border-color: #0F52BA;
-    color: #FFFFFF;
-  }
-  html[data-theme="dark"] body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-fee-chip.is-active {
-    background: #2563EB;
-    border-color: #2563EB;
-    color: #FFFFFF;
-  }
-  html[data-theme="bwd"] body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-fee-chip.is-active {
-    background: #FFFFFF;
-    border-color: #FFFFFF;
-    color: #000000;
-  }
-  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-fee-hint {
-    font-size: 11.5px;
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-fee-in::placeholder {
+    color: var(--text-muted);
     font-weight: 600;
-    color: #475569;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
   }
-  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-fee-hint {
-    color: #CBD5E1;
+  html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-fee-in {
+    color: #F1F5F9;
   }
   body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-dock {
     flex-shrink: 0;
@@ -19896,7 +20028,7 @@ body[data-shell="mobile-app"] #mobile-app-shell {
   }
   body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-cta:active { transform: scale(0.985); }
   body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer .m-trf-cta.is-empty:active { transform: none; }
-  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer :is(.m-fsn-back, .m-trf-hero, .m-trf-card-btn, .m-trf-swap-btn, .m-trf-mrow, .m-trf-fee-chip, .m-trf-kp-restore, .m-trf-cta):focus-visible {
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-transfer :is(.m-fsn-back, .m-trf-hero, .m-trf-card-btn, .m-trf-swap-btn, .m-trf-mrow, .m-trf-fee-in, .m-trf-kp-restore, .m-trf-cta):focus-visible {
     outline: 2px solid var(--accent, #0F52BA);
     outline-offset: 2px;
   }
@@ -21944,18 +22076,18 @@ body[data-shell="mobile-app"] #mobile-app-shell #m-jad-pane-manage .card-hd .rk-
   align-items: center;
   gap: 4px;
   flex: 0 0 auto;
-  padding: 6px 12px !important;
+  padding: 5px 10px !important;
   margin: 0 !important;
   border-radius: 999px !important;
   border: 1px solid var(--accent) !important;
   background: var(--accent-soft) !important;
   color: var(--accent-ink) !important;
   font-family: inherit;
-  font-size: 0.75rem !important;
+  font-size: 11.5px !important;
   font-weight: 700 !important;
   line-height: 1.2;
   white-space: nowrap;
-  min-height: 32px;
+  min-height: 30px;
   box-shadow: none;
 }
 .rk-sync-pill[hidden],

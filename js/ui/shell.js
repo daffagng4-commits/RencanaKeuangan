@@ -106,7 +106,7 @@ function syncSidebarBadges(c) {
     bj.className = 'nav-badge ' + (openCnt ? 'warn' : 'ok');
   }
   if (bi) bi.textContent = String(S.items.length);
-  if (bs) bs.textContent = (typeof SIM !== 'undefined' && SIM ? SIM.length : 0) + ' aktif';
+  if (bs) bs.textContent = (typeof SIM !== 'undefined' && Array.isArray(SIM) ? SIM.filter(function (x) { return x && !x.off; }).length : 0) + ' aktif';
   var trList = typeof trips === 'function' ? trips() : [];
   if (bt) bt.textContent = trList.length + ' trip';
   if (btnTrip) {

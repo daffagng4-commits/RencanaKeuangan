@@ -2021,9 +2021,15 @@
       var occs = mData.byDate[ds] || [];
       var isToday = ds === today;
       var isSel = ds === p6CalSelected;
-      var dotsHtml = occs.slice(0, 4).map(function (o) {
-        return '<span class="p6-cal-dot is-' + o.status + '"></span>';
+      var logosHtml = occs.slice(0, 3).map(function (o) {
+        var logoIco = (typeof window.rkBrandIconHtml === 'function')
+          ? window.rkBrandIconHtml(o.item, 18)
+          : (typeof brCatLogo === 'function' ? brCatLogo(o.item.cat || 'Tagihan rutin', 18) : '');
+        return '<span class="p6-cal-logo is-' + o.status + '" title="' + esc(o.item.name) + '">' + logoIco + '</span>';
       }).join('');
+      if (occs.length > 3) {
+        logosHtml += '<span class="p6-cal-logo-more">+' + (occs.length - 3) + '</span>';
+      }
       var previewHtml = '';
       if (occs.length) {
         var visLabels = occs.slice(0, 2).map(function (o) {
@@ -2037,7 +2043,7 @@
       cellsHtml +=
         '<button type="button" class="p6-cal-day' + (isToday ? ' is-today' : '') + '" data-p6-day="' + ds + '" aria-selected="' + (isSel ? 'true' : 'false') + '">' +
           '<span class="p6-cal-num">' + day + '</span>' +
-          (dotsHtml ? '<div class="p6-cal-dots" aria-hidden="true">' + dotsHtml + '</div>' : '') +
+          (logosHtml ? '<div class="p6-cal-logos" aria-hidden="true">' + logosHtml + '</div>' : '') +
           previewHtml +
         '</button>';
     }
@@ -5278,8 +5284,68 @@ var ID_DEBIT_CATALOG = [
     });
   }
 
+  var p10TrfCalMonth = 0;
+
+  function p10FmtTrfDateLabel(iso) {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '—';
+    var parts = iso.split('-').map(Number);
+    var monArr = typeof MON !== 'undefined' ? MON : ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+    return parts[2] + ' ' + (monArr[parts[1] - 1] || '') + ' ' + parts[0];
+  }
+
+  function p10SetTransferDate(iso) {
+    var dateIn = document.getElementById('p10-trf-date');
+    var dateLbl = document.getElementById('p10-trf-date-lbl');
+    var yr = (typeof S !== 'undefined' && S && S.year) ? +S.year : 2026;
+    var safeIso = (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) && iso.slice(0, 4) === String(yr))
+      ? iso
+      : (typeof p12ActiveYearDefaultDate === 'function' ? p12ActiveYearDefaultDate() : (yr + '-01-01'));
+    if (dateIn) dateIn.value = safeIso;
+    if (dateLbl) dateLbl.textContent = p10FmtTrfDateLabel(safeIso);
+    p10TrfCalMonth = Math.max(0, Math.min(11, parseInt(safeIso.slice(5, 7), 10) - 1 || 0));
+  }
+
+  function p10CloseTransferCal() {
+    var pop = document.getElementById('p10-trf-cal-popover');
+    var trig = document.getElementById('p10-trf-date-trigger');
+    if (pop) pop.classList.remove('open');
+    if (trig) trig.setAttribute('aria-expanded', 'false');
+  }
+
+  function p10DrawTransferCal() {
+    var pop = document.getElementById('p10-trf-cal-popover');
+    if (!pop) return;
+    var y = (typeof S !== 'undefined' && S && S.year) ? +S.year : 2026;
+    var m = Math.max(0, Math.min(11, +p10TrfCalMonth || 0));
+    p10TrfCalMonth = m;
+    var today = typeof todayISO === 'function' ? todayISO() : (y + '-01-01');
+    var yest = typeof addDaysISO === 'function' ? addDaysISO(today, -1) : today;
+    var cur = (document.getElementById('p10-trf-date') && document.getElementById('p10-trf-date').value) || today;
+    var monFull = typeof FULL_MON !== 'undefined' ? FULL_MON : ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+    var firstDay = new Date(Date.UTC(y, m, 1)).getUTCDay();
+    var dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    var cells = '';
+    for (var i = 0; i < firstDay; i++) cells += '<span></span>';
+    for (var d = 1; d <= dim; d++) {
+      var ds = y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+      cells += '<button type="button" class="cal-day' + (ds === cur ? ' selected' : '') + (ds === today ? ' today' : '') + '" data-ptcal-d="' + ds + '">' + d + '</button>';
+    }
+    var prevDis = m <= 0 ? ' disabled aria-disabled="true"' : '';
+    var nextDis = m >= 11 ? ' disabled aria-disabled="true"' : '';
+    var awalBulan = y + '-' + String(m + 1).padStart(2, '0') + '-01';
+    var presetsHtml =
+      (today.slice(0, 4) === String(y) ? '<button type="button" class="cal-preset-pill" data-ptcal-d="' + today + '">Hari Ini</button>' : '') +
+      (yest.slice(0, 4) === String(y) ? '<button type="button" class="cal-preset-pill" data-ptcal-d="' + yest + '">Kemarin</button>' : '') +
+      '<button type="button" class="cal-preset-pill" data-ptcal-d="' + awalBulan + '">Awal Bulan</button>';
+    pop.innerHTML =
+      '<div class="cal-head"><button type="button" class="btn btn-secondary btn-sm" data-ptcal-mv="-1"' + prevDis + '>‹</button><strong style="font-size:0.84rem;">' + monFull[m] + ' ' + y + '</strong><button type="button" class="btn btn-secondary btn-sm" data-ptcal-mv="1"' + nextDis + '>›</button></div>' +
+      '<div class="cal-grid"><span class="cal-dow">Min</span><span class="cal-dow">Sen</span><span class="cal-dow">Sel</span><span class="cal-dow">Rab</span><span class="cal-dow">Kam</span><span class="cal-dow">Jum</span><span class="cal-dow">Sab</span>' + cells + '</div>' +
+      '<div class="cal-presets">' + presetsHtml + '</div>';
+  }
+
   function p10CloseTransferModal() {
     p11CloseAllDropdowns(false);
+    p10CloseTransferCal();
     var m = document.getElementById('p10-transfer-modal');
     if (m) m.hidden = true;
   }
@@ -5366,11 +5432,8 @@ var ID_DEBIT_CATALOG = [
     if (feeIn) feeIn.value = '';
     if (feeBox) feeBox.hidden = true;
     if (errEl) errEl.hidden = true;
-    if (dateIn) {
-      dateIn.min = yr + '-01-01';
-      dateIn.max = yr + '-12-31';
-      dateIn.value = typeof p12ActiveYearDefaultDate === 'function' ? p12ActiveYearDefaultDate() : (yr + '-12-13');
-    }
+    p10SetTransferDate(typeof p12ActiveYearDefaultDate === 'function' ? p12ActiveYearDefaultDate() : (yr + '-12-13'));
+    p10CloseTransferCal();
     if (noteIn) {
       noteIn.value = '';
       if (typeof syncRkCharCounter === 'function') syncRkCharCounter(noteIn);
@@ -5939,7 +6002,16 @@ var ID_DEBIT_CATALOG = [
             '</div>' +
             '<div class="bento-2" style="gap:10px;">' +
               '<div class="field"><label class="field-label" for="p10-trf-amt">Nominal (Rp)</label><input class="input mono" id="p10-trf-amt" type="text" inputmode="numeric" placeholder="500.000" required></div>' +
-              '<div class="field"><label class="field-label" for="p10-trf-date">Tanggal</label><input class="input" id="p10-trf-date" type="date" required></div>' +
+              '<div class="field p10-trf-date-field"><label class="field-label" for="p10-trf-date-trigger">Tanggal</label>' +
+                '<input type="hidden" id="p10-trf-date" value="">' +
+                '<div class="picker-wrap p10-trf-picker-wrap">' +
+                  '<button type="button" class="picker-trigger" id="p10-trf-date-trigger" aria-haspopup="dialog" aria-expanded="false">' +
+                    '<span id="p10-trf-date-lbl">—</span>' +
+                    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>' +
+                  '</button>' +
+                  '<div class="picker-popover p10-trf-cal-popover" id="p10-trf-cal-popover"></div>' +
+                '</div>' +
+              '</div>' +
             '</div>' +
             '<div class="field"><label class="field-label" for="p10-trf-note">Catatan (Opsional)</label><input class="input" id="p10-trf-note" type="text" maxlength="40" placeholder="mis. Pindah dana belanja"></div>' +
             '<button type="button" class="p10-trf-fee-toggle" id="p10-trf-fee-btn">+ Tambah Biaya Admin (Opsional)</button>' +
@@ -5971,6 +6043,39 @@ var ID_DEBIT_CATALOG = [
       if (trfAmt) p11WrapRpInput(trfAmt);
       if (trfFee) p11WrapRpInput(trfFee);
       if (trfNote && typeof attachRkCharCounter === 'function') attachRkCharCounter(trfNote, 40);
+      var trfDateIn = document.getElementById('p10-trf-date');
+      var trfDateTrig = document.getElementById('p10-trf-date-trigger');
+      var trfCalPop = document.getElementById('p10-trf-cal-popover');
+      if (trfDateIn) {
+        trfDateIn.addEventListener('change', function () { p10SetTransferDate(trfDateIn.value); });
+      }
+      if (trfDateTrig && trfCalPop) {
+        trfDateTrig.onclick = function (ev) {
+          ev.stopPropagation();
+          var willOpen = !trfCalPop.classList.contains('open');
+          if (willOpen) {
+            p10DrawTransferCal();
+            trfCalPop.classList.add('open');
+            trfDateTrig.setAttribute('aria-expanded', 'true');
+          } else {
+            p10CloseTransferCal();
+          }
+        };
+        trfCalPop.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          var mv = ev.target.closest('[data-ptcal-mv]');
+          if (mv && !mv.disabled) {
+            p10TrfCalMonth = Math.max(0, Math.min(11, p10TrfCalMonth + (+mv.getAttribute('data-ptcal-mv') || 0)));
+            p10DrawTransferCal();
+            return;
+          }
+          var pick = ev.target.closest('[data-ptcal-d]');
+          if (pick) {
+            p10SetTransferDate(pick.getAttribute('data-ptcal-d'));
+            p10CloseTransferCal();
+          }
+        });
+      }
 
       if (trfFrom) trfFrom.onchange = function () {
         if (trfTo && trfFrom.value === trfTo.value) {
@@ -6023,7 +6128,10 @@ var ID_DEBIT_CATALOG = [
       var trfCancel = document.getElementById('p10-trf-cancel');
       if (trfX) trfX.onclick = p10CloseTransferModal;
       if (trfCancel) trfCancel.onclick = p10CloseTransferModal;
-      trfModal.addEventListener('click', function (e) { if (e.target === trfModal) p10CloseTransferModal(); });
+      trfModal.addEventListener('click', function (e) {
+        if (e.target === trfModal) { p10CloseTransferModal(); return; }
+        if (!e.target.closest('.p10-trf-picker-wrap')) p10CloseTransferCal();
+      });
 
       var trfForm = document.getElementById('p10-trf-form');
       if (trfForm) trfForm.onsubmit = function (e) {
@@ -6989,12 +7097,18 @@ var ID_DEBIT_CATALOG = [
   }
   if (typeof window.switchYear === 'function') {
     var origSwitchYearP11 = window.switchYear;
+    var prevYrSw = (typeof S !== 'undefined' && S && S.year) ? +S.year : null;
     window.switchYear = function (v) {
+      var fromYr = (typeof S !== 'undefined' && S && S.year) ? +S.year : prevYrSw;
       if (typeof window.rkCancelAllCountUps === 'function') window.rkCancelAllCountUps();
       var res = origSwitchYearP11.apply(this, arguments);
       if (!p11YrDoneGuard) {
         if (typeof window.rkCancelAllCountUps === 'function') window.rkCancelAllCountUps();
         var nextYr = (typeof S !== 'undefined' && S && S.year) ? +S.year : +v;
+        if (fromYr !== null && nextYr !== fromYr && typeof SIM !== 'undefined' && Array.isArray(SIM) && SIM.length) {
+          SIM = [];
+        }
+        prevYrSw = nextYr;
         p11LoadCardsStore();
         p11SyncCardArrays(nextYr);
         p11EnforceUnifiedSaldo(true);
@@ -8978,12 +9092,18 @@ var ID_DEBIT_CATALOG = [
       modal.setAttribute('aria-modal', 'true');
       modal.hidden = true;
       modal.innerHTML =
-        '<div class="modal-box" style="max-width:440px;">' +
-          '<div class="modal-head"><h3 style="margin:0;font-size:16px;">Hapus Utang/Piutang</h3></div>' +
+        '<div class="modal-box rk-ddel-box">' +
+          '<div class="modal-head">' +
+            '<h3 class="rk-ddel-title">Hapus Utang/Piutang</h3>' +
+            '<button type="button" class="icon-btn rk-ddel-x" id="rk-ddel-close" aria-label="Tutup">×</button>' +
+          '</div>' +
           '<div class="modal-body" id="rk-ddel-body"></div>' +
         '</div>';
       (document.getElementById('browser-shell') || document.body).appendChild(modal);
-      modal.addEventListener('click', function (ev) { if (ev.target === modal) { modal.classList.remove('open'); modal.hidden = true; } });
+      var closeDebtDelModal = function () { modal.classList.remove('open'); modal.hidden = true; };
+      modal.addEventListener('click', function (ev) { if (ev.target === modal) closeDebtDelModal(); });
+      var xBtn = modal.querySelector('#rk-ddel-close');
+      if (xBtn) xBtn.onclick = closeDebtDelModal;
     }
     var dBody = modal.querySelector('#rk-ddel-body');
     dBody.innerHTML =
@@ -20936,25 +21056,15 @@ var ID_DEBIT_CATALOG = [
         var dateLbl = host.querySelector('#m-trf-date-val');
         if (dateLbl) dateLbl.textContent = fmtIndoShortDate(trfState.dateIso);
 
-        var feeBtn = host.querySelector('#m-trf-fee-toggle');
-        var feePanel = host.querySelector('#m-trf-fee-panel');
-        var feeValEl = host.querySelector('#m-trf-fee-val');
-        var feeHint = host.querySelector('#m-trf-fee-keypad-lbl');
-        if (feeBtn) {
-          feeBtn.classList.toggle('is-editing-fee', trfState.focusField === 'fee');
-          feeBtn.setAttribute('aria-expanded', trfState.feeOpen ? 'true' : 'false');
+        var feeRow = host.querySelector('#m-trf-fee-row');
+        var feeIn = host.querySelector('#m-trf-fee-input');
+        if (feeRow) {
+          feeRow.classList.toggle('is-editing-fee', trfState.focusField === 'fee');
         }
-        if (feePanel) feePanel.hidden = !trfState.feeOpen;
-        if (feeValEl) feeValEl.textContent = feeNum > 0 ? fmtRpFull(feeNum) : 'Gratis (Rp 0)';
-        if (feeHint) {
-          feeHint.textContent = trfState.focusField === 'fee' ? 'Keypad aktif mengisi: Biaya Admin' : 'Pilih cepat atau ketuk di sini untuk ketik';
+        if (feeIn) {
+          var nextFeeTxt = feeNum > 0 ? fmtRpFull(feeNum) : '';
+          if (feeIn.value !== nextFeeTxt) feeIn.value = nextFeeTxt;
         }
-        host.querySelectorAll('[data-trf-fee]').forEach(function (ch) {
-          var fv = Number(ch.getAttribute('data-trf-fee')) || 0;
-          ch.classList.toggle('is-active', trfState.focusField !== 'fee' && fv === feeNum);
-        });
-        var customChip = host.querySelector('#m-trf-fee-custom');
-        if (customChip) customChip.classList.toggle('is-active', trfState.focusField === 'fee');
 
         var cta = host.querySelector('#m-trf-cta');
         if (cta) {
@@ -21086,20 +21196,10 @@ var ID_DEBIT_CATALOG = [
                   '<span class="m-trf-mrow-k" id="m-trf-note-lbl"><span>Catatan</span></span>' +
                   '<input class="m-trf-note-in" id="m-trf-note" type="text" maxlength="40" autocomplete="off" placeholder="mis. Top up belanja">' +
                 '</label>' +
-                '<button type="button" class="m-trf-mrow m-trf-fee-btn" id="m-trf-fee-toggle" aria-expanded="false">' +
+                '<label class="m-trf-mrow m-trf-fee-row" id="m-trf-fee-row" for="m-trf-fee-input">' +
                   '<span class="m-trf-mrow-k">Biaya Admin (Opsional)</span>' +
-                  '<span class="m-trf-mrow-v"><span id="m-trf-fee-val" class="pv">Gratis (Rp 0)</span><span class="m-trf-chev" aria-hidden="true">' + K_CHEV_SVG + '</span></span>' +
-                '</button>' +
-                '<div class="m-trf-fee-panel" id="m-trf-fee-panel" hidden>' +
-                  '<div class="m-trf-fee-chips">' +
-                    '<button type="button" class="m-trf-fee-chip is-active" data-trf-fee="0">Gratis</button>' +
-                    '<button type="button" class="m-trf-fee-chip" data-trf-fee="1000">Rp 1.000</button>' +
-                    '<button type="button" class="m-trf-fee-chip" data-trf-fee="2500">Rp 2.500</button>' +
-                    '<button type="button" class="m-trf-fee-chip" data-trf-fee="6500">Rp 6.500</button>' +
-                    '<button type="button" class="m-trf-fee-chip" id="m-trf-fee-custom">Ketik</button>' +
-                  '</div>' +
-                  '<div class="m-trf-fee-hint" id="m-trf-fee-keypad-lbl">Pilih cepat atau ketuk di sini untuk ketik</div>' +
-                '</div>' +
+                  '<input class="m-trf-fee-in pv" id="m-trf-fee-input" type="text" inputmode="none" autocomplete="off" placeholder="Rp 0" aria-label="Biaya Admin Opsional">' +
+                '</label>' +
               '</div>' +
             '</div>' +
             '<div class="m-trf-dock">' +
@@ -21187,45 +21287,32 @@ var ID_DEBIT_CATALOG = [
           if (kpRestoreBtn) {
             kpRestoreBtn.onclick = restoreKeypad;
           }
-          host.querySelector('#m-trf-fee-toggle').onclick = function () {
+          var feeRowEl = host.querySelector('#m-trf-fee-row');
+          var feeInEl = host.querySelector('#m-trf-fee-input');
+          var focusFeeField = function () {
             restoreKeypad();
-            if (trfState.feeOpen && trfState.focusField === 'fee') {
-              trfState.feeOpen = false;
-              trfState.focusField = 'amount';
-            } else {
-              trfState.feeOpen = true;
-              trfState.focusField = 'fee';
-            }
+            trfState.focusField = 'fee';
             renderTransferScreen();
-            if (trfState.feeOpen) {
-              var scEl = host.querySelector('.m-trf-scroll');
-              if (scEl) {
-                requestAnimationFrame(function () { scEl.scrollTop = scEl.scrollHeight; });
-              }
-            }
           };
-          host.querySelectorAll('[data-trf-fee]').forEach(function (ch) {
-            ch.onclick = function () {
-              restoreKeypad();
-              var fv = Number(ch.getAttribute('data-trf-fee')) || 0;
-              trfState.feeDigits = fv > 0 ? String(fv) : '';
-              trfState.focusField = 'amount';
+          if (feeRowEl) feeRowEl.addEventListener('click', focusFeeField);
+          if (feeInEl) {
+            feeInEl.addEventListener('focus', focusFeeField);
+            feeInEl.addEventListener('input', function () {
+              var parsed = trfParseDigits(feeInEl.value);
+              var fromBal = trfCurrentFromBal();
+              var curAmt = trfParseDigits(trfState.amtDigits).num;
+              if (parsed.num > 0 && fromBal > 0 && (curAmt + parsed.num) > fromBal) {
+                triggerTrfInsufficientReject(fromBal, parsed.num, false);
+                feeInEl.value = trfParseDigits(trfState.feeDigits).num > 0 ? fmtRpFull(trfParseDigits(trfState.feeDigits).num) : '';
+                return;
+              }
+              trfState.focusField = 'fee';
+              trfState.feeDigits = parsed.digits;
               trfState.errMsg = '';
               trfState.insuffFlash = false;
               renderTransferScreen();
-              checkTrfOverflowAfterChange();
-            };
-          });
-          host.querySelector('#m-trf-fee-custom').onclick = function () {
-            restoreKeypad();
-            trfState.focusField = 'fee';
-            renderTransferScreen();
-          };
-          host.querySelector('#m-trf-fee-keypad-lbl').onclick = function () {
-            restoreKeypad();
-            trfState.focusField = 'fee';
-            renderTransferScreen();
-          };
+            });
+          }
           host.querySelectorAll('#m-trf-kp [data-trf-k]').forEach(function (btn) {
             var k = btn.getAttribute('data-trf-k');
             if (k === 'back') {
@@ -21262,7 +21349,9 @@ var ID_DEBIT_CATALOG = [
               if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
               var ae = document.activeElement;
               var tag = ae && ae.tagName ? ae.tagName.toUpperCase() : '';
-              if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+              if (tag === 'INPUT' && ae.id === 'm-trf-fee-input') {
+                // Allow hardware keyboard digits & backspace on the direct fee input.
+              } else if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
               if (/^[0-9]$/.test(ev.key)) {
                 ev.preventDefault();
                 trfApplyKey(ev.key);
@@ -25992,9 +26081,13 @@ var ID_DEBIT_CATALOG = [
         if (typeof MOB_STATE !== 'undefined') MOB_STATE.notifEnabled = true;
       }
       if (typeof switchMobileTab === 'function') switchMobileTab('settings');
+      var msReset = document.querySelector('#mobile-app-shell .mob-shell');
+      if (msReset) { msReset.scrollTop = 0; msReset.scrollLeft = 0; }
       setTimeout(function () {
         var c = document.getElementById('m-card-settings-notif');
-        if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (c && typeof window.rkScrollMobMainTo === 'function') {
+          window.rkScrollMobMainTo(c);
+        }
       }, 60);
       if (requestOs) {
         try { if (typeof requestNotifPermission === 'function') requestNotifPermission(); } catch (_) {}

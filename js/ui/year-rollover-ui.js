@@ -609,28 +609,27 @@
     var hasPrev = !!ALL.data[py];
     var diff = hasPrev ? rkDiffBillsAcrossYears(ALL.data[py].items, S.items, cy) : { eligible: [], changeCount: 0 };
     var showBtn = hasPrev && diff.eligible.length > 0;
+    var isEmpty = (S.items || []).length === 0;
+    var showHeaderPill = showBtn && !isEmpty;
+    var pillHtml = '↺ Sinkron ' + py + (diff.changeCount > 0 ? (' <span class="rk-sync-badge">' + diff.changeCount + '</span>') : '');
 
     var dList = document.getElementById('manage-items-list');
     var dCard = dList && dList.closest ? dList.closest('.card') : null;
     var dHd = dCard ? dCard.querySelector('.card-header') : null;
     var dBtn = ensureSyncPillBtn(dHd, 'btn-sync-prev-yr');
     if (dBtn) {
-      dBtn.hidden = !showBtn;
-      if (showBtn) {
-        dBtn.innerHTML = '↺ Sinkron dari ' + py + (diff.changeCount > 0 ? (' <span class="rk-sync-badge">· ' + diff.changeCount + '</span>') : '');
-      }
+      dBtn.hidden = !showHeaderPill;
+      if (showHeaderPill) dBtn.innerHTML = pillHtml;
     }
 
     var aHd = document.querySelector('#mobile-app-shell #m-jad-pane-manage .card-hd');
     var aBtn = ensureSyncPillBtn(aHd, 'm-btn-sync-prev-yr');
     if (aBtn) {
-      aBtn.hidden = !showBtn;
-      if (showBtn) {
-        aBtn.innerHTML = '↺ Sinkron dari ' + py + (diff.changeCount > 0 ? (' <span class="rk-sync-badge">· ' + diff.changeCount + '</span>') : '');
-      }
+      aBtn.hidden = !showHeaderPill;
+      if (showHeaderPill) aBtn.innerHTML = pillHtml;
     }
 
-    // Empty State CTA saat tahun aktif 0 item & prevYear punya tagihan berulang
+    // Empty state CTA shows only when active year has 0 items and prevYear has recurring bills.
     renderEmptyCtaIn(document.getElementById('manage-items-list'), 'rk-desk-empty-cta', py, showBtn ? diff.eligible.length : 0);
     renderEmptyCtaIn(document.getElementById('m-manage-items'), 'rk-apk-empty-cta', py, showBtn ? diff.eligible.length : 0);
     renderEmptyCtaIn(document.querySelector('#mobile-app-shell .m-jad-empty'), 'rk-apk-jad-empty-cta', py, showBtn ? diff.eligible.length : 0);
