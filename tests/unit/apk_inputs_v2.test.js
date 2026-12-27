@@ -122,6 +122,26 @@ test('2. apk-catat.js: #m-fs-catat 1-layar, shake validation, Auto Brand Logo, m
     assert.equal(fs.textContent.includes('Ketuk angka, scan struk, atau ucapkan'), false, 'teks bantuan bawah nominal dihapus');
     assert.equal(fs.textContent.includes('Vision Cloud API'), false, 'tanpa UI Cloud AI / Vision Cloud API');
 
+    // Layout baru: dropdown jenis pill, 2 baris kartu, baris split note + tanggal terpisah
+    const typeDd = fs.querySelector('#m-fsc-type-dd');
+    assert.ok(typeDd, 'dropdown pill #m-fsc-type-dd tersedia');
+    assert.match(typeDd.textContent, /Keluar/i, 'default dropdown Keluar');
+    assert.ok(fs.querySelector('#m-kas-card-open') && fs.querySelector('#m-kas-cat-open'), '2 baris kartu Sumber Dana & Kategori tersedia');
+    assert.ok(fs.querySelector('.m-fsc-split-row #m-kas-note-wrap') && fs.querySelector('.m-fsc-split-row .m-fsc-date-box'), 'baris split Note & Tanggal terpisah tersedia');
+    assert.match($('m-kas-date-lbl').textContent.trim(), /^\d{1,2}\s+[A-Za-z]{3}$/, 'label tanggal ringkas (mis. 19 Des)');
+
+    // Ganti mode ke Utang/Piutang lalu kembali ke Keluar via #m-sheet-catat-type
+    click(typeDd);
+    const typeSheet = $('m-sheet-catat-type');
+    assert.ok(typeSheet && typeSheet.classList.contains('open'), '#m-sheet-catat-type terbuka');
+    click(typeSheet.querySelector('[data-pick-type="debt"]'));
+    assert.equal(fs.querySelector('#m-fsc-btn-scan').hidden, true, 'Scan Struk tersembunyi di mode Utang/Piutang');
+    assert.equal(fs.querySelector('#m-kas-cat-open').hidden, true, 'Baris Kategori tersembunyi di mode Utang/Piutang');
+    assert.equal(fs.querySelector('#m-kas-kind-open').hidden, false, 'Baris Jenis Utang/Piutang tampil di mode Utang/Piutang');
+    click(typeDd);
+    click($('m-sheet-catat-type').querySelector('[data-pick-type="-"]'));
+    assert.equal(fs.querySelector('#m-fsc-btn-scan').hidden, false, 'Scan Struk tampil kembali di mode Keluar');
+
     const needBtn = fs.querySelector('#m-fsc-need-amt');
     const submitBtn = fs.querySelector('#m-fsc-submit');
     assert.ok(needBtn && submitBtn, 'tombol #m-fsc-need-amt dan #m-fsc-submit tersedia');
@@ -176,6 +196,8 @@ test('2. apk-catat.js: #m-fs-catat 1-layar, shake validation, Auto Brand Logo, m
     const vSheet = $('m-sheet-catat-voice');
     assert.ok(vSheet && vSheet.classList.contains('open'), '#m-sheet-catat-voice terbuka');
     assert.equal(w.RK_APK_VOICE_CFG && w.RK_APK_VOICE_CFG.silenceMs, 10000, 'jeda silence input suara = 10000ms');
+    assert.equal(vSheet.querySelector('#m-scv-microhint'), null, 'Revisi #1: teks keterangan panjang #m-scv-microhint dihapus');
+    assert.equal(/Mendukung input suara|otomatis baca jenis/i.test(vSheet.textContent), false, 'Revisi #1: tidak ada teks penjelasan panjang di #m-sheet-catat-voice');
     const vTa = vSheet.querySelector('#m-scv-input');
     vTa.value = 'kopi 50k, susu 100k';
     fire(vTa, 'input');
@@ -207,6 +229,9 @@ test('3. apk-bill-form.js: #m-fs-bill-form tanpa "Nominal Tagihan", shake, Auto 
     assert.ok(fs && fs.classList.contains('is-open'), '#m-fs-bill-form.is-open terbuka');
     assert.equal(fs.textContent.includes('Nominal Tagihan'), false, 'label terlihat "Nominal Tagihan" dihapus dari hero');
     assert.equal(fs.textContent.includes('Pakai Kategori'), false, 'tanpa tombol Pakai Kategori');
+    assert.ok(fs.querySelector('#m-bf-cat-all') && fs.querySelector('#m-bf-cyc-row'), '2 baris kartu Kategori & Siklus Tagihan tersedia');
+    assert.ok(fs.querySelector('.m-bf-split-row #m-bf-name-row') && fs.querySelector('.m-bf-split-row #m-bf-date-row'), 'baris split Nama & Tanggal terpisah tersedia');
+    assert.ok(fs.querySelector('.m-bf-cta-row #m-item-save-btn') && fs.querySelector('.m-bf-cta-row #m-bf-btn-quick'), 'CTA row berisi Simpan Tagihan + icon Tambah Cepat');
 
     let kesBtn = Array.from(fs.querySelectorAll('.m-bf-cat-tile')).find((b) => /Kesehatan/.test(b.textContent));
     if (!kesBtn) {
@@ -253,6 +278,8 @@ test('3. apk-bill-form.js: #m-fs-bill-form tanpa "Nominal Tagihan", shake, Auto 
     assert.ok(qSheet && qSheet.classList.contains('open'), '#m-sheet-bf-quick terbuka');
     const qTa = qSheet.querySelector('#m-qp-input');
     assert.ok(qTa, '#m-qp-input tersedia di #m-sheet-bf-quick');
+    assert.equal(qSheet.querySelector('#m-bf-qp-microhint'), null, 'Revisi #1: teks keterangan panjang #m-bf-qp-microhint dihapus');
+    assert.match(qTa.getAttribute('placeholder') || '', /Netflix 186rb tiap bulan,\s*WiFi 375rb tgl 10/i, 'Revisi #2: placeholder khusus format Tambah Tagihan');
     qTa.value = 'Netflix 186k tiap tgl 5, Listrik PLN 450k tiap tgl 20';
     fire(qTa, 'input');
     const qRows = qSheet.querySelectorAll('.m-qp-multi-card');
@@ -365,6 +392,101 @@ test('5. apk-scenario.js: #m-sheet-scenario 4 mode (tanpa stop), tanpa "Harga aw
     });
     assert.ok($('m-scen-preview'), 'pratinjau #m-scen-preview tetap tersedia');
     assert.equal(w.S.items[0].ch.length, 1, 'data it.ch[] tetap utuh');
+    assert.equal(errs.length, 0, 'tanpa error JS: ' + errs.join('; '));
+  } finally {
+    w.close();
+  }
+});
+
+test('6. Tombol Back Android (window.rkHandleAndroidBack) menutup overlay v2 satu lapis demi satu lapis tanpa keluar app', async () => {
+  const t = await freshApkBoot({
+    cards: [
+      { id: 'c_b1', bankId: 'bca', tierId: 'bca-platinum-gpn', alias: 'Utama', last4: '4820', bal: 500000, active: true },
+    ],
+  });
+  const { w, $, click, errs } = t;
+  try {
+    let exitCalls = 0;
+    let backCb = null;
+    w.Capacitor = {
+      isNativePlatform: () => true,
+      Plugins: {
+        App: {
+          exitApp: () => { exitCalls++; },
+          addListener: (evt, cb) => {
+            if (evt === 'backButton') backCb = cb;
+            return Promise.resolve({ remove: () => {} });
+          },
+        },
+        NfcEmoney: {
+          isSupported: () => Promise.resolve({ supported: true }),
+          isEnabled: () => Promise.resolve({ enabled: true }),
+          openNfcSettings: () => Promise.resolve(),
+          startScan: () => Promise.resolve(),
+          stopScan: () => Promise.resolve(),
+          addListener: () => Promise.resolve({ remove: () => {} }),
+        },
+      },
+    };
+    w._rkCapBackBound = false;
+    w.rkInitCapacitorBackButton();
+    assert.equal(typeof backCb, 'function', 'listener Capacitor backButton terdaftar');
+
+    // 1. #m-fs-periode (Tambah Kartu)
+    w.openMobPeriodeSheet();
+    const fsp = $('m-fs-periode');
+    assert.ok(fsp && fsp.classList.contains('is-open'), '#m-fs-periode terbuka');
+    let guard = 0;
+    while (fsp.classList.contains('is-open') && guard < 4) {
+      guard++;
+      const res = w.rkHandleAndroidBack();
+      assert.notEqual(res, 'toast-exit', 'Back di #m-fs-periode tidak boleh memicu toast keluar');
+    }
+    assert.equal(fsp.classList.contains('is-open'), false, '#m-fs-periode tertutup lewat Back Android');
+
+    // 2. #m-fs-catat + #m-sheet-catat-type (2 lapis)
+    w.rkOpenApkKasForm();
+    const fsc = $('m-fs-catat');
+    assert.ok(fsc && fsc.classList.contains('is-open'), '#m-fs-catat terbuka');
+    click(fsc.querySelector('#m-fsc-type-dd'));
+    const tSh = $('m-sheet-catat-type');
+    assert.ok(tSh && tSh.classList.contains('open'), '#m-sheet-catat-type terbuka');
+    const rCatSub = w.rkHandleAndroidBack();
+    assert.notEqual(rCatSub, 'toast-exit');
+    assert.equal(tSh.classList.contains('open'), false, 'Back ke-1 menutup #m-sheet-catat-type');
+    assert.equal(fsc.classList.contains('is-open'), true, '#m-fs-catat tetap terbuka setelah Back ke-1');
+    backCb();
+    assert.equal(fsc.classList.contains('is-open'), false, 'Back ke-2 via Capacitor backButton menutup #m-fs-catat');
+
+    // 3. #m-fs-bill-form + #m-sheet-bf-quick (2 lapis)
+    w.rkOpenApkBillForm();
+    const fsb = $('m-fs-bill-form');
+    assert.ok(fsb && fsb.classList.contains('is-open'), '#m-fs-bill-form terbuka');
+    click(fsb.querySelector('#m-bf-btn-quick'));
+    const bfQ = $('m-sheet-bf-quick');
+    assert.ok(bfQ && bfQ.classList.contains('open'), '#m-sheet-bf-quick terbuka');
+    w.rkHandleAndroidBack();
+    assert.equal(bfQ.classList.contains('open'), false, 'Back ke-1 menutup #m-sheet-bf-quick');
+    assert.equal(fsb.classList.contains('is-open'), true, '#m-fs-bill-form tetap terbuka setelah Back ke-1');
+    w.rkHandleAndroidBack();
+    assert.equal(fsb.classList.contains('is-open'), false, 'Back ke-2 menutup #m-fs-bill-form');
+
+    // 4. #m-sheet-nfc-emoney
+    w.rkApkNfc.openSheet();
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(w.rkApkNfc.isOpen(), true, 'Sheet NFC terbuka');
+    const rNfc = w.rkHandleAndroidBack();
+    assert.notEqual(rNfc, 'toast-exit');
+    assert.equal(w.rkApkNfc.isOpen(), false, 'Back menutup #m-sheet-nfc-emoney');
+
+    // 5. #m-rk-fab.is-open
+    w.rkApkFab.open();
+    assert.equal(w.rkApkFab.isOpen(), true, 'FAB terbuka');
+    const rFab = w.rkHandleAndroidBack();
+    assert.notEqual(rFab, 'toast-exit');
+    assert.equal($('m-rk-fab').classList.contains('is-open'), false, 'Back menutup #m-rk-fab');
+
+    assert.equal(exitCalls, 0, 'exitApp() tidak pernah dipanggil selama menutup overlay');
     assert.equal(errs.length, 0, 'tanpa error JS: ' + errs.join('; '));
   } finally {
     w.close();
