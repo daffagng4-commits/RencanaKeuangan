@@ -24,7 +24,15 @@ const { boot } = require('./ui.js');
     w.acctUI(null);
     const sum = head.querySelector('p.rk-sum');
     assert(sum && sum.textContent.trim().length > 5, 'ringkasan terisi teks');
-    assert(sum.querySelector('.rk-date'), 'ringkasan diawali tanggal (cleanDesktopHead)');
+    const isCurYrInit = typeof w.rkTodayYear === 'function' ? (+w.S.year === w.rkTodayYear()) : (+w.S.year === new Date().getFullYear());
+    assert(sum.querySelector(isCurYrInit ? '.rk-date' : '.rk-year-ctx'), 'ringkasan diawali tanggal pada tahun berjalan atau konteks tahun pada tahun non-berjalan');
+    if (!isCurYrInit) {
+      w.__today = String(w.S.year) + '-12-15';
+      w.renderAll();
+      assert(head.querySelector('p.rk-sum .rk-date'), 'ringkasan diawali tanggal saat tahun aktif = tahun berjalan (cleanDesktopHead)');
+      delete w.__today;
+      w.renderAll();
+    }
 
     // 2. Pembungkus layout + sidebar + main-shell.
     const app = doc.querySelector('#browser-shell.app-shell.app');

@@ -146,14 +146,23 @@ function mobBuildCalParts(id) {
   if (!inp) return null;
   var tr = typeof mobActiveTrip === 'function' ? mobActiveTrip() : null;
   var isTripRangeCal = (id === 'm-it-day' || id === 'm-bk-start' || id === 'm-bk-end');
+  var isYrLockedCal = (id === 'm-kas-date' || id === 'm-item-start');
+  var ay = (typeof S !== 'undefined' && S && S.year) ? +S.year : +todayISO().slice(0, 4);
   var hasRng = isTripRangeCal && tr && typeof tripHasFullRange === 'function' && tripHasFullRange(tr);
-  var minDate = mobCalMinDate(id);
-  var today = todayISO(), cur = ISO_RE.test(inp.value) ? inp.value : (hasRng ? tr.start : (minDate || today));
+  var minDate = isYrLockedCal ? (ay + '-01-01') : mobCalMinDate(id);
+  var maxDate = isYrLockedCal ? (ay + '-12-31') : '';
+  var today = todayISO(), cur = ISO_RE.test(inp.value) ? inp.value : (hasRng ? tr.start : (minDate && today < minDate ? minDate : (maxDate && today > maxDate ? maxDate : today)));
   var v = MOB_CAL_VIEW[id] || (hasRng && (cur < tr.start || cur > tr.end)
     ? { y: +tr.start.slice(0, 4), m: +tr.start.slice(5, 7) - 1 }
-    : (minDate && cur < minDate
-      ? { y: +minDate.slice(0, 4), m: +minDate.slice(5, 7) - 1 }
-      : { y: +cur.slice(0, 4), m: +cur.slice(5, 7) - 1 }));
+    : (isYrLockedCal
+      ? { y: ay, m: cur.slice(0, 4) === String(ay) ? (+cur.slice(5, 7) - 1) : 0 }
+      : (minDate && cur < minDate
+        ? { y: +minDate.slice(0, 4), m: +minDate.slice(5, 7) - 1 }
+        : { y: +cur.slice(0, 4), m: +cur.slice(5, 7) - 1 })));
+  if (isYrLockedCal) {
+    v.y = ay;
+    v.m = Math.max(0, Math.min(11, +v.m || 0));
+  }
   MOB_CAL_VIEW[id] = v;
   var first = new Date(Date.UTC(v.y, v.m, 1)).getUTCDay(),
     dim = new Date(Date.UTC(v.y, v.m + 1, 0)).getUTCDate(),
@@ -161,15 +170,17 @@ function mobBuildCalParts(id) {
   for (var i = 0; i < first; i++) cells += '<span></span>';
   for (var d = 1; d <= dim; d++) {
     var ds = v.y + '-' + pad2(v.m + 1) + '-' + pad2(d);
-    var outRng = (hasRng && (ds < tr.start || ds > tr.end)) || (!!minDate && ds < minDate);
+    var outRng = (hasRng && (ds < tr.start || ds > tr.end)) || (!!minDate && ds < minDate) || (!!maxDate && ds > maxDate);
     var cls = 'cal-day' + (ds === cur ? ' selected' : '') + (ds === today ? ' today' : '') + (outRng ? ' is-disabled' : '');
     cells += '<button type="button" class="' + cls + '" data-mcal-pick="' + esc(id) + '|' + ds + '"' + (outRng ? ' disabled aria-disabled="true"' : '') + '>' + d + '</button>';
   }
-  var todayDisabled = (hasRng && (today < tr.start || today > tr.end)) || (!!minDate && today < minDate);
+  var todayDisabled = (hasRng && (today < tr.start || today > tr.end)) || (!!minDate && today < minDate) || (!!maxDate && today > maxDate);
+  var prevDis = isYrLockedCal && v.m <= 0 ? ' disabled aria-disabled="true"' : '';
+  var nextDis = isYrLockedCal && v.m >= 11 ? ' disabled aria-disabled="true"' : '';
   var gridHtml =
-    '<div class="cal-head"><button type="button" class="btn btn-secondary btn-sm" data-mcal-mv="' + esc(id) + '|-1" aria-label="Bulan sebelumnya">‹</button>' +
+    '<div class="cal-head"><button type="button" class="btn btn-secondary btn-sm" data-mcal-mv="' + esc(id) + '|-1"' + prevDis + ' aria-label="Bulan sebelumnya">‹</button>' +
     '<strong style="font-size:0.86rem">' + esc(FULL_MON[v.m] + ' ' + v.y) + '</strong>' +
-    '<button type="button" class="btn btn-secondary btn-sm" data-mcal-mv="' + esc(id) + '|1" aria-label="Bulan berikutnya">›</button></div>' +
+    '<button type="button" class="btn btn-secondary btn-sm" data-mcal-mv="' + esc(id) + '|1"' + nextDis + ' aria-label="Bulan berikutnya">›</button></div>' +
     '<div class="cal-grid"><span class="cal-dow">Min</span><span class="cal-dow">Sen</span><span class="cal-dow">Sel</span><span class="cal-dow">Rab</span><span class="cal-dow">Kam</span><span class="cal-dow">Jum</span><span class="cal-dow">Sab</span>' + cells + '</div>';
   return {
     id: id,
@@ -2420,7 +2431,11 @@ function renderMobKas() {
   if ($('m-kas-saldo')) $('m-kas-saldo').textContent = rp(KB.bal);
   if ($('m-kas-in')) $('m-kas-in').textContent = '+' + mobFmtShort(KB.A.i);
   if ($('m-kas-out')) $('m-kas-out').textContent = '-' + mobFmtShort(KB.A.o);
-  if ($('m-kas-date') && !$('m-kas-date').value) mobSetDateVal('m-kas-date', todayISO());
+  var ayKas = (typeof S !== 'undefined' && S && S.year) ? String(+S.year) : todayISO().slice(0, 4);
+  if ($('m-kas-date') && (!$('m-kas-date').value || $('m-kas-date').value.slice(0, 4) !== ayKas)) {
+    var defKasM = (typeof p12ActiveYearDefaultDate === 'function') ? p12ActiveYearDefaultDate() : (todayISO().slice(0, 4) === ayKas ? todayISO() : (ayKas + '-01-01'));
+    mobSetDateVal('m-kas-date', defKasM);
+  }
 
   var cats = allCategories();
   var isDebtModeM = MOB_STATE.kasType === 'debt';
@@ -5794,11 +5809,18 @@ function bindMobileShellEvents(root) {
     var mcalMv = e.target.closest('[data-mcal-mv]');
     if (mcalMv) {
       e.stopPropagation();
+      if (mcalMv.disabled) return;
       var ps = mcalMv.getAttribute('data-mcal-mv').split('|'), idM = ps[0], cv = MOB_CAL_VIEW[idM];
       if (cv) {
-        cv.m += +ps[1];
-        if (cv.m < 0) { cv.m = 11; cv.y--; }
-        if (cv.m > 11) { cv.m = 0; cv.y++; }
+        if (idM === 'm-kas-date' || idM === 'm-item-start') {
+          var ayM = (typeof S !== 'undefined' && S && S.year) ? +S.year : cv.y;
+          cv.y = ayM;
+          cv.m = Math.max(0, Math.min(11, cv.m + (+ps[1])));
+        } else {
+          cv.m += +ps[1];
+          if (cv.m < 0) { cv.m = 11; cv.y--; }
+          if (cv.m > 11) { cv.m = 0; cv.y++; }
+        }
         var calBdMv = $('m-cal-sheet-backdrop');
         if (calBdMv && calBdMv.classList.contains('open') && calBdMv.getAttribute('data-cal-for') === idM) {
           mobDrawCalSheet(idM);

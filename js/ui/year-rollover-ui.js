@@ -111,10 +111,6 @@
       '<div class="rk-carry-editor">' +
         '<div class="rk-ce-hd">' +
           '<span class="rk-ce-title">Atur Saldo Awal Kartu ' + targetYear + '</span>' +
-          '<div class="rk-ce-batch">' +
-            '<button type="button" class="rk-ce-batch-btn" data-ce-act="zero-all">Mulai Semua dari Rp 0</button>' +
-            '<button type="button" class="rk-ce-batch-btn" data-ce-act="restore-prev">Kembalikan Saldo ' + prevYear + '</button>' +
-          '</div>' +
         '</div>' +
         '<div class="rk-ce-list">' + rowsHtml + '</div>' +
         '<div class="rk-ce-foot">' +
@@ -150,31 +146,6 @@
         notify();
       };
     });
-
-    var zeroAll = hostEl.querySelector('[data-ce-act="zero-all"]');
-    if (zeroAll) {
-      zeroAll.onclick = function () {
-        cards.forEach(function (c, idx) {
-          c.bal = 0;
-          var inp = hostEl.querySelector('[data-ce-in="' + idx + '"]');
-          if (inp) inp.value = '0';
-        });
-        notify();
-      };
-    }
-
-    var restPrev = hostEl.querySelector('[data-ce-act="restore-prev"]');
-    if (restPrev) {
-      restPrev.onclick = function () {
-        cards.forEach(function (c, idx) {
-          var v = c.defaultCarryBal != null ? Math.max(0, Math.round(+c.defaultCarryBal || 0)) : 0;
-          c.bal = v;
-          var inp = hostEl.querySelector('[data-ce-in="' + idx + '"]');
-          if (inp) inp.value = fmtTh(v);
-        });
-        notify();
-      };
-    }
   }
   window.rkRenderCarryCardEditor = rkRenderCarryCardEditor;
 

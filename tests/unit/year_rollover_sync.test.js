@@ -395,3 +395,214 @@ test('Poin 2e: Default saldo bawa kartu = saldo terkini 2026 + override per kart
   assert.equal(y27.cards[0].defaultCarryBal, undefined, 'field sementara defaultCarryBal harus dibersihkan');
   assert.equal(y27.saldo, 1500000, 'saldo awal 2027 persis sama dengan jumlah kartu aktif (Rp 0 drift)');
 });
+
+test('Bug 1: Editor saldo awal kartu tidak lagi memiliki tombol batch zero-all atau restore-prev', async () => {
+  const t = await freshBoot({ today: '2026-12-27' });
+  const { w, errs } = t;
+  try {
+    const host = w.document.createElement('div');
+    w.document.body.appendChild(host);
+    w.rkRenderCarryCardEditor(host, {
+      prevYear: 2026,
+      targetYear: 2027,
+      cards: [{ id: 'c1', bank: 'BCA', alias: 'BCA', last4: '1111', active: true, bal: 500000, defaultCarryBal: 500000 }],
+      onChange: () => {},
+    });
+    assert.equal(host.querySelector('[data-ce-act="zero-all"]'), null, 'tombol Mulai Semua dari Rp 0 wajib dihapus');
+    assert.equal(host.querySelector('[data-ce-act="restore-prev"]'), null, 'tombol Kembalikan Saldo wajib dihapus');
+    assert.ok(host.querySelector('[data-ce-zero="0"]'), 'tombol Set Rp 0 per kartu wajib tetap tersedia');
+    assert.ok(host.querySelector('[data-ce-in="0"]'), 'input nominal per kartu wajib tetap tersedia');
+    assert.equal(errs.length, 0, 'tanpa error JS: ' + errs.join('; '));
+  } finally {
+    w.close();
+  }
+});
+
+test('Bug 2: Seluruh kalender transaksi & filter tanggal terkunci ke tahun aktif S.year', async () => {
+  const t = await freshBoot({ today: '2026-12-27' });
+  const { w, $, click, errs } = t;
+  try {
+    w.ALL.data[2027] = { year: 2027, saldo: 0, startMonth: 0, smManual: true, items: [], paid: {}, skip: {}, real: {}, adj: [], cards: [] };
+    w.switchYear(2027);
+    w.renderKas();
+
+    // Desktop kas-cal
+    w.brDrawKasCal();
+    const kPop = $('kas-cal-popover');
+    assert.ok(kPop.textContent.includes('2027'), 'brDrawKasCal wajib terbuka di tahun 2027');
+    assert.equal(kPop.textContent.includes('Hari Ini'), false, 'Hari Ini wajib disembunyikan saat S.year !== todayYear');
+    assert.equal(kPop.textContent.includes('Kemarin'), false, 'Kemarin wajib disembunyikan saat S.year !== todayYear');
+
+    // Pindah ke Januari 2027 -> panah < disabled & klik tidak boleh ke 2026
+    w.BR_STATE.kasCalYear = 2027;
+    w.BR_STATE.kasCalMonth = 0;
+    w.brDrawKasCal();
+    const prevBtn = kPop.querySelector('[data-kcal-mv="-1"]');
+    assert.equal(prevBtn.disabled, true, 'panah < wajib disabled di Januari 2027');
+    click(prevBtn);
+    assert.equal(w.BR_STATE.kasCalYear, 2027, 'klik < di Jan 2027 tidak boleh turun ke 2026');
+    assert.equal(w.BR_STATE.kasCalMonth, 0);
+
+    // Pindah ke Desember 2027 -> panah > disabled & klik tidak boleh ke 2028
+    w.BR_STATE.kasCalMonth = 11;
+    w.brDrawKasCal();
+    const nextBtn = kPop.querySelector('[data-kcal-mv="1"]');
+    assert.equal(nextBtn.disabled, true, 'panah > wajib disabled di Desember 2027');
+    click(nextBtn);
+    assert.equal(w.BR_STATE.kasCalYear, 2027, 'klik > di Des 2027 tidak boleh naik ke 2028');
+    assert.equal(w.BR_STATE.kasCalMonth, 11);
+
+    // Desktop range cal
+    w.BR_STATE.kasRangeViewYear = 2027;
+    w.BR_STATE.kasRangeViewMonth = 0;
+    w.brDrawKasRangeCal();
+    const rPop = $('kas-range-popover');
+    assert.ok(rPop.textContent.includes('2027'), 'brDrawKasRangeCal wajib terbuka di 2027');
+    assert.equal(rPop.querySelector('[data-krng-mv="-1"]').disabled, true, 'range < wajib disabled di Jan 2027');
+    assert.equal(rPop.querySelector('[data-preset-pop="7d"]'), null, 'preset 7 Hari wajib disembunyikan saat S.year !== todayYear');
+
+    // APK m-kas-date locked to 2027
+    w.setShellMode('mobile-app');
+    w.renderMobKas();
+    w.MOB_CAL_VIEW['m-kas-date'] = { y: 2027, m: 0 };
+    w.mobDrawCal('m-kas-date');
+    const mPop = $('m-kas-date-cal');
+    assert.ok(mPop.textContent.includes('2027'), 'APK m-kas-date wajib menampilkan 2027');
+    assert.equal(mPop.querySelector('[data-mcal-mv="m-kas-date|-1"]').disabled, true, 'APK < wajib disabled di Jan 2027');
+    assert.equal(mPop.textContent.includes('Hari Ini'), false, 'APK Hari Ini wajib disembunyikan di 2027');
+    assert.equal($('m-kas-date').value.slice(0, 4), '2027', 'default m-kas-date wajib di tahun 2027');
+
+    assert.equal(errs.length, 0, 'tanpa error JS: ' + errs.join('; '));
+  } finally {
+    w.close();
+  }
+});
+
+test('Bug 3 & Bug 5: Daftar kartu per tahun di #yr-panel & #m-fs-periode + tambah kartu baru di 2028 tanpa mencemari 2027', async () => {
+  const t = await freshBoot({ today: '2027-01-05' });
+  const { w, $, click, fire, errs } = t;
+  try {
+    w.ALL.data[2026].cards = [
+      { id: 'c26-1', bankId: 'bca', bank: 'BCA', tierId: 'bca-gpn-platinum', alias: 'Kartu 26', last4: '1111', active: true, bal: 1000000 },
+    ];
+    w.ALL.data[2026].saldo = 1000000;
+    w.ALL.data[2027] = {
+      year: 2027,
+      saldo: 2000000,
+      startMonth: 0,
+      smManual: true,
+      items: [], paid: {}, skip: {}, real: {}, adj: [],
+      cards: [
+        { id: 'c27-1', bankId: 'bca', bank: 'BCA', tierId: 'bca-gpn-platinum', alias: 'Kartu 27A', last4: '4821', active: true, bal: 1200000 },
+        { id: 'c27-2', bankId: 'tunai', bank: 'Tunai', tierId: 'tunai-dompet', isCash: true, kind: 'cash', alias: 'Dompet 27', last4: '', active: true, bal: 800000 },
+      ],
+    };
+    w.switchYear(2027);
+    w.rkSyncV2StoresFromState('seed');
+
+    // Desktop #yr-panel
+    w.brOpenYrPanel();
+    assert.equal($('p11-yr-list').querySelectorAll('.p11-yr-item').length, 2, 'awal di 2027 menampilkan 2 kartu 2027');
+
+    // Pindah ke tahun existing 2026 -> hanya 1 kartu 2026
+    $('year').value = '2026';
+    $('year').dispatchEvent(new w.Event('input', { bubbles: true }));
+    $('year').dispatchEvent(new w.Event('change', { bubbles: true }));
+    assert.equal($('p11-yr-list').querySelectorAll('.p11-yr-item').length, 1, 'memilih 2026 wajib menampilkan hanya 1 kartu 2026');
+    assert.ok($('p11-yr-list').textContent.includes('Kartu 26'));
+
+    // Pindah ke tahun baru 2028 + uncheck Bawa daftar kartu -> 0 kartu
+    $('year').value = '2028';
+    $('year').dispatchEvent(new w.Event('input', { bubbles: true }));
+    $('year').dispatchEvent(new w.Event('change', { bubbles: true }));
+    const carryChk = $('p11-yr-carry');
+    carryChk.checked = false;
+    carryChk.dispatchEvent(new w.Event('change', { bubbles: true }));
+    assert.equal($('p11-yr-list').querySelectorAll('.p11-yr-item').length, 0, '2028 dengan uncheck Bawa kartu wajib menampilkan 0 kartu');
+
+    // Tambah kartu baru "daffa · 2121 · Rp 3.000.000" di tahun 2028 -> Simpan
+    $('p11-yr-alias').value = 'daffa';
+    $('p11-yr-last4').value = '2121';
+    $('p11-yr-bal').value = '3000000';
+    $('p11-yr-bal').dispatchEvent(new w.Event('input', { bubbles: true }));
+    click($('p11-yr-add-btn'));
+    assert.equal($('p11-yr-list').querySelectorAll('.p11-yr-item').length, 1, 'kartu daffa masuk draft 2028');
+    click($('yr-done'));
+
+    assert.equal(w.ALL.data[2028].cards.length, 1, 'kartu daffa wajib tersimpan di ALL.data[2028].cards (shouldCarry=false)');
+    assert.equal(w.ALL.data[2028].cards[0].alias, 'daffa');
+    assert.equal(w.ALL.data[2028].cards[0].last4, '2121');
+    assert.equal(w.ALL.data[2028].cards[0].bal, 3000000);
+    assert.equal(w.ALL.data[2028].saldo, 3000000);
+    assert.equal(w.ALL.data[2027].cards.length, 2, 'ALL.data[2027].cards tidak boleh berubah');
+
+    // Ulangi dengan shouldCarry = true untuk tahun baru 2029
+    w.switchYear(2027);
+    w.brOpenYrPanel();
+    $('year').value = '2029';
+    $('year').dispatchEvent(new w.Event('input', { bubbles: true }));
+    $('year').dispatchEvent(new w.Event('change', { bubbles: true }));
+    assert.equal($('p11-yr-carry').checked, true);
+    $('p11-yr-alias').value = 'bonus29';
+    $('p11-yr-last4').value = '9999';
+    $('p11-yr-bal').value = '500000';
+    $('p11-yr-bal').dispatchEvent(new w.Event('input', { bubbles: true }));
+    click($('p11-yr-add-btn'));
+    click($('yr-done'));
+    assert.equal(w.ALL.data[2029].cards.length, 3, '2029 dengan carry=true wajib memuat 2 kartu carry + 1 kartu manual');
+    assert.equal(w.ALL.data[2029].saldo, 2500000, 'saldo 2029 = 1.200.000 + 800.000 + 500.000');
+    assert.equal(w.ALL.data[2027].cards.length, 2, 'ALL.data[2027].cards tetap utuh');
+
+    assert.equal(errs.length, 0, 'tanpa error JS: ' + errs.join('; '));
+  } finally {
+    w.close();
+  }
+});
+
+test('Bug 4: Pergantian tahun 2026 <-> 2027 <-> 2028 menjaga Desktop Hero === APK Hero === Total Saldo Kartu Aktif', async () => {
+  const t = await freshBoot({ today: '2027-01-05' });
+  const { w, $, errs } = t;
+  try {
+    w.ALL.data[2026].cards = [
+      { id: 'a1', bankId: 'bca', bank: 'BCA', tierId: 'bca-gpn-platinum', alias: 'BCA', last4: '1111', active: true, bal: 2000000 },
+      { id: 'a2', bankId: 'tunai', bank: 'Tunai', tierId: 'tunai-dompet', isCash: true, kind: 'cash', alias: 'Tunai', last4: '', active: true, bal: 500000 },
+    ];
+    w.ALL.data[2026].saldo = 2500000;
+    w.ALL.data[2027] = {
+      year: 2027,
+      saldo: 999999, // sengaja stale untuk menguji koreksi p11EnforceUnifiedSaldo
+      startMonth: 0, smManual: true, items: [], paid: {}, skip: {}, real: {}, adj: [],
+      cards: [
+        { id: 'b1', bankId: 'bca', bank: 'BCA', tierId: 'bca-gpn-platinum', alias: 'Aktif', last4: '2222', active: true, bal: 1500000 },
+        { id: 'b2', bankId: 'bni', bank: 'BNI', tierId: 'bni-silver', alias: 'Nonaktif', last4: '3333', active: false, bal: 700000 },
+      ],
+    };
+    w.ALL.data[2028] = {
+      year: 2028,
+      saldo: 777777, // sengaja stale padahal 0 kartu
+      startMonth: 0, smManual: true, items: [], paid: {}, skip: {}, real: {}, adj: [],
+      cards: [],
+    };
+    const expectByYear = { 2026: 2500000, 2027: 1500000, 2028: 0 };
+
+    for (const yr of [2026, 2027, 2028, 2026, 2028, 2027]) {
+      w.setShellMode('browser');
+      w.switchYear(yr);
+      const deskTxt = ($('rincian-saldo-now') || {}).textContent || '';
+      const deskNum = parseInt(deskTxt.replace(/[^\d-]/g, ''), 10) || 0;
+      assert.equal(w.S.saldo, expectByYear[yr], 'S.saldo tahun ' + yr);
+      assert.equal(deskNum, expectByYear[yr], 'Desktop Hero tahun ' + yr + ' got ' + deskTxt);
+
+      w.setShellMode('mobile-app');
+      w.syncApkHeroYearlyTotals();
+      const apkTxt = ($('m-rincian-saldo') || {}).textContent || '';
+      const apkNum = parseInt(apkTxt.replace(/[^\d-]/g, ''), 10) || 0;
+      assert.equal(apkNum, expectByYear[yr], 'APK Hero tahun ' + yr + ' got ' + apkTxt);
+      assert.equal(deskNum, apkNum, 'Desktop Hero === APK Hero tahun ' + yr);
+    }
+
+    assert.equal(errs.length, 0, 'tanpa error JS: ' + errs.join('; '));
+  } finally {
+    w.close();
+  }
+});

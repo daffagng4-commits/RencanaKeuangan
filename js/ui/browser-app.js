@@ -2488,26 +2488,59 @@ function brRenderCatPills(containerId, list, curCat, attr) {
   }).join('');
 }
 
+function brActiveYear() {
+  return (typeof S !== 'undefined' && S && S.year) ? +S.year : +todayISO().slice(0, 4);
+}
+function brDefaultDateInActiveYear() {
+  var ay = brActiveYear(), td = todayISO();
+  if (td.slice(0, 4) === String(ay)) return td;
+  var sm = (typeof smEff === 'function') ? Math.max(0, Math.min(11, +smEff() || 0)) : 0;
+  return ay + '-' + pad2(sm + 1) + '-01';
+}
+
 function brDrawKasCal() {
   var pop = $('kas-cal-popover');
   if (!pop) return;
-  var today = todayISO(), y = BR_STATE.kasCalYear || +today.slice(0, 4), m = BR_STATE.kasCalMonth != null ? BR_STATE.kasCalMonth : +today.slice(5, 7) - 1;
-  var cur = BR_STATE.kasDate || today, firstDay = new Date(Date.UTC(y, m, 1)).getUTCDay(), dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), cells = '';
+  var today = todayISO(), yest = addDaysISO(today, -1), y = brActiveYear();
+  var defD = brDefaultDateInActiveYear();
+  if (BR_STATE.kasCalYear !== y) {
+    BR_STATE.kasCalYear = y;
+    var baseD = (BR_STATE.kasDate && BR_STATE.kasDate.slice(0, 4) === String(y)) ? BR_STATE.kasDate : defD;
+    BR_STATE.kasCalMonth = +baseD.slice(5, 7) - 1;
+  }
+  var m = Math.max(0, Math.min(11, BR_STATE.kasCalMonth != null ? +BR_STATE.kasCalMonth : (+defD.slice(5, 7) - 1)));
+  BR_STATE.kasCalMonth = m;
+  var cur = (BR_STATE.kasDate && BR_STATE.kasDate.slice(0, 4) === String(y)) ? BR_STATE.kasDate : defD;
+  var firstDay = new Date(Date.UTC(y, m, 1)).getUTCDay(), dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), cells = '';
   for (var i = 0; i < firstDay; i++) cells += '<span></span>';
   for (var d = 1; d <= dim; d++) {
     var ds = y + '-' + pad2(m + 1) + '-' + pad2(d);
     cells += '<button type="button" class="cal-day' + (ds === cur ? ' selected' : '') + (ds === today ? ' today' : '') + '" data-kcal-d="' + ds + '">' + d + '</button>';
   }
+  var prevDis = m <= 0 ? ' disabled aria-disabled="true"' : '';
+  var nextDis = m >= 11 ? ' disabled aria-disabled="true"' : '';
+  var awalBulan = y + '-' + pad2(m + 1) + '-01';
+  var presetsHtml =
+    (today.slice(0, 4) === String(y) ? '<button type="button" class="cal-preset-pill" data-kcal-d="' + today + '">Hari Ini</button>' : '') +
+    (yest.slice(0, 4) === String(y) ? '<button type="button" class="cal-preset-pill" data-kcal-d="' + yest + '">Kemarin</button>' : '') +
+    '<button type="button" class="cal-preset-pill" data-kcal-d="' + awalBulan + '">Awal Bulan</button>';
   pop.innerHTML =
-    '<div class="cal-head"><button type="button" class="btn btn-secondary btn-sm" data-kcal-mv="-1">‹</button><strong style="font-size:0.84rem;">' + FULL_MON[m] + ' ' + y + '</strong><button type="button" class="btn btn-secondary btn-sm" data-kcal-mv="1">›</button></div>' +
+    '<div class="cal-head"><button type="button" class="btn btn-secondary btn-sm" data-kcal-mv="-1"' + prevDis + '>‹</button><strong style="font-size:0.84rem;">' + FULL_MON[m] + ' ' + y + '</strong><button type="button" class="btn btn-secondary btn-sm" data-kcal-mv="1"' + nextDis + '>›</button></div>' +
     '<div class="cal-grid"><span class="cal-dow">Min</span><span class="cal-dow">Sen</span><span class="cal-dow">Sel</span><span class="cal-dow">Rab</span><span class="cal-dow">Kam</span><span class="cal-dow">Jum</span><span class="cal-dow">Sab</span>' + cells + '</div>' +
-    '<div class="cal-presets"><button type="button" class="cal-preset-pill" data-kcal-d="' + today + '">Hari Ini</button><button type="button" class="cal-preset-pill" data-kcal-d="' + addDaysISO(today, -1) + '">Kemarin</button><button type="button" class="cal-preset-pill" data-kcal-d="' + today.slice(0, 8) + '01">Awal Bulan</button></div>';
+    '<div class="cal-presets">' + presetsHtml + '</div>';
 }
 
 function brDrawKasRangeCal() {
   var pop = $('kas-range-popover');
   if (!pop) return;
-  var today = todayISO(), y = BR_STATE.kasRangeViewYear || +today.slice(0, 4), m = BR_STATE.kasRangeViewMonth != null ? BR_STATE.kasRangeViewMonth : +today.slice(5, 7) - 1;
+  var today = todayISO(), y = brActiveYear(), defD = brDefaultDateInActiveYear();
+  if (BR_STATE.kasRangeViewYear !== y) {
+    BR_STATE.kasRangeViewYear = y;
+    var rBase = (BR_STATE.kasDateFrom && BR_STATE.kasDateFrom.slice(0, 4) === String(y)) ? BR_STATE.kasDateFrom : defD;
+    BR_STATE.kasRangeViewMonth = +rBase.slice(5, 7) - 1;
+  }
+  var m = Math.max(0, Math.min(11, BR_STATE.kasRangeViewMonth != null ? +BR_STATE.kasRangeViewMonth : (+defD.slice(5, 7) - 1)));
+  BR_STATE.kasRangeViewMonth = m;
   var firstDay = new Date(Date.UTC(y, m, 1)).getUTCDay(), dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
   var sStart = BR_STATE.kasRangeDraftStart || BR_STATE.kasDateFrom || '', sEnd = BR_STATE.kasRangeDraftStart || BR_STATE.kasDateTo || '';
   var lo = sStart && sEnd ? (sStart <= sEnd ? sStart : sEnd) : '', hi = sStart && sEnd ? (sStart <= sEnd ? sEnd : sStart) : '', cells = '';
@@ -2516,9 +2549,12 @@ function brDrawKasRangeCal() {
     var ds = y + '-' + pad2(m + 1) + '-' + pad2(d), edge = ds === lo || ds === hi, inR = lo && hi && !edge && ds > lo && ds < hi;
     cells += '<button type="button" class="cal-day' + (ds === today ? ' today' : '') + (edge ? ' range-edge' : inR ? ' in-range' : '') + '" data-krng-d="' + ds + '">' + d + '</button>';
   }
+  var prevDis = m <= 0 ? ' disabled aria-disabled="true"' : '';
+  var nextDis = m >= 11 ? ' disabled aria-disabled="true"' : '';
+  var show7d = today.slice(0, 4) === String(y);
   pop.innerHTML =
-    '<div class="cal-presets-row"><button type="button" class="cal-preset-pill" data-preset-pop="all">Semua</button><button type="button" class="cal-preset-pill" data-preset-pop="month">Bulan ini</button><button type="button" class="cal-preset-pill" data-preset-pop="7d">7 Hari</button></div>' +
-    '<div class="cal-head"><button type="button" class="btn btn-secondary btn-sm" data-krng-mv="-1">‹</button><strong style="font-size:0.84rem;">' + FULL_MON[m] + ' ' + y + '</strong><button type="button" class="btn btn-secondary btn-sm" data-krng-mv="1">›</button></div>' +
+    '<div class="cal-presets-row"><button type="button" class="cal-preset-pill" data-preset-pop="all">Semua</button><button type="button" class="cal-preset-pill" data-preset-pop="month">Bulan ini</button>' + (show7d ? '<button type="button" class="cal-preset-pill" data-preset-pop="7d">7 Hari</button>' : '') + '</div>' +
+    '<div class="cal-head"><button type="button" class="btn btn-secondary btn-sm" data-krng-mv="-1"' + prevDis + '>‹</button><strong style="font-size:0.84rem;">' + FULL_MON[m] + ' ' + y + '</strong><button type="button" class="btn btn-secondary btn-sm" data-krng-mv="1"' + nextDis + '>›</button></div>' +
     '<div class="cal-grid"><span class="cal-dow">Min</span><span class="cal-dow">Sen</span><span class="cal-dow">Sel</span><span class="cal-dow">Rab</span><span class="cal-dow">Kam</span><span class="cal-dow">Jum</span><span class="cal-dow">Sab</span>' + cells + '</div>' +
     '<div class="cal-range-footer"><span>' + (BR_STATE.kasRangeDraftStart ? 'Mulai <strong>' + brFmtShortIndo(BR_STATE.kasRangeDraftStart) + '</strong> · pilih akhir' : (BR_STATE.kasDateFrom ? brFmtShortIndo(BR_STATE.kasDateFrom) + ' – ' + brFmtShortIndo(BR_STATE.kasDateTo) : 'Semua tanggal')) + '</span><button type="button" class="btn btn-primary btn-sm" data-krng-done="1">Selesai</button></div>';
 }
@@ -2526,8 +2562,8 @@ function brDrawKasRangeCal() {
 function renderKas() {
   var P = kasLinked();
   if (!P) return;
-  var KB = kasBal(P), today = todayISO();
-  if (!BR_STATE.kasDate) BR_STATE.kasDate = today;
+  var KB = kasBal(P), ayStr = String(brActiveYear());
+  if (!BR_STATE.kasDate || BR_STATE.kasDate.slice(0, 4) !== ayStr) BR_STATE.kasDate = brDefaultDateInActiveYear();
   if ($('kas-saldo-val')) $('kas-saldo-val').textContent = rp(KB.bal);
   if ($('kas-in-val')) $('kas-in-val').textContent = '+' + rp(KB.A.i);
   if ($('kas-out-val')) $('kas-out-val').textContent = '-' + rp(KB.A.o);
@@ -3091,10 +3127,16 @@ function brDrawInlineCal(popId, stateKey, lblId) {
   var tr = (typeof tp === 'function') ? tp() : null;
   var isTripRangeCal = (popId === 'it-day-cal' || popId === 'bk-start-cal' || popId === 'bk-end-cal');
   var hasRng = isTripRangeCal && tr && typeof tripHasFullRange === 'function' && tripHasFullRange(tr);
-  var today = todayISO(), dsCur = BR_STATE.inlineDates[stateKey] || (hasRng ? tr.start : today),
+  var isItemStartCal = popId === 'item-start-cal';
+  var ay = brActiveYear();
+  var today = todayISO(), dsCur = BR_STATE.inlineDates[stateKey] || (hasRng ? tr.start : (isItemStartCal ? brDefaultDateInActiveYear() : today)),
     v = BR_STATE.inlineCalView[popId] || (hasRng && (dsCur < tr.start || dsCur > tr.end)
       ? { y: +tr.start.slice(0, 4), m: +tr.start.slice(5, 7) - 1 }
-      : { y: +dsCur.slice(0, 4), m: +dsCur.slice(5, 7) - 1 });
+      : { y: isItemStartCal ? ay : +dsCur.slice(0, 4), m: +dsCur.slice(5, 7) - 1 });
+  if (isItemStartCal) {
+    v.y = ay;
+    v.m = Math.max(0, Math.min(11, +v.m || 0));
+  }
   BR_STATE.inlineCalView[popId] = v;
   var firstDay = new Date(Date.UTC(v.y, v.m, 1)).getUTCDay(), dim = new Date(Date.UTC(v.y, v.m + 1, 0)).getUTCDate(), cells = '';
   for (var i = 0; i < firstDay; i++) cells += '<span></span>';
@@ -3104,9 +3146,11 @@ function brDrawInlineCal(popId, stateKey, lblId) {
     var cls = 'cal-day' + (ds === dsCur ? ' selected' : '') + (ds === today ? ' today' : '') + (outRng ? ' is-disabled' : '');
     cells += '<button type="button" class="' + cls + '" data-ical-pick="' + popId + '|' + stateKey + '|' + lblId + '|' + ds + '"' + (outRng ? ' disabled aria-disabled="true"' : '') + '>' + d + '</button>';
   }
-  var todayOut = hasRng && (today < tr.start || today > tr.end);
+  var todayOut = (hasRng && (today < tr.start || today > tr.end)) || (isItemStartCal && today.slice(0, 4) !== String(ay));
+  var iPrevDis = isItemStartCal && v.m <= 0 ? ' disabled aria-disabled="true"' : '';
+  var iNextDis = isItemStartCal && v.m >= 11 ? ' disabled aria-disabled="true"' : '';
   pop.innerHTML =
-    '<div class="cal-head"><button type="button" class="btn btn-secondary btn-sm" data-ical-mv="' + popId + '|' + stateKey + '|' + lblId + '|-1">‹</button><strong style="font-size:0.84rem;">' + FULL_MON[v.m] + ' ' + v.y + '</strong><button type="button" class="btn btn-secondary btn-sm" data-ical-mv="' + popId + '|' + stateKey + '|' + lblId + '|1">›</button></div>' +
+    '<div class="cal-head"><button type="button" class="btn btn-secondary btn-sm" data-ical-mv="' + popId + '|' + stateKey + '|' + lblId + '|-1"' + iPrevDis + '>‹</button><strong style="font-size:0.84rem;">' + FULL_MON[v.m] + ' ' + v.y + '</strong><button type="button" class="btn btn-secondary btn-sm" data-ical-mv="' + popId + '|' + stateKey + '|' + lblId + '|1"' + iNextDis + '>›</button></div>' +
     '<div class="cal-grid"><span class="cal-dow">Min</span><span class="cal-dow">Sen</span><span class="cal-dow">Sel</span><span class="cal-dow">Rab</span><span class="cal-dow">Kam</span><span class="cal-dow">Jum</span><span class="cal-dow">Sab</span>' + cells + '</div>' +
     (todayOut ? '' : '<div class="cal-presets"><button type="button" class="badge badge-accent" style="cursor:pointer;" data-ical-pick="' + popId + '|' + stateKey + '|' + lblId + '|' + today + '">Hari Ini</button></div>');
 }
@@ -4549,38 +4593,45 @@ function brBindEvents() {
     var kcalMv = t.closest('[data-kcal-mv]');
     if (kcalMv) {
       e.stopPropagation();
-      if (!BR_STATE.kasCalYear) BR_STATE.kasCalYear = +todayISO().slice(0, 4);
-      BR_STATE.kasCalMonth = (BR_STATE.kasCalMonth != null ? BR_STATE.kasCalMonth : +todayISO().slice(5, 7) - 1) + (+kcalMv.dataset.kcalMv);
-      if (BR_STATE.kasCalMonth < 0) { BR_STATE.kasCalMonth = 11; BR_STATE.kasCalYear--; }
-      if (BR_STATE.kasCalMonth > 11) { BR_STATE.kasCalMonth = 0; BR_STATE.kasCalYear++; }
+      if (kcalMv.disabled) return;
+      var ayK = brActiveYear();
+      BR_STATE.kasCalYear = ayK;
+      var mCurK = BR_STATE.kasCalMonth != null ? +BR_STATE.kasCalMonth : (+brDefaultDateInActiveYear().slice(5, 7) - 1);
+      BR_STATE.kasCalMonth = Math.max(0, Math.min(11, mCurK + (+kcalMv.dataset.kcalMv)));
       brDrawKasCal(); return;
     }
     var kcalD = t.closest('[data-kcal-d]');
     if (kcalD) {
       var ds = kcalD.dataset.kcalD;
+      if (!ds || ds.slice(0, 4) !== String(brActiveYear())) return;
       BR_STATE.kasDate = ds; BR_STATE.kasCalYear = +ds.slice(0, 4); BR_STATE.kasCalMonth = +ds.slice(5, 7) - 1;
       $('kas-cal-popover').classList.remove('open'); renderKas(); return;
     }
     if (t.closest('#kas-range-trigger')) {
       e.stopPropagation(); closeAllPickersAndMenus($('kas-range-popover'));
-      if (!BR_STATE.kasRangeViewYear) BR_STATE.kasRangeViewYear = +todayISO().slice(0, 4);
-      if (BR_STATE.kasRangeViewMonth == null) BR_STATE.kasRangeViewMonth = +todayISO().slice(5, 7) - 1;
+      var ayR0 = brActiveYear();
+      if (BR_STATE.kasRangeViewYear !== ayR0) {
+        BR_STATE.kasRangeViewYear = ayR0;
+        BR_STATE.kasRangeViewMonth = +brDefaultDateInActiveYear().slice(5, 7) - 1;
+      }
       brDrawKasRangeCal();
       var openR = $('kas-range-popover').classList.toggle('open'); t.closest('#kas-range-trigger').classList.toggle('open', openR); return;
     }
     var krMv = t.closest('[data-krng-mv]');
     if (krMv) {
       e.stopPropagation();
-      if (!BR_STATE.kasRangeViewYear) BR_STATE.kasRangeViewYear = +todayISO().slice(0, 4);
-      BR_STATE.kasRangeViewMonth = (BR_STATE.kasRangeViewMonth != null ? BR_STATE.kasRangeViewMonth : +todayISO().slice(5, 7) - 1) + (+krMv.dataset.krngMv);
-      if (BR_STATE.kasRangeViewMonth < 0) { BR_STATE.kasRangeViewMonth = 11; BR_STATE.kasRangeViewYear--; }
-      if (BR_STATE.kasRangeViewMonth > 11) { BR_STATE.kasRangeViewMonth = 0; BR_STATE.kasRangeViewYear++; }
+      if (krMv.disabled) return;
+      var ayR = brActiveYear();
+      BR_STATE.kasRangeViewYear = ayR;
+      var mCurR = BR_STATE.kasRangeViewMonth != null ? +BR_STATE.kasRangeViewMonth : (+brDefaultDateInActiveYear().slice(5, 7) - 1);
+      BR_STATE.kasRangeViewMonth = Math.max(0, Math.min(11, mCurR + (+krMv.dataset.krngMv)));
       brDrawKasRangeCal(); return;
     }
     var krD = t.closest('[data-krng-d]');
     if (krD) {
       e.stopPropagation();
       var d2 = krD.dataset.krngD;
+      if (!d2 || d2.slice(0, 4) !== String(brActiveYear())) return;
       if (!BR_STATE.kasRangeDraftStart) {
         BR_STATE.kasRangeDraftStart = d2; BR_STATE.kasDateFrom = d2; BR_STATE.kasDateTo = d2;
         renderKas(); brDrawKasRangeCal(); return;
@@ -4593,10 +4644,22 @@ function brBindEvents() {
     if (t.closest('[data-krng-done]')) { $('kas-range-popover').classList.remove('open'); return; }
     var prBtn = t.closest('[data-preset], [data-preset-pop]');
     if (prBtn) {
-      var pr = prBtn.dataset.preset || prBtn.dataset.presetPop, td = todayISO();
+      var pr = prBtn.dataset.preset || prBtn.dataset.presetPop, td = todayISO(), ayP = brActiveYear();
       if (pr === 'all') { BR_STATE.kasDateFrom = ''; BR_STATE.kasDateTo = ''; }
-      else if (pr === 'month') { BR_STATE.kasDateFrom = td.slice(0, 8) + '01'; BR_STATE.kasDateTo = td; }
-      else if (pr === '7d') { BR_STATE.kasDateFrom = addDaysISO(td, -6); BR_STATE.kasDateTo = td; }
+      else if (pr === 'month') {
+        if (td.slice(0, 4) === String(ayP)) {
+          BR_STATE.kasDateFrom = td.slice(0, 8) + '01'; BR_STATE.kasDateTo = td;
+        } else {
+          var pm = Math.max(0, Math.min(11, BR_STATE.kasRangeViewMonth != null ? +BR_STATE.kasRangeViewMonth : (+brDefaultDateInActiveYear().slice(5, 7) - 1)));
+          var lastD = new Date(Date.UTC(ayP, pm + 1, 0)).getUTCDate();
+          BR_STATE.kasDateFrom = ayP + '-' + pad2(pm + 1) + '-01';
+          BR_STATE.kasDateTo = ayP + '-' + pad2(pm + 1) + '-' + pad2(lastD);
+        }
+      } else if (pr === '7d' && td.slice(0, 4) === String(ayP)) {
+        var s7 = addDaysISO(td, -6);
+        BR_STATE.kasDateFrom = s7.slice(0, 4) === String(ayP) ? s7 : (ayP + '-01-01');
+        BR_STATE.kasDateTo = td;
+      }
       BR_STATE.kasRangeDraftStart = null;
       sh.querySelectorAll('.kas-range-preset').forEach(function (x) {
         x.classList.toggle('badge-accent', x.dataset.preset === pr);
@@ -4954,8 +5017,17 @@ function brBindEvents() {
     var icalMv = t.closest('[data-ical-mv]');
     if (icalMv) {
       e.stopPropagation();
+      if (icalMv.disabled) return;
       var p2 = icalMv.dataset.icalMv.split('|'), v2 = BR_STATE.inlineCalView[p2[0]];
-      if (v2) { v2.m += (+p2[3]); if (v2.m < 0) { v2.m = 11; v2.y--; } if (v2.m > 11) { v2.m = 0; v2.y++; } brDrawInlineCal(p2[0], p2[1], p2[2]); }
+      if (v2) {
+        if (p2[0] === 'item-start-cal') {
+          v2.y = brActiveYear();
+          v2.m = Math.max(0, Math.min(11, v2.m + (+p2[3])));
+        } else {
+          v2.m += (+p2[3]); if (v2.m < 0) { v2.m = 11; v2.y--; } if (v2.m > 11) { v2.m = 0; v2.y++; }
+        }
+        brDrawInlineCal(p2[0], p2[1], p2[2]);
+      }
       return;
     }
     var icalPk = t.closest('[data-ical-pick]');

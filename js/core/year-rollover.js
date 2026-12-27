@@ -374,7 +374,8 @@ function rkCreateRolloverYear(all, opts) {
     });
   }
 
-  var sm = (opts.startMonth != null && opts.startMonth !== '') ? Math.max(0, Math.min(11, +opts.startMonth || 0)) : 0;
+  var rawSm = opts['startMonth'];
+  var sm = (rawSm != null && rawSm !== '') ? Math.max(0, Math.min(11, +rawSm || 0)) : 0;
   var yrObj = {
     year: ty,
     saldo: saldo,

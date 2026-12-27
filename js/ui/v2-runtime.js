@@ -2887,11 +2887,25 @@ var ID_DEBIT_CATALOG = [
     if (typeof p10UpdateCardsBadge === 'function') p10UpdateCardsBadge();
   }
 
-  function p11EnforceUnifiedSaldo() {
+  function p11EnforceUnifiedSaldo(forceEmptyZero) {
     if (typeof S === 'undefined') return 0;
     var y = +S.year || 2026;
     var list = p11GetYearCards(y);
-    if (!list.length) return (+S.saldo || 0);
+    if (!list.length) {
+      var hasCanonicalCards = Array.isArray(S.cards) || (typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[y] && Array.isArray(ALL.data[y].cards));
+      var anyYearHasCards = typeof ALL !== 'undefined' && ALL && ALL.data && Object.keys(ALL.data).some(function (ky) {
+        var d = ALL.data[ky];
+        return !!(d && Array.isArray(d.cards) && d.cards.length > 0);
+      });
+      if (hasCanonicalCards && (forceEmptyZero === 'explicit' || (forceEmptyZero === true && anyYearHasCards))) {
+        S.saldo = 0;
+        if (typeof ALL !== 'undefined' && ALL.data && ALL.data[y]) {
+          ALL.data[y].saldo = 0;
+        }
+        return 0;
+      }
+      return (+S.saldo || 0);
+    }
     var sum = p11TotalBalance(list);
     S.saldo = sum;
     if (typeof ALL !== 'undefined' && ALL.data && ALL.data[y]) {
@@ -2899,6 +2913,39 @@ var ID_DEBIT_CATALOG = [
     }
     return sum;
   }
+
+  function rkSyncCalendarsToActiveYear() {
+    var y = (typeof S !== 'undefined' && S && S.year) ? +S.year : +String((typeof todayISO === 'function' ? todayISO() : '2026-12-27')).slice(0, 4);
+    var defD = (typeof p12ActiveYearDefaultDate === 'function') ? p12ActiveYearDefaultDate() : (y + '-01-01');
+    var defM = Math.max(0, Math.min(11, parseInt(defD.slice(5, 7), 10) - 1 || 0));
+    if (typeof BR_STATE !== 'undefined' && BR_STATE) {
+      BR_STATE.kasDate = defD;
+      BR_STATE.kasCalYear = y;
+      BR_STATE.kasCalMonth = defM;
+      BR_STATE.kasRangeViewYear = y;
+      BR_STATE.kasRangeViewMonth = defM;
+      BR_STATE.kasDateFrom = '';
+      BR_STATE.kasDateTo = '';
+      BR_STATE.kasRangeDraftStart = null;
+      if (BR_STATE.inlineCalView && BR_STATE.inlineCalView['item-start-cal']) {
+        BR_STATE.inlineCalView['item-start-cal'] = { y: y, m: defM };
+      }
+      if (BR_STATE.inlineDates && BR_STATE.inlineDates.itemDate && String(BR_STATE.inlineDates.itemDate).slice(0, 4) !== String(y)) {
+        BR_STATE.inlineDates.itemDate = defD;
+      }
+    }
+    if (typeof MOB_CAL_VIEW !== 'undefined' && MOB_CAL_VIEW) {
+      MOB_CAL_VIEW['m-kas-date'] = { y: y, m: defM };
+      MOB_CAL_VIEW['m-item-start'] = { y: y, m: defM };
+    }
+    if (typeof mobSetDateVal === 'function') {
+      var mKd = document.getElementById('m-kas-date');
+      if (mKd && (!mKd.value || String(mKd.value).slice(0, 4) !== String(y))) {
+        mobSetDateVal('m-kas-date', defD);
+      }
+    }
+  }
+  window.rkSyncCalendarsToActiveYear = rkSyncCalendarsToActiveYear;
 
   var initYr = (typeof S !== 'undefined' && S.year) ? +S.year : 2026;
   p11SyncCardArrays(initYr);
@@ -6136,41 +6183,102 @@ var ID_DEBIT_CATALOG = [
     if (note) note.textContent = p11YrDraft.length + ' kartu debit tersimpan';
     if (typeof p23UpdateYrPeriodHints === 'function') p23UpdateYrPeriodHints();
     else if (cntLbl) cntLbl.textContent = p11YrDraft.length + ' kartu tersimpan';
-    p11RefreshYrCarryLabel();
+    p11RefreshYrCarryLabel(true);
   }
 
+  var p11YrViewYear = 2026;
+  var p11YrExistingDraftByYear = {};
+  var p11YrManualNewByYear = {};
+  var p11YrCarryEditedByYear = {};
+  var p11YrCarryRemovedIdsByYear = {};
   var p11YrCarryDrafts = [];
   var p11YrCarrySourceYear = null;
+
+  function p11IsTargetNewYear(y) {
+    return y >= 1900 && y <= 2200 &&
+      !(typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[y]);
+  }
+
+  function p11EnsureYearBuckets(y) {
+    var k = String(y);
+    if (p11IsTargetNewYear(y)) {
+      if (!p11YrManualNewByYear[k]) p11YrManualNewByYear[k] = [];
+      if (!p11YrCarryRemovedIdsByYear[k]) p11YrCarryRemovedIdsByYear[k] = {};
+      if (!p11YrCarryEditedByYear[k]) {
+        p11YrCarryEditedByYear[k] = (typeof rkBuildCarryCardDrafts === 'function' && typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[p11YrOpenYear])
+          ? rkBuildCarryCardDrafts(ALL, p11YrOpenYear)
+          : p11CloneCards(p11GetYearCards(p11YrOpenYear));
+      }
+    } else if (!p11YrExistingDraftByYear[k]) {
+      p11YrExistingDraftByYear[k] = p11CloneCards(p11GetYearCards(y));
+    }
+  }
+
+  function p11ComputeYrDraftFor(y) {
+    if (!(y >= 1900 && y <= 2200)) return [];
+    p11EnsureYearBuckets(y);
+    var k = String(y);
+    if (!p11IsTargetNewYear(y)) return p11CloneCards(p11YrExistingDraftByYear[k] || []);
+    var carryChk = document.getElementById('p11-yr-carry');
+    var shouldCarry = !!(carryChk && carryChk.checked);
+    var seen = {};
+    var out = [];
+    if (shouldCarry) {
+      var rem = p11YrCarryRemovedIdsByYear[k] || {};
+      (p11YrCarryEditedByYear[k] || []).forEach(function (c) {
+        if (!c || rem[c.id] || seen[c.id]) return;
+        seen[c.id] = true;
+        out.push(c);
+      });
+    }
+    (p11YrManualNewByYear[k] || []).forEach(function (c) {
+      if (!c || seen[c.id]) return;
+      seen[c.id] = true;
+      out.push(c);
+    });
+    return p11CloneCards(out);
+  }
 
   function p11SyncYrCarryExtras() {
     var yrIn = document.getElementById('year');
     var carryChk = document.getElementById('p11-yr-carry');
+    var carryRow = carryChk && carryChk.closest ? carryChk.closest('.p11-carry-row') : null;
     var carryEd = document.getElementById('p11-yr-carry-editor');
     var billsWrap = document.getElementById('p11-yr-carry-bills-wrap');
     var billsLbl = document.getElementById('p11-yr-carry-bills-lbl');
     var targetY = parseInt(yrIn ? yrIn.value : p11YrOpenYear, 10);
-    var isNewYr = targetY >= 1900 && targetY <= 2200 && targetY !== p11YrOpenYear &&
-      !(typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[targetY]);
+    if (!(targetY >= 1900 && targetY <= 2200)) targetY = p11YrOpenYear;
+    var isNewYr = p11IsTargetNewYear(targetY);
 
-    if (isNewYr && p11YrCarrySourceYear !== p11YrOpenYear) {
-      p11YrCarrySourceYear = p11YrOpenYear;
-      p11YrCarryDrafts = (typeof rkBuildCarryCardDrafts === 'function')
-        ? rkBuildCarryCardDrafts(ALL, p11YrOpenYear)
-        : p11CloneCards(p11YrDraft);
-    } else if (!isNewYr) {
-      p11YrCarrySourceYear = null;
-    }
+    p11YrViewYear = targetY;
+    p11EnsureYearBuckets(targetY);
+    p11YrDraft = p11ComputeYrDraftFor(targetY);
+    var k = String(targetY);
+    var rem = p11YrCarryRemovedIdsByYear[k] || {};
+    var visibleCarry = isNewYr
+      ? (p11YrCarryEditedByYear[k] || []).filter(function (c) { return c && !rem[c.id]; })
+      : [];
+    p11YrCarrySourceYear = isNewYr ? p11YrOpenYear : null;
+    p11YrCarryDrafts = visibleCarry;
+
+    if (carryRow) carryRow.hidden = !isNewYr;
 
     if (carryEd) {
-      var showEd = isNewYr && !!(carryChk && carryChk.checked) && p11YrCarryDrafts.length > 0;
+      var showEd = isNewYr && !!(carryChk && carryChk.checked) && visibleCarry.length > 0;
       carryEd.hidden = !showEd;
       if (showEd && typeof window.rkRenderCarryCardEditor === 'function') {
         window.rkRenderCarryCardEditor(carryEd, {
           prevYear: p11YrOpenYear,
           targetYear: targetY,
-          cards: p11YrCarryDrafts,
+          cards: visibleCarry,
           onChange: function (updatedCards) {
-            p11YrCarryDrafts = updatedCards;
+            var updMap = {};
+            updatedCards.forEach(function (uc) { if (uc) updMap[uc.id] = uc; });
+            p11YrCarryEditedByYear[k] = (p11YrCarryEditedByYear[k] || []).map(function (orig) {
+              return updMap[orig.id] ? Object.assign({}, orig, updMap[orig.id]) : orig;
+            });
+            p11YrDraft = p11ComputeYrDraftFor(targetY);
+            p11SyncYrTotals(false);
           }
         });
       }
@@ -6185,20 +6293,23 @@ var ID_DEBIT_CATALOG = [
         billsLbl.textContent = 'Bawa ' + eligCnt + ' tagihan terjadwal berulang dari ' + p11YrOpenYear;
       }
     }
+
+    p11RenderYrDraftList(false);
   }
 
-  function p11RefreshYrCarryLabel() {
+  function p11RefreshYrCarryLabel(skipSync) {
     var yrIn = document.getElementById('year');
     var carryLbl = document.getElementById('p11-yr-carry-lbl');
     var targetY = parseInt(yrIn ? yrIn.value : p11YrOpenYear, 10);
     if (carryLbl) {
-      if (targetY >= 1900 && targetY <= 2200 && targetY !== p11YrOpenYear) {
-        carryLbl.textContent = 'Bawa ' + p11YrDraft.length + ' kartu debit dari ' + p11YrOpenYear + ' ke ' + targetY;
+      if (targetY >= 1900 && targetY <= 2200 && p11IsTargetNewYear(targetY)) {
+        var srcCnt = p11GetYearCards(p11YrOpenYear).length;
+        carryLbl.textContent = 'Bawa ' + srcCnt + ' kartu debit dari ' + p11YrOpenYear + ' ke ' + targetY;
       } else {
         carryLbl.textContent = 'Bawa daftar kartu debit ke tahun baru';
       }
     }
-    p11SyncYrCarryExtras();
+    if (skipSync !== true) p11SyncYrCarryExtras();
   }
 
   var p11YrCustomArt = '';
@@ -6336,7 +6447,7 @@ var ID_DEBIT_CATALOG = [
     var listEl = document.getElementById('p11-yr-list');
     if (!listEl) return;
     if (!p11YrDraft.length) {
-      listEl.innerHTML = '<div style="padding:12px;text-align:center;font-size:12px;color:var(--text-muted);background:var(--bg-surface);border-radius:10px;border:1px dashed var(--border-subtle);">Belum ada kartu debit di tahun ini. Tambahkan kartu di atas.</div>';
+      listEl.innerHTML = '<div style="padding:12px;text-align:center;font-size:12px;color:var(--text-muted);background:var(--bg-surface);border-radius:10px;border:1px dashed var(--border-subtle);">Belum ada kartu debit di tahun ' + esc(p11YrViewYear || p11YrOpenYear) + '. Tambahkan kartu di atas.</div>';
       p11SyncYrTotals(pulseSaldo);
       return;
     }
@@ -6401,11 +6512,27 @@ var ID_DEBIT_CATALOG = [
       btn.onclick = function () {
         var cid = btn.getAttribute('data-p11-yr-del');
         var rowEl = btn.closest('.p11-yr-item');
-        var linkedCnt = (typeof window.rkCountCardYearTxs === 'function') ? window.rkCountCardYearTxs(cid, p11YrOpenYear) : 0;
+        var targetYrDel = p11YrViewYear || p11YrOpenYear;
+        var linkedCnt = (typeof window.rkCountCardYearTxs === 'function') ? window.rkCountCardYearTxs(cid, targetYrDel) : 0;
+        function removeFromBucket(cardId) {
+          var kDel = String(targetYrDel);
+          p11EnsureYearBuckets(targetYrDel);
+          if (p11IsTargetNewYear(targetYrDel)) {
+            var inManual = (p11YrManualNewByYear[kDel] || []).some(function (c) { return c && c.id === cardId; });
+            if (inManual) {
+              p11YrManualNewByYear[kDel] = (p11YrManualNewByYear[kDel] || []).filter(function (c) { return c && c.id !== cardId; });
+            } else {
+              p11YrCarryRemovedIdsByYear[kDel][cardId] = true;
+            }
+          } else {
+            p11YrExistingDraftByYear[kDel] = (p11YrExistingDraftByYear[kDel] || []).filter(function (c) { return c && c.id !== cardId; });
+          }
+          p11YrDraft = p11ComputeYrDraftFor(targetYrDel);
+        }
         function doRemoveDeskCard() {
           if (p11YrEditId === cid) p11ResetYrBuilderForm();
           if (!rowEl || (typeof p4ReducedMotion === 'function' && p4ReducedMotion())) {
-            p11YrDraft = p11YrDraft.filter(function (c) { return c.id !== cid; });
+            removeFromBucket(cid);
             p11RenderYrDraftList(true);
             p11ShowYrToast('Kartu dihapus');
             return;
@@ -6415,7 +6542,7 @@ var ID_DEBIT_CATALOG = [
           setTimeout(function () {
             if (!p11YrPendingDelIds[cid]) return;
             delete p11YrPendingDelIds[cid];
-            p11YrDraft = p11YrDraft.filter(function (c) { return c.id !== cid; });
+            removeFromBucket(cid);
             p11RenderYrDraftList(true);
             p11ShowYrToast('Kartu dihapus');
           }, 145);
@@ -6427,10 +6554,10 @@ var ID_DEBIT_CATALOG = [
             card: delCardObj,
             txCount: linkedCnt,
             altCards: altCards,
-            year: p11YrOpenYear,
+            year: targetYrDel,
             onConfirm: function (targetCardId) {
               if (typeof window.rkReassignCardTxs === 'function') {
-                window.rkReassignCardTxs(cid, targetCardId, p11YrOpenYear);
+                window.rkReassignCardTxs(cid, targetCardId, targetYrDel);
               }
               doRemoveDeskCard();
             }
@@ -6448,10 +6575,17 @@ var ID_DEBIT_CATALOG = [
     mountP11YrEnhancer();
     p11CloseAllDropdowns(false);
     p11YrPendingDelIds = {};
+    p11LoadCardsStore();
     p11YrOpenYear = (typeof S !== 'undefined' && S.year) ? +S.year : 2026;
+    p11YrViewYear = p11YrOpenYear;
+    p11YrExistingDraftByYear = {};
+    p11YrManualNewByYear = {};
+    p11YrCarryEditedByYear = {};
+    p11YrCarryRemovedIdsByYear = {};
+    p11YrExistingDraftByYear[String(p11YrOpenYear)] = p11CloneCards(p11GetYearCards(p11YrOpenYear));
     var smElNow = document.getElementById('sm');
     p11YrOpenSm = smElNow ? String(smElNow.value) : '';
-    p11YrDraft = p11CloneCards(p11GetYearCards(p11YrOpenYear));
+    p11YrDraft = p11CloneCards(p11YrExistingDraftByYear[String(p11YrOpenYear)]);
     p11YrLastSum = p11TotalBalance(p11YrDraft);
     var carryChk = document.getElementById('p11-yr-carry');
     if (carryChk) carryChk.checked = true;
@@ -6460,7 +6594,7 @@ var ID_DEBIT_CATALOG = [
     p11YrCarrySourceYear = null;
     p11YrCarryDrafts = [];
     p11ResetYrBuilderForm();
-    p11RenderYrDraftList(false);
+    p11RefreshYrCarryLabel();
   }
 
   function mountP11YrEnhancer() {
@@ -6619,26 +6753,43 @@ var ID_DEBIT_CATALOG = [
         var bal = balIn ? p11ParseRp(balIn.value) : 0;
         var tId = isCashSave ? 'tunai-dompet' : (tSel ? tSel.value : '');
         var wasEdit = !!p11YrEditId;
+        var targetYrAdd = p11YrViewYear || p11YrOpenYear;
+        var kAdd = String(targetYrAdd);
+        p11EnsureYearBuckets(targetYrAdd);
+        var builtCard = p11HydrateCard({
+          id: p11YrEditId || ('card-' + Date.now() + '-' + (p11YrDraft.length + Math.floor(Math.random() * 100))),
+          bankId: bId, tierId: tId, isCash: isCashSave, kind: isCashSave ? 'cash' : 'debit', alias: alias, last4: last4,
+          customArt: p11YrCustomArt,
+          bal: bal, active: true, spent: 0, limit: 0, cats: []
+        });
         if (p11YrEditId) {
           p11YrJustAddedId = p11YrEditId;
-          p11YrDraft = p11YrDraft.map(function (c) {
-            if (c.id !== p11YrEditId) return c;
+          var patchFn = function (c) {
+            if (!c || c.id !== p11YrEditId) return c;
             return p11HydrateCard({
               id: c.id, bankId: bId, tierId: tId, isCash: isCashSave, kind: isCashSave ? 'cash' : 'debit', alias: alias, last4: last4,
               customArt: p11YrCustomArt,
               bal: Math.round(+c.bal) || 0, active: c.active, spent: c.spent, limit: c.limit, cats: c.cats
             });
-          });
+          };
+          if (p11IsTargetNewYear(targetYrAdd)) {
+            if ((p11YrManualNewByYear[kAdd] || []).some(function (c) { return c && c.id === p11YrEditId; })) {
+              p11YrManualNewByYear[kAdd] = p11YrManualNewByYear[kAdd].map(patchFn);
+            } else {
+              p11YrCarryEditedByYear[kAdd] = (p11YrCarryEditedByYear[kAdd] || []).map(patchFn);
+            }
+          } else {
+            p11YrExistingDraftByYear[kAdd] = (p11YrExistingDraftByYear[kAdd] || []).map(patchFn);
+          }
         } else {
-          var newId = 'card-' + Date.now() + '-' + p11YrDraft.length;
-          p11YrJustAddedId = newId;
-          p11YrDraft.push(p11HydrateCard({
-            id: newId,
-            bankId: bId, tierId: tId, isCash: isCashSave, kind: isCashSave ? 'cash' : 'debit', alias: alias, last4: last4,
-            customArt: p11YrCustomArt,
-            bal: bal, active: true, spent: 0, limit: 0, cats: []
-          }));
+          p11YrJustAddedId = builtCard.id;
+          if (p11IsTargetNewYear(targetYrAdd)) {
+            p11YrManualNewByYear[kAdd].push(builtCard);
+          } else {
+            p11YrExistingDraftByYear[kAdd].push(builtCard);
+          }
         }
+        p11YrDraft = p11ComputeYrDraftFor(targetYrAdd);
         p11ResetYrBuilderForm();
         p11RenderYrDraftList(true);
         p23YrDirty = true;
@@ -6732,48 +6883,53 @@ var ID_DEBIT_CATALOG = [
         }
         var smField = document.getElementById('sm');
         var smVal = smField ? smField.value : (typeof smEff === 'function' ? String(smEff()) : '0');
-        var carryChk = document.getElementById('p11-yr-carry');
-        var shouldCarry = !!(carryChk && carryChk.checked);
         var carryBillsChk = document.getElementById('p11-yr-carry-bills');
         var shouldCarryBills = !!(carryBillsChk && carryBillsChk.checked);
         var prevYr = p11YrOpenYear;
-        var targetExistedBefore = !!(typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[v]);
+        var targetExistedBefore = !p11IsTargetNewYear(v);
+        var mergedTargetCards = p11ComputeYrDraftFor(v);
+        var sanitizedTargetCards = (typeof rkSanitizeCarriedCards === 'function')
+          ? rkSanitizeCarriedCards(mergedTargetCards)
+          : p11CloneCards(mergedTargetCards);
 
         p11YrDoneGuard = true;
         try {
           if (typeof window.rkCancelAllCountUps === 'function') window.rkCancelAllCountUps();
           if (v !== prevYr) {
             if (!targetExistedBefore && typeof rkCreateRolloverYear === 'function') {
-              var draftsToCommit = (shouldCarry && p11YrCarryDrafts.length)
-                ? p11YrCarryDrafts
-                : (shouldCarry ? p11CloneCards(p11YrDraft) : []);
               rkCreateRolloverYear(ALL, {
                 prevYear: prevYr,
                 targetYear: v,
                 startMonth: smVal === 'auto' ? 0 : +smVal,
-                carryCards: shouldCarry,
-                cardDrafts: draftsToCommit,
+                carryCards: sanitizedTargetCards.length > 0,
+                cardDrafts: sanitizedTargetCards,
                 carryBills: shouldCarryBills
               });
+              p11LoadCardsStore();
               if (typeof window.switchYear === 'function') window.switchYear(v);
               p11CommitYearCards(v, p11CloneCards(ALL.data[v].cards || []));
             } else {
               if (v !== +S.year && typeof window.switchYear === 'function') window.switchYear(v);
-              var targetCards = shouldCarry
-                ? p11CloneCards(p11YrDraft)
-                : p11CloneCards(p11CardsByYear[String(v)] || []);
-              p11CommitYearCards(v, targetCards);
+              p11CommitYearCards(v, p11CloneCards(sanitizedTargetCards));
             }
             if (typeof setStartMonth === 'function' && smVal !== p11YrOpenSm) {
               setStartMonth(smVal === 'auto' ? 'auto' : +smVal);
             }
           } else {
-            p11CommitYearCards(v, p11CloneCards(p11YrDraft));
+            p11CommitYearCards(v, p11CloneCards(sanitizedTargetCards));
             if (typeof setStartMonth === 'function') setStartMonth(smVal === 'auto' ? 'auto' : +smVal);
           }
         } finally {
           p11YrDoneGuard = false;
         }
+        p11LoadCardsStore();
+        p11SyncCardArrays(+S.year);
+        p11EnforceUnifiedSaldo('explicit');
+        rkSyncCalendarsToActiveYear();
+        if (typeof renderAll === 'function') renderAll();
+        p7RebuildDeck();
+        renderP10CardsSummary();
+        renderP10CardsGrid();
         if (typeof window.rkSyncRolloverUI === 'function') window.rkSyncRolloverUI();
 
         if (typeof rkAnimateRincianKpis === 'function') rkAnimateRincianKpis(true);
@@ -6834,15 +6990,22 @@ var ID_DEBIT_CATALOG = [
   if (typeof window.switchYear === 'function') {
     var origSwitchYearP11 = window.switchYear;
     window.switchYear = function (v) {
+      if (typeof window.rkCancelAllCountUps === 'function') window.rkCancelAllCountUps();
       var res = origSwitchYearP11.apply(this, arguments);
       if (!p11YrDoneGuard) {
         if (typeof window.rkCancelAllCountUps === 'function') window.rkCancelAllCountUps();
+        var nextYr = (typeof S !== 'undefined' && S && S.year) ? +S.year : +v;
         p11LoadCardsStore();
-        p11SyncCardArrays(+v);
-        p11EnforceUnifiedSaldo();
+        p11SyncCardArrays(nextYr);
+        p11EnforceUnifiedSaldo(true);
+        rkSyncCalendarsToActiveYear();
+        if (typeof renderAll === 'function') renderAll();
         p7RebuildDeck();
         renderP10CardsSummary();
         renderP10CardsGrid();
+        if (typeof window.syncApkHeroYearlyTotals === 'function') window.syncApkHeroYearlyTotals();
+        if (typeof window.paintApkCardsSheet === 'function') window.paintApkCardsSheet();
+        if (typeof window.rkSyncRolloverUI === 'function') window.rkSyncRolloverUI();
       }
       return res;
     };
@@ -24487,7 +24650,7 @@ var ID_DEBIT_CATALOG = [
         fsSm = (typeof smEff === 'function') ? smEff() : fsSm;
         fsDraft = (typeof p11GetYearCards === 'function') ? p11CloneCards(p11GetYearCards(nextY)) : [];
         if (typeof p11SyncCardArrays === 'function') p11SyncCardArrays(nextY);
-        if (typeof p11EnforceUnifiedSaldo === 'function') p11EnforceUnifiedSaldo();
+        if (typeof p11EnforceUnifiedSaldo === 'function') p11EnforceUnifiedSaldo(true);
         p11SaveCardsByYear();
         if (typeof save === 'function') save();
         if (typeof p12SyncAllAfterBillChange === 'function') p12SyncAllAfterBillChange();
@@ -24691,29 +24854,51 @@ var ID_DEBIT_CATALOG = [
         var tmpCarry = fsCarry;
         var tmpCarryBills = true;
         var tmpSourceYearByTarget = {};
+        var tmpCarryByYear = {};
+        var tmpManualByYear = {};
+        var tmpCarryOnByYear = {};
+        var tmpExistingByYear = {};
         var tmpYears = getAllYearsList().slice();
         if (tmpYears.indexOf(tmpY) < 0) {
           tmpYears.push(tmpY);
           tmpYears.sort(function (a, b) { return a - b; });
         }
-        var tmpDraft = p11CloneCards(fsDraft);
-        var tmpDraftByYear = {};
         tmpYears.forEach(function (y) {
           if (y === fsYear) {
-            tmpDraftByYear[y] = p11CloneCards(fsDraft);
+            tmpExistingByYear[y] = p11CloneCards(fsDraft);
           } else if (typeof p11CardsByYear !== 'undefined' && Array.isArray(p11CardsByYear[String(y)])) {
-            tmpDraftByYear[y] = p11CloneCards(p11CardsByYear[String(y)]);
+            tmpExistingByYear[y] = p11CloneCards(p11CardsByYear[String(y)]);
+          } else {
+            tmpExistingByYear[y] = p11CloneCards((typeof p11GetYearCards === 'function' ? p11GetYearCards(y) : []));
           }
         });
-        tmpDraftByYear[tmpY] = p11CloneCards(tmpDraft);
+        function isSavedYr(y) {
+          return !!(typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[y]);
+        }
+        function computeTmpDraft(y) {
+          if (isSavedYr(y)) return p11CloneCards(tmpExistingByYear[y] || []);
+          var cOn = tmpCarryOnByYear[y] !== false;
+          var carried = cOn ? (tmpCarryByYear[y] || []) : [];
+          var manual = tmpManualByYear[y] || [];
+          var seenT = {}, mergedT = [];
+          carried.concat(manual).forEach(function (c) {
+            if (!c || seenT[c.id]) return;
+            seenT[c.id] = true;
+            mergedT.push(c);
+          });
+          return p11CloneCards(mergedT);
+        }
+        var tmpDraft = computeTmpDraft(tmpY);
 
         function paintPeriodSheet() {
           var ys = tmpYears.slice();
           var body = sh.querySelector('#m-fsp-ps-body');
           var foot = sh.querySelector('#m-fsp-ps-foot');
-          var isUnsavedNewYr = !(typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[tmpY]);
+          var isUnsavedNewYr = !isSavedYr(tmpY);
           var srcYrForNew = tmpSourceYearByTarget[tmpY] || (tmpY - 1);
           var hasSrcForNew = isUnsavedNewYr && !!(typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[srcYrForNew]);
+          var cOnNow = isUnsavedNewYr ? (tmpCarryOnByYear[tmpY] !== false) : tmpCarry;
+          tmpDraft = computeTmpDraft(tmpY);
           var eligBillsCnt = (hasSrcForNew && typeof rkRecurringItemsForYear === 'function')
             ? rkRecurringItemsForYear(ALL, srcYrForNew, tmpY).length
             : 0;
@@ -24737,11 +24922,13 @@ var ID_DEBIT_CATALOG = [
               '<span style="font-size:12.5px;color:var(--text-muted)">Kartu debit terdaftar</span>' +
               '<strong style="font-size:13.5px;color:var(--text-primary)">' + tmpDraft.length + ' kartu tersimpan</strong>' +
             '</div>' +
-            '<label class="m-fsp-carry-row" for="m-fsp-ps-carry">' +
-              '<span class="m-fsp-carry-lbl">' + (hasSrcForNew ? ('Bawa daftar kartu dari ' + srcYrForNew) : 'Bawa daftar kartu ke tahun baru') + '</span>' +
-              '<span class="m-fsp-toggle"><input type="checkbox" id="m-fsp-ps-carry"' + (tmpCarry ? ' checked' : '') + '><span class="m-fsp-toggle-track"></span></span>' +
-            '</label>' +
-            '<div id="m-fsp-ps-carry-editor" class="rk-carry-editor-host"' + (hasSrcForNew && tmpCarry && tmpDraft.length ? '' : ' hidden') + '></div>' +
+            (isUnsavedNewYr
+              ? '<label class="m-fsp-carry-row" for="m-fsp-ps-carry">' +
+                  '<span class="m-fsp-carry-lbl">' + (hasSrcForNew ? ('Bawa daftar kartu dari ' + srcYrForNew) : 'Bawa daftar kartu ke tahun baru') + '</span>' +
+                  '<span class="m-fsp-toggle"><input type="checkbox" id="m-fsp-ps-carry"' + (cOnNow ? ' checked' : '') + '><span class="m-fsp-toggle-track"></span></span>' +
+                '</label>' +
+                '<div id="m-fsp-ps-carry-editor" class="rk-carry-editor-host"' + (hasSrcForNew && cOnNow && (tmpCarryByYear[tmpY] || []).length ? '' : ' hidden') + '></div>'
+              : '') +
             (eligBillsCnt > 0
               ? '<label class="m-fsp-carry-row" for="m-fsp-ps-carry-bills">' +
                   '<span class="m-fsp-carry-lbl">Bawa ' + eligBillsCnt + ' tagihan berulang dari ' + srcYrForNew + '</span>' +
@@ -24750,14 +24937,15 @@ var ID_DEBIT_CATALOG = [
               : '');
 
           var carryEdApk = body.querySelector('#m-fsp-ps-carry-editor');
-          if (carryEdApk && hasSrcForNew && tmpCarry && tmpDraft.length && typeof window.rkRenderCarryCardEditor === 'function') {
+          var carryListNow = tmpCarryByYear[tmpY] || [];
+          if (carryEdApk && hasSrcForNew && cOnNow && carryListNow.length && typeof window.rkRenderCarryCardEditor === 'function') {
             window.rkRenderCarryCardEditor(carryEdApk, {
               prevYear: srcYrForNew,
               targetYear: tmpY,
-              cards: tmpDraft,
+              cards: carryListNow,
               onChange: function (updatedCards) {
-                tmpDraft = updatedCards;
-                tmpDraftByYear[tmpY] = updatedCards;
+                tmpCarryByYear[tmpY] = updatedCards;
+                tmpDraft = computeTmpDraft(tmpY);
               }
             });
           }
@@ -24770,18 +24958,12 @@ var ID_DEBIT_CATALOG = [
             b.onclick = function () {
               var ny = +b.getAttribute('data-ps-yr');
               if (ny === tmpY) return;
-              tmpDraftByYear[tmpY] = p11CloneCards(tmpDraft);
-              var loaded;
-              if (Object.prototype.hasOwnProperty.call(tmpDraftByYear, ny)) {
-                loaded = p11CloneCards(tmpDraftByYear[ny]);
-              } else if (typeof p11CardsByYear !== 'undefined' && Array.isArray(p11CardsByYear[String(ny)])) {
-                loaded = p11CloneCards(p11CardsByYear[String(ny)]);
-              } else {
-                loaded = [];
+              if (isSavedYr(tmpY)) tmpExistingByYear[tmpY] = p11CloneCards(tmpDraft);
+              if (isSavedYr(ny) && !Object.prototype.hasOwnProperty.call(tmpExistingByYear, ny)) {
+                tmpExistingByYear[ny] = p11CloneCards((typeof p11GetYearCards === 'function' ? p11GetYearCards(ny) : []));
               }
-              tmpDraftByYear[ny] = loaded;
               tmpY = ny;
-              tmpDraft = p11CloneCards(loaded);
+              tmpDraft = computeTmpDraft(ny);
               paintPeriodSheet();
             };
           });
@@ -24791,21 +24973,19 @@ var ID_DEBIT_CATALOG = [
               var prevMax = tmpY;
               var nextY = Math.max.apply(null, tmpYears.length ? tmpYears : [2026]) + 1;
               if (nextY > 2200) return;
-              tmpDraftByYear[tmpY] = p11CloneCards(tmpDraft);
+              if (isSavedYr(tmpY)) tmpExistingByYear[tmpY] = p11CloneCards(tmpDraft);
               if (tmpYears.indexOf(nextY) < 0) {
                 tmpYears.push(nextY);
                 tmpYears.sort(function (a, b) { return a - b; });
               }
               tmpSourceYearByTarget[nextY] = prevMax;
-              var carried = [];
-              if (tmpCarry) {
-                carried = (typeof rkBuildCarryCardDrafts === 'function' && typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[prevMax])
-                  ? rkBuildCarryCardDrafts(ALL, prevMax)
-                  : p11CloneCards(tmpDraft);
-              }
-              tmpDraftByYear[nextY] = carried;
+              tmpCarryOnByYear[nextY] = !!tmpCarry;
+              tmpManualByYear[nextY] = [];
+              tmpCarryByYear[nextY] = (typeof rkBuildCarryCardDrafts === 'function' && typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[prevMax])
+                ? rkBuildCarryCardDrafts(ALL, prevMax)
+                : p11CloneCards(computeTmpDraft(prevMax));
               tmpY = nextY;
-              tmpDraft = p11CloneCards(tmpDraftByYear[nextY]);
+              tmpDraft = computeTmpDraft(nextY);
               paintPeriodSheet();
             };
           }
@@ -24815,11 +24995,13 @@ var ID_DEBIT_CATALOG = [
           var cIn = body.querySelector('#m-fsp-ps-carry');
           if (cIn) {
             cIn.onchange = function () {
-              tmpCarry = !!cIn.checked;
-              if (hasSrcForNew && tmpCarry && !tmpDraft.length && typeof rkBuildCarryCardDrafts === 'function') {
-                tmpDraft = rkBuildCarryCardDrafts(ALL, srcYrForNew);
-                tmpDraftByYear[tmpY] = tmpDraft;
+              var on = !!cIn.checked;
+              tmpCarry = on;
+              tmpCarryOnByYear[tmpY] = on;
+              if (hasSrcForNew && on && !(tmpCarryByYear[tmpY] || []).length && typeof rkBuildCarryCardDrafts === 'function') {
+                tmpCarryByYear[tmpY] = rkBuildCarryCardDrafts(ALL, srcYrForNew);
               }
+              tmpDraft = computeTmpDraft(tmpY);
               paintPeriodSheet();
             };
           }
@@ -24831,14 +25013,12 @@ var ID_DEBIT_CATALOG = [
             delBtn.onclick = function () {
               if (tmpYears.length <= 1) return;
               var delY = tmpY;
-              tmpDraftByYear[tmpY] = p11CloneCards(tmpDraft);
-              var isSavedYr = !!(typeof ALL !== 'undefined' && ALL && ALL.data && (
-                Object.prototype.hasOwnProperty.call(ALL.data, delY) ||
-                Object.prototype.hasOwnProperty.call(ALL.data, String(delY))
-              ));
-              if (!isSavedYr) {
+              if (isSavedYr(delY)) tmpExistingByYear[delY] = p11CloneCards(tmpDraft);
+              if (!isSavedYr(delY)) {
                 tmpYears = tmpYears.filter(function (y) { return y !== delY; });
-                delete tmpDraftByYear[delY];
+                delete tmpCarryByYear[delY];
+                delete tmpManualByYear[delY];
+                delete tmpCarryOnByYear[delY];
                 if (typeof p11CardsByYear !== 'undefined') {
                   delete p11CardsByYear[delY];
                   delete p11CardsByYear[String(delY)];
@@ -24846,10 +25026,7 @@ var ID_DEBIT_CATALOG = [
                 }
                 var nextDraftY = pickFallbackYear(tmpYears.concat([delY]), delY) || tmpYears[0];
                 tmpY = nextDraftY;
-                tmpDraft = Object.prototype.hasOwnProperty.call(tmpDraftByYear, nextDraftY)
-                  ? p11CloneCards(tmpDraftByYear[nextDraftY])
-                  : p11CloneCards((typeof p11GetYearCards === 'function' ? p11GetYearCards(nextDraftY) : []));
-                tmpDraftByYear[nextDraftY] = p11CloneCards(tmpDraft);
+                tmpDraft = computeTmpDraft(nextDraftY);
                 paintPeriodSheet();
                 if (typeof showMobToast === 'function') showMobToast('Tahun ' + delY + ' dihapus');
                 return;
@@ -24859,7 +25036,7 @@ var ID_DEBIT_CATALOG = [
                 ? rkBuildDeleteYearConfirmHtml(ALL, delY)
                 : ('Hapus tahun <b>' + delY + '</b> beserta semua data di dalamnya?');
               var runDelete = function () {
-                if (commitSavedYearDelete(host, delY, prefNext, tmpDraftByYear)) {
+                if (commitSavedYearDelete(host, delY, prefNext, tmpExistingByYear)) {
                   sh.classList.remove('open');
                 }
               };
@@ -24868,21 +25045,19 @@ var ID_DEBIT_CATALOG = [
             };
           }
           foot.querySelector('#m-fsp-ps-apply').onclick = function () {
-            tmpDraftByYear[tmpY] = p11CloneCards(tmpDraft);
             tmpYears.forEach(function (y) {
-              var rawList = Object.prototype.hasOwnProperty.call(tmpDraftByYear, y)
-                ? tmpDraftByYear[y]
-                : ((typeof p11CardsByYear !== 'undefined' && Array.isArray(p11CardsByYear[String(y)])) ? p11CardsByYear[String(y)] : []);
+              var rawList = computeTmpDraft(y);
               var yCards = (typeof rkSanitizeCarriedCards === 'function') ? rkSanitizeCarriedCards(rawList) : p11CloneCards(rawList);
-              var existed = !!(typeof ALL !== 'undefined' && ALL && ALL.data && ALL.data[y]);
+              var existed = isSavedYr(y);
               if (typeof ALL !== 'undefined' && ALL && ALL.data && !existed) {
                 var srcY = tmpSourceYearByTarget[y] || (y - 1);
+                var cOnY = tmpCarryOnByYear[y] !== false;
                 if (typeof rkCreateRolloverYear === 'function' && ALL.data[srcY]) {
                   rkCreateRolloverYear(ALL, {
                     prevYear: srcY,
                     targetYear: y,
                     startMonth: (y === tmpY ? +tmpM : 0),
-                    carryCards: tmpCarry,
+                    carryCards: cOnY || yCards.length > 0,
                     cardDrafts: yCards,
                     carryBills: tmpCarryBills
                   });
@@ -24913,9 +25088,14 @@ var ID_DEBIT_CATALOG = [
             fsYear = tmpY;
             fsSm = tmpM;
             fsCarry = tmpCarry;
-            fsDraft = (typeof rkSanitizeCarriedCards === 'function') ? rkSanitizeCarriedCards(tmpDraftByYear[tmpY] || []) : p11CloneCards(tmpDraftByYear[tmpY] || []);
+            fsDraft = (typeof rkSanitizeCarriedCards === 'function') ? rkSanitizeCarriedCards(computeTmpDraft(tmpY)) : p11CloneCards(computeTmpDraft(tmpY));
             commitFsState(fsYear, fsSm, fsDraft, false, 'Periode ' + (MON_ID[fsSm] || '') + ' ' + fsYear + ' diterapkan');
+            p11LoadCardsStore();
+            p11SyncCardArrays(fsYear);
+            p11EnforceUnifiedSaldo('explicit');
+            rkSyncCalendarsToActiveYear();
             if (typeof save === 'function') save();
+            if (typeof window.syncApkHeroYearlyTotals === 'function') window.syncApkHeroYearlyTotals();
             if (typeof window.rkSyncRolloverUI === 'function') window.rkSyncRolloverUI();
             renderFsList(host);
             sh.classList.remove('open');
@@ -29210,6 +29390,8 @@ var ID_DEBIT_CATALOG = [
           return true;
         }
 
+        var tdNowTw = getTodayIso();
+        var showTwToday = (!minD || tdNowTw >= minD) && (!maxD || tdNowTw <= maxD);
         hostEl.innerHTML =
           '<div class="m-twc-wrap">' +
             '<div class="m-twc-preview" id="m-twc-preview"></div>' +
@@ -29223,7 +29405,7 @@ var ID_DEBIT_CATALOG = [
               '<div class="m-awc-col m-awc-col-year" id="m-twc-year" role="listbox" tabindex="0" aria-label="Pilih Tahun"></div>' +
             '</div>' +
             '<div class="m-twc-acts">' +
-              '<button type="button" class="m-ssf-btn is-sec" id="m-twc-today">Hari ini</button>' +
+              (showTwToday ? '<button type="button" class="m-ssf-btn is-sec" id="m-twc-today">Hari ini</button>' : '') +
               '<button type="button" class="m-ssf-btn is-pri" id="m-twc-apply">Terapkan Tanggal</button>' +
             '</div>' +
           '</div>';
@@ -29310,7 +29492,8 @@ var ID_DEBIT_CATALOG = [
         yWheel.setList(twGetYearList(), tw.y, 0);
         updatePreview();
 
-        hostEl.querySelector('#m-twc-today').onclick = function () {
+        var twTodayBtn = hostEl.querySelector('#m-twc-today');
+        if (twTodayBtn) twTodayBtn.onclick = function () {
           var tdIso = clampIso(getTodayIso(), minD, maxD);
           var tp = parseIso(tdIso);
           tw.y = twClampYear(tp.y);
@@ -29390,7 +29573,10 @@ var ID_DEBIT_CATALOG = [
       var APK_DATE_FIELDS = {
         'm-kas-date': {
           title: 'Tanggal Transaksi',
-          bounds: function () { return { minDate: '', maxDate: '' }; }
+          bounds: function () {
+            var yr = (typeof S !== 'undefined' && S && S.year) ? S.year : new Date().getFullYear();
+            return { minDate: yr + '-01-01', maxDate: yr + '-12-31' };
+          }
         },
         'm-item-start': {
           title: 'Tanggal Mulai Tagihan',

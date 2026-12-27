@@ -21594,7 +21594,6 @@ body[data-shell="mobile-app"] #mobile-app-shell .rk-rollover-banner .rk-ro-ban-c
 .rk-sync-pill:focus-visible,
 .rk-empty-import-cta:focus-visible,
 .rk-ce-zero-btn:focus-visible,
-.rk-ce-batch-btn:focus-visible,
 .rk-ro-close:focus-visible,
 .rk-btn-primary:focus-visible,
 .rk-btn-secondary:focus-visible {
@@ -21787,31 +21786,6 @@ body[data-shell="mobile-app"] #mobile-app-shell .rk-carry-editor {
   font-size: 0.78rem;
   font-weight: 800;
   color: var(--text-secondary);
-}
-.rk-ce-batch {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.rk-ce-batch-btn,
-#browser-shell #yr-panel .rk-ce-batch-btn,
-body[data-shell="mobile-app"] #mobile-app-shell .rk-ce-batch-btn {
-  cursor: pointer;
-  border: 1px solid var(--border-subtle) !important;
-  background: var(--bg-surface) !important;
-  color: var(--text-secondary) !important;
-  border-radius: 999px !important;
-  padding: 5px 11px !important;
-  font-size: 0.72rem !important;
-  font-weight: 700 !important;
-  line-height: 1.25;
-  box-shadow: none;
-}
-.rk-ce-batch-btn:hover,
-#browser-shell #yr-panel .rk-ce-batch-btn:hover,
-body[data-shell="mobile-app"] #mobile-app-shell .rk-ce-batch-btn:hover {
-  border-color: var(--accent) !important;
-  color: var(--accent-ink) !important;
 }
 .rk-ce-list {
   display: flex;
