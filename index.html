@@ -41414,7 +41414,7 @@ return 'TOTAL_STRONG';
     if (/\b(biaya\s*(?:admin|layanan|transaksi)|service(?:\s*charge)?|svc|pb1|ongkir|admin)\b/i.test(n)) return 'FEE';
     if (/\b(?:tax|vat|ppn|pajak)\b/i.test(n)) return 'FEE';
     if (/\b(?:nominal|jumlah)\b/i.test(n) && !/\b(?:item|barang|qty)\b/i.test(n)) return 'DIGITAL_NOMINAL';
-    if (/(?:^|[\s\[(|])[tl1i][o0][rtd][a4][l1i)]\b/i.test(n) && !/\b[tl1i][o0][rtd][a4][l1i]\s*(?:item|qty|kuantitas|barang|produk|pcs|disc|diskon|hemat|saving|payment|pament|parent|pajak|ppn)\b/i.test(n)) {
+    if (/(?:^|[\s\[(|])(?:[tl1i][o0][rtd][a4][l1i]\b|[tl1i][o0][rtd][a4]\)(?=\s|$))/i.test(n) && !/\b[tl1i][o0][rtd][a4][l1i]\s*(?:item|qty|kuantitas|barang|produk|pcs|disc|diskon|hemat|saving|payment|pament|parent|pajak|ppn)\b/i.test(n)) {
 return 'TOTAL_PLAIN';
     }
     if (/\btagihan\b/i.test(n) && !/\b(?:no|nomor|id|kode)\s*\.?\s*tagihan\b/i.test(n)) {
@@ -41893,8 +41893,8 @@ function rkIsReceiptProductNameLine(ln, skipRe) {
 }
 
 function rkExtractReceiptItemsFromText(rawText, totalAmt) {
-  var skipRe = /^(?:total|tota\)|grand\s*total|sub\s*total|subtotal|tunai|tuna|cash|kembalian|change|kembali|ppn|dpp|pajak|tax|diskon|discount|voucher|hemat|bayar|pembayaran|kartu|qris|debit|transfer|saldo|tanggal|tgl|kasir|no\.?\s*nota|nota|invoice|order|terima\s*kasih|thank\s*you)\b/i;
-  var stopRe = /^(?:total|tota\)|grand\s*total|tunai|tuna|cash|kembalian|pembayaran)\b/i;
+  var skipRe = /^(?:total|tota[)\]]|grand\s*total|sub\s*total|subtotal|tunai|tuna|cash|kembalian|change|kembali|ppn|dpp|pajak|tax|diskon|discount|voucher|hemat|bayar|pembayaran|kartu|qris|debit|transfer|saldo|tanggal|tgl|kasir|no\.?\s*nota|nota|invoice|order|terima\s*kasih|thank\s*you)(?:\b|\s|$)/i;
+  var stopRe = /^(?:total|tota[)\]]|grand\s*total|tunai|tuna|cash|kembalian|pembayaran)(?:\b|\s|$)/i;
   var lines = String(rawText || '').replace(/\r\n?/g, '\n').split('\n').map(function (x) { return x.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
   var out = [];
   for (var i = 0; i < lines.length && out.length < 30; i++) {
@@ -65135,8 +65135,8 @@ function mobShellTemplate() {
         '<div id="m-kas-remainder" class="m-fsc-drow is-static" hidden><span class="m-fsc-row-meta"><span class="m-fsc-row-k">Sisa</span><span class="m-fsc-row-v pv"></span></span></div>' +
       '</div>' +
       '<div class="m-fsc-split-row">' +
-        '<label id="m-kas-note-wrap" class="m-fsc-note-box" for="m-kas-note"><span class="m-fsc-note-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><input id="m-kas-note" type="text" maxlength="40" placeholder="Nama transaksi (opsional)"><span class="m-fsc-cnt-slot" id="m-fsc-note-cnt"></span></label>' +
-        '<label id="m-kas-debt-name-wrap" class="m-fsc-note-box" for="m-kas-debt-name" style="display:none"><span class="m-fsc-note-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><input id="m-kas-debt-name" type="text" maxlength="40" placeholder="Nama orang (mis. Raka / Dina)"><span class="m-fsc-cnt-slot" id="m-fsc-dname-cnt"></span></label>' +
+        '<label id="m-kas-note-wrap" class="m-fsc-note-box" for="m-kas-note"><span class="m-fsc-note-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><input id="m-kas-note" type="text" maxlength="40" spellcheck="false" placeholder="Nama transaksi (opsional)"><span class="m-fsc-cnt-slot" id="m-fsc-note-cnt"></span></label>' +
+        '<label id="m-kas-debt-name-wrap" class="m-fsc-note-box" for="m-kas-debt-name" style="display:none"><span class="m-fsc-note-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><input id="m-kas-debt-name" type="text" maxlength="40" spellcheck="false" placeholder="Nama orang (mis. Raka / Dina)"><span class="m-fsc-cnt-slot" id="m-fsc-dname-cnt"></span></label>' +
         '<div class="m-fsc-date-box m-fsc-drow-date">' + mobDateFieldHtml('m-kas-date', '', false).replace(/<svg[\s\S]*?<\/svg><\/button>/, '</button>').replace('<span id="m-kas-date-lbl">', '<svg class="m-fsc-cal-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span id="m-kas-date-lbl">') + '</div>' +
       '</div>' +
     '</div>' +
@@ -89813,6 +89813,18 @@ var ID_DEBIT_CATALOG = [
         var dh = Math.max(1, Math.round(nh * scale));
         wrap.style.width = dw + 'px';
         wrap.style.height = dh + 'px';
+        var frame = st.querySelector('#m-scs-frame');
+        if (frame) {
+          var mediaTop = Math.max(0, (vh - dh) / 2);
+          var mediaBot = mediaTop + dh;
+          var insetX = Math.max(12, Math.round(dw * 0.045));
+          var insetTop = Math.max(14, Math.round(62 - mediaTop));
+          var insetBot = Math.max(14, Math.round(mediaBot - (vh - 46)));
+          frame.style.left = insetX + 'px';
+          frame.style.right = insetX + 'px';
+          frame.style.top = insetTop + 'px';
+          frame.style.bottom = insetBot + 'px';
+        }
         var btn = st.querySelector('#m-scs-stage-cancel');
         if (btn && !btn.innerHTML) btn.innerHTML = K_BACK_SVG;
       }

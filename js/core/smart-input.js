@@ -862,7 +862,7 @@ return 'TOTAL_STRONG';
     if (/\b(biaya\s*(?:admin|layanan|transaksi)|service(?:\s*charge)?|svc|pb1|ongkir|admin)\b/i.test(n)) return 'FEE';
     if (/\b(?:tax|vat|ppn|pajak)\b/i.test(n)) return 'FEE';
     if (/\b(?:nominal|jumlah)\b/i.test(n) && !/\b(?:item|barang|qty)\b/i.test(n)) return 'DIGITAL_NOMINAL';
-    if (/(?:^|[\s\[(|])[tl1i][o0][rtd][a4][l1i)]\b/i.test(n) && !/\b[tl1i][o0][rtd][a4][l1i]\s*(?:item|qty|kuantitas|barang|produk|pcs|disc|diskon|hemat|saving|payment|pament|parent|pajak|ppn)\b/i.test(n)) {
+    if (/(?:^|[\s\[(|])(?:[tl1i][o0][rtd][a4][l1i]\b|[tl1i][o0][rtd][a4]\)(?=\s|$))/i.test(n) && !/\b[tl1i][o0][rtd][a4][l1i]\s*(?:item|qty|kuantitas|barang|produk|pcs|disc|diskon|hemat|saving|payment|pament|parent|pajak|ppn)\b/i.test(n)) {
 return 'TOTAL_PLAIN';
     }
     if (/\btagihan\b/i.test(n) && !/\b(?:no|nomor|id|kode)\s*\.?\s*tagihan\b/i.test(n)) {
@@ -1341,8 +1341,8 @@ function rkIsReceiptProductNameLine(ln, skipRe) {
 }
 
 function rkExtractReceiptItemsFromText(rawText, totalAmt) {
-  var skipRe = /^(?:total|tota\)|grand\s*total|sub\s*total|subtotal|tunai|tuna|cash|kembalian|change|kembali|ppn|dpp|pajak|tax|diskon|discount|voucher|hemat|bayar|pembayaran|kartu|qris|debit|transfer|saldo|tanggal|tgl|kasir|no\.?\s*nota|nota|invoice|order|terima\s*kasih|thank\s*you)\b/i;
-  var stopRe = /^(?:total|tota\)|grand\s*total|tunai|tuna|cash|kembalian|pembayaran)\b/i;
+  var skipRe = /^(?:total|tota[)\]]|grand\s*total|sub\s*total|subtotal|tunai|tuna|cash|kembalian|change|kembali|ppn|dpp|pajak|tax|diskon|discount|voucher|hemat|bayar|pembayaran|kartu|qris|debit|transfer|saldo|tanggal|tgl|kasir|no\.?\s*nota|nota|invoice|order|terima\s*kasih|thank\s*you)(?:\b|\s|$)/i;
+  var stopRe = /^(?:total|tota[)\]]|grand\s*total|tunai|tuna|cash|kembalian|pembayaran)(?:\b|\s|$)/i;
   var lines = String(rawText || '').replace(/\r\n?/g, '\n').split('\n').map(function (x) { return x.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
   var out = [];
   for (var i = 0; i < lines.length && out.length < 30; i++) {

@@ -17840,6 +17840,18 @@ var ID_DEBIT_CATALOG = [
         var dh = Math.max(1, Math.round(nh * scale));
         wrap.style.width = dw + 'px';
         wrap.style.height = dh + 'px';
+        var frame = st.querySelector('#m-scs-frame');
+        if (frame) {
+          var mediaTop = Math.max(0, (vh - dh) / 2);
+          var mediaBot = mediaTop + dh;
+          var insetX = Math.max(12, Math.round(dw * 0.045));
+          var insetTop = Math.max(14, Math.round(62 - mediaTop));
+          var insetBot = Math.max(14, Math.round(mediaBot - (vh - 46)));
+          frame.style.left = insetX + 'px';
+          frame.style.right = insetX + 'px';
+          frame.style.top = insetTop + 'px';
+          frame.style.bottom = insetBot + 'px';
+        }
         var btn = st.querySelector('#m-scs-stage-cancel');
         if (btn && !btn.innerHTML) btn.innerHTML = K_BACK_SVG;
       }

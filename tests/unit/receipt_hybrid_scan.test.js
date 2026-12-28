@@ -605,6 +605,17 @@ test('9. Parser offline tahan noise: Alfamart 2-baris OCR + filter typo alamat 1
   assert.equal(oke.cat, 'Transport');
   assert.equal(oke.paymentHint, 'BCA');
   assert.equal(oke.total, 210000);
+
+  const alfaTotaParen = [
+    'Alfamart',
+    'Cinory',
+    'x 2.000 2.000',
+    'Tota)                 Rp38.000',
+    'Tuna                 039.000',
+  ].join('\n');
+  const parsedParen = smartInput.rkParseIndoReceiptText(alfaTotaParen, { today: '2026-12-28' });
+  assert.equal(parsedParen.total, 38000);
+  assert.equal(parsedParen.paymentHint, 'Tunai');
 });
 
 test('10. Viewfinder scan: tanpa .m-scs-badge dan 0 kotak palsu saat blocks kosong', async () => {
