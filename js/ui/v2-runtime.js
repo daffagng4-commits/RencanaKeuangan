@@ -9794,7 +9794,8 @@ var ID_DEBIT_CATALOG = [
       rawNonTrf.forEach(function (x) {
         var amt = Number(x.amt) || 0;
         var cid = x.cardId || '';
-        if (x.t === '-' && cid && cardSpent[cid] !== undefined) {
+        var isRealized = typeof rkIsTxRealized === 'function' ? rkIsTxRealized(x) : true;
+        if (isRealized && x.t === '-' && cid && cardSpent[cid] !== undefined) {
           cardSpent[cid] += amt;
         }
         var cleanNm = p18CleanName(x) || (x.cat || '-');
@@ -9810,7 +9811,8 @@ var ID_DEBIT_CATALOG = [
           amt: amt,
           cardId: cid,
           cardLabel: p18CardLabel(cardMap, cid),
-          isTransferFee: !!x.isTransferFee
+          isTransferFee: !!x.isTransferFee,
+          realized: !!isRealized
         });
       });
 
@@ -9937,49 +9939,40 @@ var ID_DEBIT_CATALOG = [
       };
     }
 
-    function p18ComputeDailyAllowance(y, c) {
-      var tIso = typeof todayISO === 'function' ? todayISO() : (y + '-12-13');
-      var mi = (+tIso.slice(0, 4) === y) ? (+tIso.slice(5, 7) - 1) : 11;
-      var curRow = (c.rows || []).filter(function (r) { return r.m === mi; })[0];
-      var lastDay = new Date(Date.UTC(y, mi + 1, 0)).getUTCDate();
-      var todayD = (+tIso.slice(0, 4) === y) ? +tIso.slice(8, 10) : 1;
-      var remDays = Math.max(1, lastDay - todayD + 1);
-      var baseEnd = curRow ? curRow.ak : (c.end || 0);
-      return Math.round(baseEnd / remDays);
-    }
-
-    function p18BuildMultiCardReport(p) {
-      var today = todayISO();
-      var y = +S.year;
-      var c = calc();
+    function p18ResolveReportRange(p, y, today) {
+      var todayYear = +String(today).slice(0, 4);
+      var sm = typeof smEff === 'function' ? smEff() : 0;
+      var anchorMi = y === todayYear
+        ? (+String(today).slice(5, 7) - 1)
+        : (y > todayYear ? Math.max(0, Math.min(11, sm)) : 11);
       var from, to, filename, title, subtitle;
 
       if (p === 'd') {
-        from = today;
-        to = today;
-        filename = 'laporan-harian-' + today + '.pdf';
+        from = y === todayYear ? today : (y > todayYear ? (y + '-' + pad2(anchorMi + 1) + '-01') : (y + '-12-31'));
+        to = from;
+        filename = 'laporan-harian-' + to + '.pdf';
         title = 'Laporan Harian';
-        subtitle = REP_TGL(today) + ' | Tahun ' + y;
+        subtitle = REP_TGL(to) + ' | Tahun ' + y;
       } else if (p === 'w') {
-        if (y === +today.slice(0, 4)) {
+        if (y === todayYear) {
           to = today;
+          from = addDaysISO(to, -6);
+        } else if (y > todayYear) {
+          from = y + '-' + pad2(anchorMi + 1) + '-01';
+          to = addDaysISO(from, 6);
         } else {
-          var tm = +today.slice(5, 7),
-            td = +today.slice(8, 10),
-            maxD = new Date(Date.UTC(y, tm, 0)).getUTCDate();
-          to = y + '-' + pad2(tm) + '-' + pad2(Math.min(td, maxD));
+          to = y + '-12-31';
+          from = addDaysISO(to, -6);
         }
-        from = addDaysISO(to, -6);
         filename = 'laporan-mingguan-' + to + '.pdf';
         title = 'Laporan Mingguan';
         subtitle = REP_TGL(from) + ' - ' + REP_TGL(to) + ' | Tahun ' + y;
       } else if (p === 'm') {
-        var mi = +today.slice(5, 7) - 1;
-        from = y + '-' + pad2(mi + 1) + '-01';
-        to = isoD(Date.UTC(y, mi + 1, 0));
-        filename = 'laporan-bulanan-' + y + '-' + pad2(mi + 1) + '.pdf';
+        from = y + '-' + pad2(anchorMi + 1) + '-01';
+        to = isoD(Date.UTC(y, anchorMi + 1, 0));
+        filename = 'laporan-bulanan-' + y + '-' + pad2(anchorMi + 1) + '.pdf';
         title = 'Laporan Bulanan';
-        subtitle = FULL_MON[mi] + ' ' + y;
+        subtitle = FULL_MON[anchorMi] + ' ' + y;
       } else {
         from = y + '-01-01';
         to = y + '-12-31';
@@ -9987,27 +9980,97 @@ var ID_DEBIT_CATALOG = [
         title = 'Laporan Tahunan';
         subtitle = 'Tahun ' + y + ' | ' + (S.items || []).length + ' item tagihan aktif';
       }
+      return { from: from, to: to, filename: filename, title: title, subtitle: subtitle };
+    }
 
+    function p18ComputeHeroAlignedMetrics(y, c) {
+      var projEnd = typeof brProjectedYearEndBal === 'function' ? brProjectedYearEndBal(c) : (c && c.end || 0);
+      var allowObj = typeof brCalcYearEndDailyAllowance === 'function' ? brCalcYearEndDailyAllowance(projEnd, y) : null;
+      var projDanger = !(projEnd > 0);
+      var jatahText = (allowObj && allowObj.available && projEnd > 0)
+        ? (rp(allowObj.daily) + ' / hr')
+        : 'Tidak ada';
+      return { projEnd: projEnd, projDanger: projDanger, jatahText: jatahText };
+    }
+
+    function p18SumCardsBalance(list) {
+      return (list || []).reduce(function (sum, card) {
+        if (!card) return sum;
+        var bal = typeof p11CardCurrentBal === 'function' ? p11CardCurrentBal(card) : (+card.bal || 0);
+        return sum + (Number(bal) || 0);
+      }, 0);
+    }
+
+    function p18FormatPct(val) {
+      var rounded = Math.round(val * 10) / 10;
+      return (rounded % 1 === 0 ? String(Math.round(rounded)) : rounded.toFixed(1)) + '%';
+    }
+
+    function p18BuildCategoryExpenseTable(txList, totOut) {
+      var map = {};
+      (txList || []).forEach(function (x) {
+        if (!x || x.t !== '-' || !x.realized) return;
+        var cat = String(x.cat || 'Lainnya').trim() || 'Lainnya';
+        if (!map[cat]) map[cat] = { cat: cat, count: 0, sum: 0 };
+        map[cat].count += 1;
+        map[cat].sum += Number(x.amt) || 0;
+      });
+      var items = Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) {
+        return b.sum !== a.sum ? (b.sum - a.sum) : a.cat.localeCompare(b.cat);
+      });
+      var hasExpense = totOut > 0 && items.length > 0;
+      return {
+        head: 'RINGKASAN PENGELUARAN PER KATEGORI',
+        cols: [
+          { t: 'KATEGORI', w: 36 },
+          { t: 'TRANSAKSI', w: 18, align: 'r' },
+          { t: 'PORSI', w: 18, align: 'r' },
+          { t: 'TOTAL', w: 28, align: 'r', bold: true }
+        ],
+        rows: hasExpense
+          ? items.map(function (it) {
+              return [it.cat, it.count + 'x', p18FormatPct((it.sum / totOut) * 100), rp(it.sum)];
+            })
+          : [['Belum ada pengeluaran realisasi pada periode ini', '-', '-', '-']],
+        total: hasExpense ? ['Total Pengeluaran Realisasi', rp(totOut)] : null
+      };
+    }
+
+    function p18IsProjDangerRow(r, D) {
+      if (!r || !/^Proyeksi Akhir Des/i.test(String(r[0] || ''))) return false;
+      if (D && D.meta && typeof D.meta.projDanger === 'boolean') return D.meta.projDanger;
+      return /Rp\s*-|^Rp\s*0$/i.test(String(r[1] || '').trim());
+    }
+
+    function p18BuildMultiCardReport(p) {
+      var today = todayISO();
+      var y = +S.year;
+      var c = calc();
+      var rng = p18ResolveReportRange(p, y, today);
+      var from = rng.from, to = rng.to;
       var C = p18CollectMultiCard(from, to, y);
-      var totIn = 0, totOut = 0;
+      var totIn = 0, totOut = 0, scheduledCount = 0;
       C.tx.forEach(function (x) {
+        if (!x.realized) { scheduledCount += 1; return; }
         if (x.t === '+') totIn += x.amt;
         else totOut += x.amt;
       });
       var net = totIn - totOut;
       var activeCards = C.cards.filter(isProtoCardActive);
       var inactiveCards = C.cards.filter(function (card) { return !isProtoCardActive(card); });
-      var activeRealtimeTotal = typeof p11TotalCurrentBalance === 'function' ? p11TotalCurrentBalance(activeCards) : 0;
-      var inactiveRealtimeTotal = typeof p11TotalCurrentBalance === 'function' ? p11TotalCurrentBalance(inactiveCards) : 0;
-      var jatahHarian = p18ComputeDailyAllowance(y, c);
+      var activeRealtimeTotal = typeof p11TotalCurrentBalance === 'function'
+        ? p11TotalCurrentBalance(activeCards)
+        : p18SumCardsBalance(activeCards);
+      var inactiveRealtimeTotal = p18SumCardsBalance(inactiveCards);
+      var hero = p18ComputeHeroAlignedMetrics(y, c);
 
       var summary = [
         ['Total Saldo Aktif (Kartu & Tunai)', rp(activeRealtimeTotal)],
         ['Total Pemasukan Periode', rp(totIn)],
         ['Total Pengeluaran Periode', rp(totOut)],
         [net >= 0 ? 'Selisih Bersih (Tersimpan)' : 'Selisih Bersih (Defisit)', (net >= 0 ? '+ ' : '- ') + rp(Math.abs(net))],
-        ['Proyeksi Akhir Des (inc tagihan)', rp(c.end || 0)],
-        ['Jatah Harian', rp(jatahHarian) + ' / hr']
+        ['Proyeksi Akhir Des (inc tagihan)', rp(hero.projEnd)],
+        ['Jatah Harian', hero.jatahText]
       ];
 
       var cardTotalLabel = inactiveCards.length > 0
@@ -10027,22 +10090,19 @@ var ID_DEBIT_CATALOG = [
               var curBal = typeof p11CardCurrentBal === 'function' ? p11CardCurrentBal(card) : (+card.bal || 0);
               var spent = C.cardSpent[card.id] || 0;
               var st = isProtoCardActive(card) ? 'Aktif' : 'Nonaktif';
-              var isCash = isCashCard(card);
-              var bankTier = isCash
+              var bankTier = isCashCard(card)
                 ? 'Tunai - Kas Fisik'
                 : (String(card.bank || '-') + ((card.tierName || card.tier) ? (' - ' + String(card.tierName || card.tier)) : ''));
-              return [
-                p18CardDisplayName(card),
-                bankTier,
-                st,
-                rp(spent),
-                rp(curBal)
-              ];
+              return [p18CardDisplayName(card), bankTier, st, rp(spent), rp(curBal)];
             })
           : [['Belum ada kartu atau dompet tunai', '-', '-', '-', rp(0)]],
         total: [cardTotalLabel, rp(activeRealtimeTotal)]
       };
 
+      var catTable = p18BuildCategoryExpenseTable(C.tx, totOut);
+      var txTotalLabel = scheduledCount > 0
+        ? ('Selisih Bersih Realisasi (' + scheduledCount + ' terjadwal belum dihitung)')
+        : 'Selisih Bersih Periode';
       var txTable = {
         head: 'RINCIAN TRANSAKSI & PEMBAYARAN TAGIHAN',
         cols: [
@@ -10054,16 +10114,11 @@ var ID_DEBIT_CATALOG = [
         ],
         rows: C.tx.length
           ? C.tx.map(function (x) {
-              return [
-                REP_TGL(x.d),
-                x.note || x.cat,
-                x.cardLabel,
-                x.cat,
-                (x.t === '+' ? '+ ' : '- ') + rp(x.amt)
-              ];
+              var txName = (x.realized ? '' : '[Terjadwal] ') + (x.note || x.cat);
+              return [REP_TGL(x.d), txName, x.cardLabel, x.cat, (x.t === '+' ? '+ ' : '- ') + rp(x.amt)];
             })
           : [['-', 'Tidak ada transaksi pada periode ini', '-', '-', '-']],
-        total: C.tx.length ? ['Selisih Bersih Periode', (net >= 0 ? '+ ' : '- ') + rp(Math.abs(net))] : null
+        total: C.tx.length ? [txTotalLabel, (net >= 0 ? '+ ' : '- ') + rp(Math.abs(net))] : null
       };
 
       var trfTable = null;
@@ -10080,22 +10135,20 @@ var ID_DEBIT_CATALOG = [
             { t: 'ADMIN', w: 15, align: 'r' }
           ],
           rows: C.transfers.map(function (tr) {
-            return [
-              REP_TGL(tr.d),
-              tr.fromName + ' -> ' + tr.toName,
-              tr.note || '-',
-              rp(tr.amt),
-              tr.adminFee > 0 ? rp(tr.adminFee) : 'Gratis'
-            ];
+            return [REP_TGL(tr.d), tr.fromName + ' -> ' + tr.toName, tr.note || '-', rp(tr.amt), tr.adminFee > 0 ? rp(tr.adminFee) : 'Gratis'];
           }),
-          total: [
-            'Total Dipindahkan (' + C.transfers.length + 'x, non-pengeluaran)',
-            rp(sumTrfAmt) + (sumTrfFee > 0 ? (' | Admin ' + rp(sumTrfFee)) : '')
-          ]
+          total: ['Total Dipindahkan (' + C.transfers.length + 'x, non-pengeluaran)', rp(sumTrfAmt) + (sumTrfFee > 0 ? (' | Admin ' + rp(sumTrfFee)) : '')]
         };
       }
 
-      var bilTotal = C.bil.reduce(function (s, b) { return s + b.amt; }, 0);
+      var skippedBills = 0;
+      var bilTotal = C.bil.reduce(function (s, b) {
+        if (b.st === 'Dilewati') { skippedBills += 1; return s; }
+        return s + b.amt;
+      }, 0);
+      var bilTotalLabel = skippedBills > 0
+        ? ('Total Tagihan Aktif (' + skippedBills + ' dilewati)')
+        : 'Total Jadwal Tagihan';
       var bilTable = {
         head: 'JADWAL TAGIHAN',
         cols: [
@@ -10107,12 +10160,11 @@ var ID_DEBIT_CATALOG = [
         rows: C.bil.length
           ? C.bil.map(function (b) { return [REP_TGL(b.d), b.name, b.st, rp(b.amt)]; })
           : [['-', 'Tidak ada jadwal tagihan pada periode ini', '-', '-']],
-        total: C.bil.length ? ['Total Jadwal Tagihan', rp(bilTotal)] : null
+        total: C.bil.length ? [bilTotalLabel, rp(bilTotal)] : null
       };
 
       var totalPiutangAktif = C.debts.reduce(function (s, d) { return s + (d.kindType === 'piutang' ? d.rem : 0); }, 0);
       var totalUtangAktif = C.debts.reduce(function (s, d) { return s + (d.kindType === 'utang' ? d.rem : 0); }, 0);
-      var debtTotalSummary = 'Piutang ' + rp(totalPiutangAktif) + ' | Utang ' + rp(totalUtangAktif);
       var debtTable = {
         head: 'UTANG & PIUTANG AKTIF',
         cols: [
@@ -10124,12 +10176,12 @@ var ID_DEBIT_CATALOG = [
         rows: C.debts.length
           ? C.debts.map(function (d) { return [d.person, d.kind, d.note, rp(d.rem)]; })
           : [['-', '-', 'Tidak ada utang / piutang aktif', '-']],
-        total: C.debts.length ? ['Total Piutang & Utang Aktif', debtTotalSummary] : null
+        total: C.debts.length ? ['Total Piutang & Utang Aktif', 'Piutang ' + rp(totalPiutangAktif) + ' | Utang ' + rp(totalUtangAktif)] : null
       };
 
       var tables = [cardTable];
       if (p === 'y') {
-        var perBulan = {
+        tables.push({
           head: 'PER BULAN',
           cols: [
             { t: 'BULAN', w: 20 },
@@ -10141,27 +10193,26 @@ var ID_DEBIT_CATALOG = [
           rows: (c.rows || []).map(function (r) {
             var mk = y + '-' + pad2(r.m + 1), si = 0, so = 0;
             C.tx.forEach(function (x) {
-              if (x.d.slice(0, 7) === mk) {
-                if (x.t === '+') si += x.amt;
-                else so += x.amt;
-              }
+              if (!x.realized || x.d.slice(0, 7) !== mk) return;
+              if (x.t === '+') si += x.amt;
+              else so += x.amt;
             });
             return [FULL_MON[r.m], si ? rp(si) : '-', so ? rp(so) : '-', rp(r.sp), rp(r.ak)];
           }),
-          total: ['Sisa akhir Des ' + y, rp(c.end || 0)]
-        };
-        tables.push(perBulan);
+          total: ['Sisa akhir Des ' + y, rp(hero.projEnd)]
+        });
       }
-      tables.push(txTable);
+      tables.push(catTable, txTable);
       if (trfTable) tables.push(trfTable);
       tables.push(bilTable, debtTable);
 
       return {
-        filename: filename,
-        title: title,
-        subtitle: subtitle,
+        filename: rng.filename,
+        title: rng.title,
+        subtitle: rng.subtitle,
         summary: summary,
-        tables: tables
+        tables: tables,
+        meta: { projEnd: hero.projEnd, projDanger: hero.projDanger, scheduledCount: scheduledCount }
       };
     }
 
@@ -10223,7 +10274,8 @@ var ID_DEBIT_CATALOG = [
       });
       if (body) {
         var kpis = '<div class="rep-kpis">' + D.summary.map(function (r) {
-          return '<div class="rep-kpi"><div class="rep-kpi-l">' + esc(r[0]) + '</div><div class="rep-kpi-v pv">' + esc(r[1]) + '</div></div>';
+          var dangerCls = p18IsProjDangerRow(r, D) ? ' is-rep-danger' : '';
+          return '<div class="rep-kpi"><div class="rep-kpi-l">' + esc(r[0]) + '</div><div class="rep-kpi-v pv' + dangerCls + '">' + esc(r[1]) + '</div></div>';
         }).join('') + '</div>';
         var expMap = typeof repTableExpanded !== 'undefined' ? repTableExpanded : {};
         body.innerHTML = kpis + p18RenderTablesHtml(D, activeKind, 'data-drep-tog', expMap, false);
@@ -10245,11 +10297,10 @@ var ID_DEBIT_CATALOG = [
         b.classList.toggle('active', b.getAttribute('data-mrep') === activeKind);
       });
       if (!box) return D;
-      var kpis = '<div class="p18-apk-rep-kpis">' + D.summary.map(function (r) {
-        return '<div class="m-tile"><div class="m-tile-k">' + esc(r[0]) + '</div><div class="m-tile-v pv" style="font-size:0.84rem">' + esc(r[1]) + '</div></div>';
+      box.innerHTML = '<div class="p18-apk-rep-kpis">' + D.summary.map(function (r) {
+        var dangerCls = p18IsProjDangerRow(r, D) ? ' is-rep-danger' : '';
+        return '<div class="m-tile"><div class="m-tile-k">' + esc(r[0]) + '</div><div class="m-tile-v pv' + dangerCls + '" style="font-size:0.84rem">' + esc(r[1]) + '</div></div>';
       }).join('') + '</div>';
-      var expMap = (typeof MOB_STATE !== 'undefined' && MOB_STATE.repExpanded) ? MOB_STATE.repExpanded : {};
-      box.innerHTML = kpis + p18RenderTablesHtml(D, activeKind, 'data-mrep-tog', expMap, true);
       return D;
     };
 

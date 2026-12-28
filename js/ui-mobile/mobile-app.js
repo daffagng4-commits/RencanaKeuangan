@@ -4537,17 +4537,6 @@ function renderMobSettings() {
   renderMobReportPreview(MOB_STATE.repKind);
 }
 
-function mobRepHeadLabel(h) {
-  if (h === 'TRANSAKSI KAS') return 'Transaksi Kas';
-  if (h === 'TAGIHAN') return 'Tagihan & Cicilan';
-  if (h === 'PER BULAN') return 'Ringkasan per Bulan';
-  return h;
-}
-
-function mobRepColLabel(t) {
-  return String(t || '').toLowerCase().replace(/(^|\s)\S/g, function (c) { return c.toUpperCase(); });
-}
-
 function renderMobReportPreview(kind) {
   MOB_STATE.repKind = kind || MOB_STATE.repKind || 'm';
   var D = repData(MOB_STATE.repKind),
@@ -4558,25 +4547,12 @@ function renderMobReportPreview(kind) {
     b.classList.toggle('active', b.getAttribute('data-mrep') === MOB_STATE.repKind);
   });
   if (!box) return;
-  box.innerHTML =
-    '<div class="bento-2">' + D.summary.map(function (r) {
-      return '<div class="m-tile"><div class="m-tile-k">' + esc(r[0]) + '</div><div class="m-tile-v pv" style="font-size:0.86rem">' + esc(r[1]) + '</div></div>';
-    }).join('') + '</div>' +
-    D.tables.slice(0, 2).map(function (tbl) {
-      var expKey = MOB_STATE.repKind + ':' + tbl.head;
-      var expanded = !!(MOB_STATE.repExpanded && MOB_STATE.repExpanded[expKey]);
-      var visRows = tbl.rows.length > 5 && !expanded ? tbl.rows.slice(0, 5) : tbl.rows;
-      var togBtn = tbl.rows.length > 5
-        ? '<button type="button" class="btn btn-secondary btn-sm" style="width:100%;margin-top:6px" data-mrep-tog="' + esc(expKey) + '">' +
-          (expanded ? 'Ringkas (tampilkan 5)' : 'Tampilkan semua (' + tbl.rows.length + ')') + '</button>'
-        : '';
-      return '<div><div style="font-size:0.75rem;font-weight:800;color:var(--text-primary);margin-bottom:5px;display:flex;justify-content:space-between;align-items:center"><span>' + esc(mobRepHeadLabel(tbl.head)) + '</span>' +
-        (tbl.total ? '<span class="mono pv" style="font-size:0.73rem;color:var(--accent-ink)">' + esc(tbl.total[1]) + '</span>' : '') + '</div>' +
-        '<table class="rep-table"><thead><tr>' + tbl.cols.map(function (c) { return '<th' + (c.align === 'r' ? ' class="r"' : '') + '>' + esc(mobRepColLabel(c.t)) + '</th>'; }).join('') + '</tr></thead>' +
-        '<tbody>' + visRows.map(function (row) {
-          return '<tr>' + tbl.cols.map(function (c, i) { return '<td' + (c.align === 'r' ? ' class="r pv"' : '') + '>' + esc(row[i]) + '</td>'; }).join('') + '</tr>';
-        }).join('') + '</tbody></table>' + togBtn + '</div>';
-    }).join('');
+  box.innerHTML = '<div class="p18-apk-rep-kpis">' + D.summary.map(function (r) {
+    var isDanger = /^Proyeksi Akhir Des/i.test(String(r[0] || '')) && (
+      (D.meta && D.meta.projDanger) || /Rp\s*-|^Rp\s*0$/i.test(String(r[1] || '').trim())
+    );
+    return '<div class="m-tile"><div class="m-tile-k">' + esc(r[0]) + '</div><div class="m-tile-v pv' + (isDanger ? ' is-rep-danger' : '') + '" style="font-size:0.84rem">' + esc(r[1]) + '</div></div>';
+  }).join('') + '</div>';
 }
 
 function renderMobMetaMenus() {
