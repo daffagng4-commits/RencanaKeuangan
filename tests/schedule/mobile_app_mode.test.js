@@ -2469,14 +2469,13 @@ const { boot } = require('./ui.js');
   };
   click($('m-btn-check-update'));
   assert.strictEqual($('m-btn-check-update').disabled, true, 'A4: tombol Cek pembaruan nonaktif selama memeriksa');
+  await new Promise((r) => setTimeout(r, 5));
   resolveHold({ ok: true, status: 200, async json() { return mkRelJson(10, 'newsha2', 'Fix PDF <img src=x onerror=alert(1)>'); } });
   await new Promise((r) => setTimeout(r, 30));
   assert.strictEqual($('m-btn-check-update').disabled, false, 'A4: tombol kembali aktif setelah selesai memeriksa');
-  assert.strictEqual(fetchCalls[0].url, 'https://api.github.com/repos/daffagng4-commits/RencanaKeuangan/releases/tags/apk-latest', 'A4: memanggil endpoint releases/tags/apk-latest');
+  assert.strictEqual(fetchCalls[0].url, 'https://rencana-bot.daffagng.workers.dev/api/apk-latest', 'A4: memanggil endpoint cadangan Worker /api/apk-latest');
   assert.strictEqual(fetchCalls[0].opts.method, 'GET', 'A4: metode GET');
   assert.strictEqual(fetchCalls[0].opts.cache, 'no-store', 'A4: cache no-store');
-  assert.strictEqual(fetchCalls[0].opts.headers.Accept, 'application/vnd.github+json', 'A4: header Accept vnd.github+json');
-  assert(!('Authorization' in fetchCalls[0].opts.headers), 'A4: tanpa header Authorization');
   assert(fetchCalls[0].opts.signal, 'A4: memakai AbortController signal untuk timeout 10 dtk');
 
   // Numerik 9 < 10 -> pembaruan tersedia + escaping XSS + Terakhir dicek tampil
@@ -2534,13 +2533,13 @@ const { boot } = require('./ui.js');
   await runCheckWithFetch(async () => ({ ok: true, status: 200, async json() { return { body: 'not-valid-notes', assets: [] }; } }));
   assert(/tidak dapat dibaca|rusak/i.test(updCard.textContent), 'A4 error: catatan rilis rusak/kosong ditangani jelas');
 
-  for (const st of [403, 429]) {
+  for (const st of [500, 502]) {
     await runCheckWithFetch(async () => ({ ok: false, status: st, async json() { return {}; } }));
-    assert(/batas laju|403|429/i.test(updCard.textContent), 'A4 error: HTTP ' + st + ' menyebut batas laju');
+    assert(new RegExp('gangguan server|' + st, 'i').test(updCard.textContent), 'A4 error: HTTP ' + st + ' menyebut gangguan server pembaruan');
   }
 
   await runCheckWithFetch(async () => ({ ok: false, status: 404, async json() { return {}; } }));
-  assert(/404|privat|tidak ditemukan/i.test(updCard.textContent), 'A4 error: HTTP 404 menyebut rilis tidak ada / repo privat');
+  assert(/404|belum tersedia/i.test(updCard.textContent), 'A4 error: HTTP 404 menyebut data rilis belum tersedia');
 
   await runCheckWithFetch(async () => {
     const ae = new Error('Aborted');
@@ -2555,31 +2554,35 @@ const { boot } = require('./ui.js');
   assert(/offline|koneksi|jaringan/i.test(updCard.textContent), 'A4 error: offline/jaringan gagal menampilkan pesan jelas');
   if (onLineDescA4) Object.defineProperty(w.navigator, 'onLine', onLineDescA4);
 
-  // Pemeriksaan otomatis saat aplikasi dibuka (dibatasi 6 jam, gagal diam-diam, titik penanda + 1 toast bila ada update)
+  // Pemeriksaan otomatis saat aplikasi dibuka (dibatasi 15 menit saat sukses, gagal tidak mengunci cooldown)
   w.localStorage.removeItem('rk-apk-last-check');
   w.RK_BUILD.id = '9-old';
   w.RK_BUILD.run = '9';
-  // Gagal diam-diam saat network error
+  // Gagal diam-diam saat network error & tidak menulis cooldown
   fetchCalls = [];
   w.fetch = async () => { throw new Error('silent net fail'); };
   $('m-toast-box').innerHTML = '';
   await w.rkAutoCheckApkUpdate(true);
   assert.strictEqual($('m-toast-box').textContent.trim(), '', 'A4 auto-check: gagal diam-diam tanpa toast error');
+  assert.strictEqual(w.localStorage.getItem('rk-apk-last-check'), null, 'A4 auto-check: gagal tidak menulis cooldown');
 
-  // Auto-check kedua dalam < 6 jam TIDAK memanggil fetch ulang (throttle)
+  // Auto-check sukses pertama kali mencatat cooldown; auto-check kedua dalam < 15 menit TIDAK memanggil fetch ulang
   fetchCalls = [];
   w.fetch = async (url, opts) => {
     fetchCalls.push({ url, opts });
     return { ok: true, status: 200, async json() { return mkRelJson(12, 'sha12', 'New v12'); } };
   };
   await w.rkAutoCheckApkUpdate();
-  assert.strictEqual(fetchCalls.length, 0, 'A4 auto-check: dibatasi maksimal 1x per 6 jam');
+  assert.strictEqual(fetchCalls.length, 1, 'A4 auto-check: berjalan saat belum ada sukses');
+  fetchCalls = [];
+  await w.rkAutoCheckApkUpdate();
+  assert.strictEqual(fetchCalls.length, 0, 'A4 auto-check: dibatasi maksimal 1x per 15 menit setelah sukses');
 
-  // Simulasikan > 6 jam berlalu -> auto-check memanggil fetch, menyalakan titik penanda, dan 1 toast update
-  w.localStorage.setItem('rk-apk-last-check', String(Date.now() - 7 * 3600 * 1000));
+  // Simulasikan > 15 menit berlalu -> auto-check memanggil fetch, menyalakan titik penanda, dan 1 toast update
+  w.localStorage.setItem('rk-apk-last-check', String(Date.now() - 16 * 60 * 1000));
   $('m-toast-box').innerHTML = '';
   await w.rkAutoCheckApkUpdate();
-  assert.strictEqual(fetchCalls.length, 1, 'A4 auto-check: berjalan lagi setelah > 6 jam');
+  assert.strictEqual(fetchCalls.length, 1, 'A4 auto-check: berjalan lagi setelah > 15 menit');
   assert($('m-upd-dot') && $('m-upd-dot').style.display !== 'none', 'A4: titik penanda di entri Pengaturan menyala bila ada pembaruan');
   assert(/build\s*12|pembaruan/i.test($('m-toast-box').textContent), 'A4 auto-check: 1 toast singkat tampil bila ada pembaruan');
 

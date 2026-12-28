@@ -11,12 +11,104 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 @CapacitorPlugin(name = "ApkInstaller")
 public class ApkInstallerPlugin extends Plugin {
+    private static final String ALLOWED_META_URL =
+        "https://github.com/daffagng4-commits/RencanaKeuangan/releases/download/apk-latest/apk-meta.json";
+    private static final int META_TIMEOUT_MS = 8000;
+    private static final int META_MAX_BYTES = 65536;
+    private static final int META_MAX_HOPS = 5;
+
+    @PluginMethod
+    public void fetchReleaseMeta(PluginCall call) {
+        String reqUrl = call.getString("url", "");
+        if (!ALLOWED_META_URL.equals(reqUrl)) {
+            call.reject("URL metadata rilis tidak diizinkan", "INVALID_URL");
+            return;
+        }
+        new Thread(() -> {
+            try {
+                JSObject ret = performMetaRequest(ALLOWED_META_URL);
+                call.resolve(ret);
+            } catch (MetaHttpException hex) {
+                call.reject("HTTP " + hex.status, "HTTP_" + hex.status, hex);
+            } catch (Exception ex) {
+                call.reject("Gagal mengunduh metadata rilis: " + ex.getLocalizedMessage(), ex);
+            }
+        }).start();
+    }
+
+    private JSObject performMetaRequest(String startUrl) throws IOException, MetaHttpException {
+        URL cur = new URL(startUrl);
+        for (int hop = 0; hop <= META_MAX_HOPS; hop++) {
+            if (!"https".equalsIgnoreCase(cur.getProtocol())) {
+                throw new IOException("Redirect non-HTTPS ditolak");
+            }
+            HttpURLConnection conn = (HttpURLConnection) cur.openConnection();
+            try {
+                conn.setRequestMethod("GET");
+                conn.setInstanceFollowRedirects(false);
+                conn.setConnectTimeout(META_TIMEOUT_MS);
+                conn.setReadTimeout(META_TIMEOUT_MS);
+                conn.setRequestProperty("Cache-Control", "no-cache");
+                conn.setRequestProperty("Accept", "application/json");
+                int code = conn.getResponseCode();
+                if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                    String loc = conn.getHeaderField("Location");
+                    if (loc == null || loc.trim().isEmpty()) {
+                        throw new MetaHttpException(code);
+                    }
+                    cur = new URL(cur, loc.trim());
+                    continue;
+                }
+                if (code != 200) {
+                    throw new MetaHttpException(code);
+                }
+                String body = readBoundedUtf8(conn.getInputStream());
+                JSObject ret = new JSObject();
+                ret.put("status", code);
+                ret.put("body", body);
+                return ret;
+            } finally {
+                conn.disconnect();
+            }
+        }
+        throw new IOException("Terlalu banyak redirect metadata rilis");
+    }
+
+    private String readBoundedUtf8(InputStream in) throws IOException {
+        if (in == null) return "";
+        try (InputStream stream = in; ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buf = new byte[4096];
+            int total = 0;
+            int n;
+            while ((n = stream.read(buf)) != -1) {
+                total += n;
+                if (total > META_MAX_BYTES) {
+                    throw new IOException("Respons metadata terlalu besar");
+                }
+                out.write(buf, 0, n);
+            }
+            return out.toString(StandardCharsets.UTF_8.name());
+        }
+    }
+
+    private static final class MetaHttpException extends Exception {
+        final int status;
+        MetaHttpException(int status) {
+            super("HTTP " + status);
+            this.status = status;
+        }
+    }
 
     @PluginMethod
     public void canInstall(PluginCall call) {

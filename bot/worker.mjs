@@ -25,9 +25,70 @@ const ALLOWED_CATEGORIZE_IN_CATS = [
 function corsHeaders() {
   return {
     'access-control-allow-origin': '*',
-    'access-control-allow-methods': 'POST, OPTIONS',
+    'access-control-allow-methods': 'GET, POST, OPTIONS',
     'access-control-allow-headers': 'content-type',
   };
+}
+
+const APK_LATEST_META_URL = 'https://github.com/daffagng4-commits/RencanaKeuangan/releases/download/apk-latest/apk-meta.json';
+const APK_LATEST_DL_PREFIX = 'https://github.com/daffagng4-commits/RencanaKeuangan/releases/download/';
+
+export function sanitizeApkLatestPayload(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const run = Number(raw.run);
+  const assetName = String(raw.assetName || '').trim();
+  const dlUrl = String(raw.url || '').trim();
+  if (!Number.isInteger(run) || run <= 0) return null;
+  if (!/\.apk$/i.test(assetName)) return null;
+  if (!dlUrl.startsWith(APK_LATEST_DL_PREFIX)) return null;
+  const vc = Number(raw.versionCode);
+  return {
+    run,
+    sha: String(raw.sha || '').trim().slice(0, 16),
+    versionCode: Number.isInteger(vc) && vc > 0 ? vc : run,
+    builtAt: String(raw.builtAt || '').trim().slice(0, 40),
+    sha256: String(raw.sha256 || '').trim().slice(0, 128),
+    msg: String(raw.msg || '').trim().slice(0, 200),
+    assetName: assetName.slice(0, 120),
+    url: dlUrl,
+  };
+}
+
+export async function handleApkLatest(req) {
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders() });
+  if (req.method !== 'GET') return jsonResp({ ok: false, error: 'method_not_allowed', status: 405 }, 405);
+  const signal = (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function')
+    ? AbortSignal.timeout(6000)
+    : undefined;
+  let resp;
+  try {
+    resp = await fetch(APK_LATEST_META_URL, {
+      method: 'GET',
+      redirect: 'follow',
+      signal,
+      headers: { accept: 'application/json' },
+      cf: { cacheTtl: 60, cacheEverything: true },
+    });
+  } catch (err) {
+    const isTimeout = err && (err.name === 'TimeoutError' || err.name === 'AbortError');
+    return jsonResp({ ok: false, error: isTimeout ? 'upstream_timeout' : 'network_error', status: 502 }, 502);
+  }
+  if (!resp || !resp.ok) {
+    const st = resp ? resp.status : 502;
+    if (st === 404) return jsonResp({ ok: false, error: 'not_found', status: 404 }, 404);
+    return jsonResp({ ok: false, error: 'upstream_' + st, status: 502 }, 502);
+  }
+  const raw = await resp.json().catch(() => null);
+  const data = sanitizeApkLatestPayload(raw);
+  if (!data) return jsonResp({ ok: false, error: 'invalid_meta', status: 502 }, 502);
+  return new Response(JSON.stringify({ ok: true, data }), {
+    status: 200,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'public, max-age=60',
+      ...corsHeaders(),
+    },
+  });
 }
 
 function jsonResp(body, status) {
@@ -375,6 +436,7 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === '/api/scan-receipt') return handleScanReceipt(req, env);
     if (url.pathname === '/api/categorize-tx') return handleCategorizeTx(req, env);
+    if (url.pathname === '/api/apk-latest') return handleApkLatest(req);
     if (req.method === 'GET') {
       // Diagnosa cepat: buka URL worker di browser. Nilai token tidak ditampilkan, hanya ada/kosong.
       const has = (k) => (env[k] ? 'ada' : 'KOSONG');

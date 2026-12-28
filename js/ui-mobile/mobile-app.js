@@ -68,8 +68,10 @@ var MOB_CAL_VIEW = {};
 
 var RK_UPDATE_REPO = 'daffagng4-commits/RencanaKeuangan';
 var RK_UPDATE_DL_PREFIX = 'https://github.com/' + RK_UPDATE_REPO + '/releases/download/';
+var RK_UPDATE_META_URL = RK_UPDATE_DL_PREFIX + 'apk-latest/apk-meta.json';
+var RK_UPDATE_WORKER_FALLBACK = 'https://rencana-bot.daffagng.workers.dev/api/apk-latest';
 var RK_UPDATE_CHECK_LS = 'rk-apk-last-check';
-var RK_UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
+var RK_UPDATE_INTERVAL_MS = 15 * 60 * 1000;
 var RK_UPDATE_TIMEOUT_MS = 10000;
 var RK_UPDATE_DIR = 'rk-update';
 var RK_UPDATE_STALL_MS = 30000;
@@ -1763,6 +1765,7 @@ function ensureMobileShell() {
       window._rkUpdAutoScheduled = true;
       setTimeout(function () {
         if (typeof rkCleanupApkCacheOnStart === 'function') rkCleanupApkCacheOnStart();
+        if (typeof rkBindUpdAppStateResume === 'function') rkBindUpdAppStateResume();
         if (typeof rkCheckForceUpdateOnColdStart === 'function') rkCheckForceUpdateOnColdStart();
       }, 400);
     }
@@ -3770,23 +3773,33 @@ function rkCleanupApkCacheOnStart() {
 }
 
 function rkBindUpdAppStateResume() {
+  if (typeof window !== 'undefined' && !window._rkUpdOnlineBound && typeof window.addEventListener === 'function') {
+    window._rkUpdOnlineBound = true;
+    window.addEventListener('online', function () {
+      if (typeof rkAutoCheckApkUpdate === 'function') rkAutoCheckApkUpdate(false, { fromResume: true });
+    });
+  }
   if (typeof window !== 'undefined' && window._rkUpdAppStateBound) return;
   var appP = rkCapPlugin('App');
   if (!appP || typeof appP.addListener !== 'function') return;
   if (typeof window !== 'undefined') window._rkUpdAppStateBound = true;
   Promise.resolve(appP.addListener('appStateChange', function (state) {
     if (!(state && state.isActive)) return;
-    if (MOB_UPDATE_STATE.phase !== 'need-permission' || !MOB_UPDATE_STATE.downloadedPath) return;
-    var apkP = rkCapPlugin('ApkInstaller');
-    if (!apkP || typeof apkP.canInstall !== 'function') return;
-    Promise.resolve(apkP.canInstall()).then(function (res) {
-      if (res && res.allowed) {
-        MOB_UPDATE_STATE.phase = 'ready';
-        MOB_UPDATE_STATE.message = 'Izin pemasangan aktif. Ketuk Pasang untuk membuka pemasang Android.';
-        renderMobUpdateCard();
+    if (MOB_UPDATE_STATE.phase === 'need-permission' && MOB_UPDATE_STATE.downloadedPath) {
+      var apkP = rkCapPlugin('ApkInstaller');
+      if (apkP && typeof apkP.canInstall === 'function') {
+        Promise.resolve(apkP.canInstall()).then(function (res) {
+          if (res && res.allowed) {
+            MOB_UPDATE_STATE.phase = 'ready';
+            MOB_UPDATE_STATE.message = 'Izin pemasangan aktif. Ketuk Pasang untuk membuka pemasang Android.';
+            renderMobUpdateCard();
+          }
+        }).catch(function () { /* Ignore plugin check errors during resume. */ });
       }
-    }).catch(function () {});
-  })).catch(function () {});
+      return;
+    }
+    if (typeof rkAutoCheckApkUpdate === 'function') rkAutoCheckApkUpdate(false, { fromResume: true });
+  })).catch(function () { /* Ignore unavailable appStateChange listener. */ });
 }
 
 function renderMobUpdateCard() {
@@ -3932,50 +3945,71 @@ function rkResetApkDownloadState() {
   MOB_UPDATE_STATE.indeterminate = false;
 }
 
-function rkCheckApkUpdate(opts) {
-  var silent = !!(opts && opts.silent);
-  var fromColdStart = !!(opts && opts.fromColdStart);
-  var curPhase = MOB_UPDATE_STATE.phase;
-  if (!rkIsCapacitorNative() || MOB_UPDATE_STATE.checking ||
-      curPhase === 'downloading' || curPhase === 'verifying' || curPhase === 'installing') {
-    return Promise.resolve(null);
+function rkGetApkUpdateWorkerUrl() {
+  var base = (typeof window !== 'undefined' && typeof window.RK_RECEIPT_API_URL === 'string')
+    ? window.RK_RECEIPT_API_URL.trim()
+    : '';
+  if (/\/api\/scan-receipt\/?$/.test(base)) {
+    return base.replace(/\/api\/scan-receipt\/?$/, '/api/apk-latest');
   }
-  if (typeof fetch !== 'function') {
-    if (!silent) {
-      MOB_UPDATE_STATE.status = 'error';
-      if (!MOB_UPDATE_STATE.downloadedPath) rkResetApkDownloadState();
-      MOB_UPDATE_STATE.message = 'Klien jaringan tidak tersedia.';
-      renderMobUpdateCard();
-    }
-    return Promise.resolve(null);
-  }
-  MOB_UPDATE_STATE.checking = true;
-  if (!silent) {
-    renderMobUpdateCard();
-  }
-  try {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(RK_UPDATE_CHECK_LS, String(Date.now()));
-  } catch (e) {}
+  return RK_UPDATE_WORKER_FALLBACK;
+}
 
-  var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  var tid = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, RK_UPDATE_TIMEOUT_MS) : null;
-  var fetchOpts = {
-    method: 'GET',
-    headers: { Accept: 'application/vnd.github+json' },
-    cache: 'no-store',
+function rkParseApkReleasePayload(raw) {
+  if (!raw || typeof raw !== 'object') return { error: 'invalid_payload' };
+  var src = (raw.ok === true && raw.data && typeof raw.data === 'object') ? raw.data : raw;
+  if (src && typeof src.body === 'string' && Array.isArray(src.assets)) {
+    var parsedLegacy = rkParseReleaseNotes(src.body);
+    var apkAsset = src.assets.filter(function (a) { return a && /\.apk$/i.test(String(a.name || '')); })[0] || null;
+    if (!parsedLegacy || !apkAsset || !apkAsset.browser_download_url) return { error: 'invalid_payload' };
+    var legacyUrl = String(apkAsset.browser_download_url);
+    if (legacyUrl.indexOf(RK_UPDATE_DL_PREFIX) !== 0) return { error: 'invalid_url' };
+    return { info: Object.assign({ url: legacyUrl, assetName: String(apkAsset.name) }, parsedLegacy) };
+  }
+  var runNum = Number(src.run);
+  var assetName = String(src.assetName || '').trim();
+  var dlUrl = String(src.url || '').trim();
+  if (!Number.isInteger(runNum) || runNum <= 0 || !/\.apk$/i.test(assetName) || !dlUrl) {
+    return { error: 'invalid_payload' };
+  }
+  if (dlUrl.indexOf(RK_UPDATE_DL_PREFIX) !== 0) return { error: 'invalid_url' };
+  return {
+    info: {
+      run: runNum,
+      sha: String(src.sha || '').trim(),
+      versionCode: Number(src.versionCode) > 0 ? Number(src.versionCode) : runNum,
+      builtAt: String(src.builtAt || '').trim(),
+      sha256: String(src.sha256 || '').trim(),
+      msg: String(src.msg || '').trim(),
+      assetName: assetName,
+      url: dlUrl,
+    },
   };
-  if (ctrl && ctrl.signal) fetchOpts.signal = ctrl.signal;
+}
 
-  return Promise.resolve(
-    fetch('https://api.github.com/repos/' + RK_UPDATE_REPO + '/releases/tags/apk-latest', fetchOpts)
-  ).then(function (resp) {
+function rkFetchApkMetaNative() {
+  var apkP = rkCapPlugin('ApkInstaller');
+  if (!apkP || typeof apkP.fetchReleaseMeta !== 'function') return Promise.reject(new Error('native_unavailable'));
+  return Promise.resolve(apkP.fetchReleaseMeta({ url: RK_UPDATE_META_URL })).then(function (res) {
+    var status = res && Number(res.status);
+    if (!res || status !== 200 || !res.body) {
+      var ne = new Error('http-' + (status || 'native'));
+      if (status) ne.rkCode = status;
+      throw ne;
+    }
+    return JSON.parse(String(res.body));
+  });
+}
+
+function rkFetchApkMetaWorker() {
+  if (typeof fetch !== 'function') return Promise.reject(new Error('no_fetch'));
+  var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  var tid = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) { /* Abort settled. */ } }, RK_UPDATE_TIMEOUT_MS) : null;
+  var fetchOpts = { method: 'GET', cache: 'no-store' };
+  if (ctrl && ctrl.signal) fetchOpts.signal = ctrl.signal;
+  return Promise.resolve(fetch(rkGetApkUpdateWorkerUrl(), fetchOpts)).then(function (resp) {
     if (tid) clearTimeout(tid);
     if (!resp) throw new Error('network');
-    if (resp.status === 403 || resp.status === 429) {
-      var rl = new Error('rate-limit');
-      rl.rkCode = resp.status;
-      throw rl;
-    }
     if (resp.status === 404) {
       var nf = new Error('not-found');
       nf.rkCode = 404;
@@ -3987,81 +4021,102 @@ function rkCheckApkUpdate(opts) {
       throw he;
     }
     return resp.json();
-  }).then(function (rel) {
-    MOB_UPDATE_STATE.checking = false;
-    var activePh = MOB_UPDATE_STATE.phase;
-    if (activePh === 'downloading' || activePh === 'verifying' || activePh === 'installing') {
-      return null;
-    }
-    MOB_UPDATE_STATE.checkedAt = Date.now();
-    var parsed = rel && rkParseReleaseNotes(rel.body);
-    var assets = rel && Array.isArray(rel.assets) ? rel.assets : [];
-    var apkAsset = assets.filter(function (a) { return a && /\.apk$/i.test(String(a.name || '')); })[0] || null;
-    if (!parsed || !apkAsset || !apkAsset.browser_download_url) {
-      rkResetApkDownloadState();
-      MOB_UPDATE_STATE.status = 'error';
-      MOB_UPDATE_STATE.info = null;
-      MOB_UPDATE_STATE.message = 'Data pembaruan tidak dapat dibaca atau tidak lengkap.';
-      renderMobUpdateCard();
-      return null;
-    }
-    var dlUrl = String(apkAsset.browser_download_url);
-    if (dlUrl.indexOf(RK_UPDATE_DL_PREFIX) !== 0) {
-      rkResetApkDownloadState();
-      MOB_UPDATE_STATE.status = 'error';
-      MOB_UPDATE_STATE.info = null;
-      MOB_UPDATE_STATE.message = 'Sumber tautan unduhan tidak valid / ditolak.';
-      renderMobUpdateCard();
-      return null;
-    }
-    var meta = rkInstalledBuildMeta();
-    var hasUpdate = !meta.run || parsed.run > meta.run;
-    MOB_UPDATE_STATE.info = Object.assign({ url: dlUrl, assetName: apkAsset.name }, parsed);
-    if (hasUpdate) {
-      var keepDownloaded = !!(MOB_UPDATE_STATE.downloadedPath && MOB_UPDATE_STATE.downloadedRun === parsed.run);
-      MOB_UPDATE_STATE.status = 'available';
-      if (!keepDownloaded) {
-        rkResetApkDownloadState();
-        MOB_UPDATE_STATE.message = '';
-      }
-      renderMobUpdateCard();
-      if (fromColdStart && !meta.isDev && parsed.run > meta.run) {
-        rkShowForceUpdatePopup(MOB_UPDATE_STATE.info);
-      } else if (silent && !keepDownloaded && typeof showMobToast === 'function') {
-        showMobToast('Pembaruan APK tersedia: build ' + parsed.run);
-      }
-    } else {
-      MOB_UPDATE_STATE.status = 'latest';
-      rkResetApkDownloadState();
-      MOB_UPDATE_STATE.message = '';
-      renderMobUpdateCard();
-    }
-    return MOB_UPDATE_STATE.info;
-  }).catch(function (err) {
+  }, function (err) {
     if (tid) clearTimeout(tid);
+    throw err;
+  });
+}
+
+function rkFormatApkUpdateError(err) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return 'Perangkat sedang offline. Periksa koneksi internet.';
+  }
+  if (err && (err.name === 'AbortError' || err.name === 'TimeoutError')) {
+    return 'Waktu koneksi habis (timeout). Periksa internet lalu coba lagi.';
+  }
+  if (err && err.rkCode === 404) {
+    return 'Data rilis belum tersedia (404). Tunggu build selesai lalu coba lagi.';
+  }
+  if (err && err.rkCode) {
+    return 'Gangguan server pembaruan (kode ' + err.rkCode + '). Coba lagi nanti.';
+  }
+  return 'Gagal memeriksa pembaruan: gangguan jaringan atau respons tidak terbaca.';
+}
+
+function rkRecordUpdateCheckSuccess() {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(RK_UPDATE_CHECK_LS, String(Date.now()));
+  } catch (_) { /* Ignore restricted storage in private mode. */ }
+}
+
+function rkApplyApkUpdateResult(raw, silent, fromColdStart, fromResume) {
+  MOB_UPDATE_STATE.checking = false;
+  var activePh = MOB_UPDATE_STATE.phase;
+  if (activePh === 'downloading' || activePh === 'verifying' || activePh === 'installing') return null;
+  var parsedRes = rkParseApkReleasePayload(raw);
+  if (!parsedRes.info) {
+    rkResetApkDownloadState();
+    MOB_UPDATE_STATE.status = 'error';
+    MOB_UPDATE_STATE.info = null;
+    MOB_UPDATE_STATE.message = parsedRes.error === 'invalid_url'
+      ? 'Sumber tautan unduhan tidak valid / ditolak.'
+      : 'Data pembaruan tidak dapat dibaca atau tidak lengkap.';
+    renderMobUpdateCard();
+    return null;
+  }
+  MOB_UPDATE_STATE.checkedAt = Date.now();
+  rkRecordUpdateCheckSuccess();
+  var info = parsedRes.info;
+  var meta = rkInstalledBuildMeta();
+  var hasUpdate = !meta.run || info.run > meta.run;
+  MOB_UPDATE_STATE.info = info;
+  if (!hasUpdate) {
+    MOB_UPDATE_STATE.status = 'latest';
+    rkResetApkDownloadState();
+    MOB_UPDATE_STATE.message = '';
+    renderMobUpdateCard();
+    return info;
+  }
+  var keepDownloaded = !!(MOB_UPDATE_STATE.downloadedPath && MOB_UPDATE_STATE.downloadedRun === info.run);
+  MOB_UPDATE_STATE.status = 'available';
+  if (!keepDownloaded) {
+    rkResetApkDownloadState();
+    MOB_UPDATE_STATE.message = '';
+  }
+  renderMobUpdateCard();
+  if ((fromColdStart || fromResume) && !meta.isDev && info.run > meta.run && !_rkForceUpdateActive && !_rkForceUpdateLocked) {
+    rkShowForceUpdatePopup(info);
+  } else if (silent && !keepDownloaded && typeof showMobToast === 'function') {
+    showMobToast('Pembaruan APK tersedia: build ' + info.run);
+  }
+  return info;
+}
+
+function rkCheckApkUpdate(opts) {
+  var silent = !!(opts && opts.silent);
+  var fromColdStart = !!(opts && opts.fromColdStart);
+  var fromResume = !!(opts && opts.fromResume);
+  var curPhase = MOB_UPDATE_STATE.phase;
+  if (!rkIsCapacitorNative() || MOB_UPDATE_STATE.checking ||
+      curPhase === 'downloading' || curPhase === 'verifying' || curPhase === 'installing') {
+    return Promise.resolve(null);
+  }
+  MOB_UPDATE_STATE.checking = true;
+  if (!silent) renderMobUpdateCard();
+
+  return rkFetchApkMetaNative().catch(function () {
+    return rkFetchApkMetaWorker();
+  }).then(function (raw) {
+    return rkApplyApkUpdateResult(raw, silent, fromColdStart, fromResume);
+  }).catch(function (err) {
     MOB_UPDATE_STATE.checking = false;
     var errPh = MOB_UPDATE_STATE.phase;
-    if (errPh === 'downloading' || errPh === 'verifying' || errPh === 'installing') {
-      return null;
-    }
-    MOB_UPDATE_STATE.checkedAt = Date.now();
+    if (errPh === 'downloading' || errPh === 'verifying' || errPh === 'installing') return null;
     if (!silent) {
       if (!MOB_UPDATE_STATE.downloadedPath) rkResetApkDownloadState();
       MOB_UPDATE_STATE.status = 'error';
       MOB_UPDATE_STATE.info = null;
-      if (err && (err.rkCode === 403 || err.rkCode === 429)) {
-        MOB_UPDATE_STATE.message = 'Batas laju GitHub API tercapai (' + err.rkCode + '). Coba lagi nanti.';
-      } else if (err && err.rkCode === 404) {
-        MOB_UPDATE_STATE.message = 'Rilis tidak ditemukan atau repositori bersifat privat (404).';
-      } else if (err && err.name === 'AbortError') {
-        MOB_UPDATE_STATE.message = 'Waktu koneksi habis (timeout). Periksa internet lalu coba lagi.';
-      } else if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        MOB_UPDATE_STATE.message = 'Perangkat sedang offline. Periksa koneksi internet.';
-      } else if (err && /^rate-limit|not-found|http-/.test(String(err.message || ''))) {
-        MOB_UPDATE_STATE.message = 'Gagal memeriksa pembaruan (kode ' + (err.rkCode || 'API') + ').';
-      } else {
-        MOB_UPDATE_STATE.message = 'Gagal memeriksa pembaruan: gangguan jaringan atau respons tidak terbaca.';
-      }
+      MOB_UPDATE_STATE.message = rkFormatApkUpdateError(err);
       renderMobUpdateCard();
     } else {
       rkSyncUpdateDots();
@@ -4070,15 +4125,15 @@ function rkCheckApkUpdate(opts) {
   });
 }
 
-function rkAutoCheckApkUpdate(forceBypassIdle) {
+function rkAutoCheckApkUpdate(forceBypassIdle, extraOpts) {
   if (!rkIsCapacitorNative()) return Promise.resolve(null);
   if (!forceBypassIdle && typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.resolve(null);
   var last = 0;
   try {
     if (typeof localStorage !== 'undefined') last = parseInt(localStorage.getItem(RK_UPDATE_CHECK_LS) || '0', 10) || 0;
-  } catch (e) { last = 0; }
+  } catch (_) { last = 0; }
   if (last > 0 && (Date.now() - last) < RK_UPDATE_INTERVAL_MS) return Promise.resolve(null);
-  return rkCheckApkUpdate({ silent: true });
+  return rkCheckApkUpdate({ silent: true, fromResume: !!(extraOpts && extraOpts.fromResume) });
 }
 
 function rkShowForceUpdatePopup(info) {

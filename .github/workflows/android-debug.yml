@@ -4,13 +4,18 @@ on:
   workflow_dispatch:
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'bot/**'
+      - 'tests/**'
+      - 'docs/**'
+      - '**/*.md'
 
 permissions:
   contents: write
 
 concurrency:
   group: android-debug-apk-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build-android-debug:
@@ -32,6 +37,14 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+
+      - name: Cache Android SDK 36
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/android/sdk/platforms/android-36
+            /usr/local/lib/android/sdk/build-tools/36.0.0
+          key: android-sdk-36-bt-36.0.0-${{ runner.os }}
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
@@ -69,6 +82,9 @@ jobs:
 
       - name: Build web & sync Capacitor Android
         run: npm run cap:sync
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Build Debug APK
         run: |
@@ -116,6 +132,23 @@ jobs:
             "sha256=${APK_SHA256}" \
             "msg=${MSG}" > "$NOTES_FILE"
 
+          META_PATH="$RUNNER_TEMP/apk-meta.json"
+          RUN_NO="${GITHUB_RUN_NUMBER}" SHA7="${SHA7}" BUILT_AT="${BUILT_AT}" APK_SHA256="${APK_SHA256}" MSG="${MSG}" ASSET_NAME="${ASSET_NAME}" REPO="${GITHUB_REPOSITORY}" META_PATH="${META_PATH}" node -e "
+            const fs = require('fs');
+            const run = Number(process.env.RUN_NO);
+            const meta = {
+              run,
+              sha: process.env.SHA7,
+              versionCode: run,
+              builtAt: process.env.BUILT_AT,
+              sha256: process.env.APK_SHA256,
+              msg: process.env.MSG,
+              assetName: process.env.ASSET_NAME,
+              url: 'https://github.com/' + process.env.REPO + '/releases/download/apk-latest/' + process.env.ASSET_NAME
+            };
+            fs.writeFileSync(process.env.META_PATH, JSON.stringify(meta, null, 2) + '\n');
+          "
+
           if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
             gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG}" -f "sha=${GITHUB_SHA}" -F force=true >/dev/null
           else
@@ -129,8 +162,8 @@ jobs:
                 gh release delete-asset "$TAG" "$old_asset" -y || true
               fi
             done
-            gh release upload "$TAG" "$ASSET_PATH" --clobber
+            gh release upload "$TAG" "$ASSET_PATH" "$META_PATH" --clobber
             gh release edit "$TAG" --title "Build ${GITHUB_RUN_NUMBER} (${SHA7})" --notes-file "$NOTES_FILE" --prerelease
           else
-            gh release create "$TAG" "$ASSET_PATH" --target "$GITHUB_SHA" --title "Build ${GITHUB_RUN_NUMBER} (${SHA7})" --notes-file "$NOTES_FILE" --prerelease
+            gh release create "$TAG" "$ASSET_PATH" "$META_PATH" --target "$GITHUB_SHA" --title "Build ${GITHUB_RUN_NUMBER} (${SHA7})" --notes-file "$NOTES_FILE" --prerelease
           fi
