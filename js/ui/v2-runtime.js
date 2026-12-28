@@ -20206,13 +20206,27 @@ var ID_DEBIT_CATALOG = [
         if (cardLblEl) cardLblEl.textContent = 'Sumber Dana';
         form.dataset.direction = isDebt ? brDebtKindMeta(kind).dir : kind;
         var paying = isDebt && brDebtKindMeta(kind).isPay;
-        var kinds = { utang: 'Terima Utang', piutang: 'Beri Piutang', 'bayar-utang': 'Bayar Utang', 'bayar-piutang': 'Terima Piutang' };
+        var kindOpts = (typeof BR_DEBT_KIND_OPTS !== 'undefined' && Array.isArray(BR_DEBT_KIND_OPTS) && BR_DEBT_KIND_OPTS.length)
+          ? BR_DEBT_KIND_OPTS
+          : [
+              ['utang', 'Saya berhutang ke orang lain'],
+              ['piutang', 'Orang lain berhutang ke saya'],
+              ['bayar-utang', 'Saya membayar hutang ke orang lain'],
+              ['bayar-piutang', 'Orang lain membayar hutang ke saya']
+            ];
+        var kinds = {};
+        var kindOrder = [];
+        kindOpts.forEach(function (kv) {
+          if (!kv || !kv[0]) return;
+          kinds[kv[0]] = kv[1];
+          kindOrder.push(kv[0]);
+        });
         var kindOpenBtn = form.querySelector('#m-kas-kind-open');
         var kindValEl = form.querySelector('#m-kas-kind-val');
         var catOpenBtn = form.querySelector('#m-kas-cat-open');
         if (catOpenBtn) catOpenBtn.hidden = isDebt;
         if (kindOpenBtn) kindOpenBtn.hidden = !isDebt;
-        if (kindValEl) kindValEl.textContent = kinds[kind] || 'Terima Utang';
+        if (kindValEl) kindValEl.textContent = kinds[kind] || kinds.utang;
         var typeDdEl = form.querySelector('#m-fsc-type-dd');
         var typeDdLblEl = form.querySelector('#m-fsc-type-dd-lbl');
         if (typeDdEl) {
@@ -20230,13 +20244,15 @@ var ID_DEBIT_CATALOG = [
         }
         var kindPanel = form.querySelector('[data-entry-panel=kind]');
         if (kindPanel && !kindPanel.children.length) {
-          kindPanel.innerHTML = Object.keys(kinds).map(function (key) {
-            return '<button type="button" data-entry-kind="' + key + '">' + kinds[key] + '</button>';
+          kindPanel.innerHTML = kindOrder.map(function (key) {
+            return '<button type="button" data-entry-kind="' + esc(key) + '">' + esc(kinds[key]) + '</button>';
           }).join('');
         }
         if (kindPanel) {
           kindPanel.querySelectorAll('button').forEach(function (button) {
-            button.setAttribute('aria-pressed', String(button.dataset.entryKind === kind));
+            var bk = button.dataset.entryKind;
+            if (bk && kinds[bk]) button.textContent = kinds[bk];
+            button.setAttribute('aria-pressed', String(bk === kind));
           });
         }
         var debtEntryVal = form.querySelector('[data-entry-open=debt] .entry-value');

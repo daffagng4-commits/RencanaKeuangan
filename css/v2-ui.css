@@ -693,8 +693,8 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     & .kas-alias { font-weight: 650; font-size: 13px; overflow-wrap: anywhere; }
     & .kas-alias small { margin-left: 6px; white-space: nowrap; font-size: 11px; color: var(--dim); }
     & #m-kas-source-card strong { grid-column: 2; font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
-    & [data-entry-kind] { justify-content: space-between; min-height: 52px; font-weight: 600; }
-    & [data-entry-kind][aria-pressed=true]::after { content: "✓"; color: var(--pick); font-weight: 800; }
+    & [data-entry-kind] { justify-content: space-between; min-height: 52px; font-weight: 600; text-align: left; line-height: 1.35; gap: 12px; }
+    & [data-entry-kind][aria-pressed=true]::after { content: "✓"; color: var(--pick); font-weight: 800; flex-shrink: 0; }
     & [data-entry-kind][aria-pressed=true], & #m-kas-source-card label:has(:checked) { color: var(--pick); }
     & [data-entry-kind][aria-pressed=true] { font-weight: 700; }
     & #m-kas-source-card label:has(:focus-visible) { outline: 2px solid var(--pick); }
@@ -18508,6 +18508,14 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     justify-content: flex-start !important;
     text-align: left !important;
     gap: 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-detail-card #m-kas-kind-val {
+    display: block !important; /* override: enable text-overflow ellipsis on direct text node */
+    max-width: 100%;
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

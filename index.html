@@ -10162,8 +10162,8 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     & .kas-alias { font-weight: 650; font-size: 13px; overflow-wrap: anywhere; }
     & .kas-alias small { margin-left: 6px; white-space: nowrap; font-size: 11px; color: var(--dim); }
     & #m-kas-source-card strong { grid-column: 2; font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
-    & [data-entry-kind] { justify-content: space-between; min-height: 52px; font-weight: 600; }
-    & [data-entry-kind][aria-pressed=true]::after { content: "✓"; color: var(--pick); font-weight: 800; }
+    & [data-entry-kind] { justify-content: space-between; min-height: 52px; font-weight: 600; text-align: left; line-height: 1.35; gap: 12px; }
+    & [data-entry-kind][aria-pressed=true]::after { content: "✓"; color: var(--pick); font-weight: 800; flex-shrink: 0; }
     & [data-entry-kind][aria-pressed=true], & #m-kas-source-card label:has(:checked) { color: var(--pick); }
     & [data-entry-kind][aria-pressed=true] { font-weight: 700; }
     & #m-kas-source-card label:has(:focus-visible) { outline: 2px solid var(--pick); }
@@ -27977,6 +27977,14 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     justify-content: flex-start !important;
     text-align: left !important;
     gap: 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsc-detail-card #m-kas-kind-val {
+    display: block !important; /* override: enable text-overflow ellipsis on direct text node */
+    max-width: 100%;
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -65834,7 +65842,7 @@ function mobShellTemplate() {
         '<button type="button" id="m-kas-card-open" data-entry-open="card" aria-haspopup="dialog" class="m-fsc-drow"><span class="m-fsc-row-ico is-card" id="m-fsc-card-ico" aria-hidden="true"></span><span class="m-fsc-row-meta"><span class="m-fsc-row-k" id="m-kas-card-label">Sumber Dana</span><span class="m-fsc-row-v entry-value"></span></span><svg class="m-fsc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>' +
         '<p role="status" id="m-kas-warning" hidden>Saldo kartu kurang dari nominal transaksi.</p>' +
         '<button type="button" id="m-kas-cat-open" data-entry-open="category" aria-haspopup="dialog" class="m-fsc-drow"><span class="m-fsc-row-ico is-cat" id="m-fsc-cat-ico" aria-hidden="true"></span><span class="m-fsc-row-meta"><span class="m-fsc-row-k">Kategori</span><span class="m-fsc-row-v"><span id="m-fsc-cat-val">Makanan</span><span class="m-fsc-brand-inline" id="m-kas-brand-strip" hidden></span></span></span><svg class="m-fsc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>' +
-        '<button type="button" id="m-kas-kind-open" data-entry-open="kind" aria-haspopup="dialog" class="m-fsc-drow" hidden><span class="m-fsc-row-ico is-debt" aria-hidden="true">⇄</span><span class="m-fsc-row-meta"><span class="m-fsc-row-k">Jenis Utang/Piutang</span><span class="m-fsc-row-v entry-value" id="m-kas-kind-val">Terima Utang</span></span><svg class="m-fsc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>' +
+        '<button type="button" id="m-kas-kind-open" data-entry-open="kind" aria-haspopup="dialog" class="m-fsc-drow" hidden><span class="m-fsc-row-ico is-debt" aria-hidden="true">⇄</span><span class="m-fsc-row-meta"><span class="m-fsc-row-k">Jenis Utang/Piutang</span><span class="m-fsc-row-v entry-value" id="m-kas-kind-val">Saya berhutang ke orang lain</span></span><svg class="m-fsc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>' +
         '<button type="button" id="m-kas-debt-active-wrap" data-entry-open="debt" aria-haspopup="dialog" class="m-fsc-drow" style="display:none"><span class="m-fsc-row-ico is-debt" aria-hidden="true">👤</span><span class="m-fsc-row-meta"><span class="m-fsc-row-k">Pilih Daftar Aktif</span><span class="m-fsc-row-v entry-value"><span class="m-fsc-card-txt">Pilih dari daftar aktif</span></span></span><svg class="m-fsc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>' +
         '<div id="m-kas-remainder" class="m-fsc-drow is-static" hidden><span class="m-fsc-row-meta"><span class="m-fsc-row-k">Sisa</span><span class="m-fsc-row-v pv"></span></span></div>' +
       '</div>' +
@@ -92914,13 +92922,27 @@ var ID_DEBIT_CATALOG = [
         if (cardLblEl) cardLblEl.textContent = 'Sumber Dana';
         form.dataset.direction = isDebt ? brDebtKindMeta(kind).dir : kind;
         var paying = isDebt && brDebtKindMeta(kind).isPay;
-        var kinds = { utang: 'Terima Utang', piutang: 'Beri Piutang', 'bayar-utang': 'Bayar Utang', 'bayar-piutang': 'Terima Piutang' };
+        var kindOpts = (typeof BR_DEBT_KIND_OPTS !== 'undefined' && Array.isArray(BR_DEBT_KIND_OPTS) && BR_DEBT_KIND_OPTS.length)
+          ? BR_DEBT_KIND_OPTS
+          : [
+              ['utang', 'Saya berhutang ke orang lain'],
+              ['piutang', 'Orang lain berhutang ke saya'],
+              ['bayar-utang', 'Saya membayar hutang ke orang lain'],
+              ['bayar-piutang', 'Orang lain membayar hutang ke saya']
+            ];
+        var kinds = {};
+        var kindOrder = [];
+        kindOpts.forEach(function (kv) {
+          if (!kv || !kv[0]) return;
+          kinds[kv[0]] = kv[1];
+          kindOrder.push(kv[0]);
+        });
         var kindOpenBtn = form.querySelector('#m-kas-kind-open');
         var kindValEl = form.querySelector('#m-kas-kind-val');
         var catOpenBtn = form.querySelector('#m-kas-cat-open');
         if (catOpenBtn) catOpenBtn.hidden = isDebt;
         if (kindOpenBtn) kindOpenBtn.hidden = !isDebt;
-        if (kindValEl) kindValEl.textContent = kinds[kind] || 'Terima Utang';
+        if (kindValEl) kindValEl.textContent = kinds[kind] || kinds.utang;
         var typeDdEl = form.querySelector('#m-fsc-type-dd');
         var typeDdLblEl = form.querySelector('#m-fsc-type-dd-lbl');
         if (typeDdEl) {
@@ -92938,13 +92960,15 @@ var ID_DEBIT_CATALOG = [
         }
         var kindPanel = form.querySelector('[data-entry-panel=kind]');
         if (kindPanel && !kindPanel.children.length) {
-          kindPanel.innerHTML = Object.keys(kinds).map(function (key) {
-            return '<button type="button" data-entry-kind="' + key + '">' + kinds[key] + '</button>';
+          kindPanel.innerHTML = kindOrder.map(function (key) {
+            return '<button type="button" data-entry-kind="' + esc(key) + '">' + esc(kinds[key]) + '</button>';
           }).join('');
         }
         if (kindPanel) {
           kindPanel.querySelectorAll('button').forEach(function (button) {
-            button.setAttribute('aria-pressed', String(button.dataset.entryKind === kind));
+            var bk = button.dataset.entryKind;
+            if (bk && kinds[bk]) button.textContent = kinds[bk];
+            button.setAttribute('aria-pressed', String(bk === kind));
           });
         }
         var debtEntryVal = form.querySelector('[data-entry-open=debt] .entry-value');

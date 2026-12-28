@@ -142,6 +142,23 @@ test('2. apk-catat.js: #m-fs-catat 1-layar, shake validation, Auto Brand Logo, m
     assert.equal(fs.querySelector('#m-fsc-btn-scan').hidden, true, 'Scan Struk tersembunyi di mode Utang/Piutang');
     assert.equal(fs.querySelector('#m-kas-cat-open').hidden, true, 'Baris Kategori tersembunyi di mode Utang/Piutang');
     assert.equal(fs.querySelector('#m-kas-kind-open').hidden, false, 'Baris Jenis Utang/Piutang tampil di mode Utang/Piutang');
+    assert.equal($('m-kas-kind-val').textContent.trim(), 'Saya berhutang ke orang lain', 'Label awal Jenis Utang/Piutang identik dengan Desktop');
+    click(fs.querySelector('#m-kas-kind-open'));
+    const kindBtns = Array.from(fs.querySelectorAll('[data-entry-panel="kind"] button'));
+    assert.deepEqual(
+      kindBtns.map((b) => b.textContent.trim()),
+      [
+        'Saya berhutang ke orang lain',
+        'Orang lain berhutang ke saya',
+        'Saya membayar hutang ke orang lain',
+        'Orang lain membayar hutang ke saya',
+      ],
+      'Keempat label opsi Jenis Utang/Piutang identik dan berurutan dengan BR_DEBT_KIND_OPTS'
+    );
+    click(fs.querySelector('[data-entry-kind="bayar-utang"]'));
+    assert.equal($('m-kas-kind-val').textContent.trim(), 'Saya membayar hutang ke orang lain', 'Memilih bayar-utang memperbarui label');
+    click(fs.querySelector('#m-kas-kind-open'));
+    click(fs.querySelector('[data-entry-kind="utang"]'));
     click(typeDd);
     click($('m-sheet-catat-type').querySelector('[data-pick-type="-"]'));
     assert.equal(fs.querySelector('#m-fsc-btn-scan').hidden, false, 'Scan Struk tampil kembali di mode Keluar');
