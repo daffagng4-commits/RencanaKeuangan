@@ -123,14 +123,22 @@ test('3. Toggle On/Off rk_seasonal_enabled_v1 sinkron APK & Desktop, isolasi S.y
     const revBefore = w.ALL.rev;
     const saldoBefore = w.S.saldo;
 
-    const apkToggle = w.document.querySelector('#m-menu-seasonal');
+    const apkToggle = w.document.querySelector('#m-tab-settings #m-set-seasonal-toggle');
+    const apkCard = w.document.querySelector('#m-tab-settings #m-card-settings-seasonal');
+    const apkSub = w.document.querySelector('#m-tab-settings #m-set-seasonal-sub');
     const deskToggle = w.document.querySelector('#alat-seasonal-toggle');
-    assert.ok(apkToggle, '#m-menu-seasonal harus ada');
+    assert.equal(w.document.querySelector('#m-menu-seasonal'), null, '#m-menu-seasonal harus dihapus dari sheet Lainnya');
+    assert.ok(apkCard, '#m-card-settings-seasonal harus ada di #m-tab-settings');
+    assert.ok(apkToggle, '#m-set-seasonal-toggle harus ada di #m-tab-settings');
+    assert.ok(apkSub && /aktif/i.test(apkSub.textContent), 'Subteks default ON harus menyebut aktif');
+    assert.equal(apkCard.classList.contains('is-off'), false, 'Default ON tanpa class .is-off');
     assert.ok(deskToggle, '#alat-seasonal-toggle harus ada');
+    assert.ok(/Animasi Hari Raya/i.test(deskToggle.textContent), 'Label Desktop harus Animasi Hari Raya');
 
     apkToggle.click();
     assert.equal(w.localStorage.getItem('rk_seasonal_enabled_v1'), '0');
-    assert.equal(w.document.querySelector('#m-menu-seasonal-lbl').textContent.trim(), 'Mati');
+    assert.equal(apkCard.classList.contains('is-off'), true, 'Wadah wajib mendapat .is-off saat OFF');
+    assert.ok(apkSub && /nonaktif/i.test(apkSub.textContent), 'Subteks OFF harus menyebut Nonaktif');
     assert.equal(w.document.querySelector('#alat-seasonal-lbl').textContent.trim(), 'Mati');
     assert.equal(apkToggle.getAttribute('aria-checked'), 'false');
     assert.equal(deskToggle.getAttribute('aria-checked'), 'false');
@@ -138,7 +146,8 @@ test('3. Toggle On/Off rk_seasonal_enabled_v1 sinkron APK & Desktop, isolasi S.y
 
     deskToggle.click();
     assert.equal(w.localStorage.getItem('rk_seasonal_enabled_v1'), '1');
-    assert.equal(w.document.querySelector('#m-menu-seasonal-lbl').textContent.trim(), 'Aktif');
+    assert.equal(apkCard.classList.contains('is-off'), false, 'Wadah wajib melepas .is-off saat ON');
+    assert.ok(apkSub && /aktif/i.test(apkSub.textContent), 'Subteks ON harus menyebut aktif');
     assert.equal(w.document.querySelector('#alat-seasonal-lbl').textContent.trim(), 'Aktif');
     assert.equal(apkToggle.getAttribute('aria-checked'), 'true');
     assert.equal(deskToggle.getAttribute('aria-checked'), 'true');
@@ -147,6 +156,73 @@ test('3. Toggle On/Off rk_seasonal_enabled_v1 sinkron APK & Desktop, isolasi S.y
 
     assert.equal(w.ALL.rev, revBefore, 'Toggle nuansa tidak boleh menaikkan ALL.rev');
     assert.equal(w.S.saldo, saldoBefore, 'Toggle nuansa tidak boleh mengubah S.saldo');
+  } finally {
+    w.close();
+  }
+});
+
+test('4. Saldo akhir (inc tagihan) <= 0 mendapat class .is-end-danger di APK & Desktop, > 0 tidak', async () => {
+  const t = boot();
+  await t.ready();
+  const { w } = t;
+  try {
+    w.__today = '2026-12-28';
+    Object.keys(w.ALL.data).forEach((k) => { if (+k !== 2026) w.ALL.data[k].items = []; });
+    w.switchYear(2026);
+    w.S.startMonth = 11;
+    w.S.smManual = true;
+    w.S.paid = {};
+    w.S.skip = {};
+    w.S.real = {};
+    const P = w.kasLinked();
+
+    // Skenario 1: endBal < 0
+    w.S.saldo = 0;
+    w.S.cards = [];
+    if (P) P.tx = [];
+    w.S.items = [{ id: 'b1', name: 'Listrik', price: 100000, start: '2026-12-29', cycle: 'once', cat: 'Tagihan rutin' }];
+    if (typeof w.setShellMode === 'function') w.setShellMode('mobile-app');
+    w.save();
+    w.syncUI();
+    assert.equal(w.document.querySelector('#m-metric-end').classList.contains('is-end-danger'), true, 'APK endBal < 0 wajib .is-end-danger');
+    assert.equal(w.document.querySelector('#metric-end-bal').classList.contains('is-end-danger'), true, 'Desktop endBal < 0 wajib .is-end-danger');
+
+    // Skenario 2: endBal === 0
+    w.S.items = [];
+    w.S.saldo = 0;
+    w.S.cards = [{ id: 'dompet-utama', bankId: 'tunai', tierId: 'tunai-dompet', isCash: true, kind: 'cash', alias: 'Dompet Utama', last4: '', bal: 0, active: true }];
+    if (P) P.tx = [];
+    w.save();
+    w.syncUI();
+    assert.equal(w.document.querySelector('#m-metric-end').classList.contains('is-end-danger'), true, 'APK endBal === 0 wajib .is-end-danger');
+    assert.equal(w.document.querySelector('#metric-end-bal').classList.contains('is-end-danger'), true, 'Desktop endBal === 0 wajib .is-end-danger');
+
+    // Skenario 3: endBal > 0
+    w.S.cards = [{ id: 'dompet-utama', bankId: 'tunai', tierId: 'tunai-dompet', isCash: true, kind: 'cash', alias: 'Dompet Utama', last4: '', bal: 500000, active: true }];
+    w.save();
+    w.syncUI();
+    assert.equal(w.document.querySelector('#m-metric-end').classList.contains('is-end-danger'), false, 'APK endBal > 0 tidak boleh .is-end-danger');
+    assert.equal(w.document.querySelector('#metric-end-bal').classList.contains('is-end-danger'), false, 'Desktop endBal > 0 tidak boleh .is-end-danger');
+  } finally {
+    w.close();
+  }
+});
+
+test('5. Input Nama Tagihan APK memiliki placeholder tepat "Nama Tagihan" & spellcheck false', async () => {
+  const t = boot();
+  await t.ready();
+  const { w } = t;
+  try {
+    if (typeof w.setShellMode === 'function') w.setShellMode('mobile-app');
+    if (typeof w.syncUI === 'function') w.syncUI();
+    const fab = w.document.querySelector('#m-rk-fab');
+    if (fab) fab.click();
+    const optBill = w.document.querySelector('#m-fab-opt-bill');
+    if (optBill) optBill.click();
+    const inp = w.document.querySelector('#mobile-app-shell #m-item-name');
+    assert.ok(inp, '#m-item-name harus ada');
+    assert.equal(inp.getAttribute('placeholder'), 'Nama Tagihan');
+    assert.equal(inp.getAttribute('spellcheck'), 'false');
   } finally {
     w.close();
   }

@@ -1172,7 +1172,7 @@ function mobShellTemplate() {
     '<div class="card"><div class="card-hd"><h2 class="card-title" id="m-item-form-title">Tambah Tagihan Berulang</h2>' +
     '<button type="button" class="btn btn-secondary btn-sm" id="m-item-cancel" hidden>Batal</button></div>' +
     '<form id="m-item-form" class="stack" style="gap:10px" novalidate>' +
-    '<div class="bento-2"><div class="field"><label class="field-label" for="m-item-name">Nama Tagihan</label><input class="input" id="m-item-name" placeholder="WiFi Biznet" /></div>' +
+    '<div class="bento-2"><div class="field"><label class="field-label" for="m-item-name">Nama Tagihan</label><input class="input" id="m-item-name" placeholder="Nama Tagihan" spellcheck="false" /></div>' +
     '<div class="field"><label class="field-label" for="m-item-price">Nominal (Rp)</label><input class="input mono" id="m-item-price" type="text" inputmode="numeric" data-num-fmt="rp" data-slider-sync="m-item-price-slider" placeholder="375.000" /></div></div>' +
     '<div class="slider-wrap"><div class="slider-hd"><span style="font-weight:700">Atur Cepat Harga</span><span class="slider-val-pill pv" id="m-item-price-ro">Rp 0</span></div>' +
     '<input type="range" class="modern-slider" id="m-item-price-slider" min="25000" max="5000000" step="25000" value="375000" data-num-target="m-item-price" data-haptic="slider" /></div>' +
@@ -1242,6 +1242,7 @@ function mobShellTemplate() {
     // TAB 7: PENGATURAN
     '<section class="tab-panel" id="m-tab-settings"><div class="stack">' +
     '<div class="card" id="m-card-settings-acct"><div class="card-hd" style="margin-bottom:8px"><div><h2 class="card-title">Akun &amp; Sinkron Cloud</h2><div style="font-size:0.71rem;color:var(--text-muted)" id="m-set-acct-status">● Mode Lokal</div></div><button type="button" class="btn btn-primary btn-sm" id="m-set-open-acct">Kelola</button></div></div>' +
+    '<div class="card m-set-seasonal-card" id="m-card-settings-seasonal"><div class="card-hd m-set-seasonal-hd"><div class="m-set-seasonal-copy"><h2 class="card-title">Animasi Hari Raya</h2><div class="m-set-seasonal-sub" id="m-set-seasonal-sub">Ornamen &amp; partikel aktif otomatis saat hari raya</div></div><button type="button" class="m-set-switch" id="m-set-seasonal-toggle" role="switch" aria-checked="true" aria-label="Toggle Animasi Hari Raya"><span class="m-set-switch-thumb" aria-hidden="true"></span></button></div></div>' +
     '<div class="card" id="m-card-settings-notif"><div class="card-hd" style="margin-bottom:8px"><div><h2 class="card-title">Pengaturan Notifikasi</h2><div style="font-size:0.71rem;color:var(--text-muted)">Pengingat otomatis tagihan jatuh tempo</div></div><span class="badge b-em" id="m-notif-perm-badge">Aktif</span></div>' +
     '<div class="stack" style="gap:8px">' +
     '<button type="button" class="btn m-notif-activate-btn" id="m-btn-notif-activate">🔔 Pencet, untuk aktifkan notifikasi</button>' +
@@ -1290,7 +1291,6 @@ function mobShellTemplate() {
     '<button type="button" class="list-row" data-mgo="sim"><span><strong>Simulasi</strong> &middot; Uji skenario saldo</span><span class="badge b-em" id="m-menu-cnt-sim">0 aktif</span></button>' +
     '<button type="button" class="list-row" data-mgo="trip"><span><strong>Perjalanan</strong> &middot; <span id="m-menu-trip-lbl">Kelola trip</span></span><span class="badge b-nt" id="m-menu-cnt-trip">0 trip</span></button>' +
     '<button type="button" class="list-row" id="m-menu-theme"><span><strong>Tema Tampilan</strong></span><span class="badge b-nt" id="m-menu-thm-lbl">Terang</span></button>' +
-    '<button type="button" class="list-row" id="m-menu-seasonal" role="switch" aria-checked="true"><span><strong>Nuansa Hari Raya</strong></span><span class="badge b-em" id="m-menu-seasonal-lbl">Aktif</span></button>' +
     '</div></div></div>' +
     '<div class="modal-backdrop" id="m-sheet-cf-zoom"><div class="modal-sheet cf-zoom-sheet"><div class="ms-handle"></div>' +
     '<div class="ms-head"><div><strong class="card-title">Kondisi Kas Realtime</strong><div style="font-size:0.72rem;color:var(--text-muted)" class="mono pv" id="m-cf-zoom-sub">Geser grafik ke kanan/kiri · ketuk titik untuk pin</div></div>' +
@@ -1914,7 +1914,8 @@ function renderMobRincian() {
   if ($('m-metric-end-lbl')) $('m-metric-end-lbl').textContent = 'Sisa saldo akhir Des ' + y + ' (inc jadwal tagihan)';
   if (endEl) {
     endEl.textContent = rp(endBal);
-    endEl.style.color = endBal < 0 ? 'var(--crimson)' : 'var(--emerald)';
+    endEl.classList.toggle('is-end-danger', endBal <= 0);
+    endEl.style.color = endBal <= 0 ? 'var(--crimson)' : '';
   }
   if ($('m-metric-end-sub')) {
     $('m-metric-end-sub').textContent = negDate ? 'Defisit mulai ' + fmtD(negDate.date) : (endBal < 0 ? 'Proyeksi saldo minus' : 'Akhir Des ' + y);

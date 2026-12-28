@@ -4233,6 +4233,14 @@ var ID_DEBIT_CATALOG = [
     var dayLbl = document.getElementById('metric-daily-lbl');
     if (endLbl) endLbl.textContent = 'Saldo akhir Des (inc tagihan)';
     if (dayLbl) dayLbl.textContent = 'Jatah harian';
+    var endBalEl = document.getElementById('metric-end-bal');
+    if (endBalEl && typeof brProjectedYearEndBal === 'function' && typeof calc === 'function') {
+      var projDesk = Number(brProjectedYearEndBal(calc()));
+      if (Number.isFinite(projDesk)) {
+        endBalEl.classList.toggle('is-end-danger', projDesk <= 0);
+        endBalEl.style.color = projDesk <= 0 ? 'var(--crimson)' : '';
+      }
+    }
 
     var heroSeg = document.querySelector('#browser-shell .p7-hero-card .p7-hero-top .seg');
     if (heroSeg && typeof rkSyncSegPills === 'function') rkSyncSegPills(heroSeg, false);
@@ -12752,6 +12760,13 @@ var ID_DEBIT_CATALOG = [
       if (jatSub && jatSub.textContent !== endYearTxt) jatSub.textContent = endYearTxt;
       var endValue = document.querySelector('#mobile-app-shell #m-metric-end');
       var allowance = document.querySelector('#mobile-app-shell #m-metric-jatah');
+      if (endValue && typeof brProjectedYearEndBal === 'function' && typeof calc === 'function') {
+        var projApk = Number(brProjectedYearEndBal(calc()));
+        if (Number.isFinite(projApk)) {
+          endValue.classList.toggle('is-end-danger', projApk <= 0);
+          endValue.style.color = projApk <= 0 ? 'var(--crimson)' : '';
+        }
+      }
       if (p15IsNewAccount() && endValue && endValue.textContent === fmtRpApk(0) && allowance && allowance.textContent === 'Tidak ada') {
         allowance.textContent = fmtRpApk(0) + '/hr';
         allowance.style.color = 'var(--text-primary)';
@@ -28754,7 +28769,8 @@ var ID_DEBIT_CATALOG = [
             var cntSpan = scrollEl.querySelector('#m-item-name-count');
             origNameInp.className = 'm-bf-name-inp';
             origNameInp.setAttribute('maxlength', '40');
-            origNameInp.setAttribute('placeholder', 'mis. Netflix / WiFi Biznet');
+            origNameInp.setAttribute('placeholder', 'Nama Tagihan');
+            origNameInp.setAttribute('spellcheck', 'false');
             origNameInp.setAttribute('autocomplete', 'off');
             origNameInp.setAttribute('enterkeyhint', 'done');
             nameRow.insertBefore(origNameInp, cntSpan);
@@ -31814,17 +31830,23 @@ var ID_DEBIT_CATALOG = [
       }
 
       function syncSeasonalToggleControls(enabled) {
-        var apkBtn = document.getElementById('m-menu-seasonal');
-        var apkLbl = document.getElementById('m-menu-seasonal-lbl');
+        var apkCard = document.getElementById('m-card-settings-seasonal');
+        var apkBtn = document.getElementById('m-set-seasonal-toggle');
+        var apkSub = document.getElementById('m-set-seasonal-sub');
+        if (apkCard) apkCard.classList.toggle('is-off', !enabled);
         if (apkBtn) apkBtn.setAttribute('aria-checked', enabled ? 'true' : 'false');
-        if (apkLbl) {
-          apkLbl.textContent = enabled ? 'Aktif' : 'Mati';
-          apkLbl.classList.toggle('b-em', enabled);
-          apkLbl.classList.toggle('b-nt', !enabled);
+        if (apkSub) {
+          apkSub.textContent = enabled
+            ? 'Ornamen & partikel aktif otomatis saat hari raya'
+            : 'Nonaktif · animasi hari raya dimatikan';
         }
         var dBtn = document.getElementById('alat-seasonal-toggle');
         var dLbl = document.getElementById('alat-seasonal-lbl');
-        if (dBtn) dBtn.setAttribute('aria-checked', enabled ? 'true' : 'false');
+        if (dBtn) {
+          dBtn.setAttribute('aria-checked', enabled ? 'true' : 'false');
+          var dTxt = dBtn.querySelector('span');
+          if (dTxt) dTxt.textContent = 'Animasi Hari Raya';
+        }
         if (dLbl) {
           dLbl.textContent = enabled ? 'Aktif' : 'Mati';
           dLbl.classList.toggle('badge-emerald', enabled);
@@ -31879,10 +31901,10 @@ var ID_DEBIT_CATALOG = [
       if (!window.__rkSeasonalBound) {
         window.__rkSeasonalBound = true;
         document.addEventListener('click', function (ev) {
-          var t = ev.target && ev.target.closest ? ev.target.closest('#m-menu-seasonal, #alat-seasonal-toggle') : null;
+          var t = ev.target && ev.target.closest ? ev.target.closest('#m-set-seasonal-toggle, #alat-seasonal-toggle') : null;
           if (!t) return;
           rkSetSeasonalEnabled(!rkIsSeasonalEnabled());
-          if (t.id === 'm-menu-seasonal' && typeof rkHaptic === 'function') rkHaptic('tick');
+          if (t.id === 'm-set-seasonal-toggle' && typeof rkHaptic === 'function') rkHaptic('tick');
         });
         document.addEventListener('visibilitychange', function () {
           document.body.classList.toggle('is-seasonal-paused', Boolean(document.hidden));

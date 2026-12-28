@@ -34280,6 +34280,83 @@ body.is-seasonal-paused :is(#mobile-app-shell, #browser-shell) .rk-seasonal-laye
 :is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer.theme-waisak .rk-s-tint { background: radial-gradient(circle at 90% 12%, rgba(244, 114, 182, 0.13), rgba(245, 158, 11, 0.08) 44%, transparent 70%); }
 :is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer.theme-idul-adha .rk-s-tint { background: radial-gradient(circle at 92% 10%, rgba(217, 119, 6, 0.14), rgba(15, 118, 110, 0.08) 45%, transparent 70%); }
 :is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer.theme-kemerdekaan .rk-s-tint { background: radial-gradient(circle at 92% 8%, rgba(220, 38, 38, 0.14), rgba(220, 38, 38, 0) 60%); }
+
+body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal {
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal .m-set-seasonal-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 0;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal .m-set-seasonal-copy {
+  min-width: 0;
+  flex: 1;
+  transition: opacity 180ms ease;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal .m-set-seasonal-sub {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+  line-height: 1.35;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal .m-set-switch {
+  width: 46px;
+  height: 26px;
+  border-radius: 999px;
+  border: 0;
+  padding: 3px;
+  position: relative;
+  flex: 0 0 auto;
+  cursor: pointer;
+  background: var(--border-strong, rgba(148, 163, 184, 0.45));
+  transition: background-color 180ms ease;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal .m-set-switch[aria-checked="true"] {
+  background: var(--accent, #0F52BA);
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal .m-set-switch-thumb {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--bg-surface, #ffffff);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.24);
+  transition: transform 180ms ease;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal .m-set-switch[aria-checked="true"] .m-set-switch-thumb {
+  transform: translateX(20px);
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal.is-off {
+  background: var(--bg-subtle, #f1f5f9);
+  border-color: var(--border-subtle, rgba(15, 23, 42, 0.08));
+  box-shadow: none;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal.is-off .m-set-seasonal-copy {
+  opacity: 0.6;
+}
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal.is-off {
+  background: var(--bg-subtle, rgba(255, 255, 255, 0.04));
+  border-color: var(--border-subtle, rgba(255, 255, 255, 0.07));
+  box-shadow: none;
+}
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal.is-off .m-set-seasonal-copy {
+  opacity: 0.58;
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal :is(.m-set-seasonal-copy, .m-set-switch, .m-set-switch-thumb) {
+    transition: none;
+  }
+}
+
+body[data-shell="mobile-app"] #mobile-app-shell #m-metric-end.is-end-danger,
+#browser-shell .p7-hero-card #metric-end-bal.is-end-danger,
+#browser-shell #metric-end-bal.is-end-danger {
+  color: var(--crimson, #dc2626) !important; /* override: beat v2-ui KPI primary color */
+}
 </style>
 </head>
 <body>
@@ -60770,7 +60847,8 @@ function renderRincian() {
   if ($('metric-end-lbl')) $('metric-end-lbl').textContent = 'Sisa saldo akhir Des ' + S.year + ' (inc jadwal tagihan)';
   if ($('metric-end-bal')) {
     $('metric-end-bal').textContent = rp(endBal);
-    $('metric-end-bal').style.color = endBal < 0 ? 'var(--crimson)' : 'var(--emerald)';
+    $('metric-end-bal').classList.toggle('is-end-danger', endBal <= 0);
+    $('metric-end-bal').style.color = endBal <= 0 ? 'var(--crimson)' : '';
   }
   if ($('metric-end-hint')) {
     $('metric-end-hint').textContent = negDate ? 'Defisit mulai ' + fmtD(negDate.date) : (endBal < 0 ? 'Proyeksi saldo minus' : 'Aman hingga akhir tahun');
@@ -65870,7 +65948,7 @@ function mobShellTemplate() {
     '<div class="card"><div class="card-hd"><h2 class="card-title" id="m-item-form-title">Tambah Tagihan Berulang</h2>' +
     '<button type="button" class="btn btn-secondary btn-sm" id="m-item-cancel" hidden>Batal</button></div>' +
     '<form id="m-item-form" class="stack" style="gap:10px" novalidate>' +
-    '<div class="bento-2"><div class="field"><label class="field-label" for="m-item-name">Nama Tagihan</label><input class="input" id="m-item-name" placeholder="WiFi Biznet" /></div>' +
+    '<div class="bento-2"><div class="field"><label class="field-label" for="m-item-name">Nama Tagihan</label><input class="input" id="m-item-name" placeholder="Nama Tagihan" spellcheck="false" /></div>' +
     '<div class="field"><label class="field-label" for="m-item-price">Nominal (Rp)</label><input class="input mono" id="m-item-price" type="text" inputmode="numeric" data-num-fmt="rp" data-slider-sync="m-item-price-slider" placeholder="375.000" /></div></div>' +
     '<div class="slider-wrap"><div class="slider-hd"><span style="font-weight:700">Atur Cepat Harga</span><span class="slider-val-pill pv" id="m-item-price-ro">Rp 0</span></div>' +
     '<input type="range" class="modern-slider" id="m-item-price-slider" min="25000" max="5000000" step="25000" value="375000" data-num-target="m-item-price" data-haptic="slider" /></div>' +
@@ -65940,6 +66018,7 @@ function mobShellTemplate() {
     // TAB 7: PENGATURAN
     '<section class="tab-panel" id="m-tab-settings"><div class="stack">' +
     '<div class="card" id="m-card-settings-acct"><div class="card-hd" style="margin-bottom:8px"><div><h2 class="card-title">Akun &amp; Sinkron Cloud</h2><div style="font-size:0.71rem;color:var(--text-muted)" id="m-set-acct-status">● Mode Lokal</div></div><button type="button" class="btn btn-primary btn-sm" id="m-set-open-acct">Kelola</button></div></div>' +
+    '<div class="card m-set-seasonal-card" id="m-card-settings-seasonal"><div class="card-hd m-set-seasonal-hd"><div class="m-set-seasonal-copy"><h2 class="card-title">Animasi Hari Raya</h2><div class="m-set-seasonal-sub" id="m-set-seasonal-sub">Ornamen &amp; partikel aktif otomatis saat hari raya</div></div><button type="button" class="m-set-switch" id="m-set-seasonal-toggle" role="switch" aria-checked="true" aria-label="Toggle Animasi Hari Raya"><span class="m-set-switch-thumb" aria-hidden="true"></span></button></div></div>' +
     '<div class="card" id="m-card-settings-notif"><div class="card-hd" style="margin-bottom:8px"><div><h2 class="card-title">Pengaturan Notifikasi</h2><div style="font-size:0.71rem;color:var(--text-muted)">Pengingat otomatis tagihan jatuh tempo</div></div><span class="badge b-em" id="m-notif-perm-badge">Aktif</span></div>' +
     '<div class="stack" style="gap:8px">' +
     '<button type="button" class="btn m-notif-activate-btn" id="m-btn-notif-activate">🔔 Pencet, untuk aktifkan notifikasi</button>' +
@@ -65988,7 +66067,6 @@ function mobShellTemplate() {
     '<button type="button" class="list-row" data-mgo="sim"><span><strong>Simulasi</strong> &middot; Uji skenario saldo</span><span class="badge b-em" id="m-menu-cnt-sim">0 aktif</span></button>' +
     '<button type="button" class="list-row" data-mgo="trip"><span><strong>Perjalanan</strong> &middot; <span id="m-menu-trip-lbl">Kelola trip</span></span><span class="badge b-nt" id="m-menu-cnt-trip">0 trip</span></button>' +
     '<button type="button" class="list-row" id="m-menu-theme"><span><strong>Tema Tampilan</strong></span><span class="badge b-nt" id="m-menu-thm-lbl">Terang</span></button>' +
-    '<button type="button" class="list-row" id="m-menu-seasonal" role="switch" aria-checked="true"><span><strong>Nuansa Hari Raya</strong></span><span class="badge b-em" id="m-menu-seasonal-lbl">Aktif</span></button>' +
     '</div></div></div>' +
     '<div class="modal-backdrop" id="m-sheet-cf-zoom"><div class="modal-sheet cf-zoom-sheet"><div class="ms-handle"></div>' +
     '<div class="ms-head"><div><strong class="card-title">Kondisi Kas Realtime</strong><div style="font-size:0.72rem;color:var(--text-muted)" class="mono pv" id="m-cf-zoom-sub">Geser grafik ke kanan/kiri · ketuk titik untuk pin</div></div>' +
@@ -66612,7 +66690,8 @@ function renderMobRincian() {
   if ($('m-metric-end-lbl')) $('m-metric-end-lbl').textContent = 'Sisa saldo akhir Des ' + y + ' (inc jadwal tagihan)';
   if (endEl) {
     endEl.textContent = rp(endBal);
-    endEl.style.color = endBal < 0 ? 'var(--crimson)' : 'var(--emerald)';
+    endEl.classList.toggle('is-end-danger', endBal <= 0);
+    endEl.style.color = endBal <= 0 ? 'var(--crimson)' : '';
   }
   if ($('m-metric-end-sub')) {
     $('m-metric-end-sub').textContent = negDate ? 'Defisit mulai ' + fmtD(negDate.date) : (endBal < 0 ? 'Proyeksi saldo minus' : 'Akhir Des ' + y);
@@ -76895,6 +76974,14 @@ var ID_DEBIT_CATALOG = [
     var dayLbl = document.getElementById('metric-daily-lbl');
     if (endLbl) endLbl.textContent = 'Saldo akhir Des (inc tagihan)';
     if (dayLbl) dayLbl.textContent = 'Jatah harian';
+    var endBalEl = document.getElementById('metric-end-bal');
+    if (endBalEl && typeof brProjectedYearEndBal === 'function' && typeof calc === 'function') {
+      var projDesk = Number(brProjectedYearEndBal(calc()));
+      if (Number.isFinite(projDesk)) {
+        endBalEl.classList.toggle('is-end-danger', projDesk <= 0);
+        endBalEl.style.color = projDesk <= 0 ? 'var(--crimson)' : '';
+      }
+    }
 
     var heroSeg = document.querySelector('#browser-shell .p7-hero-card .p7-hero-top .seg');
     if (heroSeg && typeof rkSyncSegPills === 'function') rkSyncSegPills(heroSeg, false);
@@ -85414,6 +85501,13 @@ var ID_DEBIT_CATALOG = [
       if (jatSub && jatSub.textContent !== endYearTxt) jatSub.textContent = endYearTxt;
       var endValue = document.querySelector('#mobile-app-shell #m-metric-end');
       var allowance = document.querySelector('#mobile-app-shell #m-metric-jatah');
+      if (endValue && typeof brProjectedYearEndBal === 'function' && typeof calc === 'function') {
+        var projApk = Number(brProjectedYearEndBal(calc()));
+        if (Number.isFinite(projApk)) {
+          endValue.classList.toggle('is-end-danger', projApk <= 0);
+          endValue.style.color = projApk <= 0 ? 'var(--crimson)' : '';
+        }
+      }
       if (p15IsNewAccount() && endValue && endValue.textContent === fmtRpApk(0) && allowance && allowance.textContent === 'Tidak ada') {
         allowance.textContent = fmtRpApk(0) + '/hr';
         allowance.style.color = 'var(--text-primary)';
@@ -101416,7 +101510,8 @@ var ID_DEBIT_CATALOG = [
             var cntSpan = scrollEl.querySelector('#m-item-name-count');
             origNameInp.className = 'm-bf-name-inp';
             origNameInp.setAttribute('maxlength', '40');
-            origNameInp.setAttribute('placeholder', 'mis. Netflix / WiFi Biznet');
+            origNameInp.setAttribute('placeholder', 'Nama Tagihan');
+            origNameInp.setAttribute('spellcheck', 'false');
             origNameInp.setAttribute('autocomplete', 'off');
             origNameInp.setAttribute('enterkeyhint', 'done');
             nameRow.insertBefore(origNameInp, cntSpan);
@@ -104476,17 +104571,23 @@ var ID_DEBIT_CATALOG = [
       }
 
       function syncSeasonalToggleControls(enabled) {
-        var apkBtn = document.getElementById('m-menu-seasonal');
-        var apkLbl = document.getElementById('m-menu-seasonal-lbl');
+        var apkCard = document.getElementById('m-card-settings-seasonal');
+        var apkBtn = document.getElementById('m-set-seasonal-toggle');
+        var apkSub = document.getElementById('m-set-seasonal-sub');
+        if (apkCard) apkCard.classList.toggle('is-off', !enabled);
         if (apkBtn) apkBtn.setAttribute('aria-checked', enabled ? 'true' : 'false');
-        if (apkLbl) {
-          apkLbl.textContent = enabled ? 'Aktif' : 'Mati';
-          apkLbl.classList.toggle('b-em', enabled);
-          apkLbl.classList.toggle('b-nt', !enabled);
+        if (apkSub) {
+          apkSub.textContent = enabled
+            ? 'Ornamen & partikel aktif otomatis saat hari raya'
+            : 'Nonaktif · animasi hari raya dimatikan';
         }
         var dBtn = document.getElementById('alat-seasonal-toggle');
         var dLbl = document.getElementById('alat-seasonal-lbl');
-        if (dBtn) dBtn.setAttribute('aria-checked', enabled ? 'true' : 'false');
+        if (dBtn) {
+          dBtn.setAttribute('aria-checked', enabled ? 'true' : 'false');
+          var dTxt = dBtn.querySelector('span');
+          if (dTxt) dTxt.textContent = 'Animasi Hari Raya';
+        }
         if (dLbl) {
           dLbl.textContent = enabled ? 'Aktif' : 'Mati';
           dLbl.classList.toggle('badge-emerald', enabled);
@@ -104541,10 +104642,10 @@ var ID_DEBIT_CATALOG = [
       if (!window.__rkSeasonalBound) {
         window.__rkSeasonalBound = true;
         document.addEventListener('click', function (ev) {
-          var t = ev.target && ev.target.closest ? ev.target.closest('#m-menu-seasonal, #alat-seasonal-toggle') : null;
+          var t = ev.target && ev.target.closest ? ev.target.closest('#m-set-seasonal-toggle, #alat-seasonal-toggle') : null;
           if (!t) return;
           rkSetSeasonalEnabled(!rkIsSeasonalEnabled());
-          if (t.id === 'm-menu-seasonal' && typeof rkHaptic === 'function') rkHaptic('tick');
+          if (t.id === 'm-set-seasonal-toggle' && typeof rkHaptic === 'function') rkHaptic('tick');
         });
         document.addEventListener('visibilitychange', function () {
           document.body.classList.toggle('is-seasonal-paused', Boolean(document.hidden));

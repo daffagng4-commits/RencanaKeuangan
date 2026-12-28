@@ -2372,7 +2372,8 @@ function renderRincian() {
   if ($('metric-end-lbl')) $('metric-end-lbl').textContent = 'Sisa saldo akhir Des ' + S.year + ' (inc jadwal tagihan)';
   if ($('metric-end-bal')) {
     $('metric-end-bal').textContent = rp(endBal);
-    $('metric-end-bal').style.color = endBal < 0 ? 'var(--crimson)' : 'var(--emerald)';
+    $('metric-end-bal').classList.toggle('is-end-danger', endBal <= 0);
+    $('metric-end-bal').style.color = endBal <= 0 ? 'var(--crimson)' : '';
   }
   if ($('metric-end-hint')) {
     $('metric-end-hint').textContent = negDate ? 'Defisit mulai ' + fmtD(negDate.date) : (endBal < 0 ? 'Proyeksi saldo minus' : 'Aman hingga akhir tahun');

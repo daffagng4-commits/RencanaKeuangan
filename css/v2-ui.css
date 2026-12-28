@@ -24811,3 +24811,80 @@ body.is-seasonal-paused :is(#mobile-app-shell, #browser-shell) .rk-seasonal-laye
 :is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer.theme-waisak .rk-s-tint { background: radial-gradient(circle at 90% 12%, rgba(244, 114, 182, 0.13), rgba(245, 158, 11, 0.08) 44%, transparent 70%); }
 :is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer.theme-idul-adha .rk-s-tint { background: radial-gradient(circle at 92% 10%, rgba(217, 119, 6, 0.14), rgba(15, 118, 110, 0.08) 45%, transparent 70%); }
 :is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer.theme-kemerdekaan .rk-s-tint { background: radial-gradient(circle at 92% 8%, rgba(220, 38, 38, 0.14), rgba(220, 38, 38, 0) 60%); }
+
+body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal {
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal .m-set-seasonal-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 0;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal .m-set-seasonal-copy {
+  min-width: 0;
+  flex: 1;
+  transition: opacity 180ms ease;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal .m-set-seasonal-sub {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+  line-height: 1.35;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal .m-set-switch {
+  width: 46px;
+  height: 26px;
+  border-radius: 999px;
+  border: 0;
+  padding: 3px;
+  position: relative;
+  flex: 0 0 auto;
+  cursor: pointer;
+  background: var(--border-strong, rgba(148, 163, 184, 0.45));
+  transition: background-color 180ms ease;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal .m-set-switch[aria-checked="true"] {
+  background: var(--accent, #0F52BA);
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal .m-set-switch-thumb {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--bg-surface, #ffffff);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.24);
+  transition: transform 180ms ease;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal .m-set-switch[aria-checked="true"] .m-set-switch-thumb {
+  transform: translateX(20px);
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal.is-off {
+  background: var(--bg-subtle, #f1f5f9);
+  border-color: var(--border-subtle, rgba(15, 23, 42, 0.08));
+  box-shadow: none;
+}
+body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal.is-off .m-set-seasonal-copy {
+  opacity: 0.6;
+}
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal.is-off {
+  background: var(--bg-subtle, rgba(255, 255, 255, 0.04));
+  border-color: var(--border-subtle, rgba(255, 255, 255, 0.07));
+  box-shadow: none;
+}
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal.is-off .m-set-seasonal-copy {
+  opacity: 0.58;
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal,
+  body[data-shell="mobile-app"] #mobile-app-shell #m-card-settings-seasonal :is(.m-set-seasonal-copy, .m-set-switch, .m-set-switch-thumb) {
+    transition: none;
+  }
+}
+
+body[data-shell="mobile-app"] #mobile-app-shell #m-metric-end.is-end-danger,
+#browser-shell .p7-hero-card #metric-end-bal.is-end-danger,
+#browser-shell #metric-end-bal.is-end-danger {
+  color: var(--crimson, #dc2626) !important; /* override: beat v2-ui KPI primary color */
+}
