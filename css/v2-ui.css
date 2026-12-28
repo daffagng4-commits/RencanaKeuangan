@@ -24687,3 +24687,127 @@ html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #
     transform: none;
   }
 }
+
+body[data-shell="mobile-app"] #mobile-app-shell .wallet-hero,
+body[data-shell="browser"] #browser-shell .p7-hero-card {
+  --s-snow: var(--rk-s-snow, #0284c7);
+  --s-pine: var(--rk-s-pine, #0f766e);
+  --s-gold: var(--rk-s-gold, #d97706);
+  --s-em: var(--rk-s-em, #059669);
+  --s-red: var(--rk-s-red, #dc2626);
+  --s-teal: var(--rk-s-teal, #0f766e);
+  --s-lotus: var(--rk-s-lotus, #db2777);
+  --s-ribbon-w: var(--rk-s-ribbon-w, #ffffff);
+  --s-ribbon-edge: var(--rk-s-ribbon-edge, rgba(15, 23, 42, 0.14));
+}
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell .wallet-hero,
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="browser"] #browser-shell .p7-hero-card {
+  --s-snow: var(--rk-s-snow-dark, #e0f2fe);
+  --s-pine: var(--rk-s-pine-dark, #2dd4bf);
+  --s-gold: var(--rk-s-gold-dark, #fde047);
+  --s-em: var(--rk-s-em-dark, #34d399);
+  --s-red: var(--rk-s-red-dark, #f87171);
+  --s-teal: var(--rk-s-teal-dark, #5eead4);
+  --s-lotus: var(--rk-s-lotus-dark, #f9a8d4);
+  --s-ribbon-w: var(--rk-s-ribbon-w-dark, #f8fafc);
+  --s-ribbon-edge: var(--rk-s-ribbon-edge-dark, rgba(255, 255, 255, 0.25));
+}
+body[data-shell="browser"] #browser-shell #p7-bento-top > .p7-hero-card {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .wallet-hero.m-hero-sage {
+  isolation: isolate;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .wallet-hero.m-hero-sage > .rk-seasonal-layer,
+body[data-shell="browser"] #browser-shell .p7-hero-card > .rk-seasonal-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+  isolation: isolate;
+  border-radius: inherit;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .wallet-hero.m-hero-sage > :not(.rk-seasonal-layer),
+body[data-shell="browser"] #browser-shell .p7-hero-card > :not(.rk-seasonal-layer) {
+  position: relative;
+  z-index: 2;
+}
+:is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer .rk-s-tint {
+  position: absolute;
+  inset: 0;
+}
+:is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer .rk-s-ornament {
+  position: absolute;
+  pointer-events: none;
+}
+:is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer .rk-s-ornament.pos-tr {
+  top: -4px;
+  right: -4px;
+}
+:is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer .rk-s-particles {
+  position: absolute;
+  inset: 0;
+}
+:is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer .rk-p {
+  position: absolute;
+  display: block;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+@keyframes rkFall {
+  0% { transform: translate3d(0, -18px, 0) rotate(0deg); opacity: 0; }
+  14% { opacity: var(--p-op, 0.85); }
+  86% { opacity: var(--p-op, 0.85); }
+  100% { transform: translate3d(var(--dx, 14px), var(--fall-y, 210px), 0) rotate(var(--rot, 160deg)); opacity: 0; }
+}
+@keyframes rkRise {
+  0% { transform: translate3d(0, 18px, 0) scale(0.86); opacity: 0; }
+  20% { opacity: var(--p-op, 0.82); }
+  82% { opacity: var(--p-op, 0.72); }
+  100% { transform: translate3d(var(--dx, -10px), -170px, 0) scale(1.06); opacity: 0; }
+}
+@keyframes rkTwinkle {
+  0%, 100% { transform: scale(0.65); opacity: 0.22; }
+  50% { transform: scale(1.15); opacity: var(--p-op, 0.92); }
+}
+@keyframes rkBurst {
+  0% { transform: scale(0.28); opacity: 0; }
+  22% { opacity: var(--p-op, 0.85); }
+  65% { transform: scale(1.08); opacity: 0.55; }
+  100% { transform: scale(1.24); opacity: 0; }
+}
+@keyframes rkSway {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+@keyframes rkSlowSpin {
+  0% { transform: rotate(0deg) scale(0.96); opacity: 0.42; }
+  50% { transform: rotate(180deg) scale(1.04); opacity: 0.72; }
+  100% { transform: rotate(360deg) scale(0.96); opacity: 0.42; }
+}
+:is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer .anim-fall { animation: rkFall var(--dur, 7s) linear var(--delay, 0s) infinite; }
+:is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer .anim-rise { animation: rkRise var(--dur, 8s) ease-in-out var(--delay, 0s) infinite; }
+:is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer .anim-twinkle { animation: rkTwinkle var(--dur, 3.2s) ease-in-out var(--delay, 0s) infinite; }
+:is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer .anim-burst { animation: rkBurst var(--dur, 3.8s) ease-out var(--delay, 0s) infinite; transform-origin: center; }
+:is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer .anim-sway { animation: rkSway 4.8s ease-in-out infinite; transform-origin: top center; }
+:is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer .anim-slow-spin { animation: rkSlowSpin 28s linear infinite; transform-origin: center; }
+body.is-seasonal-paused :is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer :is(.rk-p, .anim-sway, .anim-slow-spin) {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer :is(.rk-p, .anim-sway, .anim-slow-spin) {
+    animation: none;
+    opacity: var(--p-op, 0.55);
+  }
+}
+:is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer.theme-natal .rk-s-tint { background: radial-gradient(circle at 92% 8%, rgba(14, 116, 144, 0.14), rgba(14, 116, 144, 0) 58%); }
+:is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer.theme-new-year .rk-s-tint { background: radial-gradient(circle at 90% 10%, rgba(245, 158, 11, 0.16), rgba(59, 130, 246, 0.06) 44%, transparent 68%); }
+:is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer.theme-imlek .rk-s-tint { background: radial-gradient(circle at 92% 8%, rgba(220, 38, 38, 0.14), rgba(245, 158, 11, 0.06) 44%, transparent 68%); }
+:is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer.theme-ramadan .rk-s-tint { background: radial-gradient(circle at 92% 10%, rgba(16, 185, 129, 0.14), rgba(245, 158, 11, 0.05) 45%, transparent 70%); }
+:is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer.theme-idul-fitri .rk-s-tint { background: radial-gradient(circle at 90% 12%, rgba(234, 179, 8, 0.16), rgba(16, 185, 129, 0.08) 45%, transparent 70%); }
+:is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer.theme-waisak .rk-s-tint { background: radial-gradient(circle at 90% 12%, rgba(244, 114, 182, 0.13), rgba(245, 158, 11, 0.08) 44%, transparent 70%); }
+:is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer.theme-idul-adha .rk-s-tint { background: radial-gradient(circle at 92% 10%, rgba(217, 119, 6, 0.14), rgba(15, 118, 110, 0.08) 45%, transparent 70%); }
+:is(#mobile-app-shell, #browser-shell) .rk-seasonal-layer.theme-kemerdekaan .rk-s-tint { background: radial-gradient(circle at 92% 8%, rgba(220, 38, 38, 0.14), rgba(220, 38, 38, 0) 60%); }

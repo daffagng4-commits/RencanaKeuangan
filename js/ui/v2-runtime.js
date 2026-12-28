@@ -4082,6 +4082,7 @@ var ID_DEBIT_CATALOG = [
     if (!heroCard || !mioCard || !upCard || !whereCard || !recentCard || !monthlyCard) return;
 
     heroCard.classList.add('p7-hero-card');
+    if (typeof window.rkSyncSeasonalAmbiance === 'function') window.rkSyncSeasonalAmbiance();
     mioCard.classList.add('p7-mio-card');
     upCard.classList.add('p7-up-card');
     recentCard.classList.add('p7-recent-card');
@@ -12755,6 +12756,7 @@ var ID_DEBIT_CATALOG = [
         allowance.textContent = fmtRpApk(0) + '/hr';
         allowance.style.color = 'var(--text-primary)';
       }
+      if (typeof window.rkSyncSeasonalAmbiance === 'function') window.rkSyncSeasonalAmbiance();
     }
     window.syncApkHeroYearlyTotals = syncApkHeroYearlyTotals;
 
@@ -31797,5 +31799,96 @@ var ID_DEBIT_CATALOG = [
     }
 
     p15OpenApkOnboarding();
+
+    (function initSeasonalAmbiance() {
+      var prefKey = (typeof window.RK_SEASONAL_PREF_KEY === 'string') ? window.RK_SEASONAL_PREF_KEY : 'rk_seasonal_enabled_v1';
+
+      function rkIsSeasonalEnabled() {
+        try {
+          if (typeof window.localStorage === 'undefined' || !window.localStorage) return true;
+          return window.localStorage.getItem(prefKey) !== '0';
+        } catch (_) {
+          /* Default active when storage is unavailable. */
+          return true;
+        }
+      }
+
+      function syncSeasonalToggleControls(enabled) {
+        var apkBtn = document.getElementById('m-menu-seasonal');
+        var apkLbl = document.getElementById('m-menu-seasonal-lbl');
+        if (apkBtn) apkBtn.setAttribute('aria-checked', enabled ? 'true' : 'false');
+        if (apkLbl) {
+          apkLbl.textContent = enabled ? 'Aktif' : 'Mati';
+          apkLbl.classList.toggle('b-em', enabled);
+          apkLbl.classList.toggle('b-nt', !enabled);
+        }
+        var dBtn = document.getElementById('alat-seasonal-toggle');
+        var dLbl = document.getElementById('alat-seasonal-lbl');
+        if (dBtn) dBtn.setAttribute('aria-checked', enabled ? 'true' : 'false');
+        if (dLbl) {
+          dLbl.textContent = enabled ? 'Aktif' : 'Mati';
+          dLbl.classList.toggle('badge-emerald', enabled);
+          dLbl.classList.toggle('badge-neutral', !enabled);
+        }
+      }
+
+      function mountSeasonalLayer(host, surface, themeId, enabled) {
+        if (!host) return;
+        var existing = host.querySelector(':scope > .rk-seasonal-layer');
+        if (!enabled || !themeId || typeof window.rkBuildSeasonalLayerHtml !== 'function') {
+          if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+          return;
+        }
+        if (existing && existing.getAttribute('data-seasonal-id') === themeId && existing.getAttribute('data-seasonal-surface') === surface) {
+          return;
+        }
+        if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+        var layer = document.createElement('div');
+        layer.className = 'rk-seasonal-layer theme-' + themeId;
+        layer.setAttribute('data-seasonal-id', themeId);
+        layer.setAttribute('data-seasonal-surface', surface);
+        layer.setAttribute('aria-hidden', 'true');
+        layer.innerHTML = window.rkBuildSeasonalLayerHtml(themeId, { surface: surface });
+        host.insertBefore(layer, host.firstChild);
+      }
+
+      function rkSyncSeasonalAmbiance() {
+        var enabled = rkIsSeasonalEnabled();
+        var themeId = typeof window.rkResolveSeasonalTheme === 'function' ? window.rkResolveSeasonalTheme() : null;
+        syncSeasonalToggleControls(enabled);
+        mountSeasonalLayer(document.querySelector('#mobile-app-shell .wallet-hero'), 'apk', themeId, enabled);
+        mountSeasonalLayer(document.querySelector('#browser-shell .p7-hero-card'), 'desktop', themeId, enabled);
+      }
+
+      function rkSetSeasonalEnabled(nextBool) {
+        try {
+          if (typeof window.localStorage !== 'undefined' && window.localStorage) {
+            window.localStorage.setItem(prefKey, nextBool ? '1' : '0');
+          }
+        } catch (_) {
+          /* Ignore storage quota errors in private mode. */
+        }
+        rkSyncSeasonalAmbiance();
+        return rkIsSeasonalEnabled();
+      }
+
+      window.rkIsSeasonalEnabled = rkIsSeasonalEnabled;
+      window.rkSetSeasonalEnabled = rkSetSeasonalEnabled;
+      window.rkSyncSeasonalAmbiance = rkSyncSeasonalAmbiance;
+
+      if (!window.__rkSeasonalBound) {
+        window.__rkSeasonalBound = true;
+        document.addEventListener('click', function (ev) {
+          var t = ev.target && ev.target.closest ? ev.target.closest('#m-menu-seasonal, #alat-seasonal-toggle') : null;
+          if (!t) return;
+          rkSetSeasonalEnabled(!rkIsSeasonalEnabled());
+          if (t.id === 'm-menu-seasonal' && typeof rkHaptic === 'function') rkHaptic('tick');
+        });
+        document.addEventListener('visibilitychange', function () {
+          document.body.classList.toggle('is-seasonal-paused', Boolean(document.hidden));
+        });
+      }
+      rkSyncSeasonalAmbiance();
+    })();
   })();
 })();
