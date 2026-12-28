@@ -1261,10 +1261,124 @@ if (candIso.slice(0, 4) === _baseToday.slice(0, 4)) dateIso = candIso;
     brandMatched: Boolean(brandHit),
     arithVerified: Boolean(arithVerified),
     matchedLine: matchedLine,
+    paymentHint: rkExtractReceiptPaymentHint(src),
+    items: rkExtractReceiptItemsFromText(src, totalAmt),
     sub: totalAmt > 0
-? (isEstimate ? 'Estimasi dari Harga Jual · cek ulang' : 'Hasil OCR struk')
-: 'Nominal belum terbaca otomatis'
+      ? (isEstimate ? 'Estimasi dari Harga Jual · cek ulang' : 'Hasil baca struk')
+      : 'Nominal belum terbaca otomatis'
   };
+}
+
+function rkExtractReceiptPaymentHint(rawText) {
+  var src = String(rawText || '');
+  var m = src.match(/\b(?:transfer|debit|kredit|kartu|via|pakai|bayar|metode(?:\s+bayar)?)\s*[:\-]?\s*(bca|bri|bni|mandiri|bsi|cimb|danamon|permata|ocbc|jago|jenius|blu|seabank|ovo|gopay|dana|shopeepay|linkaja|qris|tunai|cash)\b/i);
+  if (m) return m[1].toLowerCase() === 'cash' ? 'Tunai' : m[1];
+  if (/\b(?:uang\s+tunai|tunai)\b/i.test(src)) return 'Tunai';
+  return '';
+}
+
+function rkExtractReceiptItemsFromText(rawText, totalAmt) {
+  var skipRe = /^(?:total|grand\s*total|sub\s*total|subtotal|tunai|cash|kembalian|change|kembali|ppn|dpp|pajak|tax|diskon|discount|voucher|hemat|bayar|pembayaran|kartu|qris|debit|transfer|saldo|tanggal|tgl|kasir|no\.?\s*nota|nota|invoice|order|terima\s*kasih|thank\s*you)\b/i;
+  var lines = String(rawText || '').replace(/\r\n?/g, '\n').split('\n');
+  var out = [];
+  for (var i = 0; i < lines.length && out.length < 30; i++) {
+    var ln = lines[i].replace(/\s+/g, ' ').trim();
+    if (!ln || ln.length < 4 || skipRe.test(ln)) continue;
+    if (/\b\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\b/.test(ln)) continue;
+    var rowM = ln.match(/^(.{2,38}?)\s+(?:rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+|\d{4,7})$/i);
+    if (!rowM) continue;
+    var nameRaw = rowM[1].replace(/[:\-]+$/, '').trim();
+    if (!nameRaw || skipRe.test(nameRaw) || !/[a-zA-Z]{2,}/.test(nameRaw)) continue;
+    var amt = Math.round(parseInt(rowM[2].replace(/[^\d]/g, ''), 10) || 0);
+    if (!(amt > 0) || (totalAmt > 0 && amt > totalAmt * 1.05)) continue;
+    var qtyM = nameRaw.match(/^(\d+)\s*[xX×]\s*(.+)$/);
+    var qty = qtyM ? (qtyM[1] + 'x') : '1x';
+    var cleanName = (qtyM ? qtyM[2] : nameRaw).trim().slice(0, 40);
+    if (cleanName) out.push({ name: cleanName, qty: qty, unitPrice: amt, amt: amt });
+  }
+  return out;
+}
+
+function rkReconcileReceiptItems(rawItems, total) {
+  var list = (Array.isArray(rawItems) ? rawItems : [])
+    .map(function (it) {
+      return {
+        name: String((it && it.name) || '').trim().slice(0, 40),
+        amt: Math.max(0, Math.round(Number(it && it.amt) || 0)),
+      };
+    })
+    .filter(function (it) { return it.name && it.amt > 0; });
+  if (list.length < 2) return list;
+  var sum = list.reduce(function (acc, it) { return acc + it.amt; }, 0);
+  var diff = total - sum;
+  if (diff > 0) {
+    list.push({ name: 'Biaya Lain / Ongkir', amt: diff });
+    return list;
+  }
+  if (diff < 0 && sum > 0) {
+    var scaled = list.map(function (it) {
+      var exact = (it.amt * total) / sum;
+      var floored = Math.max(1, Math.floor(exact));
+      return { name: it.name, amt: floored, frac: exact - Math.floor(exact) };
+    });
+    var rem = total - scaled.reduce(function (acc, it) { return acc + it.amt; }, 0);
+    var idxs = scaled.map(function (_, i) { return i; });
+    idxs.sort(function (a, b) { return rem >= 0 ? (scaled[b].frac - scaled[a].frac) : (scaled[a].frac - scaled[b].frac); });
+    for (var k = 0; k < idxs.length && rem !== 0; k++) {
+      var idx = idxs[k];
+      if (rem > 0) { scaled[idx].amt += 1; rem -= 1; }
+      else if (scaled[idx].amt > 1) { scaled[idx].amt -= 1; rem += 1; }
+    }
+    return scaled.map(function (it) { return { name: it.name, amt: it.amt }; });
+  }
+  return list;
+}
+
+function rkBuildReceiptSavedTransactions(receipt, opts) {
+  opts = opts || {};
+  var rc = receipt || {};
+  var total = Math.max(0, Math.round(Number(rc.total != null ? rc.total : rc.amt) || 0));
+  if (!(total > 0)) return [];
+  var dir = rc.dir === '+' ? '+' : '-';
+  var cat = String(rc.cat || (dir === '+' ? 'Lainnya' : 'Belanja')).trim() || 'Belanja';
+  var merchant = String(rc.merchant || rc.note || 'Struk Belanja').trim().slice(0, 40) || 'Struk Belanja';
+  var dIso = String(rc.date || '').slice(0, 10);
+  var cardId = String(opts.cardId || '');
+  var nowTs = Number(opts.nowTs) || Date.now();
+  var items = rkReconcileReceiptItems(rc.items, total);
+
+  if (items.length <= 1) {
+    return [{
+      id: 't' + nowTs.toString(36) + Math.random().toString(36).slice(2, 5),
+      d: dIso,
+      t: dir,
+      amt: total,
+      cat: cat,
+      note: merchant,
+      brandMode: 'auto',
+      cardId: cardId,
+      apkCardSource: true,
+      realized: true,
+      apkRecordedAt: nowTs,
+    }];
+  }
+  var gid = String(opts.gidPrefix || 'bg-rcp-') + nowTs.toString(36);
+  return items.map(function (it, idx) {
+    return {
+      id: 't' + (nowTs + idx).toString(36) + Math.random().toString(36).slice(2, 5),
+      d: dIso,
+      t: dir,
+      amt: it.amt,
+      cat: cat,
+      note: it.name,
+      brandMode: 'auto',
+      cardId: cardId,
+      batchGroupId: gid,
+      apkCardSource: true,
+      realized: true,
+      apkRecordedAt: nowTs + (items.length - idx),
+    };
+  });
 }
 
 function rkEscRe(s) {
@@ -1447,6 +1561,7 @@ if (typeof window !== 'undefined') {
   window.rkMatchCardFromText = rkMatchCardFromText;
   window.rkComputePerCardNetDeltas = rkComputePerCardNetDeltas;
   window.rkParseIndoReceiptText = rkParseIndoReceiptText;
+  window.rkBuildReceiptSavedTransactions = rkBuildReceiptSavedTransactions;
 }
 
 if (typeof module !== 'undefined' && module.exports) {
@@ -1459,6 +1574,7 @@ if (typeof module !== 'undefined' && module.exports) {
     rkParseQuickTxMulti: rkParseQuickTxMulti,
     rkMatchCardFromText: rkMatchCardFromText,
     rkComputePerCardNetDeltas: rkComputePerCardNetDeltas,
-    rkParseIndoReceiptText: rkParseIndoReceiptText
+    rkParseIndoReceiptText: rkParseIndoReceiptText,
+    rkBuildReceiptSavedTransactions: rkBuildReceiptSavedTransactions
   };
 }

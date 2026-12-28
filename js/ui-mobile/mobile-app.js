@@ -675,6 +675,7 @@ function mobOpenSheet(id) {
   el.style.transition = '';
   if (el.offsetWidth > 0) void el.offsetWidth;
   el.classList.add('open');
+  if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
   if (typeof rkSyncSegPills === 'function') rkSyncSegPills(el, false);
 }
 
@@ -682,6 +683,7 @@ function mobCloseSheet(id) {
   var el = $(id);
   if (!el) return;
   clearTimeout(el._mSnapT);
+  if (typeof window.rkCleanupClosedSheet === 'function') window.rkCleanupClosedSheet(id);
   if (id === 'm-sheet-trip') {
     mobCloseCalSheet(false);
     mobCloseAllCalPopovers();
@@ -690,6 +692,7 @@ function mobCloseSheet(id) {
   var red = typeof rkIsReducedMotion === 'function' && rkIsReducedMotion();
   var wasOpen = el.classList.contains('open') && el.offsetWidth > 0 && !red;
   el.classList.remove('open', 'is-dragging');
+  if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
   var sh = el.querySelector('.modal-sheet');
   if (wasOpen) {
     el.classList.add('is-closing');
@@ -5880,7 +5883,10 @@ function bindMobileShellEvents(root) {
     function hasScrollableAncestor(target, sheet) {
       var el = target && target.nodeType === 1 ? target : (target && target.parentElement);
       while (el && el !== sheet) {
-        if (el.scrollHeight > el.clientHeight + 2) return true;
+        var cs = typeof window.getComputedStyle === 'function' ? window.getComputedStyle(el) : null;
+        var oy = cs ? cs.overflowY : '';
+        var isScrollable = oy === 'auto' || oy === 'scroll' || oy === 'overlay';
+        if (isScrollable && el.scrollHeight > el.clientHeight + 2 && el.scrollTop > 2) return true;
         el = el.parentElement;
       }
       return false;
@@ -5889,12 +5895,13 @@ function bindMobileShellEvents(root) {
       if (!e.touches || e.touches.length !== 1) return;
       var sheet = e.target.closest('.modal-backdrop.open .modal-sheet');
       if (!sheet) return;
-      if (e.target.closest('input, textarea, select, svg, .chart-stage')) return;
+      var fromHandle = !!e.target.closest('.ms-handle, .ms-head, .m-bf-sh-handle, .m-bf-sh-hd, .m-bf-qsh-hd, .m-nfc-handle, .m-nfc-hd');
+      if (e.target.closest('input, textarea, select, .chart-stage')) return;
+      if (!fromHandle && e.target.closest('svg')) return;
       var bdEl = sheet.closest('.modal-backdrop');
       if (bdEl) clearTimeout(bdEl._mSnapT);
       var bodyEl = sheet.querySelector('.ms-body');
-      var fromHandle = !!e.target.closest('.ms-handle, .ms-head, .m-bf-sh-handle, .m-bf-sh-hd, .m-bf-qsh-hd');
-      if (!fromHandle && (hasScrollableAncestor(e.target, sheet) || (bodyEl && bodyEl.scrollTop > 0))) return;
+      if (!fromHandle && (hasScrollableAncestor(e.target, sheet) || (bodyEl && bodyEl.scrollTop > 2))) return;
       shDrag = {
         bd: bdEl,
         sheet: sheet,
@@ -5914,7 +5921,7 @@ function bindMobileShellEvents(root) {
         dy = t0.clientY - shDrag.sy;
       if (shDrag.locked === null) {
         if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
-        if (Math.abs(dx) > Math.abs(dy) || dy < 0 || (!shDrag.fromHandle && (hasScrollableAncestor(e.target, shDrag.sheet) || (shDrag.body && shDrag.body.scrollTop > 0)))) {
+        if (Math.abs(dx) > Math.abs(dy) || dy < 0 || (!shDrag.fromHandle && (hasScrollableAncestor(e.target, shDrag.sheet) || (shDrag.body && shDrag.body.scrollTop > 2)))) {
           shDrag = null;
           return;
         }
@@ -5938,7 +5945,7 @@ function bindMobileShellEvents(root) {
       var h = st.sheet.offsetHeight || 400;
       var dt = Math.max(1, Date.now() - st.t0);
       var vy = st.dy / dt;
-      if (st.dy > h * 0.35 || (st.dy > 90 && vy > 0.85)) {
+      if (st.dy > Math.min(130, h * 0.28) || (st.dy > 55 && vy > 0.6)) {
         mobCloseSheet(st.bd.id);
       } else {
         st.sheet.style.transition = 'transform var(--dur-sheet-snap) var(--ease-spring)';

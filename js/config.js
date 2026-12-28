@@ -3,4 +3,5 @@
  */
 
 var SB_URL = 'https://hjvdkwpoamgkommotzab.supabase.co',
-  SB_KEY = 'sb_publishable_U68PnX2KeFMxWJ3Tjbeiqw_1K0iMbeC';
+  SB_KEY = 'sb_publishable_U68PnX2KeFMxWJ3Tjbeiqw_1K0iMbeC',
+  RK_RECEIPT_API_URL = 'https://rencana-bot.daffagng.workers.dev/api/scan-receipt';

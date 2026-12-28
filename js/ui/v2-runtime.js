@@ -16537,10 +16537,85 @@ var ID_DEBIT_CATALOG = [
       function runCloudReceiptOcr() {
         return Promise.reject(new Error('CLOUD_DISABLED_LOCAL_ONLY'));
       }
+      function getReceiptApiEndpoint() {
+        var u = typeof window.RK_RECEIPT_API_URL === 'string' ? window.RK_RECEIPT_API_URL.trim() : '';
+        if (!u && typeof RK_RECEIPT_API_URL === 'string') u = RK_RECEIPT_API_URL.trim();
+        return u;
+      }
+      function runNativeReceiptOcr(jpegDataUrl) {
+        var pl = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ReceiptOcr;
+        if (!pl || typeof pl.recognizeReceipt !== 'function') return Promise.resolve(null);
+        return pl.recognizeReceipt({ imageBase64: jpegDataUrl }).then(function (res) {
+          if (!res || !res.text) return null;
+          var parsed = parseIndoReceiptText(String(res.text));
+          return { text: String(res.text), blocks: Array.isArray(res.blocks) ? res.blocks : [], parsed: parsed };
+        }).catch(function () { return null; });
+      }
+      function runCloudReceiptVision(jpegDataUrl, activeYear, timeoutMs) {
+        var endpoint = getReceiptApiEndpoint();
+        if (!endpoint || (typeof navigator !== 'undefined' && navigator.onLine === false)) return Promise.resolve(null);
+        var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+        var tid = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs || 8000) : null;
+        return fetch(endpoint, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ imageBase64: jpegDataUrl, mimeType: 'image/jpeg', activeYear: activeYear }),
+          signal: ctrl ? ctrl.signal : undefined
+        }).then(function (r) {
+          if (tid) clearTimeout(tid);
+          if (!r || !r.ok) return null;
+          return r.json().then(function (j) { return (j && j.ok && j.data) ? j.data : null; });
+        }).catch(function () {
+          if (tid) clearTimeout(tid);
+          return null;
+        });
+      }
+      function mergeHybridReceiptResult(cloudData, localData, thumbUrl) {
+        var lp = localData && localData.parsed ? localData.parsed : null;
+        var blocks = (localData && Array.isArray(localData.blocks)) ? localData.blocks : [];
+        if (cloudData && cloudData.total > 0) {
+          return {
+            merchant: cloudData.merchant || (lp && lp.merchant) || 'Struk Belanja',
+            total: cloudData.total,
+            amt: cloudData.total,
+            dir: cloudData.dir === '+' ? '+' : '-',
+            cat: cloudData.category || (lp && lp.cat) || 'Belanja',
+            date: cloudData.date || (lp && lp.date) || resolveScanIsoDate(0),
+            note: cloudData.note || '',
+            paymentHint: cloudData.paymentHint || (lp && lp.paymentHint) || '',
+            items: Array.isArray(cloudData.items) ? cloudData.items : [],
+            blocks: blocks,
+            thumbUrl: thumbUrl || '',
+            rawText: (localData && localData.text) || ''
+          };
+        }
+        return {
+          merchant: (lp && lp.merchant) || 'Struk Belanja',
+          total: (lp && lp.total) || (lp && lp.amt) || 0,
+          amt: (lp && lp.amt) || 0,
+          dir: (lp && lp.dir) === '+' ? '+' : '-',
+          cat: (lp && lp.cat) || 'Belanja',
+          date: (lp && lp.date) || resolveScanIsoDate(0),
+          note: '',
+          paymentHint: (lp && lp.paymentHint) || '',
+          items: (lp && Array.isArray(lp.items)) ? lp.items : [],
+          blocks: blocks,
+          thumbUrl: thumbUrl || (localData && localData.thumbUrl) || '',
+          rawText: (localData && localData.text) || ''
+        };
+      }
       function runSmartReceiptOcr(fileOrSrc, onProgress, opts) {
-        return runMultiPassReceiptOcr(fileOrSrc, onProgress, opts).then(function (res) {
-          if (res && res.parsed) res.parsed.engine = 'local';
-          return res;
+        opts = opts || {};
+        var activeYr = (typeof S !== 'undefined' && S && S.year) ? S.year : new Date().getFullYear();
+        return compressImageToJpegDataUrl(fileOrSrc, 1200, 0.84).catch(function () { return ''; }).then(function (jpegUrl) {
+          var nativeP = jpegUrl ? runNativeReceiptOcr(jpegUrl) : Promise.resolve(null);
+          var cloudP = jpegUrl ? runCloudReceiptVision(jpegUrl, activeYr, 8000) : Promise.resolve(null);
+          return nativeP.then(function (natRes) {
+            var localP = natRes ? Promise.resolve(natRes) : runMultiPassReceiptOcr(fileOrSrc, onProgress, opts);
+            return Promise.all([cloudP, localP]).then(function (pair) {
+              return mergeHybridReceiptResult(pair[0], pair[1], jpegUrl);
+            });
+          });
         });
       }
       window.rkGetCloudAiConfig = getCloudAiConfig;
@@ -17514,11 +17589,30 @@ var ID_DEBIT_CATALOG = [
       }
       window.rkClassifyTxWithMlFallback = classifyTxWithMlFallback;
 
+      window.rkSyncMobModalLock = function () {
+        var ms = document.querySelector('#mobile-app-shell .mob-shell');
+        if (!ms) return;
+        var hasOpen = !!ms.querySelector('.modal-backdrop.open');
+        ms.classList.toggle('is-modal-open', hasOpen);
+      };
+      window.rkCleanupClosedSheet = function (id) {
+        if (id === 'm-sheet-catat-voice' || id === 'm-sheet-catat-scan') {
+          closeCatatSubSheetById(id);
+        } else if (id === 'm-sheet-bf-quick' && typeof window.rkCloseBfQuickSheet === 'function') {
+          window.rkCloseBfQuickSheet();
+        } else if (id === 'm-sheet-nfc-emoney' && window.rkApkNfc && typeof window.rkApkNfc.closeSheet === 'function') {
+          window.rkApkNfc.closeSheet();
+        }
+        if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
+      };
+
       function closeCatatSubSheetById(id) {
         var bd = document.querySelector('#mobile-app-shell #' + id);
         if (id === 'm-sheet-catat-scan') {
           catatScanState.reqId++;
           stopCatatScanTimer();
+          closeScanStageOverlay();
+          closeScanPickerSheet();
           revokeScanObjUrl();
         }
         if (id === 'm-sheet-catat-voice') {
@@ -17527,6 +17621,7 @@ var ID_DEBIT_CATALOG = [
         }
         var wasOpen = !!(bd && bd.classList.contains('open'));
         if (bd) bd.classList.remove('open');
+        if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
         return wasOpen;
       }
 
@@ -17614,11 +17709,8 @@ var ID_DEBIT_CATALOG = [
         }
         if (typeof MOB_STATE !== 'undefined') {
           MOB_STATE.kasType = nextDir;
-          if (nextDir === 'debt') {
-            MOB_STATE.kasDebtKind = payload.debtKind || 'utang';
-          } else {
-            MOB_STATE.kasCat = nextCat;
-          }
+          if (nextDir === 'debt') MOB_STATE.kasDebtKind = payload.debtKind || 'utang';
+          else MOB_STATE.kasCat = nextCat;
         }
         var debtSel = form.querySelector('#m-kas-debt-kind');
         var debtNmEl = form.querySelector('#m-kas-debt-name');
@@ -17627,16 +17719,14 @@ var ID_DEBIT_CATALOG = [
         if (nextDir === 'debt') {
           if (debtSel) debtSel.value = payload.debtKind || 'utang';
           if (debtNmEl) debtNmEl.value = String(payload.debtName || '').slice(0, 40);
-        } else {
-          if (noteEl && payload.note) noteEl.value = nextNote;
+        } else if (noteEl && payload.note) {
+          noteEl.value = nextNote;
         }
         if (amtEl && payload.amt > 0) {
           if (typeof setRpVal === 'function') setRpVal(amtEl, payload.amt);
           else amtEl.value = Number(payload.amt).toLocaleString('id-ID');
         }
-        if (payload.date && typeof mobSetDateVal === 'function') {
-          mobSetDateVal('m-kas-date', payload.date);
-        }
+        if (payload.date && typeof mobSetDateVal === 'function') mobSetDateVal('m-kas-date', payload.date);
         if (typeof window.renderMobKas === 'function') window.renderMobKas();
         syncCardSource();
         updateKasAmount(form);
@@ -17648,274 +17738,234 @@ var ID_DEBIT_CATALOG = [
         setAiReviewBanner(sourceType);
       }
 
-      function renderCatatScanSheet() {
-        var bd = document.querySelector('#mobile-app-shell #m-sheet-catat-scan');
-        if (!bd) return;
-        var body = bd.querySelector('#m-scs-body');
-        if (!body) return;
-
-        function startOcrScan(file) {
-          if (!file) return;
+      var scanStageTimers = [];
+      function clearScanStageTimers() {
+        scanStageTimers.forEach(function (t) { clearTimeout(t); });
+        scanStageTimers = [];
+      }
+      function closeScanStageOverlay() {
+        clearScanStageTimers();
+        var st = document.querySelector('#mobile-app-shell #m-scan-stage');
+        if (st) st.classList.remove('is-open', 'phase-laser', 'phase-ocr', 'phase-done');
+      }
+      function closeScanPickerSheet() {
+        var pk = document.querySelector('#mobile-app-shell #m-sheet-scs-picker');
+        if (pk) pk.classList.remove('open');
+        if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
+      }
+      function ensureScanStageOverlay(ms) {
+        var st = ms.querySelector('#m-scan-stage');
+        if (st) return st;
+        st = document.createElement('div');
+        st.id = 'm-scan-stage';
+        st.className = 'm-scs-stage';
+        st.setAttribute('aria-live', 'polite');
+        st.innerHTML =
+          '<div class="m-scs-stage-top">' +
+            '<button type="button" class="m-scs-stage-btn" id="m-scs-stage-cancel" aria-label="Batal">' + K_BACK_SVG + '</button>' +
+            '<span class="m-scs-stage-ttl">Scan Struk</span>' +
+            '<span class="m-scs-stage-spacer" aria-hidden="true"></span>' +
+          '</div>' +
+          '<div class="m-scs-viewfinder">' +
+            '<span class="m-scs-corner is-tl" aria-hidden="true"></span><span class="m-scs-corner is-tr" aria-hidden="true"></span>' +
+            '<span class="m-scs-corner is-bl" aria-hidden="true"></span><span class="m-scs-corner is-br" aria-hidden="true"></span>' +
+            '<div class="m-scs-laser" aria-hidden="true"></div>' +
+            '<div class="m-scs-badge" aria-hidden="true"><div class="m-scs-badge-in"><div class="m-scs-morph"></div><span class="m-scs-done-chk">✓</span></div></div>' +
+            '<div class="m-scs-preview-wrap"><div class="m-scs-ocr-boxes" id="m-scs-ocr-boxes" aria-hidden="true"></div><img class="m-scs-photo" id="m-scs-stage-img" alt="Pratinjau struk"></div>' +
+            '<div class="m-scs-status-pill" id="m-scs-stage-pill">Memindai struk…</div>' +
+          '</div>';
+        ms.appendChild(st);
+        st.querySelector('#m-scs-stage-cancel').onclick = function () {
+          catatScanState.reqId++;
           stopCatatScanTimer();
-          revokeScanObjUrl();
-          var myReq = ++catatScanState.reqId;
-          var maxPct = 6;
-          if (typeof file !== 'string' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
-            try { catatScanState.objUrl = URL.createObjectURL(file); } catch (_) { catatScanState.objUrl = ''; }
-          }
-          catatScanState.thumbUrl = catatScanState.objUrl || (typeof file === 'string' ? file : '');
-          catatScanState.fileName = file.name || 'Struk';
-          catatScanState.phase = 'scanning';
-          catatScanState.pct = 6;
-          catatScanState.statusText = 'Mempersiapkan gambar struk (6%)...';
-          catatScanState.rawText = '';
-          catatScanState.errMsg = '';
-          catatScanState.result = null;
-          renderCatatScanSheet();
-
-          function applyUiProgress(nextPct, msg) {
-            if (catatScanState.reqId !== myReq) return;
-            var n = Math.min(100, Math.max(1, Math.round(nextPct || maxPct)));
-            if (n < maxPct) n = maxPct;
-            maxPct = n;
-            catatScanState.pct = maxPct;
-            if (msg) catatScanState.statusText = msg;
-            var stEl = bd.querySelector('#m-scs-status-txt');
-            if (stEl && catatScanState.statusText) stEl.textContent = catatScanState.statusText;
-            var progEl = bd.querySelector('#m-scs-prog');
-            if (progEl) progEl.setAttribute('aria-valuenow', String(maxPct));
-            var fillEl = bd.querySelector('#m-scs-prog-fill');
-            if (fillEl) fillEl.style.width = maxPct + '%';
-          }
-
-          var loggerFn = function (m) {
-            if (catatScanState.reqId !== myReq || !m) return;
-            if (m.status === 'monotonic_ocr') {
-              applyUiProgress(typeof m.pct === 'number' ? m.pct : maxPct, m.message);
-            } else if (m.status === 'recognizing text' && typeof m.progress === 'number') {
-              var legacyPct = Math.max(maxPct, Math.min(96, Math.round(24 + m.progress * 72)));
-              applyUiProgress(legacyPct, 'Membaca teks struk (' + legacyPct + '%)...');
-            } else if (m.status === 'loading language traineddata' || m.status === 'initializing api') {
-              var loadPct = Math.max(maxPct, 16);
-              applyUiProgress(loadPct, 'Memuat mesin OCR (' + loadPct + '%)...');
-            }
-          };
-
-          catatScanTimer = setTimeout(function () {
-            if (catatScanState.reqId !== myReq) return;
-            catatScanState.reqId++;
-            catatScanTimer = null;
-            terminateCachedOcrWorker();
-            var curBdT = document.querySelector('#mobile-app-shell #m-sheet-catat-scan.open');
-            if (!curBdT) return;
-            catatScanState.phase = 'result';
-            catatScanState.rawText = '';
-            catatScanState.errMsg = 'Pemindaian melebihi batas 15 detik. Cek foto di bawah dan ketik nominal manual.';
-            catatScanState.result = { amt: 0, merchant: 'Struk Belanja', cat: 'Belanja', dir: '-', date: resolveScanIsoDate(0), isEstimate: false, sub: 'Waktu habis · isi manual' };
-            renderCatatScanSheet();
-          }, 15000);
-
-          runSmartReceiptOcr(file, loggerFn, {
-            timeoutMs: 15000,
-            isCancelled: function () { return catatScanState.reqId !== myReq; }
-          })
-            .then(function (best) {
-              stopCatatScanTimer();
-              var curBd = document.querySelector('#mobile-app-shell #m-sheet-catat-scan.open');
-              if (!curBd || catatScanState.reqId !== myReq || !best) return;
-              applyUiProgress(100, 'Struk terbaca (100%)');
-              if (best.thumbUrl) catatScanState.thumbUrl = best.thumbUrl;
-              var text = best && best.text ? String(best.text) : '';
-              catatScanState.rawText = text;
-              catatScanState.phase = 'result';
-              if (!text.trim()) {
-                catatScanState.errMsg = 'Teks pada gambar tidak terbaca. Cek foto di bawah dan ketik nominal manual.';
-                catatScanState.result = { amt: 0, merchant: 'Struk Belanja', cat: 'Belanja', dir: '-', date: resolveScanIsoDate(0), isEstimate: false, sub: 'Nominal belum terbaca otomatis' };
-              } else {
-                catatScanState.result = (best && best.parsed) ? best.parsed : parseIndoReceiptText(text);
-                if (!(catatScanState.result.amt > 0)) {
-                  catatScanState.errMsg = 'Nominal belum terbaca otomatis. Cek foto di bawah dan ketik nominal manual.';
-                }
-              }
-              renderCatatScanSheet();
-            })
-            .catch(function (err) {
-              stopCatatScanTimer();
-              if (err && err.message === 'OCR_CANCELLED') return;
-              var curBd = document.querySelector('#mobile-app-shell #m-sheet-catat-scan.open');
-              if (!curBd || catatScanState.reqId !== myReq) return;
-              catatScanState.phase = 'result';
-              catatScanState.rawText = '';
-              var isTimeout = err && err.message === 'OCR_TIMEOUT';
-              var isOffline = err && (err.message === 'TIMEOUT' || err.message === 'SCRIPT_ERR' || err.message === 'OCR_UNAVAILABLE');
-              catatScanState.errMsg = isTimeout
-                ? 'Pemindaian melebihi batas 15 detik. Cek foto di bawah dan ketik nominal manual.'
-                : (isOffline
-                    ? 'Mesin OCR gagal dimuat (butuh akses internet atau coba lagi). Anda dapat mengisi nominal secara manual.'
-                    : 'Gambar tidak dapat diproses. Silakan coba foto ulang atau isi manual.');
-              catatScanState.result = { amt: 0, merchant: 'Struk Belanja', cat: 'Belanja', dir: '-', date: resolveScanIsoDate(0), isEstimate: false, sub: isTimeout ? 'Waktu habis · isi manual' : 'OCR belum berhasil' };
-              renderCatatScanSheet();
-            });
-        }
-
-        if (catatScanState.phase === 'scanning') {
-          var scanPctNow = Math.max(6, Math.min(100, Number(catatScanState.pct) || 6));
-          body.innerHTML =
-            '<div class="m-fsc-scanning-box">' +
-              '<div class="m-fsc-scan-pulse" aria-hidden="true">' + K_CATAT_SCAN_SVG + '</div>' +
-              '<div class="m-fsc-scan-status" id="m-scs-status-txt">' + esc(catatScanState.statusText || 'Mempersiapkan gambar struk (6%)...') + '</div>' +
-              '<div class="m-fsc-scan-prog" id="m-scs-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + scanPctNow + '" aria-label="Progres pemindaian struk">' +
-                '<div class="m-fsc-scan-prog-fill" id="m-scs-prog-fill" style="width:' + scanPctNow + '%"></div>' +
-              '</div>' +
-              '<div style="font-size:12px;color:var(--text-secondary)">' + esc(catatScanState.fileName || 'Memproses gambar struk') + '</div>' +
-              '<button type="button" class="m-scs-cancel-btn" id="m-scs-cancel-scan">Batalkan</button>' +
-            '</div>';
-          var cancelBtn = body.querySelector('#m-scs-cancel-scan');
-          if (cancelBtn) {
-            cancelBtn.onclick = function () {
-              catatScanState.reqId++;
-              stopCatatScanTimer();
-              terminateCachedOcrWorker();
-              revokeScanObjUrl();
-              catatScanState.thumbUrl = '';
-              catatScanState.phase = 'pick';
-              catatScanState.statusText = '';
-              catatScanState.errMsg = '';
-              catatScanState.result = null;
-              renderCatatScanSheet();
-              showMobToast('Pemindaian dibatalkan');
-            };
-          }
-          return;
-        }
-
-        if (catatScanState.phase === 'result' && catatScanState.result) {
-          var sr = catatScanState.result;
-          var hasAmt = sr.amt > 0;
-          var thumbSrc = catatScanState.thumbUrl || catatScanState.objUrl || '';
-          var badgeTxt = !hasAmt ? 'Perlu Cek Manual' : (sr.isEstimate ? 'Estimasi Harga Jual' : 'Siap Dicek');
-          var thumbHtml = thumbSrc
-            ? '<button type="button" class="m-scs-thumb-wrap" id="m-scs-thumb-toggle" aria-expanded="false" aria-label="Perbesar atau perkecil foto struk">' +
-                '<img class="m-scs-thumb-img" id="m-scs-thumb-img" src="' + esc(thumbSrc) + '" alt="Pratinjau foto struk">' +
-                '<span class="m-scs-thumb-hint" id="m-scs-thumb-hint">Ketuk foto untuk memperbesar</span>' +
-              '</button>'
-            : '';
-          var manualAmtHtml = !hasAmt
-            ? '<div class="m-scs-manual-amt-box">' +
-                '<label class="m-fsc-review-k" for="m-scs-manual-amt">Nominal Cepat (Rp)</label>' +
-                '<div class="m-scs-manual-amt-wrap" id="m-scs-manual-amt-wrap">' +
-                  '<span class="m-scs-manual-rp" aria-hidden="true">Rp</span>' +
-                  '<input id="m-scs-manual-amt" type="text" inputmode="numeric" autocomplete="off" placeholder="mis. 48.500" value="">' +
-                '</div>' +
-              '</div>'
-            : '';
-          body.innerHTML =
-            '<div class="m-fsc-review-card">' +
-              '<div class="m-fsc-review-top">' +
-                '<span class="m-fsc-review-badge">' + esc(badgeTxt) + '</span>' +
-                '<span style="font-size:11.5px;color:var(--text-secondary)">' + esc(sr.sub || 'Hasil OCR struk') + '</span>' +
-              '</div>' +
-              (hasAmt ? '<div class="m-fsc-review-amt">' + esc(fmtRpFull(sr.amt)) + '</div>' : manualAmtHtml) +
-              (catatScanState.errMsg ? '<div style="font-size:12px;color:var(--crimson);font-weight:600">' + esc(catatScanState.errMsg) + '</div>' : '') +
-              thumbHtml +
-              '<div class="m-fsc-review-grid">' +
-                '<div><span class="m-fsc-review-k">Merchant / Nama</span><div class="m-scs-merch-row"><span id="m-scs-brand-ico" aria-hidden="true">' + ((typeof window.rkBrandIconHtml === 'function') ? window.rkBrandIconHtml({ name: sr.merchant, cat: sr.cat }, 26) : catLogoSized(sr.cat, 26)) + '</span><input class="m-fsc-scan-note-inp" id="m-scs-merch-edit" type="text" maxlength="40" value="' + esc(sr.merchant) + '"></div></div>' +
-                '<div><span class="m-fsc-review-k">Kategori &amp; Tanggal</span><span class="m-fsc-review-v" style="margin-top:6px">' + esc(sr.cat + ' · ' + formatScanDateLabel(sr.date)) + '</span></div>' +
-              '</div>' +
-              '<details class="m-fsc-scan-raw">' +
-                '<summary>Lihat / koreksi teks hasil baca OCR</summary>' +
-                '<textarea class="m-fsc-scan-raw-ta" id="m-scs-raw-ta" placeholder="Tempel atau perbaiki teks struk di sini...">' + esc(catatScanState.rawText || '') + '</textarea>' +
-                '<button type="button" class="m-fsc-sub-btn is-sec" id="m-scs-reparse" style="width:100%;margin-top:6px;min-height:38px">Baca Ulang Teks</button>' +
-              '</details>' +
-            '</div>' +
-            '<div class="m-fsc-sub-acts">' +
-              '<button type="button" class="m-fsc-sub-btn is-sec" id="m-scs-retry">Scan Ulang</button>' +
-              '<button type="button" class="m-fsc-sub-btn is-pri" id="m-scs-apply">Gunakan Hasil</button>' +
-            '</div>';
-          var thumbToggle = body.querySelector('#m-scs-thumb-toggle');
-          if (thumbToggle) {
-            thumbToggle.onclick = function () {
-              var im = body.querySelector('#m-scs-thumb-img');
-              var hTxt = body.querySelector('#m-scs-thumb-hint');
-              if (!im) return;
-              var exp = im.classList.toggle('is-expanded');
-              thumbToggle.setAttribute('aria-expanded', exp ? 'true' : 'false');
-              if (hTxt) hTxt.textContent = exp ? 'Ketuk foto untuk memperkecil' : 'Ketuk foto untuk memperbesar';
-            };
-          }
-          var manualInp = body.querySelector('#m-scs-manual-amt');
-          var manualWrap = body.querySelector('#m-scs-manual-amt-wrap');
-          if (manualInp) {
-            manualInp.addEventListener('input', function () {
-              var dig = String(manualInp.value || '').replace(/\D+/g, '').slice(0, 10);
-              var num = dig ? parseInt(dig, 10) : 0;
-              manualInp.value = num > 0 ? num.toLocaleString('id-ID') : '';
-              if (catatScanState.result) catatScanState.result.amt = num > 0 ? num : 0;
-              if (manualWrap && num > 0) manualWrap.classList.remove('is-fsc-invalid', 'is-fsc-shaking');
-            });
-          }
-          var merchEdit = body.querySelector('#m-scs-merch-edit');
-          if (merchEdit) {
-            merchEdit.oninput = function () {
-              if (catatScanState.result) catatScanState.result.merchant = merchEdit.value.slice(0, 40);
-              var icoSlot = body.querySelector('#m-scs-brand-ico');
-              if (icoSlot && typeof window.rkBrandIconHtml === 'function') {
-                icoSlot.innerHTML = window.rkBrandIconHtml({ name: merchEdit.value, cat: sr.cat }, 26);
-              }
-            };
-          }
-          var reparseBtn = body.querySelector('#m-scs-reparse');
-          var rawTa = body.querySelector('#m-scs-raw-ta');
-          if (reparseBtn && rawTa) {
-            reparseBtn.onclick = function () {
-              var txt = rawTa.value || '';
-              catatScanState.rawText = txt;
-              catatScanState.result = parseIndoReceiptText(txt);
-              catatScanState.errMsg = catatScanState.result.amt > 0 ? '' : 'Nominal belum terbaca otomatis. Cek foto di bawah dan ketik nominal manual.';
-              renderCatatScanSheet();
-            };
-          }
-          body.querySelector('#m-scs-retry').onclick = function () {
-            catatScanState.reqId++;
-            stopCatatScanTimer();
-            revokeScanObjUrl();
-            catatScanState.thumbUrl = '';
-            catatScanState.phase = 'pick';
-            catatScanState.result = null;
-            catatScanState.rawText = '';
+          terminateCachedOcrWorker();
+          closeScanStageOverlay();
+          catatScanState.phase = 'pick';
+          openCatatScanSheet();
+        };
+        return st;
+      }
+      function renderScanBoundingBoxes(boxesEl, blocks) {
+        if (!boxesEl) return;
+        var colors = ['#38BDF8', '#34D399', '#FBBF24', '#A78BFA', '#FB7185'];
+        var list = Array.isArray(blocks) && blocks.length ? blocks.slice(0, 8) : [
+          { box: { x: 0.12, y: 0.05, w: 0.76, h: 0.09 } },
+          { box: { x: 0.06, y: 0.21, w: 0.88, h: 0.10 } },
+          { box: { x: 0.06, y: 0.35, w: 0.88, h: 0.11 } },
+          { box: { x: 0.06, y: 0.50, w: 0.88, h: 0.10 } },
+          { box: { x: 0.06, y: 0.65, w: 0.88, h: 0.09 } }
+        ];
+        boxesEl.innerHTML = list.map(function (b, idx) {
+          var r = b && b.box;
+          if (!r) return '';
+          var c = colors[idx % colors.length];
+          return '<span class="m-scs-ocr-box" style="left:' + (r.x * 100).toFixed(1) + '%;top:' + (r.y * 100).toFixed(1) + '%;width:' + (r.w * 100).toFixed(1) + '%;height:' + (r.h * 100).toFixed(1) + '%;border-color:' + c + ';background:' + c + '33"></span>';
+        }).join('');
+      }
+      function buildScanConfirmDraft(raw) {
+        var r = raw || {};
+        var cards = getSakuActiveCards();
+        var defId = resolveSakuDefaultCardId(cards);
+        var hint = String(r.paymentHint || r.note || '').trim();
+        var cm = (typeof window.rkMatchCardFromText === 'function' && hint)
+          ? window.rkMatchCardFromText(hint, cards, defId)
+          : { status: 'default', card: cards.find(function (c) { return String(c.id) === defId; }) || cards[0] || null };
+        var isAmbig = cm && cm.status === 'ambiguous';
+        return {
+          merchant: String(r.merchant || 'Struk Belanja').trim().slice(0, 40) || 'Struk Belanja',
+          total: Math.max(0, Math.round(Number(r.total != null ? r.total : r.amt) || 0)),
+          dir: r.dir === '+' ? '+' : '-',
+          cat: String(r.cat || r.category || 'Belanja').trim() || 'Belanja',
+          date: String(r.date || resolveScanIsoDate(0)).slice(0, 10),
+          note: String(r.note || '').trim().slice(0, 80),
+          paymentHint: hint,
+          items: Array.isArray(r.items) ? r.items.slice(0, 40) : [],
+          cardStatus: isAmbig ? 'ambiguous' : 'resolved',
+          cardId: isAmbig ? '' : (cm && cm.card ? String(cm.card.id) : defId),
+          ambigBankKey: isAmbig ? (cm.bankKey || '') : '',
+          ambigQuery: isAmbig ? (cm.query || 'Kartu') : '',
+          ambigCandidates: isAmbig && Array.isArray(cm.candidates) ? cm.candidates.slice() : []
+        };
+      }
+      function ensureScanPickerSheet(ms) {
+        var sh = ms.querySelector('#m-sheet-scs-picker');
+        if (sh) return sh;
+        sh = document.createElement('div');
+        sh.id = 'm-sheet-scs-picker';
+        sh.className = 'modal-backdrop m-scs-nested-bd';
+        sh.setAttribute('role', 'dialog');
+        sh.setAttribute('aria-modal', 'true');
+        sh.innerHTML =
+          '<div class="modal-sheet m-bf-sh-card">' +
+            '<div class="m-bf-sh-handle" aria-hidden="true"></div>' +
+            '<div class="m-bf-sh-hd"><h3 class="m-bf-sh-title" id="m-scs-pk-ttl">Pilih</h3>' +
+            '<button type="button" class="m-bf-sh-close" id="m-scs-pk-close" aria-label="Tutup">' + K_CLOSE_SVG + '</button></div>' +
+            '<div class="m-bf-sh-body m-scv-cards-list" id="m-scs-pk-body"></div>' +
+          '</div>';
+        ms.appendChild(sh);
+        sh.addEventListener('click', function (ev) { if (ev.target === sh) closeScanPickerSheet(); });
+        sh.querySelector('#m-scs-pk-close').onclick = closeScanPickerSheet;
+        return sh;
+      }
+      function openScanCardPicker(continueSave, showAllOverride) {
+        var ms = document.querySelector('#mobile-app-shell .mob-shell');
+        var cur = catatScanState.result;
+        if (!ms || !cur) return;
+        var allCards = getSakuActiveCards();
+        var isAmbig = cur.cardStatus === 'ambiguous' && !cur.cardId && !showAllOverride;
+        var list = isAmbig ? cur.ambigCandidates : allCards;
+        var sh = ensureScanPickerSheet(ms);
+        sh.querySelector('#m-scs-pk-ttl').textContent = isAmbig ? ('Pilih Kartu ' + cur.ambigQuery + ' (' + list.length + ')') : 'Pilih Sumber Dana';
+        var body = sh.querySelector('#m-scs-pk-body');
+        var optsHtml = list.map(function (c) {
+          var cid = String(c.id || '');
+          var bal = p11CardCurrentBal(c);
+          var subTxt = (c.isCash || c.kind === 'cash') ? 'Dompet Tunai' : (c.last4 ? ('•••• ' + c.last4) : (c.tierName || c.bank || 'Debit'));
+          var thumb = typeof renderApkCardThumb === 'function' ? renderApkCardThumb(c) : '';
+          return '<button type="button" class="m-fs-card-opt' + (cid === cur.cardId ? ' is-selected' : '') + '" data-scs-pick-card="' + esc(cid) + '">' +
+            thumb + '<span class="m-fs-card-meta"><div class="m-fs-card-name">' + esc(c.alias || c.label || c.bank || 'Kartu') + '</div><div class="m-fs-card-sub">' + esc(subTxt) + '</div></span>' +
+            '<span class="m-fs-card-bal pv">' + esc(fmtRpFull(bal)) + '</span></button>';
+        }).join('');
+        var allLink = isAmbig ? '<button type="button" class="m-saku-show-all-btn" id="m-scs-show-all-cards">Lihat semua kartu lain (' + allCards.length + ')</button>' : '';
+        body.innerHTML = optsHtml + allLink;
+        body.querySelectorAll('[data-scs-pick-card]').forEach(function (btn) {
+          btn.onclick = function () {
+            cur.cardId = btn.getAttribute('data-scs-pick-card') || '';
+            cur.cardStatus = 'resolved';
+            cur.ambigCandidates = [];
             catatScanState.errMsg = '';
+            closeScanPickerSheet();
+            renderCatatScanSheet();
+            if (continueSave) saveScanConfirmedTx();
+          };
+        });
+        var allBtn = body.querySelector('#m-scs-show-all-cards');
+        if (allBtn) allBtn.onclick = function () { openScanCardPicker(continueSave, true); };
+        sh.classList.add('open');
+        if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
+      }
+      function openScanCatPicker() {
+        var ms = document.querySelector('#mobile-app-shell .mob-shell');
+        var cur = catatScanState.result;
+        if (!ms || !cur) return;
+        var sh = ensureScanPickerSheet(ms);
+        sh.querySelector('#m-scs-pk-ttl').textContent = 'Pilih Kategori';
+        var cats = getCatatAllowedCats(cur.dir);
+        if (!cats.length) cats = ['Makanan', 'Transport', 'Belanja', 'Tagihan rutin', 'Hiburan', 'Kesehatan', 'Lainnya'];
+        var body = sh.querySelector('#m-scs-pk-body');
+        body.innerHTML = cats.map(function (cat) {
+          return '<button type="button" class="m-fs-card-opt' + (cat === cur.cat ? ' is-selected' : '') + '" data-scs-pick-cat="' + esc(cat) + '">' +
+            '<span class="m-saku-row-ico" aria-hidden="true">' + catLogoSized(cat, 28) + '</span>' +
+            '<span class="m-fs-card-meta"><div class="m-fs-card-name">' + esc(cat) + '</div></span></button>';
+        }).join('');
+        body.querySelectorAll('[data-scs-pick-cat]').forEach(function (btn) {
+          btn.onclick = function () {
+            cur.cat = btn.getAttribute('data-scs-pick-cat') || cur.cat;
+            closeScanPickerSheet();
             renderCatatScanSheet();
           };
-          body.querySelector('#m-scs-apply').onclick = function () {
-            var res = catatScanState.result;
-            var pickedAmt = manualInp ? getRpVal(manualInp) : (res ? res.amt : 0);
-            if (manualInp && !(pickedAmt > 0 && Number.isSafeInteger(pickedAmt))) {
-              if (manualWrap) {
-                manualWrap.classList.remove('is-fsc-shaking');
-                manualWrap.classList.add('is-fsc-invalid');
-                void manualWrap.offsetWidth;
-                manualWrap.classList.add('is-fsc-shaking');
-                setTimeout(function () { manualWrap.classList.remove('is-fsc-shaking'); }, 380);
-              }
-              if (typeof rkHaptic === 'function') try { rkHaptic('edge'); } catch (_) {}
-              showMobToast('Ketik nominal struk terlebih dahulu');
-              manualInp.focus();
-              return;
-            }
-            var editedName = merchEdit ? merchEdit.value.trim().slice(0, 40) : res.merchant;
-            applyParsedTxToCatat({
-              dir: res.dir || '-',
-              amt: pickedAmt,
-              cat: res.cat,
-              note: editedName || res.merchant,
-              date: res.date
-            }, 'scan');
-            closeCatatSubSheetById('m-sheet-catat-scan');
-            showMobToast('Hasil struk diisi · cek sebelum simpan');
-          };
+        });
+        sh.classList.add('open');
+        if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
+      }
+      function shakeScanSheet() {
+        var sh = document.querySelector('#mobile-app-shell #m-sheet-catat-scan .modal-sheet');
+        if (!sh) return;
+        sh.classList.remove('is-fsc-shaking');
+        void sh.offsetWidth;
+        sh.classList.add('is-fsc-shaking');
+        setTimeout(function () { sh.classList.remove('is-fsc-shaking'); }, 380);
+        if (typeof rkHaptic === 'function') rkHaptic('error');
+      }
+      function saveScanConfirmedTx() {
+        var cur = catatScanState.result;
+        if (!cur) return;
+        if (!(cur.total > 0)) {
+          catatScanState.errMsg = 'Masukkan nominal transaksi terlebih dahulu.';
+          renderCatatScanSheet();
+          shakeScanSheet();
           return;
         }
-
+        if (cur.cardStatus === 'ambiguous' && !cur.cardId) {
+          openScanCardPicker(true, false);
+          return;
+        }
+        var cards = getSakuActiveCards();
+        var card = cards.find(function (c) { return String(c.id) === String(cur.cardId); }) || cards[0];
+        if (!card) return;
+        var bal = p11CardCurrentBal(card);
+        if (cur.dir === '-' && cur.total > bal) {
+          var cNm = card.alias || card.label || card.bank || 'Kartu';
+          catatScanState.errMsg = 'Saldo ' + cNm + ' kurang ' + fmtRpFull(cur.total - bal) + ' (sisa ' + fmtRpFull(bal) + ')';
+          renderCatatScanSheet();
+          shakeScanSheet();
+          return;
+        }
+        var P = typeof kasLinked === 'function' ? kasLinked() : null;
+        if (!P || !Array.isArray(P.tx)) return;
+        var built = (typeof window.rkBuildReceiptSavedTransactions === 'function')
+          ? window.rkBuildReceiptSavedTransactions(cur, { cardId: String(card.id), nowTs: Date.now() })
+          : [];
+        if (!built.length) return;
+        var snSc = typeof snap === 'function' ? snap('Sebelum simpan hasil scan struk') : null;
+        built.forEach(function (txObj) {
+          P.tx.push(txObj);
+          if (txObj.t === '-' && !txObj.debt && typeof autoMatchTx === 'function') autoMatchTx(txObj);
+        });
+        closeCatatSubSheetById('m-sheet-catat-scan');
+        if (typeof save === 'function') save();
+        if (typeof syncUI === 'function') syncUI();
+        onTxSaved();
+        showMobToast('Tercatat · ' + built.length + ' transaksi', snSc ? function () {
+          if (typeof restoreSnap === 'function') restoreSnap(snSc.t);
+        } : null);
+      }
+      function renderScanPickStage(bd, startOcrFn) {
+        var titleEl = bd.querySelector('#m-scs-title');
+        var rescanEl = bd.querySelector('#m-scs-rescan');
+        var body = bd.querySelector('#m-scs-body');
+        if (titleEl) titleEl.textContent = 'Scan Struk';
+        if (rescanEl) rescanEl.hidden = true;
         body.innerHTML =
           '<input id="m-scs-file-cam" type="file" accept="image/*" capture="environment" hidden>' +
           '<input id="m-scs-file-gal" type="file" accept="image/*" hidden>' +
@@ -17923,56 +17973,166 @@ var ID_DEBIT_CATALOG = [
             '<button type="button" class="m-fsc-scan-cam is-split" id="m-scs-camera-btn">' +
               '<span class="m-fsc-cam-ico" aria-hidden="true">' + K_CATAT_CAM_SVG + '</span>' +
               '<span class="m-fsc-cam-title">Ambil Foto</span>' +
-              '<span class="m-fsc-cam-sub">Buka kamera</span>' +
+              '<span class="m-fsc-cam-sub">Kamera belakang</span>' +
             '</button>' +
             '<button type="button" class="m-fsc-scan-cam is-split" id="m-scs-gallery-btn">' +
               '<span class="m-fsc-cam-ico" aria-hidden="true">' + K_CATAT_GAL_SVG + '</span>' +
               '<span class="m-fsc-cam-title">Pilih Galeri</span>' +
-              '<span class="m-fsc-cam-sub">JPG / PNG</span>' +
+              '<span class="m-fsc-cam-sub">Foto / screenshot</span>' +
             '</button>' +
           '</div>';
-
-        var camBtn = body.querySelector('#m-scs-camera-btn');
-        var galBtn = body.querySelector('#m-scs-gallery-btn');
-        var camInp = body.querySelector('#m-scs-file-cam');
-        var galInp = body.querySelector('#m-scs-file-gal');
-        var pickGrid = body.querySelector('#m-scs-pick-grid');
-
-        function wireScanFileInput(btn, inp) {
+        function wireFile(btn, inp) {
           if (!btn || !inp) return;
           btn.onclick = function () { inp.click(); };
           inp.onchange = function () {
             var f = inp.files && inp.files[0];
             inp.value = '';
-            if (f) startOcrScan(f);
+            if (f) startOcrFn(f);
           };
-          btn.addEventListener('dragover', function (ev) {
-            ev.preventDefault();
-            btn.classList.add('is-drag');
-          });
-          btn.addEventListener('dragleave', function () {
-            btn.classList.remove('is-drag');
-          });
-          btn.addEventListener('drop', function (ev) {
-            ev.preventDefault();
-            btn.classList.remove('is-drag');
-            var f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
-            if (f) startOcrScan(f);
-          });
         }
-        wireScanFileInput(camBtn, camInp);
-        wireScanFileInput(galBtn, galInp);
-        if (pickGrid) {
-          pickGrid.addEventListener('dragover', function (ev) { ev.preventDefault(); });
-          pickGrid.addEventListener('drop', function (ev) {
-            if (ev.target && ev.target.closest && ev.target.closest('.m-fsc-scan-cam')) return;
-            ev.preventDefault();
-            var f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
-            if (f) startOcrScan(f);
-          });
-        }
+        wireFile(body.querySelector('#m-scs-camera-btn'), body.querySelector('#m-scs-file-cam'));
+        wireFile(body.querySelector('#m-scs-gallery-btn'), body.querySelector('#m-scs-file-gal'));
       }
-
+      function renderScanConfirmStage(bd, startPickFn) {
+        var titleEl = bd.querySelector('#m-scs-title');
+        var rescanEl = bd.querySelector('#m-scs-rescan');
+        var body = bd.querySelector('#m-scs-body');
+        var cur = catatScanState.result;
+        if (!cur) return;
+        if (titleEl) titleEl.textContent = 'Konfirmasi Transaksi';
+        if (rescanEl) { rescanEl.hidden = false; rescanEl.onclick = startPickFn; }
+        var isIn = cur.dir === '+';
+        var cards = getSakuActiveCards();
+        var cardObj = cards.find(function (c) { return String(c.id) === String(cur.cardId); }) || cards[0];
+        var isAmbig = cur.cardStatus === 'ambiguous' && !cur.cardId;
+        var cardLbl = isAmbig ? ('⚠ Pilih ' + cur.ambigQuery + ' (' + cur.ambigCandidates.length + ')') : (cardObj ? (cardObj.alias || cardObj.label || cardObj.bank) : 'Dompet Utama');
+        var itemsHtml = cur.items.length ? (
+          '<div class="m-scs-card">' +
+            '<div class="m-scs-items-hd"><span>Daftar Item (' + cur.items.length + ')</span>' +
+            '<span class="m-scs-items-badge">' + (cur.items.length >= 2 ? ('Grup ' + cur.items.length + ' item') : '1 item') + '</span></div>' +
+            cur.items.map(function (it) {
+              return '<div class="m-scs-item-row"><div><div class="m-scs-item-nm">' + esc(it.name) + '</div>' +
+                (it.qty ? '<div class="m-scs-item-sub">' + esc(it.qty) + '</div>' : '') +
+                '</div><div class="m-scs-item-amt pv">' + esc(fmtRpFull(it.amt)) + '</div></div>';
+            }).join('') +
+          '</div>'
+        ) : '';
+        var heroAmtHtml = cur.total > 0
+          ? '<div class="m-scs-hero-amt pv' + (isIn ? ' is-in' : '') + '">' + esc((isIn ? '+' : '−') + fmtRpFull(cur.total)) + '</div>'
+          : '<div class="m-scs-manual-amt-wrap"><span class="m-scs-manual-rp">Rp</span><input id="m-scs-manual-amt" type="text" inputmode="numeric" spellcheck="false" autocomplete="off" placeholder="Isi nominal"></div>';
+        body.innerHTML =
+          '<div class="m-scs-scroll">' +
+            '<div class="m-scs-dir-seg">' +
+              '<button type="button" id="m-scs-dir-out" class="' + (!isIn ? 'is-active' : '') + '">Pengeluaran</button>' +
+              '<button type="button" id="m-scs-dir-in" class="' + (isIn ? 'is-active' : '') + '">Pemasukan</button>' +
+            '</div>' +
+            '<div class="m-scs-hero"><div class="m-scs-merchant">' + esc(cur.merchant) + '</div>' + heroAmtHtml + '</div>' +
+            '<div class="m-scs-meta-grid">' +
+              '<button type="button" class="m-scs-meta-card' + (isAmbig ? ' is-ambig' : '') + '" id="m-scs-card-btn">' +
+                '<span class="m-scs-meta-k">Sumber Dana</span><span class="m-scs-meta-v"><span>' + esc(cardLbl) + '</span><span>⌄</span></span></button>' +
+              '<button type="button" class="m-scs-meta-card" id="m-scs-cat-btn">' +
+                '<span class="m-scs-meta-k">Kategori</span><span class="m-scs-meta-v"><span>' + esc(cur.cat) + '</span><span>⌄</span></span></button>' +
+            '</div>' +
+            '<div class="m-scs-card">' +
+              '<div class="m-scs-detail-row"><div class="m-scs-detail-k">Waktu Transaksi</div><div class="m-scs-detail-v">' + esc(formatScanDateLabel(cur.date)) + '</div></div>' +
+              '<div class="m-scs-detail-row"><label class="m-scs-detail-k" for="m-scs-note">Catatan</label>' +
+              '<input class="m-scs-note-inp" id="m-scs-note" type="text" maxlength="80" spellcheck="false" autocomplete="off" value="' + esc(cur.note || '') + '" placeholder="Opsional"></div>' +
+            '</div>' +
+            itemsHtml +
+            '<div class="m-scs-err" id="m-scs-err" role="alert"' + (catatScanState.errMsg ? '' : ' hidden') + '>' + esc(catatScanState.errMsg || '') + '</div>' +
+          '</div>' +
+          '<div class="m-scs-acts">' +
+            '<button type="button" class="m-scs-save-btn" id="m-scs-save">Simpan Transaksi</button>' +
+            '<button type="button" class="m-scs-edit-btn" id="m-scs-edit" aria-label="Edit di Form Manual">✎</button>' +
+          '</div>';
+        body.querySelector('#m-scs-dir-out').onclick = function () { cur.dir = '-'; catatScanState.errMsg = ''; renderCatatScanSheet(); };
+        body.querySelector('#m-scs-dir-in').onclick = function () { cur.dir = '+'; catatScanState.errMsg = ''; renderCatatScanSheet(); };
+        var manInp = body.querySelector('#m-scs-manual-amt');
+        if (manInp) manInp.oninput = function () {
+          var dig = String(manInp.value || '').replace(/\D+/g, '').slice(0, 10);
+          cur.total = dig ? parseInt(dig, 10) : 0;
+          manInp.value = cur.total > 0 ? cur.total.toLocaleString('id-ID') : '';
+        };
+        var noteInp = body.querySelector('#m-scs-note');
+        if (noteInp) noteInp.oninput = function () { cur.note = noteInp.value.slice(0, 80); };
+        body.querySelector('#m-scs-card-btn').onclick = function () { openScanCardPicker(false, false); };
+        body.querySelector('#m-scs-cat-btn').onclick = openScanCatPicker;
+        body.querySelector('#m-scs-save').onclick = saveScanConfirmedTx;
+        body.querySelector('#m-scs-edit').onclick = function () {
+          applyParsedTxToCatat({ dir: cur.dir, amt: cur.total, cat: cur.cat, note: cur.merchant, date: cur.date }, 'scan');
+          closeCatatSubSheetById('m-sheet-catat-scan');
+          showMobToast('Hasil struk diisi · cek sebelum simpan');
+        };
+      }
+      function renderCatatScanSheet() {
+        var bd = document.querySelector('#mobile-app-shell #m-sheet-catat-scan');
+        var ms = document.querySelector('#mobile-app-shell .mob-shell');
+        if (!bd || !ms) return;
+        function resetToPick() {
+          catatScanState.reqId++;
+          stopCatatScanTimer();
+          closeScanStageOverlay();
+          revokeScanObjUrl();
+          catatScanState.phase = 'pick';
+          catatScanState.result = null;
+          catatScanState.errMsg = '';
+          renderCatatScanSheet();
+        }
+        function startOcrScan(file) {
+          if (!file) return;
+          stopCatatScanTimer();
+          revokeScanObjUrl();
+          var myReq = ++catatScanState.reqId;
+          try { catatScanState.objUrl = URL.createObjectURL(file); } catch (_) { catatScanState.objUrl = ''; }
+          bd.classList.remove('open');
+          var st = ensureScanStageOverlay(ms);
+          var im = st.querySelector('#m-scs-stage-img');
+          var pill = st.querySelector('#m-scs-stage-pill');
+          var boxes = st.querySelector('#m-scs-ocr-boxes');
+          if (im) im.src = catatScanState.objUrl || '';
+          renderScanBoundingBoxes(boxes, []);
+          st.classList.remove('phase-laser', 'phase-ocr', 'phase-done');
+          st.classList.add('is-open', 'phase-laser');
+          if (pill) pill.textContent = 'Memindai struk…';
+          clearScanStageTimers();
+          scanStageTimers.push(setTimeout(function () {
+            if (catatScanState.reqId !== myReq) return;
+            st.classList.remove('phase-laser');
+            st.classList.add('phase-ocr');
+            if (pill) pill.textContent = 'Membaca struk…';
+          }, 700));
+          runSmartReceiptOcr(file, null, { timeoutMs: 15000, isCancelled: function () { return catatScanState.reqId !== myReq; } })
+            .then(function (best) {
+              if (catatScanState.reqId !== myReq) return;
+              renderScanBoundingBoxes(boxes, best && best.blocks);
+              st.classList.remove('phase-laser', 'phase-ocr');
+              st.classList.add('phase-done');
+              if (pill) pill.textContent = 'Berhasil dibaca!';
+              catatScanState.result = buildScanConfirmDraft(best);
+              catatScanState.errMsg = catatScanState.result.total > 0 ? '' : 'Nominal belum terbaca otomatis. Isi manual di bawah.';
+              scanStageTimers.push(setTimeout(function () {
+                if (catatScanState.reqId !== myReq) return;
+                closeScanStageOverlay();
+                catatScanState.phase = 'result';
+                renderCatatScanSheet();
+                bd.classList.add('open');
+                if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
+              }, 380));
+            })
+            .catch(function () {
+              if (catatScanState.reqId !== myReq) return;
+              closeScanStageOverlay();
+              catatScanState.phase = 'result';
+              catatScanState.result = buildScanConfirmDraft({ merchant: 'Struk Belanja', total: 0, cat: 'Belanja' });
+              catatScanState.errMsg = 'Struk belum terbaca otomatis. Isi nominal manual.';
+              renderCatatScanSheet();
+              bd.classList.add('open');
+              if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
+            });
+        }
+        if (catatScanState.phase === 'result' && catatScanState.result) renderScanConfirmStage(bd, resetToPick);
+        else renderScanPickStage(bd, startOcrScan);
+      }
       function openCatatScanSheet() {
         var ms = document.querySelector('#mobile-app-shell .mob-shell');
         if (!ms) return;
@@ -17986,40 +18146,36 @@ var ID_DEBIT_CATALOG = [
           bd.setAttribute('aria-modal', 'true');
           bd.setAttribute('aria-labelledby', 'm-scs-title');
           bd.innerHTML =
-            '<div class="modal-sheet">' +
-              '<div class="ms-handle"></div>' +
-              '<div class="ms-head">' +
-                '<div class="ms-title" id="m-scs-title">Scan Struk</div>' +
-                '<button type="button" class="m-fsb-ico-sm" id="m-scs-close" aria-label="Tutup">' + K_CLOSE_SVG + '</button>' +
+            '<div class="modal-sheet m-bf-sh-card m-scs-sheet">' +
+              '<div class="m-bf-sh-handle" aria-hidden="true"></div>' +
+              '<div class="m-bf-sh-hd">' +
+                '<button type="button" class="m-bf-sh-close" id="m-scs-rescan" aria-label="Scan ulang" hidden>↻</button>' +
+                '<h3 class="m-bf-sh-title" id="m-scs-title">Scan Struk</h3>' +
+                '<button type="button" class="m-bf-sh-close" id="m-scs-close" aria-label="Tutup">' + K_CLOSE_SVG + '</button>' +
               '</div>' +
-              '<div class="ms-body" id="m-scs-body"></div>' +
+              '<div class="m-bf-sh-body m-scs-body" id="m-scs-body"></div>' +
             '</div>';
           ms.appendChild(bd);
-          bd.addEventListener('click', function (ev) {
-            if (ev.target === bd) {
-              catatScanState.reqId++;
-              closeCatatSubSheetById('m-sheet-catat-scan');
-            }
-          });
-          bd.querySelector('#m-scs-close').onclick = function () {
-            catatScanState.reqId++;
-            closeCatatSubSheetById('m-sheet-catat-scan');
-          };
+          bd.addEventListener('click', function (ev) { if (ev.target === bd) closeCatatSubSheetById('m-sheet-catat-scan'); });
+          bd.querySelector('#m-scs-close').onclick = function () { closeCatatSubSheetById('m-sheet-catat-scan'); };
         }
         stopCatatScanTimer();
+        closeScanStageOverlay();
         revokeScanObjUrl();
         catatScanState.reqId++;
         catatScanState.phase = 'pick';
-        catatScanState.fileName = '';
-        catatScanState.thumbUrl = '';
-        catatScanState.statusText = '';
-        catatScanState.rawText = '';
         catatScanState.errMsg = '';
         catatScanState.result = null;
         renderCatatScanSheet();
         bd.classList.add('open');
-        var cl = bd.querySelector('#m-scs-close');
-        if (cl) cl.focus({ preventScroll: true });
+        if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
+      }
+      function openScanConfirmWithDraft(raw) {
+        openCatatScanSheet();
+        catatScanState.phase = 'result';
+        catatScanState.result = buildScanConfirmDraft(raw);
+        catatScanState.errMsg = '';
+        renderCatatScanSheet();
       }
 
       var K_SAKU_CHECK_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
@@ -22094,6 +22250,7 @@ var ID_DEBIT_CATALOG = [
         openCatatFromDebt: openCatatFromDebt,
         closeCatatOverlay: closeCatatOverlay,
         closeCatatSubSheets: closeCatatSubSheets,
+        openScanConfirm: openScanConfirmWithDraft,
         openTransferOverlay: openTransferOverlay,
         closeTransferOverlay: closeTransferOverlay,
         openStatsOverlay: openStatsOverlay,
@@ -22779,6 +22936,21 @@ var ID_DEBIT_CATALOG = [
           } else {
             bd.classList.remove('open', 'is-closing');
           }
+          if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
+          return;
+        }
+        if (id === 'm-sheet-bf-quick') {
+          clearInline(bd, sheet);
+          if (typeof window.rkCloseBfQuickSheet === 'function') window.rkCloseBfQuickSheet();
+          else bd.classList.remove('open', 'is-closing');
+          if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
+          return;
+        }
+        if (id === 'm-sheet-nfc-emoney') {
+          clearInline(bd, sheet);
+          if (window.rkApkNfc && typeof window.rkApkNfc.closeSheet === 'function') window.rkApkNfc.closeSheet();
+          else bd.classList.remove('open', 'is-closing');
+          if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
           return;
         }
         if (id && typeof window.mobCloseSheet === 'function' && id !== 'm-sheet-bill-cards' && id !== 'm-sheet-bill-more' && id !== 'm-sheet-bill-del-confirm' && id !== 'm-sheet-tx-del-confirm' && id !== 'm-sheet-tx-cards' && id !== 'm-sheet-tx-cats' && id !== 'm-apk-wheel-cal' && id !== 'm-sheet-cards' && id !== 'm-sheet-bill-act' && id !== 'm-sheet-fsp-card-act' && id !== 'm-sheet-kas-debt' && id !== 'm-sheet-stats-flt' && id !== 'm-sheet-stats-sub' && id !== 'm-sheet-stats-day' && id.indexOf('m-sheet-hist-') !== 0) {
@@ -22788,14 +22960,14 @@ var ID_DEBIT_CATALOG = [
           bd.classList.remove('open', 'is-closing');
         }
         clearInline(bd, sheet);
+        if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
       }
 
-      // Cegah legacy touchstart drag di mobile-app.js agar tidak bentrok dengan Pointer Events
       host.addEventListener('touchstart', function (ev) {
+        if (!drag) return;
         var t = ev.target;
-        if (!t || !t.closest) return;
-        if (!t.closest('.modal-backdrop.open .modal-sheet')) return;
-        if (t.closest('input, select, textarea, option, svg, .chart-stage, #m-scen-tabs, .m-awc-drum, .m-awc-cal-wrap, .m-awc-foot, .m-sss-list, .m-ssd-list')) return;
+        if (!t || !t.closest || !t.closest('.modal-backdrop.open .modal-sheet')) return;
+        if (t.closest('input, select, textarea, option, .chart-stage, #m-scen-tabs, .m-awc-drum, .m-awc-cal-wrap, .m-awc-foot, .m-sss-list, .m-ssd-list')) return;
         ev.stopPropagation();
       }, true);
 
@@ -22809,7 +22981,10 @@ var ID_DEBIT_CATALOG = [
       function hasScrollableSheetAncestor(target, sheet) {
         var el = target && target.nodeType === 1 ? target : (target && target.parentElement);
         while (el && el !== sheet) {
-          if (el.scrollHeight > el.clientHeight + 2) return true;
+          var cs = typeof window.getComputedStyle === 'function' ? window.getComputedStyle(el) : null;
+          var oy = cs ? cs.overflowY : '';
+          var isScrollable = oy === 'auto' || oy === 'scroll' || oy === 'overlay';
+          if (isScrollable && el.scrollHeight > el.clientHeight + 2 && el.scrollTop > 2) return true;
           el = el.parentElement;
         }
         return false;
@@ -22819,14 +22994,15 @@ var ID_DEBIT_CATALOG = [
         if (ev.pointerType === 'mouse' && ev.button !== 0) return;
         var t = ev.target;
         if (!t || !t.closest) return;
-        if (t.closest('input, select, textarea, option, svg, .chart-stage, .m-cselect-menu, #m-scen-tabs, .m-awc-drum, .m-awc-cal-wrap, .m-awc-foot, .m-sss-list, .m-ssd-list')) return;
+        var fromHandle = !!t.closest('.ms-handle, .ms-head, .m-bf-sh-handle, .m-bf-sh-hd, .m-bf-qsh-hd, .m-nfc-handle, .m-nfc-hd');
+        if (t.closest('input, select, textarea, option, .chart-stage, .m-cselect-menu, #m-scen-tabs, .m-awc-drum, .m-awc-cal-wrap, .m-awc-foot, .m-sss-list, .m-ssd-list')) return;
+        if (!fromHandle && t.closest('svg')) return;
         var sheet = t.closest('.modal-backdrop.open .modal-sheet');
         if (!sheet) return;
         var bd = sheet.closest('.modal-backdrop');
         if (!bd) return;
         var bodyEl = sheet.querySelector('.ms-body');
-        var fromHandle = !!t.closest('.ms-handle, .ms-head, .m-bf-sh-handle, .m-bf-sh-hd, .m-bf-qsh-hd');
-        if (!fromHandle && (hasScrollableSheetAncestor(t, sheet) || (bodyEl && bodyEl.scrollTop > 0))) return;
+        if (!fromHandle && (hasScrollableSheetAncestor(t, sheet) || (bodyEl && bodyEl.scrollTop > 2))) return;
         clearTimeout(bd._p28SnapT);
         clearTimeout(bd._p28CloseT);
         drag = {
@@ -22884,7 +23060,7 @@ var ID_DEBIT_CATALOG = [
         var vy = st.dy / dt;
         var reduced = isReducedMotion();
 
-        if (st.dy > h * 0.35 || (st.dy > 90 && vy > 0.85)) {
+        if (st.dy > Math.min(130, h * 0.28) || (st.dy > 55 && vy > 0.6)) {
           if (reduced) {
             closeSheetClean(st.bd, st.sheet);
           } else {
@@ -27828,7 +28004,9 @@ var ID_DEBIT_CATALOG = [
         var el = document.getElementById(sheetId);
         if (el) el.classList.remove('open');
         if (sheetId === 'm-sheet-bf-quick') stopBfSpeech();
+        if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
       }
+      window.rkCloseBfQuickSheet = function () { closeBfSubSheet('m-sheet-bf-quick'); };
 
       function syncBfQuickModeUI() {
         renderBfQuickPreview();
@@ -30892,6 +31070,13 @@ var ID_DEBIT_CATALOG = [
         bd.addEventListener('click', function (ev) {
           if (ev.target === bd) closeNfcSheet();
         });
+        function guardNfcScroll(ev) {
+          var bodyEl = bd.querySelector('.m-nfc-body');
+          var inBody = bodyEl && bodyEl.contains(ev.target) && bodyEl.scrollHeight > bodyEl.clientHeight + 2;
+          if (!inBody && ev.cancelable) ev.preventDefault();
+        }
+        bd.addEventListener('touchmove', guardNfcScroll, { passive: false });
+        bd.addEventListener('wheel', guardNfcScroll, { passive: false });
         return bd;
       }
 
@@ -31066,6 +31251,7 @@ var ID_DEBIT_CATALOG = [
           if (bdNon) {
             renderNfcSheet();
             bdNon.classList.add('open');
+            if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
             var cl0 = bdNon.querySelector('#m-nfc-close');
             if (cl0) cl0.focus({ preventScroll: true });
           }
@@ -31081,6 +31267,7 @@ var ID_DEBIT_CATALOG = [
           if (!bd) return;
           renderNfcSheet();
           bd.classList.add('open');
+          if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
           if (info.supported && info.enabled) startNativeScanIfReady();
           var cl = bd.querySelector('#m-nfc-close');
           if (cl) cl.focus({ preventScroll: true });
@@ -31095,6 +31282,7 @@ var ID_DEBIT_CATALOG = [
         var ms = getMobShell();
         var bd = ms ? ms.querySelector('#m-sheet-nfc-emoney') : null;
         if (bd) bd.classList.remove('open');
+        if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
       }
 
       window.rkApkNfc = {
@@ -31180,6 +31368,14 @@ var ID_DEBIT_CATALOG = [
             subEl.classList.remove('open');
             return 'v2-' + simpleSubIds[si];
           }
+        }
+        if (ms.querySelector('#m-sheet-scs-picker.open')) {
+          closeScanPickerSheet();
+          return 'v2-scs-picker';
+        }
+        if (ms.querySelector('#m-scan-stage.is-open')) {
+          closeScanStageOverlay();
+          return 'v2-scan-stage';
         }
         if (ms.querySelector('#m-sheet-catat-scan.open, #m-sheet-catat-voice.open')) {
           if (window.rkProtoApkKas && typeof window.rkProtoApkKas.closeCatatSubSheets === 'function') window.rkProtoApkKas.closeCatatSubSheets();

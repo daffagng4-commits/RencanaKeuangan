@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(ApkInstallerPlugin.class);
         registerPlugin(NfcEmoneyPlugin.class);
+        registerPlugin(ReceiptOcrPlugin.class);
         super.onCreate(savedInstanceState);
         // Edge-to-edge untuk Android 15+ (targetSdk 35/36) dan versi sebelumnya tanpa padding ganda:
         // WebView menempati layar penuh dan menerima inset lewat env(safe-area-inset-*).

@@ -6,6 +6,125 @@ import { send, sendDoc } from './telegram.mjs';
 import { load, save } from './store.mjs';
 
 const allowed = (env) => String(env.MY_TG || '').split(',').map((x) => x.trim()).filter(Boolean);
+const MAX_SCAN_B64 = 2800000;
+const ALLOWED_SCAN_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const ALLOWED_SCAN_CATS = new Set([
+  'Makanan', 'Transport', 'Belanja', 'Tagihan rutin', 'Langganan',
+  'Kesehatan', 'Pendidikan', 'Hiburan', 'Investasi', 'Penginapan', 'Lainnya',
+  'Gaji', 'Bonus', 'Freelance', 'Usaha', 'Hadiah', 'Refund', 'Transfer',
+]);
+
+function corsHeaders() {
+  return {
+    'access-control-allow-origin': '*',
+    'access-control-allow-methods': 'POST, OPTIONS',
+    'access-control-allow-headers': 'content-type',
+  };
+}
+
+function jsonResp(body, status) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', ...corsHeaders() },
+  });
+}
+
+function parseLooseJson(rawText) {
+  const txt = String(rawText || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  const i0 = txt.indexOf('{');
+  const i1 = txt.lastIndexOf('}');
+  if (i0 < 0 || i1 <= i0) return null;
+  try {
+    return JSON.parse(txt.slice(i0, i1 + 1));
+  } catch (_) {
+    return null;
+  }
+}
+
+export function sanitizeReceiptPayload(raw, activeYear) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const dir = src.dir === '+' ? '+' : '-';
+  const total = Math.max(0, Math.round(Number(src.total) || 0));
+  const year = Number(activeYear) || new Date().getUTCFullYear();
+  const rawDate = String(src.date || '').slice(0, 10);
+  const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) && Number(rawDate.slice(0, 4)) === year;
+  const cat = ALLOWED_SCAN_CATS.has(src.category) ? src.category : (dir === '+' ? 'Lainnya' : 'Belanja');
+  const items = Array.isArray(src.items)
+    ? src.items
+        .map((it) => ({
+          name: String((it && it.name) || '').trim().slice(0, 48),
+          qty: String((it && it.qty) || '').trim().slice(0, 24),
+          unitPrice: Math.max(0, Math.round(Number(it && it.unitPrice) || 0)),
+          amt: Math.max(0, Math.round(Number(it && it.amt) || 0)),
+        }))
+        .filter((it) => it.name && it.amt > 0)
+        .slice(0, 40)
+    : [];
+  return {
+    merchant: String(src.merchant || 'Struk Belanja').trim().slice(0, 40) || 'Struk Belanja',
+    total,
+    dir,
+    date: dateOk ? rawDate : '',
+    category: cat,
+    note: String(src.note || '').trim().slice(0, 80),
+    paymentHint: String(src.paymentHint || '').trim().slice(0, 32),
+    items,
+  };
+}
+
+function buildGeminiReceiptRequest(imageBase64, mimeType, activeYear) {
+  const prompt =
+    'Ekstrak data struk/nota Indonesia ke JSON ketat tanpa markdown. ' +
+    'Format: {"merchant":string,"total":number,"dir":"-"|"+","date":"YYYY-MM-DD","category":string,"note":string,"paymentHint":string,"items":[{"name":string,"qty":string,"unitPrice":number,"amt":number}]}. ' +
+    'Total adalah grand total akhir yang dibayar (integer Rupiah). Tahun aktif: ' + activeYear + '. ' +
+    'paymentHint diisi nama bank/kartu/tunai jika tertulis (mis. "BCA", "Mandiri", "Tunai").';
+  return {
+    contents: [{
+      parts: [
+        { text: prompt },
+        { inline_data: { mime_type: mimeType, data: imageBase64 } },
+      ],
+    }],
+    generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
+  };
+}
+
+export async function handleScanReceipt(req, env) {
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders() });
+  if (req.method !== 'POST') return jsonResp({ ok: false, error: 'method_not_allowed' }, 405);
+  let body;
+  try {
+    body = await req.json();
+  } catch (_) {
+    return jsonResp({ ok: false, error: 'bad_json' }, 400);
+  }
+  const rawB64 = String((body && body.imageBase64) || '').replace(/^data:[^;]+;base64,/i, '').trim();
+  const mimeType = String((body && body.mimeType) || 'image/jpeg').trim().toLowerCase();
+  if (!rawB64 || rawB64.length > MAX_SCAN_B64 || !ALLOWED_SCAN_MIME.has(mimeType)) {
+    return jsonResp({ ok: false, error: 'invalid_image' }, 400);
+  }
+  if (!env.GEMINI_API_KEY) {
+    return jsonResp({ ok: false, fallback: true, error: 'not_configured' }, 503);
+  }
+  const activeYear = Number(body && body.activeYear) || new Date().getUTCFullYear();
+  const model = env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const apiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
+  try {
+    const r = await fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+      body: JSON.stringify(buildGeminiReceiptRequest(rawB64, mimeType, activeYear)),
+    });
+    if (!r.ok) return jsonResp({ ok: false, fallback: true, error: 'upstream_' + r.status }, 502);
+    const j = await r.json().catch(() => null);
+    const rawText = j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts[0] && j.candidates[0].content.parts[0].text;
+    const parsed = parseLooseJson(rawText);
+    if (!parsed) return jsonResp({ ok: false, fallback: true, error: 'invalid_ai_json' }, 502);
+    return jsonResp({ ok: true, data: sanitizeReceiptPayload(parsed, activeYear) }, 200);
+  } catch (_) {
+    return jsonResp({ ok: false, fallback: true, error: 'network_error' }, 502);
+  }
+}
 
 // Secret yang ditempel lewat prompt sering membawa spasi/baris baru; rapikan sekali di sini.
 function clean(raw) {
@@ -33,6 +152,7 @@ export default {
   async fetch(req, env) {
     env = clean(env);
     const url = new URL(req.url);
+    if (url.pathname === '/api/scan-receipt') return handleScanReceipt(req, env);
     if (req.method === 'GET') {
       // Diagnosa cepat: buka URL worker di browser. Nilai token tidak ditampilkan, hanya ada/kosong.
       const has = (k) => (env[k] ? 'ada' : 'KOSONG');
@@ -41,7 +161,8 @@ export default {
         'TG_SECRET=' + has('TG_SECRET') + '\n' +
         'MY_TG=' + (env.MY_TG || 'KOSONG') + '\n' +
         'SB_URL=' + has('SB_URL') + '\n' +
-        'SB_KEY=' + has('SB_KEY') + '\n';
+        'SB_KEY=' + has('SB_KEY') + '\n' +
+        'GEMINI_API_KEY=' + has('GEMINI_API_KEY') + '\n';
       if (url.pathname !== '/diag') return new Response('rencana-bot ok\n' + flags);
 
       const out = [flags];
