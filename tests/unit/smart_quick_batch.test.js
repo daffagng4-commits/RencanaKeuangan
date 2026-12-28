@@ -322,7 +322,17 @@ test('5. Matrix C UI: Saku Tx layout, inline mic, 5 BCA picker, apply-all, multi
     click(micBtn);
     const activeSr = srInstances[srInstances.length - 1];
     assert.ok(micBtn.classList.contains('is-listening'));
-    assert.match(scv.querySelector('#m-scv-status').textContent, /Mendengarkan… Ketuk mic untuk berhenti/i);
+    assert.equal(micBtn.getAttribute('aria-pressed'), 'true');
+    assert.ok(micBtn.querySelector('rect'), 'mic button must swap to Stop square icon while recording');
+    const scvStatus = scv.querySelector('#m-scv-status');
+    const scvWrap = scv.querySelector('#m-scv-inp-wrap');
+    assert.equal(scvStatus.hidden, false);
+    assert.ok(scvStatus.classList.contains('is-recording'));
+    assert.ok(scvStatus.querySelector('.m-saku-rec-dot'));
+    assert.equal(scvStatus.querySelectorAll('.m-saku-eq > span').length, 4);
+    assert.match(scvStatus.textContent, /Merekam suara/i);
+    assert.match(scvStatus.textContent, /Ketuk ■ stop/i);
+    assert.ok(scvWrap.classList.contains('is-recording'));
     activeSr.onresult({
       resultIndex: 0,
       results: [{ isFinal: true, 0: { transcript: 'cilok 5rb' }, length: 1 }],
@@ -331,6 +341,12 @@ test('5. Matrix C UI: Saku Tx layout, inline mic, 5 BCA picker, apply-all, multi
     assert.equal(submitBtn.disabled, false);
     click(micBtn);
     assert.equal(micBtn.classList.contains('is-listening'), false);
+    assert.equal(micBtn.querySelector('rect'), null, 'mic button must restore mic SVG after stop');
+    assert.equal(scvStatus.classList.contains('is-recording'), false);
+    assert.equal(scvWrap.classList.contains('is-recording'), false);
+    assert.equal(scvStatus.hidden, true);
+    assert.equal(scvStatus.querySelector('.m-saku-rec-dot'), null);
+    assert.equal(scvStatus.querySelector('.m-saku-eq'), null);
 
     // 2 items: 1 resolved (Dompet Utama), 1 ambiguous (5 BCA)
     inp.value = 'cilok 5rb tunai, bensin 50rb bca';
@@ -411,6 +427,286 @@ test('5. Matrix C UI: Saku Tx layout, inline mic, 5 BCA picker, apply-all, multi
     assert.equal(PAfterReject.tx.length, txLenBefore, 'low balance save must not mutate P.tx');
     assert.equal(w.cardCurrentBal(w.S.cards.find((c) => c.id === 'bca-jajan'), w.S.year, PAfterReject), jajanMid, 'low balance save must not mutate card balance');
     assert.match(scv.querySelector('#m-scv-status').textContent, /Saldo BCA Jajan kurang/i);
+  } finally {
+    w.close();
+  }
+});
+
+const SINGLE_BANK_CARDS = [
+  { id: 'dompet-utama', bankId: 'tunai', tierId: 'tunai-dompet', isCash: true, kind: 'cash', alias: 'Dompet Utama', last4: '', bal: 500000, active: true },
+  { id: 'bca-1', bankId: 'bca', bank: 'BCA', tierId: 'bca-platinum-gpn', tierName: 'Platinum', alias: 'BCA Utama', last4: '1120', bal: 5000000, active: true },
+  { id: 'jago-1', bankId: 'jago', bank: 'Jago', tierId: 'jago-debit', tierName: 'Jago', alias: 'Jago Utama', last4: '2230', bal: 3000000, active: true },
+  { id: 'mandiri-1', bankId: 'mandiri', bank: 'Mandiri', tierId: 'mandiri-gold', tierName: 'Gold', alias: 'Mandiri Utama', last4: '3340', bal: 4000000, active: true },
+];
+
+function parseOneWithCards(raw, cards, defaultCardId) {
+  const cm = smartInput.rkMatchCardFromText(raw, cards, defaultCardId);
+  const parsed = smartInput.rkParseQuickTxSingle(cm.stripped || raw);
+  return Object.assign({}, parsed, {
+    cardStatus: cm.status,
+    cardId: cm.card ? cm.card.id : '',
+    cardQuery: cm.query || '',
+    stripped: cm.stripped,
+  });
+}
+
+function parseMultiWithCards(raw, cards, defaultCardId) {
+  return smartInput.rkSplitQuickMultiEntries(raw).map((seg) => {
+    const out = parseOneWithCards(seg, cards, defaultCardId);
+    out.rawSeg = seg;
+    return out;
+  });
+}
+
+test('6. Spoken Indonesian NLP: 58 real-world cases (Gambar 1 & 2, 4-dir debt, spoken income, payment tails, guards)', () => {
+  assert.equal(typeof smartInput.rkNormalizeIndoSlang, 'function');
+
+  // Slang normalizer preserves proper-noun capitalization
+  assert.equal(
+    smartInput.rkNormalizeIndoSlang('Ayah minjem duit ke gw pake tunai trus Budi pinjemin duid ke gue'),
+    'Ayah pinjam uang ke saya pakai tunai terus Budi pinjamin uang ke saya'
+  );
+  assert.equal(
+    smartInput.rkNormalizeIndoSlang('aku dapet bonus dpt kasbon ngutang ngehutang hutang'),
+    'saya dapat bonus dapat utang utang utang utang'
+  );
+  assert.equal(
+    smartInput.rkNormalizeIndoSlang('Raka nalangin makan bayarin dulu trs ngembaliin lunasin ngelunasin byr XL bl BCA'),
+    'Raka talangin makan talangin terus balikin balikin balikin bayar XL beli BCA'
+  );
+  assert.equal(
+    smartInput.rkNormalizeIndoSlang('make duit ane'),
+    'pakai uang saya'
+  );
+
+  // 1. Gambar 1 & Gambar 2 exact benchmark cases (2 cases)
+  const g1 = parseMultiWithCards(
+    'kuota XL Rp50.000 terus Ayah minjem duit ke saya Rp150.000 pakai tunai',
+    BCA_5_CARDS,
+    'bca-gaji'
+  );
+  assert.equal(g1.length, 2, `Gambar 1 segs: ${JSON.stringify(g1)}`);
+  assert.equal(g1[0].dir, '-');
+  assert.equal(g1[0].amt, 50000);
+  assert.equal(g1[0].cat, 'Tagihan rutin');
+  assert.match(g1[0].note, /^Kuota XL$/i);
+  assert.equal(g1[1].dir, 'debt');
+  assert.equal(g1[1].debtKind, 'piutang');
+  assert.equal(g1[1].debtName, 'Ayah');
+  assert.equal(g1[1].amt, 150000);
+  assert.equal(g1[1].cardId, 'dompet-utama');
+
+  const g2Ambig = parseMultiWithCards(
+    'kuota XL Rp50.000 bayar pakai BCA Ayah minjem duit ke saya Rp150.000 pakai tunai',
+    BCA_5_CARDS,
+    'bca-gaji'
+  );
+  assert.equal(g2Ambig.length, 2, `Gambar 2 (5 BCA) segs: ${JSON.stringify(g2Ambig)}`);
+  assert.equal(g2Ambig[0].cardStatus, 'ambiguous');
+  assert.equal(g2Ambig[0].cardQuery, 'BCA');
+  assert.equal(g2Ambig[0].amt, 50000);
+  assert.equal(g2Ambig[0].cat, 'Tagihan rutin');
+  assert.match(g2Ambig[0].note, /^Kuota XL$/i);
+  assert.equal(g2Ambig[1].dir, 'debt');
+  assert.equal(g2Ambig[1].debtKind, 'piutang');
+  assert.equal(g2Ambig[1].debtName, 'Ayah');
+  assert.equal(g2Ambig[1].amt, 150000);
+  assert.equal(g2Ambig[1].cardId, 'dompet-utama');
+  assert.doesNotMatch(g2Ambig[1].rawSeg, /bayar\s+pakai\s+bca/i);
+  assert.doesNotMatch(g2Ambig[1].note, /bayar\s+pakai/i);
+
+  const g2Single = parseMultiWithCards(
+    'kuota XL Rp50.000 bayar pakai BCA Ayah minjem duit ke saya Rp150.000 pakai tunai',
+    SINGLE_BANK_CARDS,
+    'dompet-utama'
+  );
+  assert.equal(g2Single[0].cardStatus, 'resolved');
+  assert.equal(g2Single[0].cardId, 'bca-1');
+
+  // 2. 4-Direction Debt + Slang + Family Names (20 cases)
+  const debtCases = [
+    // Piutang (-)
+    ['Ayah minjem duit ke saya 150rb', 'piutang', 'Ayah', 150000, '-'],
+    ['Budi pinjem 50k ke aku', 'piutang', 'Budi', 50000, '-'],
+    ['saya minjemin Dina 200.000', 'piutang', 'Dina', 200000, '-'],
+    ['talangin makan Raka 75rb', 'piutang', 'Raka', 75000, '-'],
+    ['nalangin tiket kakak 300 ribu', 'piutang', 'Kakak', 300000, '-'],
+    ['Adik kasbon ke gue 25k', 'piutang', 'Adik', 25000, '-'],
+    ['pinjemin Om 200rb', 'piutang', 'Om', 200000, '-'],
+    ['dipinjam sama Papa 100rb', 'piutang', 'Papa', 100000, '-'],
+    // Utang (+)
+    ['saya minjem duit ke Ayah 500rb', 'utang', 'Ayah', 500000, '+'],
+    ['aku pinjem ke Budi 100k', 'utang', 'Budi', 100000, '+'],
+    ['ngutang sama Ibu 250.000', 'utang', 'Ibu', 250000, '+'],
+    ['Raka talangin saya 80rb', 'utang', 'Raka', 80000, '+'],
+    ['Tante bayarin dulu makan saya 60rb', 'utang', 'Tante', 60000, '+'],
+    // Bayar Piutang (+)
+    ['Ayah balikin utang ke saya 150rb', 'bayar-piutang', 'Ayah', 150000, '+'],
+    ['Budi bayar utang 50k', 'bayar-piutang', 'Budi', 50000, '+'],
+    ['Dina lunasin pinjaman 200rb', 'bayar-piutang', 'Dina', 200000, '+'],
+    ['terima bayar piutang Raka 75k', 'bayar-piutang', 'Raka', 75000, '+'],
+    // Bayar Utang (-)
+    ['saya bayar utang ke Ayah 500rb', 'bayar-utang', 'Ayah', 500000, '-'],
+    ['balikin utang ke Budi 100k', 'bayar-utang', 'Budi', 100000, '-'],
+    ['cicil hutang ke Ibu 100.000', 'bayar-utang', 'Ibu', 100000, '-'],
+  ];
+  for (const [raw, kind, name, amt, sign] of debtCases) {
+    const p = parseOneWithCards(raw, SINGLE_BANK_CARDS, 'dompet-utama');
+    assert.equal(p.dir, 'debt', `Debt dir "${raw}" -> ${JSON.stringify(p)}`);
+    assert.equal(p.debtKind, kind, `Debt kind "${raw}" -> ${JSON.stringify(p)}`);
+    assert.equal(p.debtName, name, `Debt name "${raw}" -> ${JSON.stringify(p)}`);
+    assert.equal(p.amt, amt, `Debt amt "${raw}" -> ${JSON.stringify(p)}`);
+    assert.equal(p.t, sign, `Debt sign "${raw}" -> ${JSON.stringify(p)}`);
+  }
+
+  // 3. Spoken Income (12 cases)
+  const incomeCases = [
+    ['gajian 5jt masuk bca', 5000000, 'Gaji', 'bca-1'],
+    ['dikasih ibu 200rb tunai', 200000, 'Hadiah', 'dompet-utama'],
+    ['dapat uang tambahan 100k', 100000, null, 'dompet-utama'],
+    ['dapet bonus 1.5jt', 1500000, 'Bonus', 'dompet-utama'],
+    ['jual sepatu 350rb', 350000, 'Usaha', 'dompet-utama'],
+    ['refund shopee 45k', 45000, 'Refund', 'dompet-utama'],
+    ['cashback 15.000', 15000, 'Refund', 'dompet-utama'],
+    ['orang tua transfer 1jt', 1000000, 'Transfer', 'dompet-utama'],
+    ['dividen saham 120rb', 120000, 'Investasi', 'dompet-utama'],
+    ['komisi proyek 750 ribu', 750000, null, 'dompet-utama'],
+    ['hasil jual kue 180rb tunai', 180000, 'Usaha', 'dompet-utama'],
+    ['hadiah lomba 250rb', 250000, 'Hadiah', 'dompet-utama'],
+  ];
+  for (const [raw, amt, cat, cid] of incomeCases) {
+    const p = parseOneWithCards(raw, SINGLE_BANK_CARDS, 'dompet-utama');
+    assert.equal(p.dir, '+', `Income dir "${raw}" -> ${JSON.stringify(p)}`);
+    assert.equal(p.amt, amt, `Income amt "${raw}" -> ${JSON.stringify(p)}`);
+    if (cat) assert.equal(p.cat, cat, `Income cat "${raw}" -> ${JSON.stringify(p)}`);
+    assert.equal(p.cardId, cid, `Income card "${raw}" -> ${JSON.stringify(p)}`);
+  }
+
+  // 4. Multi-item payment tails, daily expenses, slang & guards (24 cases)
+  const multiTailCases = [
+    ['kopi 25k bayar pakai BCA bensin 50rb tunai', [25000, 50000], ['bca-1', 'dompet-utama'], [/^Kopi$/i, /^Bensin$/i]],
+    ['makan 30rb pake Jago parkir 5.000 tunai', [30000, 5000], ['jago-1', 'dompet-utama'], [/^Makan$/i, /^Parkir$/i]],
+    ['netflix 186 .000 dibayar via Mandiri kuota 50k BCA', [186000, 50000], ['mandiri-1', 'bca-1'], [/^Netflix$/i, /^Kuota$/i]],
+    ['sabun 18rb dari Jago es teh 8k tunai', [18000, 8000], ['jago-1', 'dompet-utama'], [/^Sabun$/i, /^Es teh$/i]],
+    ['tol 20rb lewat Mandiri kopi 22k BCA', [20000, 22000], ['mandiri-1', 'bca-1'], [/^Tol$/i, /^Kopi$/i]],
+    ['roti 15k menggunakan BCA bensin 100.000 Jago', [15000, 100000], ['bca-1', 'jago-1'], [/^Roti$/i, /^Bensin$/i]],
+    ['gajian 5jt masuk BCA kopi 25k tunai', [5000000, 25000], ['bca-1', 'dompet-utama'], [/Gajian/i, /^Kopi$/i]],
+    ['parkir 1.000 trs kopi 15rb pake jago', [1000, 15000], ['dompet-utama', 'jago-1'], [/^Parkir$/i, /^Kopi$/i]],
+    ['nasi padang 35rb lalu Budi pinjem 100k tunai', [35000, 100000], ['dompet-utama', 'dompet-utama'], [/Nasi padang/i, /^Budi$/i]],
+    ['sarapan 20rb, Ayah minjem 50rb pakai mandiri', [20000, 50000], ['dompet-utama', 'mandiri-1'], [/^Sarapan$/i, /^Ayah$/i]],
+    ['wifi 350rb bayar pakai BCA, listrik 200k lewat Mandiri', [350000, 200000], ['bca-1', 'mandiri-1'], [/^Wifi$/i, /^Listrik$/i]],
+    ['ojol 12rb via Jago terus bakso 25 ribu tunai', [12000, 25000], ['jago-1', 'dompet-utama'], [/^Ojol$/i, /^Bakso$/i]],
+    ['makan 40k bayar pake mandiri Ayah balikin utang 100rb', [40000, 100000], ['mandiri-1', 'dompet-utama'], [/^Makan$/i, /^Ayah$/i]],
+    ['cilok 5rb tunai kopi 20k dari bca parkir 2rb tunai', [5000, 20000, 2000], ['dompet-utama', 'bca-1', 'dompet-utama'], [/^Cilok$/i, /^Kopi$/i, /^Parkir$/i]],
+  ];
+  for (const [raw, amts, cids, nameRes] of multiTailCases) {
+    const res = parseMultiWithCards(raw, SINGLE_BANK_CARDS, 'dompet-utama');
+    assert.equal(res.length, amts.length, `Multi "${raw}" len -> ${JSON.stringify(res)}`);
+    res.forEach((it, idx) => {
+      assert.equal(it.amt, amts[idx], `Multi "${raw}" [${idx}] amt`);
+      assert.equal(it.cardId, cids[idx], `Multi "${raw}" [${idx}] cardId`);
+      assert.match(it.note, nameRes[idx], `Multi "${raw}" [${idx}] note "${it.note}"`);
+    });
+  }
+
+  // BCA_5_CARDS alias & last4 inside multi-item payment tails
+  const fiveCardTail = parseMultiWithCards('kopi 25k bayar pakai bca jajan bensin 100.000 via bca 9104', BCA_5_CARDS, 'dompet-utama');
+  assert.equal(fiveCardTail.length, 2);
+  assert.equal(fiveCardTail[0].cardId, 'bca-jajan');
+  assert.equal(fiveCardTail[1].cardId, 'bca-tabungan');
+  assert.match(fiveCardTail[0].note, /^Kopi$/i);
+  assert.match(fiveCardTail[1].note, /^Bensin$/i);
+
+  // Slang expenses, outbound transfer & anti-misclassification guards
+  const singleExtras = [
+    ['byr wifi 350rb pake bca', '-', 350000, 'Tagihan rutin', 'bca-1'],
+    ['bl kopi 22k make tunai', '-', 22000, 'Makanan', 'dompet-utama'],
+    ['beli bensin 50rb via jago', '-', 50000, 'Transport', 'jago-1'],
+    ['bayar parkir 1.000 tunai', '-', 1000, 'Transport', 'dompet-utama'],
+    ['belanja 100.000 lewat mandiri', '-', 100000, 'Belanja', 'mandiri-1'],
+    ['transfer ke ibu 500rb via bca', '-', 500000, 'Lainnya', 'bca-1'],
+    ['netflix 186 .000', '-', 186000, 'Langganan', 'dompet-utama'],
+  ];
+  for (const [raw, dir, amt, cat, cid] of singleExtras) {
+    const p = parseOneWithCards(raw, SINGLE_BANK_CARDS, 'dompet-utama');
+    assert.equal(p.dir, dir, `Extra dir "${raw}" -> ${JSON.stringify(p)}`);
+    assert.equal(p.amt, amt, `Extra amt "${raw}" -> ${JSON.stringify(p)}`);
+    assert.equal(p.cat, cat, `Extra cat "${raw}" -> ${JSON.stringify(p)}`);
+    assert.equal(p.cardId, cid, `Extra card "${raw}" -> ${JSON.stringify(p)}`);
+  }
+
+  // Guards: family words MUST NOT trigger Makanan ("ayam"), bare 2-digit = 0
+  const ayahGuard = parseOneWithCards('Ayah 50rb', SINGLE_BANK_CARDS, 'dompet-utama');
+  assert.notEqual(ayahGuard.cat, 'Makanan', '"Ayah 50rb" must never match Makanan');
+  const kasihAyahGuard = parseOneWithCards('kasih Ayah 100rb', SINGLE_BANK_CARDS, 'dompet-utama');
+  assert.notEqual(kasihAyahGuard.cat, 'Makanan', '"kasih Ayah 100rb" must never match Makanan');
+  assert.equal(smartInput.rkParseQuickTxSingle('bensin 50').amt, 0);
+});
+
+test('7. LIVE Mic DOM state & rkHaptic(tap) on #m-sheet-catat-voice and #m-sheet-bf-quick', async () => {
+  const t = await freshApkBoot();
+  const { w, $, click } = t;
+  try {
+    const hapticCalls = [];
+    w.Capacitor = {
+      isNativePlatform: () => true,
+      getPlatform: () => 'android',
+      Plugins: {
+        Haptics: {
+          impact: (opts) => { hapticCalls.push({ fn: 'impact', opts }); return Promise.resolve(); },
+          vibrate: (opts) => { hapticCalls.push({ fn: 'vibrate', opts }); return Promise.resolve(); },
+        },
+      },
+    };
+    w.isSecureContext = true;
+    w.SpeechRecognition = class MockSR {
+      constructor() { this.lang = 'id-ID'; this.continuous = true; this.interimResults = true; }
+      start() { if (this.onstart) this.onstart(); }
+      stop() { if (this.onend) this.onend(); }
+      abort() { if (this.onend) this.onend(); }
+    };
+
+    const assertLiveMicCycle = (sheetEl, statusSel, wrapSel, micSel) => {
+      const statusEl = sheetEl.querySelector(statusSel);
+      const wrapEl = sheetEl.querySelector(wrapSel);
+      const micBtn = sheetEl.querySelector(micSel);
+      const beforeCount = hapticCalls.length;
+
+      click(micBtn);
+      assert.ok(statusEl.classList.contains('is-recording'), `${statusSel} gets .is-recording`);
+      assert.equal(statusEl.hidden, false, `${statusSel} visible while recording`);
+      assert.ok(statusEl.querySelector('.m-saku-rec-dot'), `${statusSel} has .m-saku-rec-dot`);
+      assert.equal(statusEl.querySelectorAll('.m-saku-eq > span').length, 4, `${statusSel} has 4 eq bars`);
+      assert.match(statusEl.textContent, /Merekam suara/i);
+      assert.match(statusEl.textContent, /Ketuk ■ stop/i);
+      assert.ok(wrapEl.classList.contains('is-recording'), `${wrapSel} gets .is-recording`);
+      assert.ok(micBtn.classList.contains('is-listening'), `${micSel} gets .is-listening`);
+      assert.equal(micBtn.getAttribute('aria-pressed'), 'true');
+      assert.ok(micBtn.querySelector('rect'), `${micSel} shows Stop square SVG`);
+      assert.ok(hapticCalls.length > beforeCount, `rkHaptic('tap') fired on start for ${micSel}`);
+
+      const midCount = hapticCalls.length;
+      click(micBtn);
+      assert.equal(statusEl.classList.contains('is-recording'), false, `${statusSel} clears .is-recording`);
+      assert.equal(statusEl.hidden, true, `${statusSel} hidden after stop`);
+      assert.equal(statusEl.querySelector('.m-saku-rec-dot'), null, `${statusSel} removes dot`);
+      assert.equal(statusEl.querySelector('.m-saku-eq'), null, `${statusSel} removes eq`);
+      assert.equal(wrapEl.classList.contains('is-recording'), false, `${wrapSel} clears .is-recording`);
+      assert.equal(micBtn.classList.contains('is-listening'), false, `${micSel} clears .is-listening`);
+      assert.equal(micBtn.getAttribute('aria-pressed'), 'false');
+      assert.equal(micBtn.querySelector('rect'), null, `${micSel} restores mic SVG`);
+      assert.ok(hapticCalls.length > midCount, `rkHaptic('tap') fired on stop for ${micSel}`);
+    };
+
+    // Tx sheet (#m-sheet-catat-voice)
+    w.rkProtoApkKas.openCatatOverlay();
+    click($('m-fsc-btn-voice'));
+    assertLiveMicCycle($('m-sheet-catat-voice'), '#m-scv-status', '#m-scv-inp-wrap', '#m-scv-mic');
+
+    // Bill sheet (#m-sheet-bf-quick)
+    w.rkProtoApkBillOverlay.openAdd();
+    click($('m-bf-btn-quick'));
+    assertLiveMicCycle($('m-sheet-bf-quick'), '#m-bf-qp-vstatus', '#m-bf-qp-inp-wrap', '#m-bf-qp-mic');
   } finally {
     w.close();
   }

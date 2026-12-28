@@ -16549,6 +16549,41 @@ var ID_DEBIT_CATALOG = [
       window.rkScanReceiptSmart = runSmartReceiptOcr;
       var K_CATAT_SCAN_SVG = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M20 7V5a1 1 0 0 0-1-1h-2M4 17v2a1 1 0 0 0 1 1h2M20 17v2a1 1 0 0 1-1 1h-2"/><line x1="4" y1="12" x2="20" y2="12"/></svg>';
       var K_CATAT_MIC_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>';
+      var K_SAKU_STOP_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3.2"/></svg>';
+      var K_SAKU_LIVE_HTML = '<span class="m-saku-live-l"><span class="m-saku-rec-dot" aria-hidden="true"></span><span class="m-saku-eq" aria-hidden="true"><span></span><span></span><span></span><span></span></span><span class="m-saku-live-txt">Merekam suara…</span></span><span class="m-saku-live-hint">Ketuk ■ stop</span>';
+
+      window.rkSyncSakuMicUi = function (cfg) {
+        if (!cfg) return;
+        var isOn = !!cfg.listening;
+        if (cfg.micRing) cfg.micRing.classList.toggle('is-listening', isOn);
+        if (cfg.inpWrap) cfg.inpWrap.classList.toggle('is-recording', isOn);
+        if (cfg.micBtn) {
+          cfg.micBtn.classList.toggle('is-listening', isOn);
+          cfg.micBtn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+          cfg.micBtn.setAttribute('aria-label', isOn ? 'Hentikan rekaman suara' : 'Input suara Bahasa Indonesia');
+          var wantIcon = isOn ? 'stop' : 'mic';
+          if (cfg.micBtn.getAttribute('data-mic-icon') !== wantIcon) {
+            cfg.micBtn.innerHTML = isOn ? K_SAKU_STOP_SVG : (cfg.idleSvg || K_CATAT_MIC_SVG);
+            cfg.micBtn.setAttribute('data-mic-icon', wantIcon);
+          }
+        }
+        var st = cfg.statusEl;
+        if (!st) return;
+        st.classList.toggle('is-recording', isOn);
+        st.classList.toggle('is-err', !isOn && !!cfg.isErr);
+        if (isOn) {
+          st.hidden = false;
+          if (st.getAttribute('data-rec-mode') !== '1') {
+            st.innerHTML = K_SAKU_LIVE_HTML;
+            st.setAttribute('data-rec-mode', '1');
+          }
+        } else {
+          var msg = String(cfg.statusMsg || '');
+          st.removeAttribute('data-rec-mode');
+          st.textContent = msg;
+          st.hidden = !msg;
+        }
+      };
 
       function revokeScanObjUrl() {
         if (catatScanState.objUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
@@ -17037,6 +17072,9 @@ var ID_DEBIT_CATALOG = [
       }
 
       function parseIndoVoiceTx(text) {
+        if (typeof window.rkParseQuickTxSingle === 'function') {
+          return window.rkParseQuickTxSingle(text);
+        }
         var raw = (typeof window.rkNormalizeSpokenQuickText === 'function')
           ? window.rkNormalizeSpokenQuickText(text)
           : String(text || '').trim();
@@ -18301,15 +18339,18 @@ var ID_DEBIT_CATALOG = [
         if (subBtn) subBtn.disabled = !items.length || items.every(function (x) { return !(x.amt > 0); });
         if (micBtn) {
           micBtn.classList.toggle('is-listening', isOn);
-          micBtn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
-          micBtn.setAttribute('aria-label', isOn ? 'Hentikan rekaman suara' : 'Input suara Bahasa Indonesia');
         }
-        if (micRing) micRing.classList.toggle('is-listening', isOn);
-        if (statusEl) {
-          var sMsg = catatVoiceState.errMsg || (isOn ? 'Mendengarkan… Ketuk mic untuk berhenti' : catatVoiceState.statusMsg);
-          statusEl.hidden = !sMsg;
-          statusEl.textContent = sMsg || '';
-          statusEl.classList.toggle('is-err', !!catatVoiceState.errMsg || (!!catatVoiceState.statusErr && !isOn));
+        if (typeof window.rkSyncSakuMicUi === 'function') {
+          window.rkSyncSakuMicUi({
+            listening: isOn,
+            micBtn: micBtn,
+            micRing: micRing,
+            inpWrap: bd.querySelector('#m-scv-inp-wrap'),
+            statusEl: statusEl,
+            idleSvg: K_CATAT_MIC_SVG,
+            statusMsg: catatVoiceState.errMsg || catatVoiceState.statusMsg,
+            isErr: !!catatVoiceState.errMsg || !!catatVoiceState.statusErr
+          });
         }
         if (!prev) return;
         if (!txt.trim() || !items.length) {
@@ -18461,7 +18502,9 @@ var ID_DEBIT_CATALOG = [
           silenceMs: 10000,
           isSheetOpen: function () { return !!document.querySelector('#mobile-app-shell #m-sheet-catat-voice.open'); },
           onStateChange: function (st) {
+            var wasOn = !!catatVoiceState.listening;
             catatVoiceState.listening = (st === 'listening');
+            if (wasOn !== catatVoiceState.listening && typeof rkHaptic === 'function') rkHaptic('tap');
             if (document.querySelector('#mobile-app-shell #m-sheet-catat-voice.open')) renderCatatVoiceSheet();
           },
           onTranscript: function (combined) {
@@ -26990,20 +27033,31 @@ var ID_DEBIT_CATALOG = [
       var J_DOW_MON = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 
       var J_CARD_PALETTES = {
-        'tagihan rutin': ['#122D54', '#0A1A36'],
-        'utilitas': ['#122D54', '#0A1A36'],
-        'hiburan': ['#31184C', '#1B0B2E'],
-        'langganan': ['#31184C', '#1B0B2E'],
-        'kesehatan': ['#481828', '#290C16'],
-        'asuransi': ['#481828', '#290C16'],
-        'investasi': ['#0D3B30', '#06211B'],
-        'belanja': ['#3F2712', '#231508'],
-        'makanan': ['#432214', '#261108'],
-        'makan & minum': ['#432214', '#261108'],
-        'transport': ['#103247', '#081D2B'],
-        'transportasi': ['#103247', '#081D2B'],
-        'lainnya': ['#1C2538', '#101624']
+        'tagihan rutin': ['#1D4ED8', '#1E40AF'],
+        'utilitas': ['#1D4ED8', '#1E40AF'],
+        'hiburan': ['#DC2626', '#B91C1C'],
+        'langganan': ['#DC2626', '#B91C1C'],
+        'kesehatan': ['#15803D', '#166534'],
+        'asuransi': ['#15803D', '#166534'],
+        'investasi': ['#0F766E', '#115E59'],
+        'belanja': ['#6D28D9', '#5B21B6'],
+        'kebutuhan': ['#6D28D9', '#5B21B6'],
+        'makanan': ['#C2410C', '#9A3412'],
+        'makan & minum': ['#C2410C', '#9A3412'],
+        'transport': ['#0369A1', '#075985'],
+        'transportasi': ['#0369A1', '#075985'],
+        'pendidikan': ['#4338CA', '#3730A3'],
+        'lainnya': ['#334155', '#1E293B']
       };
+
+      var J_BRAND_PALETTES = [
+        [/\b(netflix|youtube|telkomsel|prudential|indosat|im3|adobe|alfamart|cimb)\b/i, ['#D92D20', '#B42318']],
+        [/\b(spotify|bpjs|grab|gojek|tokopedia|tokocrypto|nvidia|xbox|starbucks|pegadaian)\b/i, ['#15803D', '#166534']],
+        [/\b(chatgpt|openai|claude|perplexity|bibit|stockbit|bareksa|bsi|jago|seabank)\b/i, ['#0F766E', '#115E59']],
+        [/\b(xl|axa|biznet|pgn|pln|listrik|indihome|myrepublic|firstmedia|cloudflare|warp|bca|mandiri|bri|paypal|zoom|linkedin|google|microsoft|dropbox|telegram|pdam)\b/i, ['#1D4ED8', '#1E40AF']],
+        [/\b(disney|icloud|apple|discord|twitch|canva|figma|notion|ovo|viu|vidio|prime|hbo|github|cursor|gemini)\b/i, ['#6D28D9', '#5B21B6']],
+        [/\b(shopee|strava|soundcloud|bni|amazon|aws|reddit)\b/i, ['#C2410C', '#9A3412']]
+      ];
 
       var jadState = {
         yearTrack: null,
@@ -27017,6 +27071,14 @@ var ID_DEBIT_CATALOG = [
       function getPaletteForCat(cat) {
         var k = String(cat || 'Tagihan rutin').trim().toLowerCase();
         return J_CARD_PALETTES[k] || J_CARD_PALETTES.lainnya;
+      }
+
+      function getWorthfulCardPalette(item) {
+        var hay = String((item && item.name) || '') + ' ' + String((item && item.brandOnlineDomain) || '');
+        for (var i = 0; i < J_BRAND_PALETTES.length; i++) {
+          if (J_BRAND_PALETTES[i][0].test(hay)) return J_BRAND_PALETTES[i][1];
+        }
+        return getPaletteForCat(item && item.cat);
       }
 
       function defaultMonthForJadwal(y) {
@@ -27524,19 +27586,25 @@ var ID_DEBIT_CATALOG = [
 
       function syncBfQuickMicrohint() {}
 
+      function syncBfMicUi(msg, isErr) {
+        if (typeof window.rkSyncSakuMicUi !== 'function') return;
+        window.rkSyncSakuMicUi({
+          listening: !!bfSpeechActive,
+          micBtn: document.getElementById('m-bf-qp-mic'),
+          micRing: document.getElementById('m-bf-qp-mic-ring'),
+          inpWrap: document.getElementById('m-bf-qp-inp-wrap'),
+          statusEl: document.getElementById('m-bf-qp-vstatus'),
+          idleSvg: J_MIC_SVG,
+          statusMsg: msg,
+          isErr: isErr
+        });
+      }
+
       function stopBfSpeech() {
         if (bfSpeechCtrl) bfSpeechCtrl.stop('abort');
         if (bfSpeechRec) { bfSpeechRec.stop(); bfSpeechRec = null; }
         bfSpeechActive = false;
-        var micBtn = document.getElementById('m-bf-qp-mic');
-        var micRing = document.getElementById('m-bf-qp-mic-ring');
-        if (micRing) micRing.classList.remove('is-listening');
-        if (micBtn) {
-          micBtn.classList.remove('is-listening');
-          micBtn.innerHTML = J_MIC_SVG;
-          micBtn.setAttribute('aria-pressed', 'false');
-          micBtn.setAttribute('aria-label', 'Input suara Bahasa Indonesia');
-        }
+        syncBfMicUi(bfVoiceStatusMsg, false);
       }
 
       function getBfQuickActiveText() {
@@ -27552,12 +27620,7 @@ var ID_DEBIT_CATALOG = [
 
       function setBfVoiceStatus(msg, isErr) {
         bfVoiceStatusMsg = String(msg || '');
-        var st = document.getElementById('m-bf-qp-vstatus');
-        if (!st) return;
-        var txt = bfSpeechActive ? 'Mendengarkan… Ketuk mic untuk berhenti' : bfVoiceStatusMsg;
-        st.hidden = !txt;
-        st.textContent = txt;
-        st.classList.toggle('is-err', !!isErr && !bfSpeechActive);
+        syncBfMicUi(bfVoiceStatusMsg, !!isErr);
       }
 
       function buildBfQuickMetaHtml(it) {
@@ -27869,16 +27932,10 @@ var ID_DEBIT_CATALOG = [
               silenceMs: 10000,
               isSheetOpen: function () { return !!document.querySelector('#mobile-app-shell #m-sheet-bf-quick.open'); },
               onStateChange: function (st) {
+                var wasOn = !!bfSpeechActive;
                 bfSpeechActive = (st === 'listening');
-                var micBtn = document.getElementById('m-bf-qp-mic');
-                var micRing = document.getElementById('m-bf-qp-mic-ring');
-                if (micRing) micRing.classList.toggle('is-listening', bfSpeechActive);
-                if (micBtn) {
-                  micBtn.classList.toggle('is-listening', bfSpeechActive);
-                  micBtn.setAttribute('aria-pressed', bfSpeechActive ? 'true' : 'false');
-                  micBtn.setAttribute('aria-label', bfSpeechActive ? 'Hentikan rekaman suara' : 'Input suara Bahasa Indonesia');
-                }
-                setBfVoiceStatus(bfSpeechActive ? 'Mendengarkan… Ketuk mic untuk berhenti' : '', false);
+                if (wasOn !== bfSpeechActive && typeof rkHaptic === 'function') rkHaptic('tap');
+                setBfVoiceStatus(bfSpeechActive ? '' : bfVoiceStatusMsg, false);
               },
               onTranscript: function (merged) {
                 if (!merged) return;
@@ -28498,6 +28555,43 @@ var ID_DEBIT_CATALOG = [
         }
       }
 
+      function buildJadwalFilterHtml(statusFilter) {
+        return '<div class="m-jad-stat-strip" role="group" aria-label="Filter status tagihan">' +
+          '<button type="button" class="m-jad-sp-pill' + (statusFilter === 'all' ? ' is-active' : '') + '" data-jstat="all">Semua</button>' +
+          '<button type="button" class="m-jad-sp-pill' + (statusFilter === 'unpaid' ? ' is-active' : '') + '" data-jstat="unpaid">Belum</button>' +
+          '<button type="button" class="m-jad-sp-pill' + (statusFilter === 'paid' ? ' is-active' : '') + '" data-jstat="paid">Lunas</button>' +
+        '</div>';
+      }
+
+      function buildWorthfulBillCardHtml(b, idx, tdIso) {
+        var pal = getWorthfulCardPalette(b.it);
+        var cd = formatCountdownPill(b, tdIso);
+        var catNm = b.it.cat || 'Tagihan rutin';
+        var footDetail = b.skip
+          ? 'Dilewati · ketuk untuk aktifkan'
+          : (b.paid ? (b.cardLabel ? b.cardLabel : 'Tercatat lunas') : b.cycleLabel);
+        var icoHtml = (typeof window.rkBrandIconHtml === 'function') ? window.rkBrandIconHtml(b.it, 32) : catLogoSized(catNm, 32);
+        var dispName = typeof window.rkCleanBrandDisplayName === 'function' ? window.rkCleanBrandDisplayName(b.it) : (b.it.name || 'Tagihan');
+        return (
+          '<div class="m-jad-bcard' + (b.paid ? ' is-paid' : '') + (b.skip ? ' is-skipped' : '') + '" role="button" tabindex="0" data-jcard="' + esc(b.it.id) + '|' + b.iso + '" style="--jcard-g1:' + pal[0] + ';--jcard-g2:' + pal[1] + ';--jstack-i:' + idx + '">' +
+            '<div class="m-jad-bc-top">' +
+              '<div class="m-jad-bc-left">' +
+                '<span class="m-jad-bc-ico" aria-hidden="true">' + icoHtml + '</span>' +
+                '<div class="m-jad-bc-id">' +
+                  '<div class="m-jad-bc-name">' + esc(dispName) + '</div>' +
+                  '<div class="m-jad-bc-cat">' + esc(catNm) + '</div>' +
+                '</div>' +
+              '</div>' +
+              '<div class="m-jad-bc-right">' +
+                '<strong class="m-jad-bc-amt pv">' + esc(fmtRpFull(b.amt)) + '</strong>' +
+                '<span class="m-jad-bc-cd ' + cd.cls + '">' + esc(cd.text) + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<span class="m-jad-bc-meta m-sr-only"><span class="m-jad-bc-due">Jatuh Tempo · Tgl ' + b.day + '</span> · ' + esc(footDetail) + '</span>' +
+          '</div>'
+        );
+      }
+
       function renderApkJadwalV2() {
         var root = document.querySelector('#mobile-app-shell #m-jad-v2');
         if (!root) return;
@@ -28510,18 +28604,15 @@ var ID_DEBIT_CATALOG = [
         var canPrev = m > 0;
         var canNext = m < 11;
         var tdIso = typeof todayISO === 'function' ? todayISO() : '2026-12-18';
-
         if (jadState.selectedIso && (!data.byDate[jadState.selectedIso] || jadState.mode !== 'calendar')) {
           jadState.selectedIso = null;
         }
-
         var monTitle = J_FULL_MON[m] + ' ' + y;
-        var totalFmtShort = function (n) { return typeof mobFmtShort === 'function' ? mobFmtShort(n) : fmtRpFull(n); };
-
+        var monShort = J_SHORT_MON[m] + ' ' + y;
         var heroHtml =
           '<div class="m-jad-hero">' +
             '<div class="m-jad-hero-left">' +
-              '<span class="m-jad-hero-lbl">Tagihan Bulanan · ' + esc(J_SHORT_MON[m] + ' ' + y) + '</span>' +
+              '<span class="m-jad-hero-lbl">Tagihan Bulanan · ' + esc(monShort) + '</span>' +
               '<div class="m-jad-hero-amt-row">' +
                 '<strong class="m-jad-hero-amt pv">' + esc(fmtRpFull(data.totalAmt)) + '</strong>' +
                 '<span class="m-jad-hero-per">/bln</span>' +
@@ -28532,32 +28623,24 @@ var ID_DEBIT_CATALOG = [
               '<button type="button" class="m-jad-vt-btn' + (jadState.mode === 'list' ? ' is-active' : '') + '" data-jmode="list" aria-label="Mode Daftar" aria-pressed="' + (jadState.mode === 'list' ? 'true' : 'false') + '">' + J_LIST_SVG + '</button>' +
             '</div>' +
           '</div>';
-
+        var filterHtml = buildJadwalFilterHtml(jadState.statusFilter);
         var totalCnt = data.all.length;
-        var stripHtml =
-          '<div class="m-jad-stat-strip" role="group" aria-label="Filter status tagihan">' +
-            '<button type="button" class="m-jad-sp-pill' + (jadState.statusFilter === 'all' ? ' is-active' : '') + '" data-jstat="all">Semua <strong class="pv">' + totalCnt + '</strong></button>' +
-            '<button type="button" class="m-jad-sp-pill is-unpaid' + (jadState.statusFilter === 'unpaid' ? ' is-active' : '') + '" data-jstat="unpaid">Belum · <span class="pv">' + esc(totalFmtShort(data.unpaidAmt)) + '</span> (' + data.unpaidCnt + ')</button>' +
-            '<button type="button" class="m-jad-sp-pill is-paid' + (jadState.statusFilter === 'paid' ? ' is-active' : '') + '" data-jstat="paid">✓ Lunas · <span class="pv">' + esc(totalFmtShort(data.paidAmt)) + '</span> (' + data.paidCnt + ')</button>' +
-          '</div>';
-
-        var navHtml =
-          '<div class="m-jad-cal-nav">' +
-            '<h3 class="m-jad-cal-mon">' + esc(monTitle) + '</h3>' +
-            '<div class="m-jad-cal-arrows">' +
-              '<button type="button" class="m-jad-arrow" id="m-jad-prev-m" aria-label="Bulan sebelumnya"' + (canPrev ? '' : ' disabled aria-disabled="true"') + '>' + J_PREV_SVG + '</button>' +
-              '<button type="button" class="m-jad-arrow" id="m-jad-next-m" aria-label="Bulan berikutnya"' + (canNext ? '' : ' disabled aria-disabled="true"') + '>' + J_NEXT_SVG + '</button>' +
-            '</div>' +
-          '</div>';
-
+        var stripHtml = '';
         var midHtml = '';
         if (jadState.mode === 'calendar') {
+          stripHtml = filterHtml;
+          var navHtml =
+            '<div class="m-jad-cal-nav">' +
+              '<h3 class="m-jad-cal-mon">' + esc(monTitle) + '</h3>' +
+              '<div class="m-jad-cal-arrows">' +
+                '<button type="button" class="m-jad-arrow" id="m-jad-prev-m" aria-label="Bulan sebelumnya"' + (canPrev ? '' : ' disabled aria-disabled="true"') + '>' + J_PREV_SVG + '</button>' +
+                '<button type="button" class="m-jad-arrow" id="m-jad-next-m" aria-label="Bulan berikutnya"' + (canNext ? '' : ' disabled aria-disabled="true"') + '>' + J_NEXT_SVG + '</button>' +
+              '</div>' +
+            '</div>';
           var firstDowMon0 = (new Date(Date.UTC(y, m, 1)).getUTCDay() + 6) % 7;
           var dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
           var cells = [];
-          for (var e = 0; e < firstDowMon0; e++) {
-            cells.push('<div class="m-jad-day-pad" aria-hidden="true"></div>');
-          }
+          for (var e = 0; e < firstDowMon0; e++) cells.push('<div class="m-jad-day-pad" aria-hidden="true"></div>');
           for (var d = 1; d <= dim; d++) {
             var isoCell = y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
             var dayBills = data.byDate[isoCell] || [];
@@ -28572,101 +28655,43 @@ var ID_DEBIT_CATALOG = [
               var lead = dayBills[0];
               var extra = dayBills.length - 1;
               var leadIsSkip = !!lead.skip;
-              inner +=
-                '<span class="m-jad-day-ico' + (leadIsSkip ? ' is-skipped' : '') + '">' +
-                  ((typeof window.rkBrandIconHtml === 'function') ? window.rkBrandIconHtml(lead.it, 22) : catLogoSized(lead.it.cat || 'Tagihan rutin', 22)) +
-                  (extra > 0 ? '<span class="m-jad-day-plus">+' + extra + '</span>' : '') +
-                  (allDone ? '<span class="m-jad-day-done" aria-label="Semua lunas">✓</span>' : (leadIsSkip ? '<span class="m-jad-day-skip" aria-label="Dilewati">⊘</span>' : '')) +
-                '</span>';
+              inner += '<span class="m-jad-day-ico' + (leadIsSkip ? ' is-skipped' : '') + '">' +
+                ((typeof window.rkBrandIconHtml === 'function') ? window.rkBrandIconHtml(lead.it, 22) : catLogoSized(lead.it.cat || 'Tagihan rutin', 22)) +
+                (extra > 0 ? '<span class="m-jad-day-plus">+' + extra + '</span>' : '') +
+                (allDone ? '<span class="m-jad-day-done" aria-label="Semua lunas">✓</span>' : (leadIsSkip ? '<span class="m-jad-day-skip" aria-label="Dilewati">⊘</span>' : '')) +
+              '</span>';
             }
-            cells.push(
-              '<button type="button" class="' + cls + '" data-jday="' + isoCell + '" aria-pressed="' + (isSel ? 'true' : 'false') + '">' +
-                inner +
-              '</button>'
-            );
+            cells.push('<button type="button" class="' + cls + '" data-jday="' + isoCell + '" aria-pressed="' + (isSel ? 'true' : 'false') + '">' + inner + '</button>');
           }
-          midHtml =
-            '<div class="m-jad-cal-card">' +
-              navHtml +
-              '<div class="m-jad-dows" aria-hidden="true">' +
-                J_DOW_MON.map(function (dw) { return '<span>' + dw + '</span>'; }).join('') +
-              '</div>' +
-              '<div class="m-jad-cal-grid">' + cells.join('') + '</div>' +
-            '</div>';
+          midHtml = '<div class="m-jad-cal-card">' + navHtml + '<div class="m-jad-dows" aria-hidden="true">' + J_DOW_MON.map(function (dw) { return '<span>' + dw + '</span>'; }).join('') + '</div><div class="m-jad-cal-grid">' + cells.join('') + '</div></div>';
         } else {
-          midHtml = '<div class="m-jad-list-nav">' + navHtml + '</div>';
+          stripHtml =
+            '<div class="m-jad-toolbar">' +
+              filterHtml +
+              '<div class="m-jad-mon-pill">' +
+                '<button type="button" class="m-jad-arrow" id="m-jad-prev-m" aria-label="Bulan sebelumnya"' + (canPrev ? '' : ' disabled aria-disabled="true"') + '>' + J_PREV_SVG + '</button>' +
+                '<span class="m-jad-mon-lbl">' + esc(monShort) + '</span>' +
+                '<button type="button" class="m-jad-arrow" id="m-jad-next-m" aria-label="Bulan berikutnya"' + (canNext ? '' : ' disabled aria-disabled="true"') + '>' + J_NEXT_SVG + '</button>' +
+              '</div>' +
+            '</div>';
         }
 
-        var rawVisible = (jadState.mode === 'calendar' && jadState.selectedIso)
-          ? (data.byDate[jadState.selectedIso] || []).slice()
-          : data.all.slice();
+        var rawVisible = (jadState.mode === 'calendar' && jadState.selectedIso) ? (data.byDate[jadState.selectedIso] || []).slice() : data.all.slice();
         var visibleCards = rawVisible.filter(function (b) {
           if (jadState.statusFilter === 'unpaid') return !b.paid && !b.skip;
           if (jadState.statusFilter === 'paid') return b.paid;
           return true;
         });
         var shownTotal = visibleCards.reduce(function (s, b) { return s + (b.skip ? 0 : b.amt); }, 0);
-        var secTitleLeft = jadState.selectedIso
-          ? (parseInt(jadState.selectedIso.slice(8, 10), 10) + ' ' + J_FULL_MON[m] + ' ' + y)
-          : ('Semua ' + J_FULL_MON[m] + ' ' + y);
-        var isMultiStack = jadState.mode === 'calendar' && !!jadState.selectedIso && visibleCards.length > 1;
+        var showSecHd = jadState.mode === 'calendar' && !!jadState.selectedIso;
+        var secHdHtml = showSecHd
+          ? '<div class="m-jad-sec-hd"><div class="m-jad-sec-left"><span class="m-jad-sec-title">' + esc(parseInt(jadState.selectedIso.slice(8, 10), 10) + ' ' + monTitle) + '</span><button type="button" class="m-jad-all-btn" id="m-jad-all-month">Lihat semua tanggal</button></div><strong class="m-jad-sec-total pv">' + esc(fmtRpFull(shownTotal)) + '</strong></div>'
+          : '';
+        var cardsHtml = !visibleCards.length
+          ? '<div class="m-jad-empty"><p>' + (totalCnt === 0 ? ('Belum ada jadwal tagihan di ' + monTitle + '.') : 'Tidak ada tagihan pada filter ini.') + '</p>' + (jadState.selectedIso ? '<button type="button" class="m-jad-reset-day" id="m-jad-all-month">Lihat semua tanggal</button>' : '') + '</div>'
+          : '<div class="m-jad-cards-list">' + visibleCards.map(function (b, idx) { return buildWorthfulBillCardHtml(b, idx, tdIso); }).join('') + '</div>';
 
-        var cardsHtml = '';
-        if (!visibleCards.length) {
-          cardsHtml =
-            '<div class="m-jad-empty">' +
-              '<p>' + (totalCnt === 0 ? ('Belum ada jadwal tagihan di ' + J_FULL_MON[m] + ' ' + y + '.') : 'Tidak ada tagihan pada filter ini.') + '</p>' +
-              (jadState.selectedIso ? '<button type="button" class="m-jad-reset-day" id="m-jad-all-month">Lihat semua tanggal</button>' : '') +
-            '</div>';
-        } else {
-          cardsHtml =
-            '<div class="m-jad-cards-list' + (isMultiStack ? ' is-multi-stack' : '') + '">' +
-              visibleCards.map(function (b, idx) {
-                var pal = getPaletteForCat(b.it.cat);
-                var cd = formatCountdownPill(b, tdIso);
-                var catNm = b.it.cat || 'Tagihan rutin';
-                var footDetail = b.skip
-                  ? 'Dilewati · ketuk untuk aktifkan'
-                  : (b.paid ? (b.cardLabel ? b.cardLabel : 'Tercatat lunas') : b.cycleLabel);
-                var ctaLbl = b.skip ? 'Aktifkan Lagi' : (b.paid ? '✓ Lunas' : '✓ Catat Bayar');
-                return (
-                  '<div class="m-jad-bcard' + (b.paid ? ' is-paid' : '') + (b.skip ? ' is-skipped' : '') + '" role="button" tabindex="0" data-jcard="' + esc(b.it.id) + '|' + b.iso + '" style="--jcard-g1:' + pal[0] + ';--jcard-g2:' + pal[1] + ';--jstack-i:' + idx + '">' +
-                    '<div class="m-jad-bc-top">' +
-                      '<div class="m-jad-bc-left">' +
-                        '<span class="m-jad-bc-ico" aria-hidden="true">' + ((typeof window.rkBrandIconHtml === 'function') ? window.rkBrandIconHtml(b.it, 38) : catLogoSized(catNm, 38)) + '</span>' +
-                        '<div class="m-jad-bc-id">' +
-                          '<div class="m-jad-bc-name">' + esc(typeof window.rkCleanBrandDisplayName === 'function' ? window.rkCleanBrandDisplayName(b.it) : (b.it.name || 'Tagihan')) + '</div>' +
-                          '<div class="m-jad-bc-cat">' + esc(catNm) + '</div>' +
-                        '</div>' +
-                      '</div>' +
-                      '<div class="m-jad-bc-right">' +
-                        '<strong class="m-jad-bc-amt pv">' + esc(fmtRpFull(b.amt)) + '</strong>' +
-                        '<span class="m-jad-bc-cd ' + cd.cls + '">' + esc(cd.text) + '</span>' +
-                      '</div>' +
-                    '</div>' +
-                    '<div class="m-jad-bc-bot">' +
-                      '<span class="m-jad-bc-meta"><span class="m-jad-bc-due">Jatuh Tempo · Tgl ' + b.day + '</span> · ' + esc(footDetail) + '</span>' +
-                      '<button type="button" class="m-jad-bc-cta' + (b.paid ? ' is-paid' : '') + (b.skip ? ' is-skipped' : '') + '" data-jcard="' + esc(b.it.id) + '|' + b.iso + '">' + ctaLbl + '</button>' +
-                    '</div>' +
-                  '</div>'
-                );
-              }).join('') +
-            '</div>';
-        }
-
-        var secHtml =
-          '<section class="m-jad-cards-sec" aria-label="Daftar tagihan bulan terpilih">' +
-            '<div class="m-jad-sec-hd">' +
-              '<div class="m-jad-sec-left">' +
-                '<span class="m-jad-sec-title">' + esc(secTitleLeft) + '</span>' +
-                (jadState.selectedIso ? '<button type="button" class="m-jad-all-btn" id="m-jad-all-month">Semua</button>' : '') +
-              '</div>' +
-              '<strong class="m-jad-sec-total pv">' + esc(fmtRpFull(shownTotal)) + '</strong>' +
-            '</div>' +
-            cardsHtml +
-          '</section>';
-
-        root.innerHTML = heroHtml + stripHtml + midHtml + secHtml;
+        root.innerHTML = heroHtml + stripHtml + midHtml + '<section class="m-jad-cards-sec" aria-label="Daftar tagihan bulan terpilih">' + secHdHtml + cardsHtml + '</section>';
 
         root.querySelectorAll('[data-jmode]').forEach(function (btn) {
           btn.onclick = function () {

@@ -16,6 +16,27 @@ function rkNormalizeSpokenQuickText(raw) {
   return s;
 }
 
+function rkNormalizeIndoSlang(text) {
+  var s = String(text || '');
+  if (!s) return '';
+  return s
+    .replace(/\bbayarin\s+dulu\b/gi, 'talangin')
+    .replace(/\b(?:minjemin|pinjemin)\b/gi, 'pinjamin')
+    .replace(/\b(?:minjem|pinjem)\b/gi, 'pinjam')
+    .replace(/\bdipinjem\b/gi, 'dipinjam')
+    .replace(/\b(?:pake|make)\b/gi, 'pakai')
+    .replace(/\b(?:duit|duid)\b/gi, 'uang')
+    .replace(/\b(?:gw|gue|aku|ane)\b/gi, 'saya')
+    .replace(/\b(?:dapet|dpt)\b/gi, 'dapat')
+    .replace(/\b(?:kasbon|ngutang|ngehutang|hutang)\b/gi, 'utang')
+    .replace(/\bhutangnya\b/gi, 'utangnya')
+    .replace(/\b(?:nalangin|talangin)\b/gi, 'talangin')
+    .replace(/\b(?:balikin|ngembaliin|lunasin|ngelunasin)\b/gi, 'balikin')
+    .replace(/\b(?:trus|trs)\b/gi, 'terus')
+    .replace(/\bbyr\b/gi, 'bayar')
+    .replace(/\bbl\b/gi, 'beli');
+}
+
 function rkSplitQuickMultiEntries(rawText) {
   var src = rkNormalizeSpokenQuickText(rawText);
   if (!src) return [];
@@ -40,7 +61,7 @@ function rkSplitQuickMultiEntries(rawText) {
   }
   function segmentHasLabel(seg) {
     var stripped = stripDatesAndCycles(seg)
-      .replace(/\b(?:rp|rb|ribu|jt|juta|m|miliar|milyar|perak|rupiah|k|tiap|mulai|sekali|harian|mingguan|bulanan|tahunan|dan|sama|terus|trus|lalu|kemudian|habis|abis|itu|lanjut|selanjutnya|berikutnya|selain|ditambah|tambah|serta|koma|plus)\b/gi, ' ')
+      .replace(/\b(?:rp|rb|ribu|jt|juta|m|miliar|milyar|perak|rupiah|k|tiap|mulai|sekali|harian|mingguan|bulanan|tahunan|dan|sama|terus|trus|trs|lalu|kemudian|habis|abis|itu|lanjut|selanjutnya|berikutnya|selain|ditambah|tambah|serta|koma|plus)\b/gi, ' ')
       .replace(/\d+/g, ' ');
     return /[a-zA-Z]{2,}/.test(stripped);
   }
@@ -54,7 +75,7 @@ function rkSplitQuickMultiEntries(rawText) {
       /\b(?:tgl|tanggal)\.?\s*\d{1,2}\b/gi,
       /\btiap\s+\d+\s*(?:hari|minggu|bulan|thn|tahun)\b/gi,
       /\b(?:tahun|thn)\s*(?:19|20)\d{2}\b/gi,
-      /\b(?:via|pakai|pake|dari|kartu|debit|rek|rekening|bca|bri|bni|mandiri|bsi|cimb|danamon|permata|ocbc|maybank|panin|mega|jenius|jago|blu|seabank|allo|superbank|btn|ovo|gopay|dana|shopeepay|linkaja)\s+(?:(?:xpresi|platinum|gold|silver|bisnis|tabungan|gaji|jajan|utama|prioritas|tahapan|simpedes|britama|taplus|visa|mastercard|gpn)\s+)?\d{4}\b/gi
+      /\b(?:via|pakai|pake|make|dari|lewat|menggunakan|masuk|kartu|debit|rek|rekening|bca|bri|bni|mandiri|bsi|cimb|danamon|permata|ocbc|maybank|panin|mega|jenius|jago|blu|seabank|allo|superbank|btn|ovo|gopay|dana|shopeepay|linkaja)\s+(?:(?:xpresi|platinum|gold|silver|bisnis|tabungan|gaji|jajan|utama|prioritas|tahapan|simpedes|britama|taplus|visa|mastercard|gpn)\s+)?\d{4}\b/gi
     ];
     maskPatterns.forEach(function (re) {
       re.lastIndex = 0;
@@ -86,7 +107,24 @@ function rkSplitQuickMultiEntries(rawText) {
     if (matches.length <= 1) return [s];
     var parts = [];
     var cursor = 0;
-    var tailRe = /^(?:\s+(?:tiap\s+(?:(?:tgl|tanggal)\.?\s*\d{1,2}|\d*\s*(?:hari|minggu|bulan|thn|tahun))|mulai\s+(?:\d{1,2}[-/]\d{1,2}[-/]\d{2,4}|\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}\s+(?:jan|januari|feb|februari|mar|maret|apr|april|mei|jun|juni|jul|juli|agu|agt|agustus|sep|september|okt|oktober|nov|november|des|desember)(?:\s+\d{4})?|(?:tgl|tanggal)\.?\s*\d{1,2})|(?:tgl|tanggal)\.?\s*\d{1,2}|bulanan|mingguan|harian|tahunan|sekali|(?:via|pakai|pake|dari|kartu|debit)\s+(?:dompet\s+utama|tunai|cash|[a-z]+(?:\s+[a-z0-9]{2,12})?)|dompet\s+utama|dompet\s+tunai|uang\s+tunai|tunai|cash|(?:bca|bri|bni|mandiri|bsi|cimb|danamon|permata|ocbc|maybank|panin|mega|jenius|jago|blu|seabank|allo|superbank|btn|ovo|gopay|dana|shopeepay|linkaja)(?:\s+(?:jajan|gaji|tabungan|xpresi|platinum|gold|silver|bisnis|utama|prioritas|\d{4}))?))+/i;
+    var bankPat = '(?:bca|bri|bni|mandiri|bsi|cimb|danamon|permata|ocbc|maybank|panin|mega|jenius|jago|blu|seabank|allo|superbank|btn|ovo|gopay|dana|shopeepay|linkaja)';
+    var tierPat = '(?:utama|tunai|jajan|gaji|tabungan|xpresi|platinum|gold|silver|bisnis|prioritas|tahapan|simpedes|britama|taplus|visa|mastercard|gpn|\\d{4})';
+    var cashPat = '(?:dompet\\s+utama|dompet\\s+tunai|uang\\s+tunai|tunai|cash|dompet)';
+    var introPat = '(?:(?:bayar|byr|dibayar|beli|bl|transfer|tf)\\s+)?';
+    var prepPat = '(?:via|pakai|pake|make|lewat|menggunakan|kartu|debit|rek|rekening)';
+    var optKindPat = '(?:(?:bank|kartu|debit|rek|rekening)\\s+)?';
+    // Only swallow a second word after a bank/card when it matches a known tier, alias, or last4.
+    var tailSrc = '^(?:\\s+(?:' +
+      'tiap\\s+(?:(?:tgl|tanggal)\\.?\\s*\\d{1,2}|\\d*\\s*(?:hari|minggu|bulan|thn|tahun))|' +
+      'mulai\\s+(?:\\d{1,2}[-/]\\d{1,2}[-/]\\d{2,4}|\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}|\\d{1,2}\\s+(?:jan|januari|feb|februari|mar|maret|apr|april|mei|jun|juni|jul|juli|agu|agt|agustus|sep|september|okt|oktober|nov|november|des|desember)(?:\\s+\\d{4})?|(?:tgl|tanggal)\\.?\\s*\\d{1,2})|' +
+      '(?:tgl|tanggal)\\.?\\s*\\d{1,2}|bulanan|mingguan|harian|tahunan|sekali|' +
+      introPat + prepPat + '\\s+' + optKindPat + '(?:' + cashPat + '|' + bankPat + '(?:\\s+' + tierPat + '){0,2}|[a-z][a-z0-9]{1,15}(?:\\s+' + tierPat + ')?)|' +
+      introPat + 'dari\\s+' + optKindPat + '(?:' + cashPat + '|' + bankPat + '(?:\\s+' + tierPat + '){0,2}|\\d{4})|' +
+      'masuk\\s+' + optKindPat + '(?:' + cashPat + '|' + bankPat + '(?:\\s+' + tierPat + '){0,2})|' +
+      '(?:(?:bayar|byr|dibayar)\\s+)?(?:dompet\\s+utama|dompet\\s+tunai|uang\\s+tunai|tunai|cash)|' +
+      bankPat + '(?:\\s+' + tierPat + '){0,2}' +
+      '))+';
+    var tailRe = new RegExp(tailSrc, 'i');
     for (var k = 0; k < matches.length - 1; k++) {
       var endPos = matches[k].end;
       var between = s.slice(endPos, matches[k + 1].start);
@@ -105,7 +143,7 @@ function rkSplitQuickMultiEntries(rawText) {
   }
 
   // Lapis 1: kamus penghubung natural bahasa Indonesia + tanda baca
-  var delimRe = /(\r?\n+|;+|,(?!\d)|\s+(?:lalu|terus|trus|kemudian|habis\s+itu|abis\s+itu|lanjut|selanjutnya|berikutnya|selain\s+itu|ditambah|tambah|sama|plus|dan|serta|koma)\s+|\s+[+&]\s+)/gi;
+  var delimRe = /(\r?\n+|;+|,(?!\d)|\s+(?:lalu|terus|trus|trs|kemudian|habis\s+itu|abis\s+itu|lanjut|selanjutnya|berikutnya|selain\s+itu|ditambah|tambah|sama|plus|dan|serta|koma)\s+|\s+[+&]\s+)/gi;
   var tokens = src.split(delimRe);
   var layer1 = [];
   if (tokens.length < 3) {
@@ -159,7 +197,8 @@ function stemIndoToken(tok) {
   else if (w.length > 4 && w.slice(0, 2) === 'ny') w = 'c' + w.slice(2);
   return w;
 }
-function extractTxNbFeatures(text) {
+var RK_NB_PERSON_STOP = { ayah:1, ibu:1, mama:1, papa:1, bapak:1, adik:1, kakak:1, abang:1, tante:1, om:1, teman:1, orang:1, tua:1 };
+function extractTxNbFeatures(text, groupName) {
   var cleaned = String(text || '').toLowerCase()
     .replace(/(?:rp|idr)\.?\s*[\d.,]+/gi, ' ')
     .replace(/\b\d+(?:[.,]\d+)?\s*(?:k|rb|ribu|jt|juta|m|perak|kg|l|ml)\b/gi, ' ')
@@ -171,6 +210,8 @@ function extractTxNbFeatures(text) {
   for (var i = 0; i < tokens.length; i++) {
     var t = tokens[i];
     if (RK_NB_STOP[t] || t.length < 2) continue;
+    // Skip family/person nouns on expense scoring so "Ayah" char 3-gram does not hit "ayam".
+    if (groupName === 'out' && RK_NB_PERSON_STOP[t]) continue;
     kept.push(t);
     if (!RK_NB_GENERIC[t]) {
       feats.push('w:' + t);
@@ -190,7 +231,7 @@ function scoreTxNaiveBayes(groupName, rawText) {
   var classes = grp.classes;
   var K = classes.length;
   var scores = grp.priors.slice();
-  var feats = extractTxNbFeatures(rawText);
+  var feats = extractTxNbFeatures(rawText, groupName);
   var fmap = grp.feats;
   for (var fi = 0; fi < feats.length; fi++) {
     var vec = fmap[feats[fi]];
@@ -217,10 +258,72 @@ function scoreTxNaiveBayes(groupName, rawText) {
   return { cat: classes[bestI] || 'Lainnya', prob: bestP, margin: bestP - secP, probs: exps };
 }
 
+var RK_DEBT_STOP_RE = /^(rp|ribu|rb|juta|jt|k|perak|rupiah|sebesar|senilai|uang|duit|duid|dana|nol|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|sebelas|setengah|belas|puluh|ratus|seratus|seribu|sejuta|aku|saya|gue|gw|ane|kami|kita|dia|nya|dulu|bulan|hari|minggu|tahun|ini|kemarin|tadi|malam|pagi|siang|sore|pinjam|minjam|pinjem|minjem|minjamin|pinjamin|minjemin|pinjemin|dipinjam|dipinjem|pinjaman|beri|kasih|bayar|byr|bayarin|terima|cicil|nyicil|lunasi|melunasi|lunasin|ngelunasin|balikin|ngembaliin|utang|hutang|kasbon|ngutang|ngehutang|piutang|utangnya|hutangnya|talang|talangin|nalangin|makan|makanan|minum|minuman|ongkos|paket|tiket|nonton|belanja|kopi|bensin|parkir|pulsa|kuota|rokok|ojek|grab|gojek|warung|toko|bank|kantor|ke|dari|sama|oleh|pada|kepada|buat|untuk|pak|bu|mas|mba|mbak|kak|bang|pakai|pake|make|via|lewat|menggunakan|tunai|cash|dompet|kartu|debit|rek|rekening|bca|bri|bni|mandiri|bsi|cimb|danamon|permata|ocbc|maybank|panin|mega|jenius|jago|blu|seabank|allo|superbank|btn|ovo|gopay|dana|shopeepay|linkaja)$/i;
+
+function isDebtPersonToken(tok) {
+  return Boolean(tok && /^[a-zA-Z]{2,20}$/.test(tok) && !RK_DEBT_STOP_RE.test(tok));
+}
+
+function rkClassifyDebtPhrase(normClean, rawClean) {
+  var nLow = String(normClean || '').toLowerCase();
+  var subjPay = normClean.match(/^([a-zA-Z]{2,20})\s+(?:bayar|membayar|cicil|nyicil|mencicil|lunasi|melunasi|balikin|mengembalikan)\s+(?:uang\s+|dana\s+)?(?:utang\w*|pinjaman|piutang\w*)\b/i);
+  var subjPayOk = Boolean(subjPay && isDebtPersonToken(subjPay[1]));
+  var subjBorrow = normClean.match(/^([a-zA-Z]{2,20})\s+(?:pinjam\w*|utang\w*)\b/i);
+  var subjBorrowOk = Boolean(subjBorrow && isDebtPersonToken(subjBorrow[1]));
+  var subjGive = normClean.match(/^([a-zA-Z]{2,20})\s+(?:pinjamin|meminjami|meminjamkan|kasih\s+pinjam\w*|beri\s+pinjam\w*|talang\w*)\b/i);
+  var subjGiveOk = Boolean(subjGive && isDebtPersonToken(subjGive[1]));
+  var debtKind = 'utang';
+  if (
+    /\b(?:terima|bayar|lunasi|pelunasan|cicil|masuk|cair)\s+(?:(?:bayar|pelunasan|cicilan)\s+)?(?:uang\s+|dana\s+)?piutang\w*\b/i.test(nLow) ||
+    /\bpiutang\w*[\s\S]*\b(?:dibayar\w*|lunas|dilunasi|cair|kembali|dikembali\w*|dibalik\w*)\b/i.test(nLow) ||
+    /\b(?:dibalik\w*|dikembali\w*|dilunasi|dibayar\w*)\b[\s\S]*\b(?:utang\w*|pinjam\w*)\b/i.test(nLow) ||
+    /\b(?:utang\w*|pinjam\w*)\b[\s\S]*\b(?:dibalik\w*|dikembali\w*|dilunasi|dibayar\w*)\b/i.test(nLow) ||
+    /\b(?:dilunasi|pelunasan)\s+(?:sama|oleh|dari)\b/i.test(nLow) ||
+    subjPayOk ||
+    /\b(?:bayar|membayar|cicil|nyicil|mencicil|lunasi|melunasi|balikin|mengembalikan)\b[\s\S]*\b(?:utang\w*|pinjaman)\b[\s\S]*\b(?:ke|pada|kepada)\s+saya\b/i.test(nLow)
+  ) {
+    debtKind = 'bayar-piutang';
+  } else if (/\b(?:bayar|membayar|cicil|nyicil|mencicil|lunasi|melunasi|balikin|mengembalikan)\b[\s\S]*\b(?:utang\w*|pinjaman)\b/i.test(nLow)) {
+    debtKind = 'bayar-utang';
+  } else if (/\b(?:pinjamin|meminjami|meminjamkan|kasih\s+pinjam\w*|beri\s+pinjam\w*|talang\w*)\b[\s\S]*\b(?:(?:ke|buat|untuk)\s+)?saya\b/i.test(nLow)) {
+    debtKind = 'utang';
+  } else if (
+    /\b(?:piutang\w*|pinjamin|meminjami|meminjamkan|kasih\s+pinjam\w*|beri\s+pinjam\w*|talang\w*|dipinjam\s+(?:sama|oleh))\b/i.test(nLow) ||
+    subjBorrowOk ||
+    /\b(?:pinjam\w*|utang\w*)\b[\s\S]*\b(?:ke|dari)\s+saya\b/i.test(nLow)
+  ) {
+    debtKind = 'piutang';
+  }
+  var debtName = '';
+  if (subjPayOk) debtName = subjPay[1];
+  else if (subjBorrowOk) debtName = subjBorrow[1];
+  else if (subjGiveOk) debtName = subjGive[1];
+  if (!debtName) {
+    var prepRe = /\b(?:dari|kepada|sama|oleh|ke)\s+(?:(?:warung|toko|pak|bu|mas|mba|mbak|bang|kak)\s+)?([a-zA-Z]{2,20})\b/gi;
+    var pm;
+    while ((pm = prepRe.exec(normClean)) !== null) {
+      if (isDebtPersonToken(pm[1])) { debtName = pm[1]; break; }
+    }
+  }
+  if (!debtName) {
+    var verbObj = normClean.match(/\b(?:piutang|utang|talang\w*|pinjamin|meminjamkan)\b(?:\s+(?:uang|dana|makan|makanan|minum|minuman|ongkos|paket|tiket|nonton|belanja|kopi|bensin|parkir|pulsa|kuota|rokok|kamar)){0,3}\s+(?:(?:pak|bu|mas|mba|mbak|bang|kak)\s+)?([a-zA-Z]{2,20})\b/i);
+    if (verbObj && isDebtPersonToken(verbObj[1])) debtName = verbObj[1];
+  }
+  if (!debtName) {
+    var capWords = String(rawClean || '').match(/\b[A-Z][a-z]{1,20}\b/g) || [];
+    for (var cw = 0; cw < capWords.length; cw++) {
+      if (isDebtPersonToken(capWords[cw])) { debtName = capWords[cw]; break; }
+    }
+  }
+  if (debtName) debtName = debtName.charAt(0).toUpperCase() + debtName.slice(1).toLowerCase();
+  return { debtKind: debtKind, debtName: debtName };
+}
+
 function rkParseQuickTxSingle(text, opts) {
   opts = opts || {};
   var raw = rkNormalizeSpokenQuickText(text);
-  var low = raw.toLowerCase();
+  var normRaw = rkNormalizeIndoSlang(raw);
+  var low = normRaw.toLowerCase();
   var amt = 0;
   var matchedSpans = [];
 
@@ -315,71 +418,18 @@ function rkParseQuickTxSingle(text, opts) {
     cleanForText = cleanForText.replace(new RegExp(sp.replace(/[.*+?^(){}|[\]\\$]/g, '\\$&'), 'gi'), ' ');
   });
   cleanForText = cleanForText.replace(/\s+/g, ' ').trim();
-
-  var NUM_STOP_RE = /^(rp|ribu|rb|juta|jt|k|perak|rupiah|sebesar|senilai|uang|duit|dana|nol|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|sebelas|setengah|belas|puluh|ratus|seratus|seribu|sejuta|aku|saya|gue|gw|kami|kita|dia|nya|dulu|bulan|hari|minggu|tahun|ini|kemarin|tadi|malam|pagi|siang|sore|pinjam|minjam|minjamin|dipinjam|pinjaman|beri|kasih|bayar|terima|cicil|nyicil|lunasi|melunasi|utang|hutang|piutang|utangnya|hutangnya|talang|talangin|nalangin|makan|makanan|minum|minuman|ongkos|paket|tiket|nonton|belanja|kopi|bensin|parkir|pulsa|kuota|rokok|ojek|grab|gojek|warung|toko|bank|kantor|ke|dari|sama|oleh|pada|kepada|buat|untuk|pak|bu|mas|mba|mbak|kak|bang|om|tante)$/i;
-  function isValidPersonToken(tok) {
-    return tok && /^[a-zA-Z]{2,20}$/.test(tok) && !NUM_STOP_RE.test(tok);
-  }
+  var normClean = rkNormalizeIndoSlang(cleanForText);
 
   var dir = '-';
   var debtKind = 'utang';
   var debtName = '';
-  var isDebtPhrase = /\b(piutang\w*|utang\w*|hutang\w*|ngutang\w*|pinjam\w*|minjam\w*|meminjam\w*|dipinjam\w*|pinjamin|talang\w*|nalang\w*)\b/i.test(low) ||
+  var isDebtPhrase = /\b(piutang\w*|utang\w*|pinjam\w*|meminjam\w*|dipinjam\w*|pinjamin|talang\w*)\b/i.test(low) ||
     /\b(?:dilunasi|pelunasan|lunas)\s+(?:sama|oleh|dari)\b/i.test(low);
   if (isDebtPhrase) {
     dir = 'debt';
-    var subjPayMatch = cleanForText.match(/^([a-zA-Z]{2,20})\s+(?:bayar|membayar|cicil|nyicil|mencicil|lunasi|melunasi|ngelunasin|balikin|mengembalikan)\s+(?:utang\w*|hutang\w*|pinjaman)\b/i);
-    var subjIsOther = Boolean(subjPayMatch && isValidPersonToken(subjPayMatch[1]));
-
-    if (
-      /\b(terima|bayar|lunasi|pelunasan|cicil|masuk|cair)\s+(?:uang\s+|dana\s+)?piutang\w*\b/i.test(low) ||
-      /\bpiutang\w*[\s\S]*\b(dibayar|lunas|dilunasi|cair|kembali|dikembalikan)\b/i.test(low) ||
-      /\b(dibalik\w*|dikembali\w*|dilunasi|dibayar(?:kan)?)\b[\s\S]*\b(utang\w*|hutang\w*|pinjam\w*)\b/i.test(low) ||
-      /\b(?:dilunasi|pelunasan)\s+(?:sama|oleh|dari)\b/i.test(low) ||
-      /\b(utang\w*|hutang\w*|pinjam\w*)\b[\s\S]*\b(dibalik\w*|dikembali\w*|dilunasi|dibayar(?:kan)?)\b[\s\S]*\b(sama|oleh|dari)\b/i.test(low) ||
-      /\b(utang\w*|hutang\w*|pinjam\w*)\b[\s\S]*\bke\s+(aku|saya|gue|gw)\b/i.test(low) ||
-      subjIsOther
-    ) {
-      debtKind = 'bayar-piutang';
-    } else if (/\b(bayar|membayar|cicil|nyicil|mencicil|lunasi|melunasi|ngelunasin|balikin|mengembalikan)\b[\s\S]*\b(utang\w*|hutang\w*|pinjaman)\b/i.test(low)) {
-      debtKind = 'bayar-utang';
-    } else if (/\b(piutang\w*|minjamin|meminjami|meminjamkan|pinjamin|kasih\s+pinjam\w*|beri\s+pinjam\w*|nalang\w*|talang\w*|dipinjam\s+(?:sama|oleh))\b/i.test(low)) {
-      debtKind = 'piutang';
-    } else {
-      debtKind = 'utang';
-    }
-
-    if (subjIsOther) {
-      debtName = subjPayMatch[1];
-    }
-    if (!debtName) {
-      var prepRe = /\b(?:dari|kepada|sama|oleh|ke)\s+(?:(?:warung|toko|pak|bu|mas|mba|mbak|bang|kak|om|tante)\s+)?([a-zA-Z]{2,20})\b/gi;
-      var pm;
-      while ((pm = prepRe.exec(cleanForText)) !== null) {
-        if (isValidPersonToken(pm[1])) {
-          debtName = pm[1];
-          break;
-        }
-      }
-    }
-    if (!debtName) {
-      var verbObjMatch = cleanForText.match(/\b(?:piutang|utang|hutang|talangin|nalangin|talang|minjamin|pinjamin|meminjamkan)\b(?:\s+(?:uang|duit|dana|makan|makanan|minum|minuman|ongkos|paket|tiket|nonton|belanja|kopi|bensin|parkir|pulsa|kuota|rokok|kamar)){0,3}\s+(?:(?:pak|bu|mas|mba|mbak|bang|kak)\s+)?([a-zA-Z]{2,20})\b/i);
-      if (verbObjMatch && isValidPersonToken(verbObjMatch[1])) {
-        debtName = verbObjMatch[1];
-      }
-    }
-    if (!debtName) {
-      var capWords = cleanForText.match(/\b[A-Z][a-z]{1,20}\b/g) || [];
-      for (var cw = 0; cw < capWords.length; cw++) {
-        if (isValidPersonToken(capWords[cw])) {
-          debtName = capWords[cw];
-          break;
-        }
-      }
-    }
-    if (debtName) {
-      debtName = debtName.charAt(0).toUpperCase() + debtName.slice(1).toLowerCase();
-    }
+    var dCls = rkClassifyDebtPhrase(normClean, cleanForText);
+    debtKind = dCls.debtKind;
+    debtName = dCls.debtName;
   }
 
   var inList = typeof KAS_IN !== 'undefined' && Array.isArray(KAS_IN)
@@ -394,8 +444,9 @@ function rkParseQuickTxSingle(text, opts) {
       !/\b(?:transfer(?:an)?\s+(?:masuk|dari)|tf\s+(?:masuk|dari)|dikirimi|ditransfer\w*|terima\s+transfer)\b/i.test(low);
     var isRefundIn = /\b(?:refund\w*|cashback\w*|reimburse?\w*|pengembalian\s+dana|uang\s+kembali|kompensasi)\b/i.test(low) &&
       !/^(?:bayar|kasih|ngasih)\s+(?:refund|cashback|kompensasi)\b/i.test(low);
-    var isInboundTransfer = /\b(?:transfer(?:an)?\s+(?:masuk|dari)|tf\s+(?:masuk|dari)|dikirimi|ditransfer\w*|terima\s+(?:transfer|kiriman)|kiriman\s+(?:uang|dana)\s+dari|masuk\s+rekening)\b/i.test(low);
-    var isExplicitInCue = /\b(?:pemasukan|gajian|digaji|slip\s+gaji|omzet|omset|penjualan|orderan|laba|dividen|kupon\s+(?:obligasi|sbn|ori|sukuk)|bunga\s+(?:deposito|tabungan|bank)|imbal\s+hasil|cuan|terima|dapat|dikasih|cair|menang|nemu\w*\s+uang|uang\s+kaget|penyesuaian\s+saldo|patungan|sisa\s+panitia|klien\s+bayar|pencairan|setoran\s+kasir|angpao|doorprize|giveaway|beasiswa|hadiah\s+(?:lomba|undian|menang|uang|masuk))\b/i.test(low);
+    var isInboundTransfer = /\b(?:transfer(?:an)?\s+(?:masuk|dari)|tf\s+(?:masuk|dari)|dikirimi|ditransfer\w*|terima\s+(?:transfer|kiriman)|kiriman\s+(?:uang|dana)\s+dari|masuk\s+rekening)\b/i.test(low) ||
+      (!isTransferOut && /\b(?:orang\s+tua|ayah|ibu|mama|papa|bapak|adik|kakak|abang|om|tante|teman)\s+(?:transfer|tf|kirim)\b/i.test(low));
+    var isExplicitInCue = /\b(?:pemasukan|gajian|digaji|slip\s+gaji|omzet|omset|penjualan|orderan|laba|dividen|kupon\s+(?:obligasi|sbn|ori|sukuk)|bunga\s+(?:deposito|tabungan|bank)|imbal\s+hasil|cuan|terima|dapat|dikasih|cair|menang|nemu\w*\s+uang|uang\s+kaget|uang\s+tambahan|hasil\s+jual\w*|penyesuaian\s+saldo|patungan|sisa\s+panitia|klien\s+bayar|pencairan|setoran\s+kasir|angpao|doorprize|giveaway|beasiswa|hadiah(?!\s+(?:anak|buat|untuk)))\b/i.test(low);
     var isInvestOut = /\b(?:investasi|saham|reksadana|obligasi|sukuk|deposito|emas|bitcoin|kripto|crypto)\b/i.test(low) &&
       (/\b(?:beli|nabung|top\s*up|dca|setor|cicil)\b/i.test(low) || isOutboundPayVerb) &&
       !/\b(?:dividen|kupon|bunga|imbal\s+hasil|yield|cuan|profit|pencairan|cair)\b/i.test(low);
@@ -430,7 +481,7 @@ function rkParseQuickTxSingle(text, opts) {
       if (/\bjual\s+(?!saham|emas|reksadana|obligasi|kripto|crypto)\w+|\bterjual\b/i.test(low)) inScores.Usaha += 3;
       if (/\b(?:dividen\w*|kupon\s+(?:obligasi|sbn|ori|sukuk)|bunga\s+(?:deposito|tabungan|bank)|imbal\s+hasil|yield|cuan|profit|pencairan\s+profit)\b/i.test(low)) inScores.Investasi += 6;
       if (/\b(?:saham|reksadana|obligasi|emas|kripto|crypto|trading)\b/i.test(low)) inScores.Investasi += 2;
-      if (/\b(?:angpao|amplop\s+lebaran|doorprize|giveaway|beasiswa|uang\s+saku|dikasih\s+(?:uang|duit|angpao|saku|sangu)|menang\s+(?:lomba|undian|kuis|giveaway|doorprize)|hadiah)\b/i.test(low)) inScores.Hadiah += 5;
+      if (/\b(?:angpao|amplop\s+lebaran|doorprize|giveaway|beasiswa|uang\s+saku|dikasih\b|menang\s+(?:lomba|undian|kuis|giveaway|doorprize)|hadiah)\b/i.test(low)) inScores.Hadiah += 5;
       if (/\b(?:uang\s+kaget|nemu\w*\s+uang|penyesuaian\s+saldo|patungan|sisa\s+panitia|pemasukan\s+lain)\b/i.test(low)) inScores.Lainnya += 6;
 
       var bestIn = 'Lainnya';
@@ -1246,18 +1297,22 @@ function rkCardBankMeta(card) {
   };
 }
 
+var RK_CARD_PREP_PAT = '(?:(?:(?:bayar|byr|dibayar|beli|bl|transfer|tf)\\s+)?(?:via|pakai|pake|make|dari|lewat|menggunakan|kartu|debit|rek|rekening)(?:\\s+(?:bank|kartu|debit|rek|rekening))?|(?:bank|kartu|debit|rek|rekening))';
+
 function rkStripCardSpan(seg, start, end) {
-  var left = String(seg || '').slice(0, start).replace(/\s+(?:via|pakai|pake|dari|kartu|debit)\s*$/i, '');
+  var left = String(seg || '').slice(0, start)
+    .replace(/\s+(?:(?:bayar|byr|dibayar|beli|bl|transfer|tf)\s+)?(?:via|pakai|pake|make|dari|lewat|menggunakan|kartu|debit|rek|rekening)(?:\s+(?:bank|kartu|debit|rek|rekening))?\s*$/i, '')
+    .replace(/\s+(?:bank|kartu|debit|rek|rekening)\s*$/i, '');
   var right = String(seg || '').slice(end);
   var out = (left + ' ' + right).replace(/\s+/g, ' ').trim();
-  return out.replace(/\s+(?:via|pakai|pake|dari)$/i, '').replace(/^[,.;:\s]+|[,.;:\s]+$/g, '').trim();
+  return out.replace(/\s+(?:(?:bayar|byr|dibayar|beli|bl|transfer|tf)\s+)?(?:via|pakai|pake|make|dari|lewat|menggunakan)$/i, '').replace(/^[,.;:\s]+|[,.;:\s]+$/g, '').trim();
 }
 
 function rkTryMatchLast4(seg, metas) {
   for (var i = 0; i < metas.length; i++) {
     var m = metas[i];
     if (!m.last4 || m.last4.length !== 4) continue;
-    var parts = ['(?:(?:via|pakai|pake|dari|kartu|debit)\\s+)?'];
+    var parts = ['(?:' + RK_CARD_PREP_PAT + '\\s+)?'];
     if (m.bankKey && !m.isCash) parts.push('(?:' + rkEscRe(m.bankKey) + '\\s+)?');
     if (m.aliasLow) parts.push('(?:' + rkEscRe(m.aliasLow) + '\\s+)?');
     parts.push(rkEscRe(m.last4));
@@ -1278,14 +1333,14 @@ function rkTryMatchAliasOrCash(seg, metas) {
     var cashPhrases = ['dompet utama', 'dompet tunai', 'uang tunai', 'tunai', 'cash'];
     for (var ci = 0; ci < cashPhrases.length; ci++) {
       var cp = cashPhrases[ci];
-      var cre = new RegExp('(?:^|[\\s,(])((?:(?:via|pakai|pake|dari)\\s+)?' + rkEscRe(cp) + ')(?=$|[\\s,.)])', 'i');
+      var cre = new RegExp('(?:^|[\\s,(])((?:(?:' + RK_CARD_PREP_PAT + '|bayar|byr|dibayar)\\s+)?' + rkEscRe(cp) + ')(?=$|[\\s,.)])', 'i');
       var cm = seg.match(cre);
       if (cm) {
         var cPos = seg.toLowerCase().indexOf(cm[1].toLowerCase(), Math.max(0, cm.index || 0));
         return { status: 'resolved', card: cashMeta.card, matchedBy: 'alias', stripped: rkStripCardSpan(seg, cPos, cPos + cm[1].length) };
       }
     }
-    var domRe = /(?:^|[\s,(])((?:via|pakai|pake|dari)\s+dompet|dompet\s*$)/i;
+    var domRe = new RegExp('(?:^|[\\s,(])(' + RK_CARD_PREP_PAT + '\\s+dompet|dompet\\s*$)', 'i');
     var dm = seg.match(domRe);
     if (dm) {
       var dPos = seg.toLowerCase().indexOf(dm[1].toLowerCase(), Math.max(0, dm.index || 0));
@@ -1299,8 +1354,8 @@ function rkTryMatchAliasOrCash(seg, metas) {
     var am = sorted[ai];
     var isMulti = /\s/.test(am.aliasLow);
     var pat = isMulti
-      ? '(?:^|[\\s,(])((?:(?:via|pakai|pake|dari|kartu)\\s+)?' + rkEscRe(am.aliasLow) + ')(?=$|[\\s,.)])'
-      : '(?:^|[\\s,(])((?:via|pakai|pake|dari|kartu)\\s+' + rkEscRe(am.aliasLow) + '|' + rkEscRe(am.aliasLow) + '$)';
+      ? '(?:^|[\\s,(])((?:' + RK_CARD_PREP_PAT + '\\s+)?' + rkEscRe(am.aliasLow) + ')(?=$|[\\s,.)])'
+      : '(?:^|[\\s,(])(' + RK_CARD_PREP_PAT + '\\s+' + rkEscRe(am.aliasLow) + '|' + rkEscRe(am.aliasLow) + '$)';
     var are = new RegExp(pat, 'i');
     var ahit = seg.match(are);
     if (!ahit) continue;
@@ -1316,7 +1371,7 @@ function rkTryMatchBankAndTier(seg, metas) {
     var meta = nonCash[ti];
     for (var tj = 0; tj < meta.tierTokens.length; tj++) {
       var tok = meta.tierTokens[tj];
-      var tre = new RegExp('(?:^|[\\s,(])((?:(?:via|pakai|pake|dari|kartu)\\s+)?' + rkEscRe(meta.bankKey) + '\\s+' + rkEscRe(tok) + ')(?=$|[\\s,.)])', 'i');
+      var tre = new RegExp('(?:^|[\\s,(])((?:' + RK_CARD_PREP_PAT + '\\s+)?' + rkEscRe(meta.bankKey) + '\\s+' + rkEscRe(tok) + ')(?=$|[\\s,.)])', 'i');
       var thit = seg.match(tre);
       if (!thit) continue;
       var uniq = nonCash.filter(function (o) { return o.bankKey === meta.bankKey && o.tierTokens.indexOf(tok) >= 0; });
@@ -1334,7 +1389,7 @@ function rkTryMatchBankAndTier(seg, metas) {
   var keys = Object.keys(groups).sort(function (a, b) { return b.length - a.length; });
   for (var ki = 0; ki < keys.length; ki++) {
     var g = groups[keys[ki]];
-    var bre = new RegExp('(?:^|[\\s,(])((?:(?:via|pakai|pake|dari|kartu)\\s+)?' + rkEscRe(g.bankKey) + ')(?=$|[\\s,.)])', 'i');
+    var bre = new RegExp('(?:^|[\\s,(])((?:' + RK_CARD_PREP_PAT + '\\s+)?' + rkEscRe(g.bankKey) + ')(?=$|[\\s,.)])', 'i');
     var bhit = seg.match(bre);
     if (!bhit) continue;
     var bPos = seg.toLowerCase().indexOf(bhit[1].toLowerCase(), Math.max(0, bhit.index || 0));
@@ -1385,6 +1440,7 @@ function rkComputePerCardNetDeltas(items, defaultCardId) {
 if (typeof window !== 'undefined') {
   window.RK_TX_ML_WEIGHTS = RK_TX_ML_WEIGHTS;
   window.rkNormalizeSpokenQuickText = rkNormalizeSpokenQuickText;
+  window.rkNormalizeIndoSlang = rkNormalizeIndoSlang;
   window.rkSplitQuickMultiEntries = rkSplitQuickMultiEntries;
   window.rkParseQuickTxSingle = rkParseQuickTxSingle;
   window.rkParseQuickTxMulti = rkParseQuickTxMulti;
@@ -1397,6 +1453,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     RK_TX_ML_WEIGHTS: RK_TX_ML_WEIGHTS,
     rkNormalizeSpokenQuickText: rkNormalizeSpokenQuickText,
+    rkNormalizeIndoSlang: rkNormalizeIndoSlang,
     rkSplitQuickMultiEntries: rkSplitQuickMultiEntries,
     rkParseQuickTxSingle: rkParseQuickTxSingle,
     rkParseQuickTxMulti: rkParseQuickTxMulti,

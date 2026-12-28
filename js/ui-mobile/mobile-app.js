@@ -1500,7 +1500,7 @@ function rkSetHapticsEnabled(on) {
 // Di Android, Haptics.vibrate({ duration: 12 }) dipilih untuk tick karena HapticsSelectionType
 // pada @capacitor/haptics berdurasi 100ms dan mensyaratkan selectionStart().
 function rkHaptic(kind) {
-  if (kind !== 'arm' && kind !== 'refresh' && kind !== 'tick' && kind !== 'edge' && kind !== 'success' && kind !== 'error') return false;
+  if (kind !== 'arm' && kind !== 'refresh' && kind !== 'tick' && kind !== 'edge' && kind !== 'tap' && kind !== 'success' && kind !== 'error') return false;
   if (typeof getShellMode === 'function' && getShellMode() !== 'mobile-app') return false;
   if (!rkIsHapticsEnabled()) return false;
   if (kind === 'tick') {
@@ -1513,8 +1513,9 @@ function rkHaptic(kind) {
     try {
       var res = null;
       var called = false;
-      if (kind === 'arm') {
+      if (kind === 'arm' || kind === 'tap') {
         if (typeof hp.impact === 'function') { called = true; res = hp.impact({ style: 'LIGHT' }); }
+        else if (kind === 'tap' && typeof hp.vibrate === 'function') { called = true; res = hp.vibrate({ duration: 12 }); }
       } else if (kind === 'refresh' || kind === 'edge') {
         if (typeof hp.impact === 'function') { called = true; res = hp.impact({ style: 'MEDIUM' }); }
       } else if (kind === 'success') {
@@ -1534,7 +1535,7 @@ function rkHaptic(kind) {
     }
   }
   if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-    var pattern = kind === 'success' ? 32 : kind === 'error' ? [45, 55, 70] : kind === 'arm' ? 14 : kind === 'refresh' ? 22 : kind === 'edge' ? 24 : 8;
+    var pattern = kind === 'success' ? 32 : kind === 'error' ? [45, 55, 70] : kind === 'tap' ? 10 : kind === 'arm' ? 14 : kind === 'refresh' ? 22 : kind === 'edge' ? 24 : 8;
     try {
       navigator.vibrate(pattern);
       return true;
