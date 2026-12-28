@@ -5876,6 +5876,14 @@ function bindMobileShellEvents(root) {
   if (!root._sheetDragBound) {
     root._sheetDragBound = true;
     var shDrag = null;
+    function hasScrollableAncestor(target, sheet) {
+      var el = target && target.nodeType === 1 ? target : (target && target.parentElement);
+      while (el && el !== sheet) {
+        if (el.scrollHeight > el.clientHeight + 2) return true;
+        el = el.parentElement;
+      }
+      return false;
+    }
     root.addEventListener('touchstart', function (e) {
       if (!e.touches || e.touches.length !== 1) return;
       var sheet = e.target.closest('.modal-backdrop.open .modal-sheet');
@@ -5884,8 +5892,8 @@ function bindMobileShellEvents(root) {
       var bdEl = sheet.closest('.modal-backdrop');
       if (bdEl) clearTimeout(bdEl._mSnapT);
       var bodyEl = sheet.querySelector('.ms-body');
-      var fromHandle = !!e.target.closest('.ms-handle, .ms-head');
-      if (!fromHandle && bodyEl && bodyEl.scrollTop > 0) return;
+      var fromHandle = !!e.target.closest('.ms-handle, .ms-head, .m-bf-sh-handle, .m-bf-sh-hd, .m-bf-qsh-hd');
+      if (!fromHandle && (hasScrollableAncestor(e.target, sheet) || (bodyEl && bodyEl.scrollTop > 0))) return;
       shDrag = {
         bd: bdEl,
         sheet: sheet,
@@ -5905,7 +5913,7 @@ function bindMobileShellEvents(root) {
         dy = t0.clientY - shDrag.sy;
       if (shDrag.locked === null) {
         if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
-        if (Math.abs(dx) > Math.abs(dy) || dy < 0 || (!shDrag.fromHandle && shDrag.body && shDrag.body.scrollTop > 0)) {
+        if (Math.abs(dx) > Math.abs(dy) || dy < 0 || (!shDrag.fromHandle && (hasScrollableAncestor(e.target, shDrag.sheet) || (shDrag.body && shDrag.body.scrollTop > 0)))) {
           shDrag = null;
           return;
         }
@@ -5929,7 +5937,7 @@ function bindMobileShellEvents(root) {
       var h = st.sheet.offsetHeight || 400;
       var dt = Math.max(1, Date.now() - st.t0);
       var vy = st.dy / dt;
-      if (st.dy > h * 0.3 || (st.dy > 24 && vy > 0.55)) {
+      if (st.dy > h * 0.35 || (st.dy > 90 && vy > 0.85)) {
         mobCloseSheet(st.bd.id);
       } else {
         st.sheet.style.transition = 'transform var(--dur-sheet-snap) var(--ease-spring)';

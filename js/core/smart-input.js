@@ -53,7 +53,8 @@ function rkSplitQuickMultiEntries(rawText) {
       /\btiap\s+(?:tgl|tanggal)\.?\s*\d{1,2}\b/gi,
       /\b(?:tgl|tanggal)\.?\s*\d{1,2}\b/gi,
       /\btiap\s+\d+\s*(?:hari|minggu|bulan|thn|tahun)\b/gi,
-      /\b(?:tahun|thn)\s*(?:19|20)\d{2}\b/gi
+      /\b(?:tahun|thn)\s*(?:19|20)\d{2}\b/gi,
+      /\b(?:via|pakai|pake|dari|kartu|debit|rek|rekening|bca|bri|bni|mandiri|bsi|cimb|danamon|permata|ocbc|maybank|panin|mega|jenius|jago|blu|seabank|allo|superbank|btn|ovo|gopay|dana|shopeepay|linkaja)\s+(?:(?:xpresi|platinum|gold|silver|bisnis|tabungan|gaji|jajan|utama|prioritas|tahapan|simpedes|britama|taplus|visa|mastercard|gpn)\s+)?\d{4}\b/gi
     ];
     maskPatterns.forEach(function (re) {
       re.lastIndex = 0;
@@ -85,7 +86,7 @@ function rkSplitQuickMultiEntries(rawText) {
     if (matches.length <= 1) return [s];
     var parts = [];
     var cursor = 0;
-    var tailRe = /^(?:\s+(?:tiap\s+(?:(?:tgl|tanggal)\.?\s*\d{1,2}|\d*\s*(?:hari|minggu|bulan|thn|tahun))|mulai\s+(?:\d{1,2}[-/]\d{1,2}[-/]\d{2,4}|\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}\s+(?:jan|januari|feb|februari|mar|maret|apr|april|mei|jun|juni|jul|juli|agu|agt|agustus|sep|september|okt|oktober|nov|november|des|desember)(?:\s+\d{4})?|(?:tgl|tanggal)\.?\s*\d{1,2})|(?:tgl|tanggal)\.?\s*\d{1,2}|bulanan|mingguan|harian|tahunan|sekali))+/i;
+    var tailRe = /^(?:\s+(?:tiap\s+(?:(?:tgl|tanggal)\.?\s*\d{1,2}|\d*\s*(?:hari|minggu|bulan|thn|tahun))|mulai\s+(?:\d{1,2}[-/]\d{1,2}[-/]\d{2,4}|\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}\s+(?:jan|januari|feb|februari|mar|maret|apr|april|mei|jun|juni|jul|juli|agu|agt|agustus|sep|september|okt|oktober|nov|november|des|desember)(?:\s+\d{4})?|(?:tgl|tanggal)\.?\s*\d{1,2})|(?:tgl|tanggal)\.?\s*\d{1,2}|bulanan|mingguan|harian|tahunan|sekali|(?:via|pakai|pake|dari|kartu|debit)\s+(?:dompet\s+utama|tunai|cash|[a-z]+(?:\s+[a-z0-9]{2,12})?)|dompet\s+utama|dompet\s+tunai|uang\s+tunai|tunai|cash|(?:bca|bri|bni|mandiri|bsi|cimb|danamon|permata|ocbc|maybank|panin|mega|jenius|jago|blu|seabank|allo|superbank|btn|ovo|gopay|dana|shopeepay|linkaja)(?:\s+(?:jajan|gaji|tabungan|xpresi|platinum|gold|silver|bisnis|utama|prioritas|\d{4}))?))+/i;
     for (var k = 0; k < matches.length - 1; k++) {
       var endPos = matches[k].end;
       var between = s.slice(endPos, matches[k + 1].start);
@@ -231,7 +232,7 @@ function rkParseQuickTxSingle(text, opts) {
     return parseFloat(s.replace(',', '.'));
   }
 
-  var unitMatch = low.match(/(?:rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(juta|jt|ribu|rb|k|perak|rupiah)\b/i);
+  var unitMatch = low.match(/(?:\brp\.?\s*|\b)(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(juta|jt|ribu|rb|k|perak|rupiah)\b/i);
   if (unitMatch) {
     var num = parseNumericToken(unitMatch[1]);
     var unit = unitMatch[2].toLowerCase();
@@ -243,7 +244,7 @@ function rkParseQuickTxSingle(text, opts) {
       matchedSpans.push(unitMatch[0]);
     }
   } else {
-    var plainMatch = low.match(/(?:rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+|\d{3,})/i);
+    var plainMatch = low.match(/(?:\brp\.?\s*|\b)(\d{1,3}(?:[.,]\d{3})+|\d{3,})\b/i);
     if (plainMatch) {
       var digits = Number(plainMatch[1].replace(/[^\d]/g, ''));
       if (isFinite(digits)) {
@@ -1215,11 +1216,192 @@ if (candIso.slice(0, 4) === _baseToday.slice(0, 4)) dateIso = candIso;
   };
 }
 
+function rkEscRe(s) {
+  return String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function rkCardBankMeta(card) {
+  var c = card || {};
+  var rawBank = String(c.bank || c.bankId || '').trim();
+  var bankKey = String(c.bankId || rawBank || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  var isCash = !!(c.isCash || c.kind === 'cash' || bankKey === 'tunai' || bankKey === 'cash');
+  var bankLabel = rawBank ? (rawBank.length <= 4 ? rawBank.toUpperCase() : rawBank) : (bankKey ? bankKey.toUpperCase() : 'Kartu');
+  if (bankKey === 'bca' || bankKey === 'bri' || bankKey === 'bni' || bankKey === 'bsi' || bankKey === 'btn' || bankKey === 'cimb' || bankKey === 'ocbc') {
+    bankLabel = bankKey.toUpperCase();
+  }
+  var aliasLow = String(c.alias || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  var genericTier = { debit: 1, gpn: 1, visa: 1, mastercard: 1, kartu: 1, tahapan: 1, bank: 1, bca: 1, bri: 1, bni: 1, mandiri: 1, bsi: 1, cimb: 1 };
+  var rawTier = [c.tierName, c.tierId, c.label].filter(Boolean).join(' ').toLowerCase().replace(/[-_]+/g, ' ');
+  var tierTokens = [];
+  rawTier.split(/\s+/).forEach(function (tok) {
+    if (tok.length >= 3 && !genericTier[tok] && tierTokens.indexOf(tok) < 0) tierTokens.push(tok);
+  });
+  return {
+    isCash: isCash,
+    bankKey: isCash ? 'tunai' : bankKey,
+    bankLabel: isCash ? 'Tunai' : bankLabel,
+    aliasLow: aliasLow,
+    tierTokens: tierTokens,
+    last4: String(c.last4 || '').replace(/\D/g, '').slice(-4)
+  };
+}
+
+function rkStripCardSpan(seg, start, end) {
+  var left = String(seg || '').slice(0, start).replace(/\s+(?:via|pakai|pake|dari|kartu|debit)\s*$/i, '');
+  var right = String(seg || '').slice(end);
+  var out = (left + ' ' + right).replace(/\s+/g, ' ').trim();
+  return out.replace(/\s+(?:via|pakai|pake|dari)$/i, '').replace(/^[,.;:\s]+|[,.;:\s]+$/g, '').trim();
+}
+
+function rkTryMatchLast4(seg, metas) {
+  for (var i = 0; i < metas.length; i++) {
+    var m = metas[i];
+    if (!m.last4 || m.last4.length !== 4) continue;
+    var parts = ['(?:(?:via|pakai|pake|dari|kartu|debit)\\s+)?'];
+    if (m.bankKey && !m.isCash) parts.push('(?:' + rkEscRe(m.bankKey) + '\\s+)?');
+    if (m.aliasLow) parts.push('(?:' + rkEscRe(m.aliasLow) + '\\s+)?');
+    parts.push(rkEscRe(m.last4));
+    var re = new RegExp('(?:^|[\\s,(])(' + parts.join('') + ')(?![.,]\\d|\\s*(?:rb|ribu|k|jt|juta|perak|rupiah)\\b)(?=$|[\\s,.)])', 'i');
+    var hit = seg.match(re);
+    if (!hit) continue;
+    var rawPos = seg.toLowerCase().indexOf(hit[1].toLowerCase(), Math.max(0, hit.index || 0));
+    var before = rawPos > 0 ? seg.slice(Math.max(0, rawPos - 4), rawPos).toLowerCase() : '';
+    if (/(?:rp\.?\s*|[.,])$/.test(before)) continue;
+    return { status: 'resolved', card: m.card, matchedBy: 'last4', stripped: rkStripCardSpan(seg, rawPos, rawPos + hit[1].length) };
+  }
+  return null;
+}
+
+function rkTryMatchAliasOrCash(seg, metas) {
+  var cashMeta = metas.find(function (m) { return m.isCash; });
+  if (cashMeta) {
+    var cashPhrases = ['dompet utama', 'dompet tunai', 'uang tunai', 'tunai', 'cash'];
+    for (var ci = 0; ci < cashPhrases.length; ci++) {
+      var cp = cashPhrases[ci];
+      var cre = new RegExp('(?:^|[\\s,(])((?:(?:via|pakai|pake|dari)\\s+)?' + rkEscRe(cp) + ')(?=$|[\\s,.)])', 'i');
+      var cm = seg.match(cre);
+      if (cm) {
+        var cPos = seg.toLowerCase().indexOf(cm[1].toLowerCase(), Math.max(0, cm.index || 0));
+        return { status: 'resolved', card: cashMeta.card, matchedBy: 'alias', stripped: rkStripCardSpan(seg, cPos, cPos + cm[1].length) };
+      }
+    }
+    var domRe = /(?:^|[\s,(])((?:via|pakai|pake|dari)\s+dompet|dompet\s*$)/i;
+    var dm = seg.match(domRe);
+    if (dm) {
+      var dPos = seg.toLowerCase().indexOf(dm[1].toLowerCase(), Math.max(0, dm.index || 0));
+      return { status: 'resolved', card: cashMeta.card, matchedBy: 'alias', stripped: rkStripCardSpan(seg, dPos, dPos + dm[1].length) };
+    }
+  }
+  var sorted = metas.filter(function (m) { return m.aliasLow.length >= 2; }).sort(function (a, b) {
+    return b.aliasLow.length - a.aliasLow.length;
+  });
+  for (var ai = 0; ai < sorted.length; ai++) {
+    var am = sorted[ai];
+    var isMulti = /\s/.test(am.aliasLow);
+    var pat = isMulti
+      ? '(?:^|[\\s,(])((?:(?:via|pakai|pake|dari|kartu)\\s+)?' + rkEscRe(am.aliasLow) + ')(?=$|[\\s,.)])'
+      : '(?:^|[\\s,(])((?:via|pakai|pake|dari|kartu)\\s+' + rkEscRe(am.aliasLow) + '|' + rkEscRe(am.aliasLow) + '$)';
+    var are = new RegExp(pat, 'i');
+    var ahit = seg.match(are);
+    if (!ahit) continue;
+    var aPos = seg.toLowerCase().indexOf(ahit[1].toLowerCase(), Math.max(0, ahit.index || 0));
+    return { status: 'resolved', card: am.card, matchedBy: 'alias', stripped: rkStripCardSpan(seg, aPos, aPos + ahit[1].length) };
+  }
+  return null;
+}
+
+function rkTryMatchBankAndTier(seg, metas) {
+  var nonCash = metas.filter(function (m) { return !m.isCash && m.bankKey.length >= 2; });
+  for (var ti = 0; ti < nonCash.length; ti++) {
+    var meta = nonCash[ti];
+    for (var tj = 0; tj < meta.tierTokens.length; tj++) {
+      var tok = meta.tierTokens[tj];
+      var tre = new RegExp('(?:^|[\\s,(])((?:(?:via|pakai|pake|dari|kartu)\\s+)?' + rkEscRe(meta.bankKey) + '\\s+' + rkEscRe(tok) + ')(?=$|[\\s,.)])', 'i');
+      var thit = seg.match(tre);
+      if (!thit) continue;
+      var uniq = nonCash.filter(function (o) { return o.bankKey === meta.bankKey && o.tierTokens.indexOf(tok) >= 0; });
+      if (uniq.length === 1) {
+        var tPos = seg.toLowerCase().indexOf(thit[1].toLowerCase(), Math.max(0, thit.index || 0));
+        return { status: 'resolved', card: uniq[0].card, matchedBy: 'bank-tier', stripped: rkStripCardSpan(seg, tPos, tPos + thit[1].length) };
+      }
+    }
+  }
+  var groups = {};
+  nonCash.forEach(function (m) {
+    if (!groups[m.bankKey]) groups[m.bankKey] = { bankKey: m.bankKey, bankLabel: m.bankLabel, cards: [] };
+    groups[m.bankKey].cards.push(m.card);
+  });
+  var keys = Object.keys(groups).sort(function (a, b) { return b.length - a.length; });
+  for (var ki = 0; ki < keys.length; ki++) {
+    var g = groups[keys[ki]];
+    var bre = new RegExp('(?:^|[\\s,(])((?:(?:via|pakai|pake|dari|kartu)\\s+)?' + rkEscRe(g.bankKey) + ')(?=$|[\\s,.)])', 'i');
+    var bhit = seg.match(bre);
+    if (!bhit) continue;
+    var bPos = seg.toLowerCase().indexOf(bhit[1].toLowerCase(), Math.max(0, bhit.index || 0));
+    var stripped = rkStripCardSpan(seg, bPos, bPos + bhit[1].length);
+    if (g.cards.length === 1) {
+      return { status: 'resolved', card: g.cards[0], matchedBy: 'bank', stripped: stripped };
+    }
+    return { status: 'ambiguous', query: g.bankLabel, bankKey: g.bankKey, candidates: g.cards.slice(), stripped: stripped };
+  }
+  return null;
+}
+
+function rkMatchCardFromText(seg, activeCards, defaultCardId) {
+  var s = String(seg || '').trim();
+  var list = Array.isArray(activeCards) ? activeCards.filter(Boolean) : [];
+  var defCard = list.find(function (c) { return String(c.id) === String(defaultCardId || ''); }) || list[0] || null;
+  if (!s || !list.length) return { status: 'default', card: defCard, matchedBy: 'default', stripped: s };
+  var metas = list.map(function (c) {
+    var info = rkCardBankMeta(c);
+    info.card = c;
+    return info;
+  });
+  var hit = rkTryMatchLast4(s, metas) || rkTryMatchAliasOrCash(s, metas) || rkTryMatchBankAndTier(s, metas);
+  if (hit) return hit;
+  return { status: 'default', card: defCard, matchedBy: 'default', stripped: s };
+}
+
+function rkComputePerCardNetDeltas(items, defaultCardId) {
+  var deltas = {};
+  var list = Array.isArray(items) ? items : [];
+  list.forEach(function (it) {
+    if (!it) return;
+    var cid = String(it.cardId || (it.card && it.card.id) || defaultCardId || '');
+    if (!cid) return;
+    var amt = Math.max(0, Math.round(Number(it.amt) || 0));
+    if (!amt) return;
+    var sign = -1;
+    if (it.dir === '+') sign = 1;
+    else if (it.dir === 'debt') {
+      var dk = String(it.debtKind || 'utang');
+      sign = (dk === 'utang' || dk === 'bayar-piutang') ? 1 : -1;
+    }
+    deltas[cid] = (deltas[cid] || 0) + sign * amt;
+  });
+  return deltas;
+}
+
 if (typeof window !== 'undefined') {
   window.RK_TX_ML_WEIGHTS = RK_TX_ML_WEIGHTS;
   window.rkNormalizeSpokenQuickText = rkNormalizeSpokenQuickText;
   window.rkSplitQuickMultiEntries = rkSplitQuickMultiEntries;
   window.rkParseQuickTxSingle = rkParseQuickTxSingle;
   window.rkParseQuickTxMulti = rkParseQuickTxMulti;
+  window.rkMatchCardFromText = rkMatchCardFromText;
+  window.rkComputePerCardNetDeltas = rkComputePerCardNetDeltas;
   window.rkParseIndoReceiptText = rkParseIndoReceiptText;
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    RK_TX_ML_WEIGHTS: RK_TX_ML_WEIGHTS,
+    rkNormalizeSpokenQuickText: rkNormalizeSpokenQuickText,
+    rkSplitQuickMultiEntries: rkSplitQuickMultiEntries,
+    rkParseQuickTxSingle: rkParseQuickTxSingle,
+    rkParseQuickTxMulti: rkParseQuickTxMulti,
+    rkMatchCardFromText: rkMatchCardFromText,
+    rkComputePerCardNetDeltas: rkComputePerCardNetDeltas,
+    rkParseIndoReceiptText: rkParseIndoReceiptText
+  };
 }

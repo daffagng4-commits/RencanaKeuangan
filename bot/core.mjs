@@ -1912,11 +1912,12 @@ function parseQuickItem(str, yr) {
 
   // 3. Ekstrak harga: prioritaskan angka yang punya sufiks uang (k/rb/jt/m/miliar/milyar) atau separator titik ribuan
   var candidates = [];
-  var pRegex = /\b(\d+(?:[\.,]\d+)?\s*(?:k|rb|ribu|jt|juta|m|miliar|milyar)|\d{1,3}(?:\.\d{3})+|\d+)\b/gi;
+  var pRegex = /(?:\brp\.?\s*|\b)(\d+(?:[.,]\d+)?\s*(?:k|rb|ribu|jt|juta|m|miliar|milyar|perak|rupiah)\b|\d{1,3}(?:\.\d{3})+\b|\d{3,}\b)/gi;
   var pm;
   while ((pm = pRegex.exec(rem)) !== null) {
-    var val = parseRp(pm[0]);
-    var hasSuffix = /(?:k|rb|ribu|jt|juta|m|miliar|milyar)$/i.test(pm[0]) || /\d{1,3}\.\d{3}/.test(pm[0]);
+    var tok = pm[1];
+    var val = parseRp(tok);
+    var hasSuffix = /(?:k|rb|ribu|jt|juta|m|miliar|milyar|perak|rupiah)$/i.test(tok) || /\d{1,3}\.\d{3}/.test(tok);
     candidates.push({ raw: pm[0], val: val, hasSuffix: hasSuffix, index: pm.index });
   }
 

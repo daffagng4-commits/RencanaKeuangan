@@ -12994,6 +12994,19 @@ var ID_DEBIT_CATALOG = [
       });
     }
 
+    function resolveBatchGroupCardSummary(items) {
+      var list = Array.isArray(items) ? items : [];
+      var seen = [];
+      list.forEach(function (it) {
+        var lbl = resolveCardLabelForTx(it);
+        if (lbl && seen.indexOf(lbl) < 0) seen.push(lbl);
+      });
+      if (!seen.length) return '';
+      if (seen.length === 1) return seen[0];
+      if (seen.length === 2) return seen[0] + ', ' + seen[1];
+      return seen.length + ' kartu';
+    }
+
     function renderApkRecentCampusCash(P) {
       var box = document.querySelector('#mobile-app-shell #m-recent-tx');
       if (!box) return;
@@ -13028,7 +13041,7 @@ var ID_DEBIT_CATALOG = [
         if (x.__isBatchGroup) {
           var isInG = x.t === '+';
           var amtStrG = (isInG ? '+' : '-') + ((typeof mobFmtShort === 'function') ? mobFmtShort(x.amt) : String(x.amt));
-          var gMetaR = [x.items.length + ' item', resolveCardLabelForTx(x.leadTx), protoTxTime(x.leadTx)].filter(Boolean).join(' · ');
+          var gMetaR = [x.items.length + ' item', resolveBatchGroupCardSummary(x.items), protoTxTime(x.leadTx)].filter(Boolean).join(' · ');
           var gIcoR = typeof window.rkGroupIconHtml === 'function' ? window.rkGroupIconHtml(x.items.length, x.t, 34, 'apk') : '';
           return (
             '<button type="button" class="m-cc-bill-row" data-mcc-batch-gid="' + esc(x.batchGroupId) + '">' +
@@ -14915,7 +14928,7 @@ var ID_DEBIT_CATALOG = [
       var isIn = lead.t === '+';
       var total = items.reduce(function (acc, it) { return acc + Math.max(0, Math.round(Number(it.amt) || 0)); }, 0);
       var title = typeof window.rkBatchGroupTitle === 'function' ? window.rkBatchGroupTitle(items) : 'Rincian Grup';
-      var cardLbl = resolveCardLabelForTx(lead);
+      var cardLbl = resolveBatchGroupCardSummary(items);
       var timeStr = protoTxTime(lead);
       var pill = bd.querySelector('#m-bg-count-pill');
       if (pill) {
@@ -14940,11 +14953,13 @@ var ID_DEBIT_CATALOG = [
               var subIco = (!sub.debt && typeof window.rkBrandIconHtml === 'function')
                 ? window.rkBrandIconHtml(sub, 34)
                 : catLogoSized(sub.cat || 'Lainnya', 34);
+              var subCardLbl = resolveCardLabelForTx(sub);
+              var subCatHtml = esc(sub.cat || 'Lainnya') + (subCardLbl ? (' · <span class="m-bg-sub-card">' + esc(subCardLbl) + '</span>') : '');
               return '<button type="button" class="m-bg-sub-row" data-bg-sub-idx="' + idx + '">' +
                 '<span class="m-bg-sub-ico" aria-hidden="true">' + subIco + '</span>' +
                 '<span class="m-bg-sub-main">' +
                   '<span class="m-bg-sub-name">' + esc(subNm) + '</span>' +
-                  '<span class="m-bg-sub-cat">' + esc(sub.cat || 'Lainnya') + '</span>' +
+                  '<span class="m-bg-sub-cat">' + subCatHtml + '</span>' +
                 '</span>' +
                 '<span class="m-bg-sub-amt pv ' + (isIn ? 'is-in' : 'is-out') + '">' + (isIn ? '+' : '−') + esc(fmtRpFull(sub.amt)) + '</span>' +
               '</button>';
@@ -14981,7 +14996,7 @@ var ID_DEBIT_CATALOG = [
       var catatScanTimer = null;
       var catatActiveRec = null;
       var catatScanState = { phase: 'pick', fileName: '', statusText: '', rawText: '', result: null, errMsg: '', reqId: 0, thumbUrl: '', objUrl: '' };
-      var catatVoiceState = { listening: false, mode: 'voice', typeText: '', voiceText: '', result: null, multiItems: [], batchCardId: '', statusMsg: '', statusErr: false, reqId: 0 };
+      var catatVoiceState = { listening: false, text: '', items: [], overrides: {}, errMsg: '', statusMsg: '', statusErr: false, reqId: 0 };
       var catatVoiceMlTimer = null;
       var catatVoiceCtrl = null;
 
@@ -17969,6 +17984,35 @@ var ID_DEBIT_CATALOG = [
         if (cl) cl.focus({ preventScroll: true });
       }
 
+      var K_SAKU_CHECK_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+      var K_SAKU_CHEV_SVG = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
+      var K_SAKU_WARN_SVG = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+
+      function autoGrowSakuTa(el) {
+        if (!el) return;
+        el.style.height = 'auto';
+        var maxH = 84;
+        var nextH = Math.min(Math.max(el.scrollHeight || 0, 26), maxH);
+        el.style.height = nextH + 'px';
+      }
+
+      function getSakuActiveCards() {
+        return (typeof p11GetYearCards === 'function' && typeof S !== 'undefined')
+          ? p11GetYearCards(S.year).filter(isProtoCardActive)
+          : [];
+      }
+
+      function resolveSakuDefaultCardId(activeCards) {
+        var list = Array.isArray(activeCards) ? activeCards : getSakuActiveCards();
+        if (!list.length) return '';
+        var checked = document.querySelector('#mobile-app-shell #m-kas-source-card :checked');
+        var fromForm = checked ? String(checked.value || '') : '';
+        if (fromForm && list.some(function (c) { return String(c.id) === fromForm; })) return fromForm;
+        var smart = resolveSmartDefaultCardId();
+        if (smart && list.some(function (c) { return String(c.id) === String(smart); })) return String(smart);
+        return String(list[0].id);
+      }
+
       function buildParsedMultiTxItem(seg) {
         var p = parseIndoVoiceTx(seg);
         var rawNoteP = p.dir === 'debt' ? '' : String(p.note || '');
@@ -17999,29 +18043,42 @@ var ID_DEBIT_CATALOG = [
         };
       }
 
-      function ensureVoiceBatchCardId() {
-        var active = (typeof p11GetYearCards === 'function' && typeof S !== 'undefined')
-          ? p11GetYearCards(S.year).filter(isProtoCardActive)
-          : [];
-        if (!active.length) {
-          catatVoiceState.batchCardId = '';
-          return '';
-        }
-        var curId = String(catatVoiceState.batchCardId || '');
-        if (curId && active.some(function (c) { return String(c.id) === curId; })) return curId;
-        var checked = document.querySelector('#mobile-app-shell #m-kas-source-card :checked');
-        var fromForm = checked ? String(checked.value || '') : '';
-        if (fromForm && active.some(function (c) { return String(c.id) === fromForm; })) {
-          catatVoiceState.batchCardId = fromForm;
-          return fromForm;
-        }
-        var smart = resolveSmartDefaultCardId();
-        if (smart && active.some(function (c) { return String(c.id) === String(smart); })) {
-          catatVoiceState.batchCardId = String(smart);
-          return catatVoiceState.batchCardId;
-        }
-        catatVoiceState.batchCardId = String(active[0].id);
-        return catatVoiceState.batchCardId;
+      function parseSakuTxList(rawText) {
+        var trimmed = String(rawText || '').trim();
+        if (!trimmed) return [];
+        var activeCards = getSakuActiveCards();
+        var defId = resolveSakuDefaultCardId(activeCards);
+        var segs = splitQuickMultiEntries(trimmed);
+        return segs.map(function (seg, idx) {
+          var cm = typeof window.rkMatchCardFromText === 'function'
+            ? window.rkMatchCardFromText(seg, activeCards, defId)
+            : { status: 'default', card: activeCards.find(function (c) { return String(c.id) === defId; }) || null, stripped: seg };
+          var base = buildParsedMultiTxItem(cm.stripped || seg);
+          var ov = (catatVoiceState.overrides && catatVoiceState.overrides[idx]) || {};
+          var cardStatus = cm.status || 'default';
+          var cardObj = cm.card || null;
+          var ambigQuery = cm.query || '';
+          var ambigBankKey = cm.bankKey || '';
+          var ambigCands = Array.isArray(cm.candidates) ? cm.candidates : [];
+          if (ov.cardId) {
+            var ovCard = activeCards.find(function (c) { return String(c.id) === String(ov.cardId); });
+            if (ovCard) {
+              cardStatus = 'resolved';
+              cardObj = ovCard;
+              ambigQuery = '';
+              ambigBankKey = '';
+              ambigCands = [];
+            }
+          }
+          base.raw = String(seg || '').trim();
+          base.cardStatus = cardStatus;
+          base.card = cardObj;
+          base.cardId = cardObj ? String(cardObj.id) : '';
+          base.ambigQuery = ambigQuery;
+          base.ambigBankKey = ambigBankKey;
+          base.ambigCandidates = ambigCands;
+          return base;
+        });
       }
 
       function closeVoiceCardsSheet() {
@@ -18029,450 +18086,464 @@ var ID_DEBIT_CATALOG = [
         if (sh) sh.classList.remove('open');
       }
 
-      function openVoiceCardsSheet() {
+      function getSameBankAmbigIndices(bankKey) {
+        var out = [];
+        var list = Array.isArray(catatVoiceState.items) ? catatVoiceState.items : [];
+        list.forEach(function (it, i) {
+          if (it && it.cardStatus === 'ambiguous' && it.ambigBankKey === bankKey) out.push(i);
+        });
+        return out;
+      }
+
+      function buildVoiceCardsSheetShell(ms) {
+        var sh = ms.querySelector('#m-sheet-scv-cards');
+        if (sh) return sh;
+        sh = document.createElement('div');
+        sh.className = 'modal-backdrop';
+        sh.id = 'm-sheet-scv-cards';
+        sh.setAttribute('role', 'dialog');
+        sh.setAttribute('aria-modal', 'true');
+        sh.setAttribute('aria-labelledby', 'm-scv-cards-ttl');
+        sh.innerHTML =
+          '<div class="modal-sheet m-bf-sh-card">' +
+            '<div class="m-bf-sh-handle" aria-hidden="true"></div>' +
+            '<div class="m-bf-sh-hd">' +
+              '<h3 class="m-bf-sh-title" id="m-scv-cards-ttl">Pilih Sumber Dana</h3>' +
+              '<button type="button" class="m-bf-sh-close" id="m-scv-cards-close" aria-label="Tutup">' + K_CLOSE_SVG + '</button>' +
+            '</div>' +
+            '<div class="m-bf-sh-body m-scv-cards-list" id="m-scv-cards-body"></div>' +
+          '</div>';
+        ms.appendChild(sh);
+        sh.addEventListener('click', function (ev) { if (ev.target === sh) closeVoiceCardsSheet(); });
+        var clsB = sh.querySelector('#m-scv-cards-close');
+        if (clsB) clsB.onclick = closeVoiceCardsSheet;
+        return sh;
+      }
+
+      function openVoiceCardsSheet(itemIdx, opts) {
+        opts = opts || {};
         var ms = document.querySelector('#mobile-app-shell .mob-shell');
         if (!ms) return;
-        var sh = ms.querySelector('#m-sheet-scv-cards');
-        if (!sh) {
-          sh = document.createElement('div');
-          sh.className = 'modal-backdrop';
-          sh.id = 'm-sheet-scv-cards';
-          sh.setAttribute('role', 'dialog');
-          sh.setAttribute('aria-modal', 'true');
-          sh.setAttribute('aria-labelledby', 'm-scv-cards-ttl');
-          sh.innerHTML =
-            '<div class="modal-sheet m-bf-sh-card">' +
-              '<div class="m-bf-sh-handle" aria-hidden="true"></div>' +
-              '<div class="m-bf-sh-hd">' +
-                '<h3 class="m-bf-sh-title" id="m-scv-cards-ttl">Pilih Sumber Dana</h3>' +
-                '<button type="button" class="m-bf-sh-close" id="m-scv-cards-close" aria-label="Tutup">' + K_CLOSE_SVG + '</button>' +
-              '</div>' +
-              '<div class="m-bf-sh-body m-scv-cards-list" id="m-scv-cards-body"></div>' +
-            '</div>';
-          ms.appendChild(sh);
-          sh.addEventListener('click', function (ev) { if (ev.target === sh) closeVoiceCardsSheet(); });
-          var clsB = sh.querySelector('#m-scv-cards-close');
-          if (clsB) clsB.onclick = closeVoiceCardsSheet;
-        }
+        var sh = buildVoiceCardsSheetShell(ms);
+        var activeCards = getSakuActiveCards();
+        var item = (typeof itemIdx === 'number' && catatVoiceState.items) ? catatVoiceState.items[itemIdx] : null;
+        var isFiltered = !opts.showAll && Array.isArray(opts.candidates) && opts.candidates.length > 0;
+        var list = isFiltered ? opts.candidates : activeCards;
+        var ttlEl = sh.querySelector('#m-scv-cards-ttl');
+        if (ttlEl) ttlEl.textContent = isFiltered ? ('Pilih Kartu ' + (opts.queryLabel || '') + ' (' + list.length + ')') : 'Pilih Sumber Dana';
+        var sameIndices = (isFiltered && opts.bankKey) ? getSameBankAmbigIndices(opts.bankKey) : [];
+        var chkHtml = sameIndices.length >= 2
+          ? '<label class="m-saku-apply-all"><input type="checkbox" id="m-scv-apply-all-bank" checked><span>Terapkan ke semua item ' + esc(opts.queryLabel || '') + ' (' + sameIndices.length + ')</span></label>'
+          : '';
+        var curId = item && item.cardId ? String(item.cardId) : '';
+        var optsHtml = list.length ? list.map(function (c) {
+          var cid = String(c.id);
+          var isSel = cid === curId;
+          var bal = p11CardCurrentBal(c);
+          var subTxt = typeof fmtCardSubline === 'function' ? fmtCardSubline(c) : (c.bank || 'Kartu Debit');
+          var thumbHtml = typeof apkCardThumbHtml === 'function' ? apkCardThumbHtml(c, 'span', 'm-fs-card-thumb', false) : '<span class="m-tx-nocard-thumb" aria-hidden="true"></span>';
+          return '<button type="button" class="m-fs-card-opt' + (isSel ? ' is-selected' : '') + '" data-scv-pick-card="' + esc(cid) + '" aria-pressed="' + (isSel ? 'true' : 'false') + '">' +
+            thumbHtml +
+            '<span class="m-fs-card-meta"><div class="m-fs-card-name">' + esc(c.alias || c.label || c.bank || 'Kartu') + '</div><div class="m-fs-card-sub">' + esc(subTxt) + '</div></span>' +
+            '<span class="m-fs-card-bal pv">' + esc(fmtRpFull(bal)) + '</span></button>';
+        }).join('') : '<p class="m-kas-card-empty">Belum ada kartu aktif.</p>';
+        var showAllHtml = isFiltered ? '<button type="button" class="m-saku-show-all-btn" id="m-scv-show-all-cards">Lihat semua kartu lain</button>' : '';
         var body = sh.querySelector('#m-scv-cards-body');
-        var activeCards = (typeof p11GetYearCards === 'function' && typeof S !== 'undefined')
-          ? p11GetYearCards(S.year).filter(isProtoCardActive)
-          : [];
-        var curId = ensureVoiceBatchCardId();
-        if (body) {
-          if (!activeCards.length) {
-            body.innerHTML = '<p class="m-kas-card-empty">Belum ada kartu aktif.</p>';
-          } else {
-            body.innerHTML = activeCards.map(function (c) {
-              var cid = String(c.id);
-              var isSel = cid === String(curId);
-              var bal = p11CardCurrentBal(c);
-              var cName = c.alias || c.label || c.bank || 'Kartu';
-              var subTxt = typeof fmtCardSubline === 'function' ? fmtCardSubline(c) : (c.bank || 'Kartu Debit');
-              var thumbHtml = typeof apkCardThumbHtml === 'function'
-                ? apkCardThumbHtml(c, 'span', 'm-fs-card-thumb', false)
-                : '<span class="m-tx-nocard-thumb" aria-hidden="true"></span>';
-              return '<button type="button" class="m-fs-card-opt' + (isSel ? ' is-selected' : '') + '" data-scv-pick-card="' + esc(cid) + '" aria-pressed="' + (isSel ? 'true' : 'false') + '">' +
-                thumbHtml +
-                '<span class="m-fs-card-meta">' +
-                  '<div class="m-fs-card-name">' + esc(cName) + '</div>' +
-                  '<div class="m-fs-card-sub">' + esc(subTxt) + '</div>' +
-                '</span>' +
-                '<span class="m-fs-card-bal pv">' + esc(fmtRpFull(bal)) + '</span>' +
-              '</button>';
-            }).join('');
-            body.querySelectorAll('[data-scv-pick-card]').forEach(function (opt) {
-              opt.onclick = function () {
-                catatVoiceState.batchCardId = opt.getAttribute('data-scv-pick-card') || '';
-                closeVoiceCardsSheet();
-                renderCatatVoiceSheet();
-              };
+        if (!body) return;
+        body.innerHTML = chkHtml + optsHtml + showAllHtml;
+        body.querySelectorAll('[data-scv-pick-card]').forEach(function (opt) {
+          opt.onclick = function () {
+            var pickedId = opt.getAttribute('data-scv-pick-card') || '';
+            var applyAllEl = body.querySelector('#m-scv-apply-all-bank');
+            var targets = (applyAllEl && applyAllEl.checked && sameIndices.length >= 2) ? sameIndices : [itemIdx];
+            targets.forEach(function (ti) {
+              if (!catatVoiceState.overrides[ti]) catatVoiceState.overrides[ti] = {};
+              catatVoiceState.overrides[ti].cardId = pickedId;
             });
-          }
-        }
+            catatVoiceState.errMsg = '';
+            closeVoiceCardsSheet();
+            catatVoiceState.items = parseSakuTxList(catatVoiceState.text);
+            renderCatatVoiceSheet();
+            if (opts.autoContinueSubmit) submitSakuTx();
+          };
+        });
+        var allBtn = body.querySelector('#m-scv-show-all-cards');
+        if (allBtn) allBtn.onclick = function () {
+          openVoiceCardsSheet(itemIdx, { showAll: true, autoContinueSubmit: !!opts.autoContinueSubmit });
+        };
         sh.classList.add('open');
       }
 
-      function getActiveCatatQuickText() {
-        return catatVoiceState.mode === 'type' ? (catatVoiceState.typeText || '') : (catatVoiceState.voiceText || '');
+      function buildSakuTxCardChip(item, idx, isInline) {
+        var cls = isInline ? 'm-saku-inline-chip' : 'm-saku-chip';
+        if (item.cardStatus === 'ambiguous') {
+          return '<button type="button" class="' + cls + ' is-ambig" data-saku-pick="card" data-saku-idx="' + idx + '">' +
+            K_SAKU_WARN_SVG + '<span class="m-saku-chip-lbl">Pilih ' + esc(item.ambigQuery) + ' (' + item.ambigCandidates.length + ')</span>' + K_SAKU_CHEV_SVG + '</button>';
+        }
+        var cName = item.card ? (item.card.alias || item.card.label || item.card.bank || 'Kartu') : 'Pilih Kartu';
+        return '<button type="button" class="' + cls + '" data-saku-pick="card" data-saku-idx="' + idx + '">' +
+          '<span class="m-saku-chip-lbl">' + esc(cName) + '</span>' + K_SAKU_CHEV_SVG + '</button>';
       }
 
-      function setActiveCatatQuickText(val) {
-        if (catatVoiceState.mode === 'type') catatVoiceState.typeText = String(val || '');
-        else catatVoiceState.voiceText = String(val || '');
+      function renderSakuTxSingleHtml(it) {
+        var isDebt = it.dir === 'debt';
+        var title = isDebt ? (it.debtName || '(isi nama orang)') : (it.note || it.cat || '(transaksi)');
+        var jLbl = isDebt ? (it.debtKind && /piutang/i.test(it.debtKind) ? 'Piutang' : 'Utang') : (it.dir === '+' ? 'Masuk' : 'Keluar');
+        var sign = (it.dir === '+' || (isDebt && (it.debtKind === 'utang' || it.debtKind === 'bayar-piutang'))) ? '+' : '−';
+        var amtCls = it.amt > 0 ? (sign === '+' ? ' is-in' : ' is-out') : ' is-missing';
+        var icoHtml = (!isDebt && typeof window.rkBrandIconHtml === 'function')
+          ? window.rkBrandIconHtml({ name: title, cat: it.cat, brandMode: 'auto', brandOnlineDomain: it.brandOnlineDomain || '' }, 34)
+          : catLogoSized(isDebt ? jLbl : it.cat, 34);
+        var missHint = !(it.amt > 0) ? '<div class="m-saku-miss-hint">Tambahkan nominal, misalnya 12rb atau 12.000</div>' : '';
+        return '<div class="m-saku-single' + (!(it.amt > 0) ? ' is-dim' : '') + '">' +
+          '<div class="m-saku-single-top">' +
+            '<span class="m-saku-ico" aria-hidden="true">' + icoHtml + '</span>' +
+            '<span class="m-saku-single-copy"><span class="m-saku-single-name">' + esc(title) + '</span>' + missHint + '</span>' +
+            '<span class="m-saku-single-amt pv' + amtCls + '">' + (it.amt > 0 ? esc(sign + fmtRpFull(it.amt)) : 'Rp —') + '</span>' +
+          '</div>' +
+          '<div class="m-saku-chips">' +
+            '<span class="m-saku-meta-tag">' + esc(isDebt ? jLbl : it.cat) + '</span>' +
+            buildSakuTxCardChip(it, 0, false) +
+          '</div>' +
+        '</div>';
       }
 
-      function triggerVoiceClassify(txt, immediateMl) {
-        clearTimeout(catatVoiceMlTimer);
-        var trimmed = String(txt || '').trim();
-        var myVReq = (catatVoiceState.reqId = (catatVoiceState.reqId || 0) + 1);
-        if (!trimmed) {
-          catatVoiceState.result = null;
-          catatVoiceState.multiItems = [];
-          renderCatatVoiceSheet();
-          return;
-        }
-        var segs = splitQuickMultiEntries(trimmed);
-        if (segs.length >= 2) {
-          var parsedList = segs.map(buildParsedMultiTxItem);
-          catatVoiceState.multiItems = parsedList;
-          catatVoiceState.result = null;
-          ensureVoiceBatchCardId();
-          renderCatatVoiceSheet();
-          parsedList.forEach(function (mi, idxM) {
-            if (mi.dir === 'debt' || (mi.cat !== 'Lainnya' && (mi.confidence || 0) >= 0.70)) return;
-            var runMultiFallback = function () {
-              classifyTxWithMlFallback(mi.raw, mi).then(function (refined) {
-                if ((catatVoiceState.reqId || 0) !== myVReq || !refined) return;
-                if (catatVoiceState.multiItems[idxM] && (refined.cat !== mi.cat || refined.mlSource !== mi.mlSource)) {
-                  catatVoiceState.multiItems[idxM].cat = refined.cat;
-                  catatVoiceState.multiItems[idxM].mlSource = refined.mlSource;
-                  var curOpenM = document.querySelector('#mobile-app-shell #m-sheet-catat-voice.open');
-                  if (curOpenM) renderCatatVoiceSheet();
-                }
-              });
-            };
-            if (immediateMl) runMultiFallback();
-            else catatVoiceMlTimer = setTimeout(runMultiFallback, 120);
-          });
-          return;
-        }
-        catatVoiceState.multiItems = [];
-        var baseVr = parseIndoVoiceTx(trimmed);
-        catatVoiceState.result = baseVr;
-        renderCatatVoiceSheet();
-        if (baseVr && baseVr.dir !== 'debt' && (baseVr.cat === 'Lainnya' || (baseVr.confidence || 0) < 0.70)) {
-          var runFallback = function () {
-            classifyTxWithMlFallback(trimmed, baseVr).then(function (refined) {
-              if ((catatVoiceState.reqId || 0) !== myVReq || !refined) return;
-              if (refined.cat !== baseVr.cat || refined.mlSource !== baseVr.mlSource) {
-                catatVoiceState.result = refined;
-                var curOpenV = document.querySelector('#mobile-app-shell #m-sheet-catat-voice.open');
-                if (curOpenV) renderCatatVoiceSheet();
-              }
-            });
+      function renderSakuTxMultiHtml(list) {
+        var net = 0;
+        list.forEach(function (it) {
+          if (!(it.amt > 0)) return;
+          var isPlus = it.dir === '+' || (it.dir === 'debt' && (it.debtKind === 'utang' || it.debtKind === 'bayar-piutang'));
+          net += isPlus ? it.amt : -it.amt;
+        });
+        var netTxt = (net > 0 ? '+' : (net < 0 ? '−' : '')) + fmtRpFull(Math.abs(net));
+        var rowsHtml = list.map(function (it, idx) {
+          var isDebt = it.dir === 'debt';
+          var title = isDebt ? (it.debtName || '(isi nama orang)') : (it.note || it.cat || '(transaksi)');
+          var jLbl = isDebt ? (it.debtKind && /piutang/i.test(it.debtKind) ? 'Piutang' : 'Utang') : (it.dir === '+' ? 'Masuk' : 'Keluar');
+          var sign = (it.dir === '+' || (isDebt && (it.debtKind === 'utang' || it.debtKind === 'bayar-piutang'))) ? '+' : '−';
+          var amtCls = it.amt > 0 ? (sign === '+' ? ' is-in' : ' is-out') : ' is-missing';
+          var icoHtml = (!isDebt && typeof window.rkBrandIconHtml === 'function')
+            ? window.rkBrandIconHtml({ name: title, cat: it.cat, brandMode: 'auto', brandOnlineDomain: it.brandOnlineDomain || '' }, 32)
+            : catLogoSized(isDebt ? jLbl : it.cat, 32);
+          var rowCls = 'm-qp-multi-card m-saku-row' + (!(it.amt > 0) ? ' is-dim' : '') + (it.cardStatus === 'ambiguous' ? ' is-ambig-row' : '');
+          return '<div class="' + rowCls + '">' +
+            '<span class="m-saku-row-ico" aria-hidden="true">' + icoHtml + '</span>' +
+            '<div class="m-saku-row-body">' +
+              '<div class="m-saku-row-top">' +
+                '<span class="m-saku-row-name">' + esc(title) + '</span>' +
+                '<span class="m-saku-row-amt pv' + amtCls + '">' + (it.amt > 0 ? esc(sign + fmtRpFull(it.amt)) : 'Rp —') + '</span>' +
+                '<button type="button" class="m-saku-row-rm" data-saku-rm="' + idx + '" aria-label="Hapus item ' + (idx + 1) + '">×</button>' +
+              '</div>' +
+              '<div class="m-saku-row-sub">' +
+                '<span class="m-saku-meta-tag">' + esc(isDebt ? jLbl : it.cat) + '</span>' +
+                buildSakuTxCardChip(it, idx, true) +
+              '</div>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+        return '<div class="m-saku-multi">' +
+          '<div class="m-saku-multi-hd"><span>' + list.length + ' transaksi terdeteksi</span><span class="pv">Net ' + esc(netTxt) + '</span></div>' +
+          '<div class="m-saku-multi-list">' + rowsHtml + '</div>' +
+        '</div>';
+      }
+
+      function bindSakuPreviewActions(prev, inp) {
+        prev.querySelectorAll('[data-saku-pick="card"]').forEach(function (btn) {
+          btn.onclick = function () {
+            var idx = parseInt(btn.getAttribute('data-saku-idx'), 10);
+            var it = catatVoiceState.items[idx];
+            if (!it) return;
+            if (it.cardStatus === 'ambiguous') {
+              openVoiceCardsSheet(idx, { bankKey: it.ambigBankKey, queryLabel: it.ambigQuery, candidates: it.ambigCandidates });
+            } else {
+              openVoiceCardsSheet(idx, { showAll: true });
+            }
           };
-          if (immediateMl) runFallback();
-          else catatVoiceMlTimer = setTimeout(runFallback, 120);
-        }
+        });
+        prev.querySelectorAll('[data-saku-rm]').forEach(function (rmBtn) {
+          rmBtn.onclick = function () {
+            var idxR = parseInt(rmBtn.getAttribute('data-saku-rm'), 10);
+            if (isNaN(idxR) || idxR < 0 || idxR >= catatVoiceState.items.length) return;
+            var rem = catatVoiceState.items.filter(function (_, i) { return i !== idxR; });
+            var nextOv = {};
+            var nextI = 0;
+            catatVoiceState.items.forEach(function (_, i) {
+              if (i === idxR) return;
+              if (catatVoiceState.overrides[i]) nextOv[nextI] = catatVoiceState.overrides[i];
+              nextI++;
+            });
+            catatVoiceState.overrides = nextOv;
+            catatVoiceState.text = rem.map(function (x) { return x.raw; }).join(', ');
+            catatVoiceState.errMsg = '';
+            if (inp) { inp.value = catatVoiceState.text; autoGrowSakuTa(inp); }
+            catatVoiceState.items = parseSakuTxList(catatVoiceState.text);
+            renderCatatVoiceSheet();
+          };
+        });
       }
 
       function renderCatatVoiceSheet() {
         var bd = document.querySelector('#mobile-app-shell #m-sheet-catat-voice');
         if (!bd) return;
-        var mode = catatVoiceState.mode === 'type' ? 'type' : 'voice';
-        var isOn = !!catatVoiceState.listening;
-        var typeTxt = catatVoiceState.typeText || '';
-        var voiceTxt = catatVoiceState.voiceText || '';
-        var curTxt = getActiveCatatQuickText();
-
-        bd.querySelectorAll('[data-scv-tab]').forEach(function (tb) {
-          var active = tb.getAttribute('data-scv-tab') === mode;
-          tb.classList.toggle('is-active', active);
-          tb.setAttribute('aria-selected', active ? 'true' : 'false');
-        });
-        var typePane = bd.querySelector('#m-scv-pane-type');
-        var voicePane = bd.querySelector('#m-scv-pane-voice');
-        if (typePane) typePane.hidden = mode !== 'type';
-        if (voicePane) voicePane.hidden = mode !== 'voice';
-
+        var inp = bd.querySelector('#m-scv-input');
+        var clrBtn = bd.querySelector('#m-scv-clear');
         var micBtn = bd.querySelector('#m-scv-mic');
         var micRing = bd.querySelector('#m-scv-mic-ring');
-        var micCaption = bd.querySelector('#m-scv-mic-caption');
-        var clrBtn = bd.querySelector('#m-scv-clear');
+        var subBtn = bd.querySelector('#m-scv-submit');
         var statusEl = bd.querySelector('#m-scv-status');
-        var inp = bd.querySelector('#m-scv-input');
-        var vInp = bd.querySelector('#m-scv-voice-input');
         var prev = bd.querySelector('#m-scv-preview');
-        var acts = bd.querySelector('#m-scv-acts');
-
+        var txt = String(catatVoiceState.text || '');
+        var items = Array.isArray(catatVoiceState.items) ? catatVoiceState.items : [];
+        var isOn = !!catatVoiceState.listening;
+        if (inp && inp.value !== txt) inp.value = txt;
+        autoGrowSakuTa(inp);
+        if (clrBtn) clrBtn.hidden = !txt.length;
+        if (subBtn) subBtn.disabled = !items.length || items.every(function (x) { return !(x.amt > 0); });
         if (micBtn) {
           micBtn.classList.toggle('is-listening', isOn);
           micBtn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
           micBtn.setAttribute('aria-label', isOn ? 'Hentikan rekaman suara' : 'Input suara Bahasa Indonesia');
         }
         if (micRing) micRing.classList.toggle('is-listening', isOn);
-        if (micCaption) {
-          micCaption.textContent = isOn ? 'Mendengarkan… (jeda hening 10 dtk)' : 'Ketuk untuk mulai bicara';
-        }
-        if (inp && inp.value !== typeTxt) inp.value = typeTxt;
-        if (vInp && vInp.value !== voiceTxt) vInp.value = voiceTxt;
-        if (clrBtn) clrBtn.hidden = !typeTxt.length;
         if (statusEl) {
-          if (mode === 'voice' && catatVoiceState.statusMsg) {
-            statusEl.hidden = false;
-            statusEl.textContent = catatVoiceState.statusMsg;
-            statusEl.classList.toggle('is-err', !!catatVoiceState.statusErr);
-          } else {
-            statusEl.hidden = true;
-            statusEl.textContent = '';
-            statusEl.classList.remove('is-err');
-          }
+          var sMsg = catatVoiceState.errMsg || (isOn ? 'Mendengarkan… Ketuk mic untuk berhenti' : catatVoiceState.statusMsg);
+          statusEl.hidden = !sMsg;
+          statusEl.textContent = sMsg || '';
+          statusEl.classList.toggle('is-err', !!catatVoiceState.errMsg || (!!catatVoiceState.statusErr && !isOn));
         }
-
         if (!prev) return;
-        var multi = Array.isArray(catatVoiceState.multiItems) ? catatVoiceState.multiItems : [];
-        if (multi.length >= 2 && curTxt.trim()) {
-          var activeCards = (typeof p11GetYearCards === 'function' && typeof S !== 'undefined')
-            ? p11GetYearCards(S.year).filter(isProtoCardActive)
-            : [];
-          var batchCardId = ensureVoiceBatchCardId();
-          var chosenCardObj = activeCards.find(function (c) { return String(c.id) === String(batchCardId); }) || activeCards[0] || null;
-          var batchSuff = checkApkCardSufficiency(batchCardId, { items: multi });
-          var netDelta = 0;
-          multi.forEach(function (mi) {
-            if (!(mi.amt > 0)) return;
-            var isPlus = mi.dir === '+' || (mi.dir === 'debt' && (mi.debtKind === 'utang' || mi.debtKind === 'bayar-piutang'));
-            netDelta += isPlus ? mi.amt : -mi.amt;
-          });
-          var netTxt = (netDelta > 0 ? '+' : (netDelta < 0 ? '-' : '')) + fmtRpFull(Math.abs(netDelta));
-          var srcTriggerHtml = chosenCardObj
-            ? '<button type="button" class="m-qp-src-row' + (!batchSuff.ok ? ' is-low-bal' : '') + '" id="m-scv-src-btn" aria-label="Pilih sumber dana">' +
-                (typeof apkCardThumbHtml === 'function' ? apkCardThumbHtml(chosenCardObj, 'span', 'm-qp-src-thumb', false) : '') +
-                '<span class="m-qp-src-meta">' +
-                  '<span class="m-qp-src-name">' + esc(chosenCardObj.alias || chosenCardObj.label || chosenCardObj.bank || 'Kartu') + '</span>' +
-                  '<span class="m-qp-src-bal pv">Saldo ' + esc(fmtRpFull(p11CardCurrentBal(chosenCardObj))) + '</span>' +
-                '</span>' +
-                '<span class="m-qp-src-chev" aria-hidden="true">' + K_CHEV_SVG + '</span>' +
-              '</button>'
-            : '<span style="font-size:11.5px;color:var(--crimson);font-weight:600">Belum ada kartu aktif.</span>';
-
-          var cardsHtml = multi.map(function (mi, idx) {
-            var isDebtM = mi.dir === 'debt';
-            var dispNm = isDebtM ? (mi.debtName || '(isi nama orang)') : (mi.note || mi.cat || '(transaksi)');
-            var jLbl = isDebtM
-              ? (mi.debtKind && /piutang/i.test(mi.debtKind) ? 'Piutang' : 'Utang')
-              : (mi.dir === '+' ? 'Masuk' : 'Keluar');
-            var dirCls = isDebtM ? 'is-debt' : (mi.dir === '+' ? 'is-in' : 'is-out');
-            var signStr = (mi.dir === '+' || (isDebtM && (mi.debtKind === 'utang' || mi.debtKind === 'bayar-piutang'))) ? '+' : '-';
-            var icoHtml = (!isDebtM && typeof window.rkBrandIconHtml === 'function')
-              ? window.rkBrandIconHtml({ name: dispNm, cat: mi.cat, brandMode: 'auto', brandOnlineDomain: mi.brandOnlineDomain || '' }, 32)
-              : catLogoSized(isDebtM ? jLbl : mi.cat, 32);
-            var bad = !(mi.amt > 0);
-            return '<div class="m-qp-multi-card' + (bad ? ' is-invalid' : '') + '">' +
-              '<span class="m-qp-multi-ico" aria-hidden="true">' + icoHtml + '</span>' +
-              '<div class="m-qp-multi-main">' +
-                '<div class="m-qp-multi-top">' +
-                  '<span class="m-qp-multi-name">' + esc(dispNm) + '</span>' +
-                  '<span class="m-qp-multi-amt ' + (bad ? 'is-out' : dirCls) + '">' + (bad ? 'Nominal ?' : esc(signStr + fmtRpFull(mi.amt))) + '</span>' +
-                '</div>' +
-                '<div class="m-qp-multi-meta">' +
-                  '<span class="m-qp-multi-tag ' + dirCls + '">' + esc(jLbl) + '</span>' +
-                  '<span class="m-qp-multi-tag">' + esc(mi.cat) + '</span>' +
-                '</div>' +
-              '</div>' +
-              '<button type="button" class="m-qp-multi-rm" data-scv-rm-idx="' + idx + '" aria-label="Hapus item ' + (idx + 1) + '">✕</button>' +
-            '</div>';
-          }).join('');
-
-          prev.hidden = false;
-          prev.innerHTML =
-            '<div class="m-qp-batch-src' + (!batchSuff.ok ? ' is-insufficient' : '') + '" id="m-scv-batch-src">' +
-              '<span class="m-qp-batch-lbl">Sumber Dana</span>' +
-              srcTriggerHtml +
-              (!batchSuff.ok ? '<div class="m-qp-batch-warn" id="m-scv-batch-warn" role="alert">' + esc(batchSuff.inlineMsg) + '</div>' : '') +
-            '</div>' +
-            '<div class="m-qp-multi-hd"><span>' + multi.length + ' transaksi terdeteksi</span><span class="pv">Net ' + esc(netTxt) + '</span></div>' +
-            '<div class="m-qp-multi-list">' + cardsHtml + '</div>';
-
-          if (acts) {
-            acts.hidden = false;
-            acts.innerHTML = '<button type="button" class="m-bf-btn-pri' + (!batchSuff.ok ? ' is-insufficient' : '') + '" id="m-scv-save-all" style="width:100%">Simpan Semua (' + multi.length + ' Item)</button>';
-          }
-          var srcBtn = prev.querySelector('#m-scv-src-btn');
-          if (srcBtn) {
-            srcBtn.onclick = function () {
-              openVoiceCardsSheet();
-            };
-          }
-          prev.querySelectorAll('[data-scv-rm-idx]').forEach(function (rmBtn) {
-            rmBtn.onclick = function () {
-              var idxR = parseInt(rmBtn.getAttribute('data-scv-rm-idx'), 10);
-              if (isNaN(idxR) || idxR < 0 || idxR >= catatVoiceState.multiItems.length) return;
-              catatVoiceState.multiItems.splice(idxR, 1);
-              var joined = catatVoiceState.multiItems.map(function (x) { return x.raw; }).join(', ');
-              setActiveCatatQuickText(joined);
-              if (catatVoiceState.mode === 'voice') {
-                if (vInp) vInp.value = joined;
-              } else {
-                if (inp) inp.value = joined;
-              }
-              if (catatVoiceState.multiItems.length === 1) {
-                catatVoiceState.result = parseIndoVoiceTx(joined);
-                catatVoiceState.multiItems = [];
-              }
-              renderCatatVoiceSheet();
-            };
-          });
-          var saveAllBtn = bd.querySelector('#m-scv-save-all');
-          if (saveAllBtn) {
-            saveAllBtn.onclick = function () {
-              var list = Array.isArray(catatVoiceState.multiItems) ? catatVoiceState.multiItems : [];
-              if (list.length < 2) return;
-              var chosenCard = ensureVoiceBatchCardId();
-              var actCards = (typeof p11GetYearCards === 'function' && typeof S !== 'undefined')
-                ? p11GetYearCards(S.year).filter(isProtoCardActive)
-                : [];
-              if (!chosenCard || !actCards.some(function (c) { return String(c.id) === String(chosenCard); })) {
-                showMobToast('Pilih kartu aktif terlebih dahulu');
-                return;
-              }
-              var invalidIdx = list.findIndex(function (mi) { return !(mi.amt > 0 && Number.isSafeInteger(mi.amt)); });
-              if (invalidIdx >= 0) {
-                if (typeof rkShakeInvalid === 'function') rkShakeInvalid(bd.querySelector(mode === 'voice' ? '#m-scv-voice-inp-wrap' : '#m-scv-inp-wrap'));
-                showMobToast('Item ke-' + (invalidIdx + 1) + ' belum memiliki nominal yang valid');
-                return;
-              }
-              var saveSuff = checkApkCardSufficiency(chosenCard, { items: list });
-              if (!saveSuff.ok) {
-                var srcBox = bd.querySelector('#m-scv-batch-src');
-                [srcBox, saveAllBtn].forEach(function (el) {
-                  if (!el) return;
-                  el.classList.remove('is-fsc-shaking');
-                  void el.offsetWidth;
-                  el.classList.add('is-fsc-shaking');
-                  setTimeout(function () { el.classList.remove('is-fsc-shaking'); }, 380);
-                });
-                if (typeof rkHaptic === 'function') try { rkHaptic('edge'); } catch (_) {}
-                showMobToast(saveSuff.toastMsg || 'Saldo kartu tidak mencukupi');
-                return;
-              }
-              if (typeof snap === 'function') snap('Sebelum tambah cepat ' + list.length + ' transaksi');
-              var P = typeof kasLinked === 'function' ? kasLinked() : null;
-              if (!P || !Array.isArray(P.tx)) return;
-              var dIso = defaultKasDate();
-              var nowTs = Date.now();
-              var outCount = 0;
-              var inCount = 0;
-              list.forEach(function (mi) {
-                if (mi.dir === 'debt') return;
-                if (mi.dir === '+') inCount++;
-                else outCount++;
-              });
-              var outGid = outCount >= 2 ? ('bg-' + nowTs.toString(36) + '-out') : '';
-              var inGid = inCount >= 2 ? ('bg-' + nowTs.toString(36) + '-in') : '';
-              var savedCnt = 0;
-              list.forEach(function (mi, idxS) {
-                var o;
-                if (mi.dir === 'debt') {
-                  var dNameM = String(mi.debtName || 'Teman').trim().slice(0, 40);
-                  var dkindM = mi.debtKind || 'utang';
-                  var dMetaM = typeof brDebtKindMeta === 'function'
-                    ? brDebtKindMeta(dkindM)
-                    : { dir: (dkindM === 'utang' || dkindM === 'bayar-piutang') ? '+' : '-', cat: 'Utang', verb: dkindM };
-                  o = {
-                    id: 't' + (nowTs + idxS).toString(36) + Math.random().toString(36).slice(2, 5),
-                    d: dIso,
-                    t: dMetaM.dir,
-                    amt: mi.amt,
-                    cat: dMetaM.cat,
-                    note: dNameM + ' · ' + dMetaM.verb,
-                    debt: true,
-                    debtName: dNameM,
-                    debtKind: dkindM,
-                    cardId: chosenCard,
-                    apkCardSource: true,
-                    apkRecordedAt: nowTs + (list.length - idxS)
-                  };
-                } else {
-                  var cleanN = String(mi.note || mi.cat || 'Transaksi').trim().slice(0, 40);
-                  var dirStr = mi.dir === '+' ? '+' : '-';
-                  var assignedGid = dirStr === '+' ? inGid : outGid;
-                  o = {
-                    id: 't' + (nowTs + idxS).toString(36) + Math.random().toString(36).slice(2, 5),
-                    d: dIso,
-                    t: dirStr,
-                    amt: mi.amt,
-                    cat: mi.cat || 'Lainnya',
-                    note: cleanN,
-                    brandMode: 'auto',
-                    cardId: String(chosenCard),
-                    apkCardSource: true,
-                    realized: true,
-                    apkRecordedAt: nowTs + (list.length - idxS)
-                  };
-                  if (assignedGid) o.batchGroupId = assignedGid;
-                  if (mi.brandOnlineDomain) {
-                    o.brandOnlineDomain = mi.brandOnlineDomain;
-                    if (window.rkBrandEngine && typeof window.rkBrandEngine.saveCache === 'function') {
-                      window.rkBrandEngine.saveCache(cleanN, mi.brandOnlineDomain);
-                    }
-                  }
-                }
-                P.tx.push(o);
-                if (o.t === '-' && !o.debt && typeof autoMatchTx === 'function') autoMatchTx(o);
-                savedCnt++;
-              });
-              catatVoiceState.typeText = '';
-              catatVoiceState.voiceText = '';
-              catatVoiceState.result = null;
-              catatVoiceState.multiItems = [];
-              catatVoiceState.statusMsg = '';
-              catatVoiceState.statusErr = false;
-              if (inp) inp.value = '';
-              if (vInp) vInp.value = '';
-              closeCatatSubSheetById('m-sheet-catat-voice');
-              if (typeof save === 'function') save();
-              if (typeof syncUI === 'function') syncUI();
-              onTxSaved();
-              showMobToast(savedCnt + ' transaksi berhasil disimpan');
-            };
-          }
-          return;
-        }
-
-        var vr = catatVoiceState.result;
-        if (!vr || !curTxt.trim()) {
+        if (!txt.trim() || !items.length) {
           prev.hidden = true;
           prev.innerHTML = '';
-          if (acts) acts.hidden = true;
           return;
         }
-        var titleTxt = vr.dir === 'debt' ? (vr.debtName || '(isi nama orang)') : (vr.note || '(isi nama transaksi)');
-        var jenisLbl = vr.dir === 'debt'
-          ? (vr.debtKind && /piutang/i.test(vr.debtKind) ? 'Piutang' : 'Utang')
-          : (vr.dir === '+' ? 'Masuk' : 'Keluar');
-        var mlPill = vr.mlSource === 'cloud-hf'
-          ? '<span class="m-bf-qp-mpill">Cloud AI</span>'
-          : (vr.mlSource === 'transformers-js' ? '<span class="m-bf-qp-mpill">ML Web</span>' : '');
         prev.hidden = false;
-        prev.innerHTML =
-          '<div class="m-bf-qp-sum-top">' +
-            '<span class="m-bf-qp-name-lead"><span aria-hidden="true">' + ((vr.dir !== 'debt' && typeof window.rkBrandIconHtml === 'function') ? window.rkBrandIconHtml({ name: titleTxt, cat: vr.cat }, 24) : catLogoSized(vr.dir === 'debt' ? jenisLbl : vr.cat, 24)) + '</span><span class="m-bf-qp-sum-name">' + esc(titleTxt) + '</span></span>' +
-            '<span class="m-bf-qp-sum-amt' + (vr.amt > 0 ? '' : ' is-missing') + '">' + (vr.amt > 0 ? esc(fmtRpFull(vr.amt)) : 'Nominal ?') + '</span>' +
-          '</div>' +
-          '<div class="m-bf-qp-sum-meta">' +
-            '<span class="m-bf-qp-mpill">' + esc(jenisLbl) + '</span>' +
-            '<span class="m-bf-qp-mpill is-cat">' + esc(vr.cat) + '</span>' +
-            mlPill +
-          '</div>';
-        if (acts) {
-          acts.hidden = false;
-          acts.innerHTML = '<button type="button" class="m-bf-btn-pri" id="m-scv-apply" style="width:100%">Gunakan Hasil</button>';
-        }
-        var applyBtn = bd.querySelector('#m-scv-apply');
-        if (applyBtn) {
-          applyBtn.onclick = function () {
-            applyParsedTxToCatat(vr, 'voice');
-            catatVoiceState.typeText = '';
-            catatVoiceState.voiceText = '';
-            catatVoiceState.result = null;
-            catatVoiceState.multiItems = [];
-            catatVoiceState.statusMsg = '';
-            catatVoiceState.statusErr = false;
-            if (inp) inp.value = '';
-            if (vInp) vInp.value = '';
-            closeCatatSubSheetById('m-sheet-catat-voice');
-            showMobToast('Hasil diisi · cek sebelum simpan');
-          };
-        }
+        prev.innerHTML = items.length === 1 ? renderSakuTxSingleHtml(items[0]) : renderSakuTxMultiHtml(items);
+        bindSakuPreviewActions(prev, inp);
       }
 
-      function openCatatVoiceSheet(initialMode) {
+      function triggerVoiceClassify(txt, immediateMl) {
+        clearTimeout(catatVoiceMlTimer);
+        catatVoiceState.text = String(txt || '');
+        catatVoiceState.errMsg = '';
+        var myVReq = (catatVoiceState.reqId = (catatVoiceState.reqId || 0) + 1);
+        catatVoiceState.items = parseSakuTxList(catatVoiceState.text);
+        renderCatatVoiceSheet();
+        catatVoiceState.items.forEach(function (mi, idxM) {
+          if (mi.dir === 'debt' || (mi.cat !== 'Lainnya' && (mi.confidence || 0) >= 0.70)) return;
+          var runMl = function () {
+            classifyTxWithMlFallback(mi.raw, mi).then(function (refined) {
+              if ((catatVoiceState.reqId || 0) !== myVReq || !refined) return;
+              var cur = catatVoiceState.items[idxM];
+              if (cur && (refined.cat !== cur.cat || refined.mlSource !== cur.mlSource)) {
+                cur.cat = refined.cat;
+                cur.mlSource = refined.mlSource;
+                if (document.querySelector('#mobile-app-shell #m-sheet-catat-voice.open')) renderCatatVoiceSheet();
+              }
+            });
+          };
+          if (immediateMl) runMl();
+          else catatVoiceMlTimer = setTimeout(runMl, 120);
+        });
+      }
+
+      function shakeSakuTxPreview(bd) {
+        var el = bd && (bd.querySelector('#m-scv-preview:not([hidden])') || bd.querySelector('#m-scv-inp-wrap'));
+        if (!el) return;
+        el.classList.remove('is-fsc-shaking');
+        void el.offsetWidth;
+        el.classList.add('is-fsc-shaking');
+        setTimeout(function () { el.classList.remove('is-fsc-shaking'); }, 380);
+        if (typeof rkHaptic === 'function') rkHaptic('error');
+      }
+
+      function buildSavedSakuTxObj(mi, nowTs, idxS, totalLen, dIso, assignedGid) {
+        if (mi.dir === 'debt') {
+          var dNameM = String(mi.debtName || 'Teman').trim().slice(0, 40);
+          var dkindM = mi.debtKind || 'utang';
+          var dMetaM = typeof brDebtKindMeta === 'function' ? brDebtKindMeta(dkindM) : { dir: (dkindM === 'utang' || dkindM === 'bayar-piutang') ? '+' : '-', cat: 'Utang', verb: dkindM };
+          return {
+            id: 't' + (nowTs + idxS).toString(36) + Math.random().toString(36).slice(2, 5),
+            d: dIso, t: dMetaM.dir, amt: mi.amt, cat: dMetaM.cat, note: dNameM + ' · ' + dMetaM.verb,
+            debt: true, debtName: dNameM, debtKind: dkindM, cardId: String(mi.cardId), apkCardSource: true, apkRecordedAt: nowTs + (totalLen - idxS)
+          };
+        }
+        var cleanN = String(mi.note || mi.cat || 'Transaksi').trim().slice(0, 40);
+        var o = {
+          id: 't' + (nowTs + idxS).toString(36) + Math.random().toString(36).slice(2, 5),
+          d: dIso, t: mi.dir === '+' ? '+' : '-', amt: mi.amt, cat: mi.cat || 'Lainnya', note: cleanN,
+          brandMode: 'auto', cardId: String(mi.cardId), apkCardSource: true, realized: true, apkRecordedAt: nowTs + (totalLen - idxS)
+        };
+        if (assignedGid) o.batchGroupId = assignedGid;
+        if (mi.brandOnlineDomain) {
+          o.brandOnlineDomain = mi.brandOnlineDomain;
+          if (window.rkBrandEngine && typeof window.rkBrandEngine.saveCache === 'function') window.rkBrandEngine.saveCache(cleanN, mi.brandOnlineDomain);
+        }
+        return o;
+      }
+
+      function submitSakuTx() {
+        var bd = document.querySelector('#mobile-app-shell #m-sheet-catat-voice');
+        var list = Array.isArray(catatVoiceState.items) ? catatVoiceState.items : [];
+        if (!list.length) return;
+        var invalidIdx = list.findIndex(function (mi) { return !(mi.amt > 0 && Number.isSafeInteger(mi.amt)); });
+        if (invalidIdx >= 0) {
+          catatVoiceState.errMsg = 'Tambahkan nominal, misalnya 12rb atau 12.000';
+          renderCatatVoiceSheet();
+          shakeSakuTxPreview(bd);
+          return;
+        }
+        var ambigIdx = list.findIndex(function (mi) { return mi.cardStatus === 'ambiguous'; });
+        if (ambigIdx >= 0) {
+          var am = list[ambigIdx];
+          openVoiceCardsSheet(ambigIdx, { bankKey: am.ambigBankKey, queryLabel: am.ambigQuery, candidates: am.ambigCandidates, autoContinueSubmit: true });
+          return;
+        }
+        var activeCards = getSakuActiveCards();
+        var defId = resolveSakuDefaultCardId(activeCards);
+        var deltas = typeof window.rkComputePerCardNetDeltas === 'function' ? window.rkComputePerCardNetDeltas(list, defId) : {};
+        var shortCard = null;
+        var shortBal = 0;
+        var shortAmt = 0;
+        Object.keys(deltas).forEach(function (cid) {
+          if (shortCard || deltas[cid] >= 0) return;
+          var cObj = activeCards.find(function (c) { return String(c.id) === cid; });
+          if (!cObj) return;
+          var bal = p11CardCurrentBal(cObj);
+          if (bal + deltas[cid] < 0) {
+            shortCard = cObj;
+            shortBal = bal;
+            shortAmt = Math.abs(bal + deltas[cid]);
+          }
+        });
+        if (shortCard) {
+          var cNm = shortCard.alias || shortCard.label || shortCard.bank || 'Kartu';
+          catatVoiceState.errMsg = 'Saldo ' + cNm + ' kurang ' + fmtRpFull(shortAmt) + ' (sisa ' + fmtRpFull(shortBal) + ')';
+          renderCatatVoiceSheet();
+          shakeSakuTxPreview(bd);
+          return;
+        }
+        var P = typeof kasLinked === 'function' ? kasLinked() : null;
+        if (!P || !Array.isArray(P.tx)) return;
+        var snTx = typeof snap === 'function' ? snap('Sebelum tambah cepat ' + list.length + ' transaksi') : null;
+        var dIso = defaultKasDate();
+        var nowTs = Date.now();
+        var outCount = list.filter(function (mi) { return mi.dir !== 'debt' && mi.dir !== '+'; }).length;
+        var inCount = list.filter(function (mi) { return mi.dir !== 'debt' && mi.dir === '+'; }).length;
+        var outGid = outCount >= 2 ? ('bg-' + nowTs.toString(36) + '-out') : '';
+        var inGid = inCount >= 2 ? ('bg-' + nowTs.toString(36) + '-in') : '';
+        list.forEach(function (mi, idxS) {
+          if (!mi.cardId) mi.cardId = defId;
+          var obj = buildSavedSakuTxObj(mi, nowTs, idxS, list.length, dIso, mi.dir === '+' ? inGid : outGid);
+          P.tx.push(obj);
+          if (obj.t === '-' && !obj.debt && typeof autoMatchTx === 'function') autoMatchTx(obj);
+        });
+        catatVoiceState.text = '';
+        catatVoiceState.items = [];
+        catatVoiceState.overrides = {};
+        catatVoiceState.errMsg = '';
+        catatVoiceState.statusMsg = '';
+        catatVoiceState.statusErr = false;
+        var inp = bd && bd.querySelector('#m-scv-input');
+        if (inp) { inp.value = ''; autoGrowSakuTa(inp); }
+        closeCatatSubSheetById('m-sheet-catat-voice');
+        if (typeof save === 'function') save();
+        if (typeof syncUI === 'function') syncUI();
+        onTxSaved();
+        showMobToast('Tercatat · ' + list.length + ' transaksi', snTx ? function () {
+          if (typeof restoreSnap === 'function') restoreSnap(snTx.t);
+        } : null);
+      }
+
+      function initCatatVoiceController() {
+        if (catatVoiceCtrl) return;
+        catatVoiceCtrl = createApkContinuousVoiceController({
+          silenceMs: 10000,
+          isSheetOpen: function () { return !!document.querySelector('#mobile-app-shell #m-sheet-catat-voice.open'); },
+          onStateChange: function (st) {
+            catatVoiceState.listening = (st === 'listening');
+            if (document.querySelector('#mobile-app-shell #m-sheet-catat-voice.open')) renderCatatVoiceSheet();
+          },
+          onTranscript: function (combined) {
+            if (!combined) return;
+            catatVoiceState.statusErr = false;
+            catatVoiceState.statusMsg = '';
+            triggerVoiceClassify(combined, false);
+          },
+          onError: function (_code, msg, fatal) {
+            if (!fatal) return;
+            catatVoiceState.listening = false;
+            catatVoiceState.statusMsg = msg || 'Gagal menangkap suara. Ketik langsung di kolom.';
+            catatVoiceState.statusErr = true;
+            if (document.querySelector('#mobile-app-shell #m-sheet-catat-voice.open')) renderCatatVoiceSheet();
+          },
+          onComplete: function (lastHeard) {
+            catatVoiceState.listening = false;
+            if (lastHeard) triggerVoiceClassify(lastHeard, true);
+            else if (document.querySelector('#mobile-app-shell #m-sheet-catat-voice.open')) renderCatatVoiceSheet();
+          }
+        });
+      }
+
+      function bindSakuTxSheetEvents(bd) {
+        bd.addEventListener('click', function (ev) { if (ev.target === bd) closeCatatSubSheetById('m-sheet-catat-voice'); });
+        bd.querySelector('#m-scv-close').onclick = function () { closeCatatSubSheetById('m-sheet-catat-voice'); };
+        var inpEl = bd.querySelector('#m-scv-input');
+        var clrBtn = bd.querySelector('#m-scv-clear');
+        var micBtn = bd.querySelector('#m-scv-mic');
+        var subBtn = bd.querySelector('#m-scv-submit');
+        if (clrBtn) clrBtn.onclick = function () {
+          clearTimeout(catatVoiceMlTimer);
+          catatVoiceState.text = '';
+          catatVoiceState.items = [];
+          catatVoiceState.overrides = {};
+          catatVoiceState.errMsg = '';
+          if (inpEl) { inpEl.value = ''; autoGrowSakuTa(inpEl); inpEl.focus(); }
+          renderCatatVoiceSheet();
+        };
+        if (inpEl) {
+          inpEl.addEventListener('input', function () {
+            autoGrowSakuTa(inpEl);
+            triggerVoiceClassify(inpEl.value, false);
+          });
+          inpEl.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter' && !ev.shiftKey) {
+              ev.preventDefault();
+              submitSakuTx();
+            }
+          });
+        }
+        if (subBtn) subBtn.onclick = submitSakuTx;
+        initCatatVoiceController();
+        if (micBtn) micBtn.onclick = function () {
+          if (catatVoiceCtrl.isListening() || catatVoiceState.listening) {
+            catatVoiceCtrl.stop('manual');
+            return;
+          }
+          var isFileProto = typeof location !== 'undefined' && location.protocol === 'file:';
+          if (isFileProto || window.isSecureContext === false) {
+            catatVoiceState.statusMsg = 'Mikrofon butuh http://localhost atau HTTPS. Ketik langsung di kolom.';
+            catatVoiceState.statusErr = true;
+            renderCatatVoiceSheet();
+            return;
+          }
+          var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+          if (!SR) {
+            catatVoiceState.statusMsg = 'Speech Recognition belum didukung di browser ini.';
+            catatVoiceState.statusErr = true;
+            renderCatatVoiceSheet();
+            return;
+          }
+          catatVoiceState.statusErr = false;
+          catatVoiceState.errMsg = '';
+          catatVoiceCtrl.start();
+        };
+      }
+
+      function openCatatVoiceSheet() {
         var ms = document.querySelector('#mobile-app-shell .mob-shell');
         if (!ms) return;
         if (window.rkApkNumpad && window.rkApkNumpad.isOpen()) window.rkApkNumpad.confirm();
-        catatVoiceState.mode = initialMode === 'type' ? 'type' : 'voice';
         var bd = ms.querySelector('#m-sheet-catat-voice');
         if (!bd) {
           bd = document.createElement('div');
@@ -18482,247 +18553,42 @@ var ID_DEBIT_CATALOG = [
           bd.setAttribute('aria-modal', 'true');
           bd.setAttribute('aria-labelledby', 'm-scv-title');
           bd.innerHTML =
-            '<div class="modal-sheet m-bf-sh-card">' +
+            '<div class="modal-sheet m-bf-sh-card m-saku-sheet">' +
               '<div class="m-bf-sh-handle" aria-hidden="true"></div>' +
               '<div class="m-bf-sh-hd">' +
                 '<h3 class="m-bf-sh-title" id="m-scv-title">Tambah Cepat</h3>' +
                 '<button type="button" class="m-bf-sh-close" id="m-scv-close" aria-label="Tutup">' + K_CLOSE_SVG + '</button>' +
               '</div>' +
-              '<div class="m-bf-sh-body">' +
-                '<div class="m-qp-seg-tabs" role="tablist" aria-label="Mode input Tambah Cepat">' +
-                  '<button type="button" class="m-qp-seg-btn" data-scv-tab="type" role="tab" aria-selected="false">' + K_KEYBD_SVG + '<span>Ketik</span></button>' +
-                  '<button type="button" class="m-qp-seg-btn is-active" data-scv-tab="voice" role="tab" aria-selected="true">' + K_CATAT_MIC_SVG + '<span>Suara</span></button>' +
-                '</div>' +
-                '<div class="m-qp-pane" id="m-scv-pane-type" hidden>' +
-                  '<div class="m-bf-qp-inp-wrap" id="m-scv-inp-wrap">' +
-                    '<input id="m-scv-input" type="text" autocomplete="off" placeholder="mis. Kopi susu 25rb, makan siang 35rb">' +
-                    '<button type="button" class="m-bf-qp-clear" id="m-scv-clear" aria-label="Kosongkan" hidden>✕</button>' +
-                  '</div>' +
-                '</div>' +
-                '<div class="m-qp-pane" id="m-scv-pane-voice">' +
-                  '<div class="m-qp-voice-stage">' +
-                    '<div class="m-qp-mic-ring-wrap" id="m-scv-mic-ring">' +
-                      '<span class="m-qp-mic-pulse" aria-hidden="true"></span>' +
-                      '<button type="button" class="m-qp-mic-big" id="m-scv-mic" aria-label="Input suara Bahasa Indonesia" aria-pressed="false">' + K_CATAT_MIC_SVG + '</button>' +
+              '<div class="m-bf-sh-body m-saku-body">' +
+                '<div class="m-saku-preview" id="m-scv-preview" hidden></div>' +
+                '<div class="m-saku-status" id="m-scv-status" role="status" aria-live="polite" hidden></div>' +
+                '<div class="m-saku-input-card" id="m-scv-inp-wrap">' +
+                  '<textarea id="m-scv-input" class="m-saku-ta" rows="1" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="sentences" placeholder="Mis. cilok 5rb tunai, bensin 50rb bca"></textarea>' +
+                  '<div class="m-saku-bar">' +
+                    '<button type="button" class="m-saku-clear" id="m-scv-clear" hidden>Hapus</button>' +
+                    '<div class="m-saku-actions">' +
+                      '<div class="m-saku-mic-wrap" id="m-scv-mic-ring">' +
+                        '<span class="m-saku-mic-pulse" aria-hidden="true"></span>' +
+                        '<button type="button" class="m-saku-mic-btn" id="m-scv-mic" aria-label="Input suara Bahasa Indonesia" aria-pressed="false">' + K_CATAT_MIC_SVG + '</button>' +
+                      '</div>' +
+                      '<button type="button" class="m-saku-submit-btn" id="m-scv-submit" aria-label="Simpan transaksi" disabled>' + K_SAKU_CHECK_SVG + '</button>' +
                     '</div>' +
-                    '<div class="m-qp-mic-caption" id="m-scv-mic-caption">Ketuk untuk mulai bicara</div>' +
-                  '</div>' +
-                  '<div class="m-qp-transcript-box" id="m-scv-voice-inp-wrap">' +
-                    '<label class="m-qp-transcript-lbl" for="m-scv-voice-input">Live Transkrip</label>' +
-                    '<textarea id="m-scv-voice-input" rows="2" placeholder="Hasil suara akan muncul di sini dan bisa diedit langsung…"></textarea>' +
                   '</div>' +
                 '</div>' +
-                '<div id="m-scv-status" class="m-bf-qp-vstatus" role="status" aria-live="polite" hidden></div>' +
-                '<div class="m-bf-qp-preview" id="m-scv-preview" hidden></div>' +
-              '</div>' +
-              '<div class="m-bf-qp-acts" id="m-scv-acts" style="grid-template-columns:1fr" hidden>' +
-                '<button type="button" class="m-bf-btn-pri" id="m-scv-apply" style="width:100%">Gunakan Hasil</button>' +
               '</div>' +
             '</div>';
           ms.appendChild(bd);
-          bd.addEventListener('click', function (ev) { if (ev.target === bd) closeCatatSubSheetById('m-sheet-catat-voice'); });
-          bd.querySelector('#m-scv-close').onclick = function () { closeCatatSubSheetById('m-sheet-catat-voice'); };
-
-          var inpEl = bd.querySelector('#m-scv-input');
-          var vInpEl = bd.querySelector('#m-scv-voice-input');
-          var clrBtn = bd.querySelector('#m-scv-clear');
-          var micBtn = bd.querySelector('#m-scv-mic');
-
-          bd.querySelectorAll('[data-scv-tab]').forEach(function (tb) {
-            tb.onclick = function () {
-              var nextMode = tb.getAttribute('data-scv-tab') === 'type' ? 'type' : 'voice';
-              if (nextMode === 'type' && catatVoiceState.listening) {
-                stopCatatSpeechRec();
-              }
-              catatVoiceState.mode = nextMode;
-              triggerVoiceClassify(getActiveCatatQuickText(), false);
-            };
-          });
-
-          if (clrBtn) {
-            clrBtn.onclick = function () {
-              clearTimeout(catatVoiceMlTimer);
-              if (inpEl) inpEl.value = '';
-              catatVoiceState.typeText = '';
-              if (catatVoiceState.mode === 'type') {
-                catatVoiceState.result = null;
-                catatVoiceState.multiItems = [];
-              }
-              renderCatatVoiceSheet();
-              if (inpEl && catatVoiceState.mode === 'type') inpEl.focus();
-            };
-          }
-
-          if (inpEl) {
-            inpEl.addEventListener('input', function () {
-              catatVoiceState.mode = 'type';
-              catatVoiceState.typeText = inpEl.value;
-              triggerVoiceClassify(inpEl.value, false);
-            });
-            inpEl.addEventListener('keydown', function (ev) {
-              if (ev.key === 'Enter') {
-                ev.preventDefault();
-                var txt = (inpEl.value || '').trim();
-                if (!txt) {
-                  showMobToast('Masukkan kalimat transaksi dulu');
-                  inpEl.focus();
-                  return;
-                }
-                catatVoiceState.mode = 'type';
-                triggerVoiceClassify(txt, true);
-              }
-            });
-          }
-
-          if (vInpEl) {
-            vInpEl.addEventListener('input', function () {
-              catatVoiceState.mode = 'voice';
-              catatVoiceState.voiceText = vInpEl.value;
-              if (!catatVoiceState.listening) {
-                catatVoiceState.statusMsg = '';
-                catatVoiceState.statusErr = false;
-              }
-              triggerVoiceClassify(vInpEl.value, false);
-            });
-          }
-
-          if (!catatVoiceCtrl) {
-            catatVoiceCtrl = createApkContinuousVoiceController({
-              silenceMs: 10000,
-              isSheetOpen: function () {
-                return !!document.querySelector('#mobile-app-shell #m-sheet-catat-voice.open');
-              },
-              onStateChange: function (st, info) {
-                if (st === 'listening') {
-                  catatVoiceState.listening = true;
-                  if (!(info && info.resumed)) {
-                    catatVoiceState.statusMsg = 'Mendengarkan... otomatis berhenti setelah 10 detik diam.';
-                    catatVoiceState.statusErr = false;
-                  }
-                } else {
-                  catatVoiceState.listening = false;
-                }
-                if (document.querySelector('#mobile-app-shell #m-sheet-catat-voice.open')) renderCatatVoiceSheet();
-              },
-              onTranscript: function (combined) {
-                if (!combined) return;
-                catatVoiceState.voiceText = combined;
-                catatVoiceState.statusMsg = 'Mendengar: "' + combined + '"';
-                catatVoiceState.statusErr = false;
-                if (catatVoiceState.mode === 'voice') {
-                  var vSegs = splitQuickMultiEntries(combined);
-                  if (vSegs.length >= 2) {
-                    catatVoiceState.multiItems = vSegs.map(buildParsedMultiTxItem);
-                    catatVoiceState.result = null;
-                    ensureVoiceBatchCardId();
-                  } else {
-                    catatVoiceState.multiItems = [];
-                    catatVoiceState.result = parseIndoVoiceTx(combined);
-                  }
-                }
-                renderCatatVoiceSheet();
-              },
-              onError: function (_code, msg, fatal) {
-                if (fatal) {
-                  catatVoiceState.listening = false;
-                  catatVoiceState.statusMsg = msg || 'Gagal menangkap suara. Gunakan kolom ketik di atas.';
-                  catatVoiceState.statusErr = true;
-                  if (document.querySelector('#mobile-app-shell #m-sheet-catat-voice.open')) renderCatatVoiceSheet();
-                  if (msg) showMobToast(msg.split('.')[0]);
-                }
-              },
-              onComplete: function (lastHeard, reason) {
-                catatVoiceState.listening = false;
-                if (lastHeard) {
-                  catatVoiceState.voiceText = lastHeard;
-                  if (catatVoiceState.mode === 'voice') {
-                    var eSegs = splitQuickMultiEntries(lastHeard);
-                    if (eSegs.length >= 2) {
-                      catatVoiceState.statusMsg = (reason === 'silence' ? 'Berhenti otomatis (10 dtk diam). ' : 'Suara selesai diproses. ') + 'Periksa daftar transaksi di bawah.';
-                      catatVoiceState.statusErr = false;
-                      catatVoiceState.multiItems = eSegs.map(buildParsedMultiTxItem);
-                      catatVoiceState.result = null;
-                      ensureVoiceBatchCardId();
-                    } else {
-                      catatVoiceState.statusMsg = (reason === 'silence' ? 'Berhenti otomatis (10 dtk diam). ' : 'Suara selesai diproses. ') + 'Periksa hasil di bawah.';
-                      catatVoiceState.statusErr = false;
-                      catatVoiceState.multiItems = [];
-                      var vrSync = parseIndoVoiceTx(lastHeard);
-                      catatVoiceState.result = vrSync;
-                      if (vrSync && vrSync.dir !== 'debt' && (vrSync.cat === 'Lainnya' || (vrSync.confidence || 0) < 0.70)) {
-                        var rSeqEnd = (catatVoiceState.reqId = (catatVoiceState.reqId || 0) + 1);
-                        classifyTxWithMlFallback(lastHeard, vrSync).then(function (refined) {
-                          if ((catatVoiceState.reqId || 0) !== rSeqEnd || !refined) return;
-                          if (refined.cat !== vrSync.cat || refined.mlSource !== vrSync.mlSource) {
-                            catatVoiceState.result = refined;
-                            var curO2 = document.querySelector('#mobile-app-shell #m-sheet-catat-voice.open');
-                            if (curO2) renderCatatVoiceSheet();
-                          }
-                        });
-                      }
-                    }
-                  }
-                } else if (reason === 'silence') {
-                  catatVoiceState.statusMsg = 'Berhenti otomatis karena tidak ada suara selama 10 detik.';
-                  catatVoiceState.statusErr = false;
-                } else if (reason === 'manual') {
-                  catatVoiceState.statusMsg = 'Rekaman suara dihentikan.';
-                  catatVoiceState.statusErr = false;
-                }
-                if (document.querySelector('#mobile-app-shell #m-sheet-catat-voice.open')) renderCatatVoiceSheet();
-              }
-            });
-          }
-
-          if (micBtn) {
-            micBtn.onclick = function () {
-              if (catatVoiceCtrl.isListening() || catatVoiceState.listening) {
-                catatVoiceCtrl.stop('manual');
-                return;
-              }
-              var isFileProto = typeof location !== 'undefined' && location.protocol === 'file:';
-              var insecure = isFileProto || window.isSecureContext === false;
-              if (insecure) {
-                var secMsg = isFileProto
-                  ? 'Browser memblokir mikrofon saat file dibuka lewat file:///. Buka lewat http://localhost atau HTTPS, atau ketik di kolom atas.'
-                  : 'Browser membutuhkan koneksi aman (HTTPS atau http://localhost) untuk mikrofon. Gunakan kolom ketik di atas.';
-                catatVoiceState.statusMsg = secMsg;
-                catatVoiceState.statusErr = true;
-                renderCatatVoiceSheet();
-                showMobToast('Mikrofon diblokir pada konteks tidak aman');
-                return;
-              }
-              var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-              if (!SR) {
-                catatVoiceState.statusMsg = 'Speech Recognition belum didukung di browser ini. Silakan ketik transaksi di kolom atas.';
-                catatVoiceState.statusErr = true;
-                renderCatatVoiceSheet();
-                showMobToast('Browser tidak mendukung Speech Recognition');
-                return;
-              }
-              catatVoiceCtrl.start();
-            };
-          }
+          bindSakuTxSheetEvents(bd);
         }
         stopCatatSpeechRec();
-        catatVoiceState.typeText = '';
-        catatVoiceState.voiceText = '';
-        catatVoiceState.result = null;
-        catatVoiceState.multiItems = [];
+        catatVoiceState.text = '';
+        catatVoiceState.items = [];
+        catatVoiceState.overrides = {};
+        catatVoiceState.errMsg = '';
+        catatVoiceState.statusMsg = '';
+        catatVoiceState.statusErr = false;
         var rInp = bd.querySelector('#m-scv-input');
-        var rVInp = bd.querySelector('#m-scv-voice-input');
-        if (rInp) rInp.value = '';
-        if (rVInp) rVInp.value = '';
-        var isFileOpen = typeof location !== 'undefined' && location.protocol === 'file:';
-        if (isFileOpen || window.isSecureContext === false) {
-          catatVoiceState.statusMsg = isFileOpen
-            ? 'Mikrofon diblokir pada file lokal (file:///). Buka via http://localhost/HTTPS, atau ketik di kolom atas.'
-            : 'Mikrofon membutuhkan http://localhost atau HTTPS. Ketik di kolom atas.';
-          catatVoiceState.statusErr = true;
-        } else {
-          catatVoiceState.statusMsg = '';
-          catatVoiceState.statusErr = false;
-        }
+        if (rInp) { rInp.value = ''; autoGrowSakuTa(rInp); }
         renderCatatVoiceSheet();
         bd.classList.add('open');
       }
@@ -19886,7 +19752,7 @@ var ID_DEBIT_CATALOG = [
             var bgIco = (typeof window.rkGroupIconHtml === 'function')
               ? window.rkGroupIconHtml(bgItems.length, bgDir, 28, 'hist')
               : catLogoSized(bgLead.cat || 'Lainnya', 28);
-            var bgCardLbl = (typeof resolveCardLabelForTx === 'function') ? resolveCardLabelForTx(bgLead) : '';
+            var bgCardLbl = (typeof resolveBatchGroupCardSummary === 'function') ? resolveBatchGroupCardSummary(bgItems) : ((typeof resolveCardLabelForTx === 'function') ? resolveCardLabelForTx(bgLead) : '');
             var bgMeta = [bgItems.length + ' item', bgCardLbl, protoTxTime(bgLead)].filter(Boolean).join(' · ');
             groups.get(date).push(
               '<button type="button" class="m-kas-card-use m-bg-head-row' + (bgAmtStr.length > 16 ? ' kas-wide-amount' : '') + '" data-batch-gid="' + esc(tx.batchGroupId) + '">' +
@@ -22897,6 +22763,15 @@ var ID_DEBIT_CATALOG = [
         }
       }, true);
 
+      function hasScrollableSheetAncestor(target, sheet) {
+        var el = target && target.nodeType === 1 ? target : (target && target.parentElement);
+        while (el && el !== sheet) {
+          if (el.scrollHeight > el.clientHeight + 2) return true;
+          el = el.parentElement;
+        }
+        return false;
+      }
+
       host.addEventListener('pointerdown', function (ev) {
         if (ev.pointerType === 'mouse' && ev.button !== 0) return;
         var t = ev.target;
@@ -22907,8 +22782,8 @@ var ID_DEBIT_CATALOG = [
         var bd = sheet.closest('.modal-backdrop');
         if (!bd) return;
         var bodyEl = sheet.querySelector('.ms-body');
-        var fromHandle = !!t.closest('.ms-handle, .ms-head');
-        if (!fromHandle && bodyEl && bodyEl.scrollTop > 0) return;
+        var fromHandle = !!t.closest('.ms-handle, .ms-head, .m-bf-sh-handle, .m-bf-sh-hd, .m-bf-qsh-hd');
+        if (!fromHandle && (hasScrollableSheetAncestor(t, sheet) || (bodyEl && bodyEl.scrollTop > 0))) return;
         clearTimeout(bd._p28SnapT);
         clearTimeout(bd._p28CloseT);
         drag = {
@@ -22931,7 +22806,7 @@ var ID_DEBIT_CATALOG = [
         var dy = ev.clientY - drag.sy;
         if (drag.locked === null) {
           if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
-          if (Math.abs(dx) > Math.abs(dy) || dy < 0 || (!drag.fromHandle && drag.body && drag.body.scrollTop > 0)) {
+          if (Math.abs(dx) > Math.abs(dy) || dy < 0 || (!drag.fromHandle && (hasScrollableSheetAncestor(ev.target, drag.sheet) || (drag.body && drag.body.scrollTop > 0)))) {
             drag = null;
             return;
           }
@@ -22961,11 +22836,12 @@ var ID_DEBIT_CATALOG = [
         suppressClickUntil = performance.now() + 260;
         st.bd.classList.remove('is-dragging');
 
+        var h = st.sheet.offsetHeight || 400;
         var dt = Math.max(1, performance.now() - st.t0);
         var vy = st.dy / dt;
         var reduced = isReducedMotion();
 
-        if (st.dy >= 80 || vy >= 0.45) {
+        if (st.dy > h * 0.35 || (st.dy > 90 && vy > 0.85)) {
           if (reduced) {
             closeSheetClean(st.bd, st.sheet);
           } else {
@@ -27295,6 +27171,7 @@ var ID_DEBIT_CATALOG = [
       var bfSpeechCtrl = null;
       var bfSpeechActive = false;
       var bfQuickMode = 'type';
+      var bfQuickVoiceText = '';
       var bfVoiceStatusMsg = '';
       var bfCycleTab = 'preset';
       var bfCustomUnitState = 'bulan';
@@ -27639,52 +27516,67 @@ var ID_DEBIT_CATALOG = [
         refreshBfBrandUI();
       }
 
-      function syncBfQuickMicrohint() {
-        var inp = document.getElementById('m-qp-input');
-        var hintEl = document.getElementById('m-bf-qp-microhint');
-        var st = document.getElementById('m-bf-qp-vstatus');
-        if (!hintEl) return;
-        var hasText = !!(inp && inp.value && inp.value.trim());
-        var hasStatus = !!(st && !st.hidden);
-        hintEl.hidden = hasText || bfSpeechActive || hasStatus;
+      function autoGrowBfTa(el) {
+        if (!el) return;
+        el.style.height = 'auto';
+        el.style.height = Math.min(Math.max(el.scrollHeight || 0, 26), 84) + 'px';
       }
 
+      function syncBfQuickMicrohint() {}
+
       function stopBfSpeech() {
-        if (bfSpeechCtrl) {
-          try { bfSpeechCtrl.stop('abort'); } catch (_) {}
-        }
-        if (bfSpeechRec) {
-          try { bfSpeechRec.stop(); } catch (_) {}
-          bfSpeechRec = null;
-        }
+        if (bfSpeechCtrl) bfSpeechCtrl.stop('abort');
+        if (bfSpeechRec) { bfSpeechRec.stop(); bfSpeechRec = null; }
         bfSpeechActive = false;
         var micBtn = document.getElementById('m-bf-qp-mic');
+        var micRing = document.getElementById('m-bf-qp-mic-ring');
+        if (micRing) micRing.classList.remove('is-listening');
         if (micBtn) {
           micBtn.classList.remove('is-listening');
           micBtn.innerHTML = J_MIC_SVG;
           micBtn.setAttribute('aria-pressed', 'false');
           micBtn.setAttribute('aria-label', 'Input suara Bahasa Indonesia');
         }
-        syncBfQuickMicrohint();
       }
 
-      function getBfQuickActiveInput() {
-        return document.getElementById(bfQuickMode === 'voice' ? 'm-bf-qp-voice-input' : 'm-qp-input');
+      function getBfQuickActiveText() {
+        var el = document.getElementById('m-qp-input');
+        return el ? (el.value || '') : '';
       }
 
-      function setBfVoiceStatus(msg) {
+      function setBfQuickActiveText(val) {
+        var s = String(val || '');
+        var el = document.getElementById('m-qp-input');
+        if (el) { el.value = s; autoGrowBfTa(el); }
+      }
+
+      function setBfVoiceStatus(msg, isErr) {
         bfVoiceStatusMsg = String(msg || '');
         var st = document.getElementById('m-bf-qp-vstatus');
-        if (st) {
-          if (bfQuickMode === 'voice' && bfVoiceStatusMsg) {
-            st.hidden = false;
-            st.textContent = bfVoiceStatusMsg;
-          } else {
-            st.hidden = true;
-            st.textContent = '';
-          }
-        }
-        syncBfQuickMicrohint();
+        if (!st) return;
+        var txt = bfSpeechActive ? 'Mendengarkan… Ketuk mic untuk berhenti' : bfVoiceStatusMsg;
+        st.hidden = !txt;
+        st.textContent = txt;
+        st.classList.toggle('is-err', !!isErr && !bfSpeechActive);
+      }
+
+      function buildBfQuickMetaHtml(it) {
+        var escF = typeof esc === 'function' ? esc : function (s) { return String(s || ''); };
+        var cycM = formatBfCycleFromObj(it.n, it.unit);
+        var stM = typeof fmtD === 'function' ? fmtD(it.start) : it.start;
+        return '<span class="m-saku-bill-meta">' + escF([cycM, stM, it.cat].filter(Boolean).join(' · ')) + '</span>';
+      }
+
+      function bindBfQuickPreviewActions(prev) {
+        prev.querySelectorAll('[data-bfq-rm-idx]').forEach(function (rmBtn) {
+          rmBtn.onclick = function () {
+            var idxR = parseInt(rmBtn.getAttribute('data-bfq-rm-idx'), 10);
+            if (isNaN(idxR) || idxR < 0 || idxR >= bfQuickMultiItems.length) return;
+            var rem = bfQuickMultiItems.filter(function (_, i) { return i !== idxR; });
+            setBfQuickActiveText(rem.map(function (x) { return x.rawSeg; }).join(', '));
+            renderBfQuickPreview();
+          };
+        });
       }
 
       function evaluateBfQuick(raw) {
@@ -27721,125 +27613,62 @@ var ID_DEBIT_CATALOG = [
       }
 
       function renderBfQuickPreview() {
-        var inp = getBfQuickActiveInput();
         var typeInp = document.getElementById('m-qp-input');
         var prev = document.getElementById('m-bf-qp-preview');
         var clrBtn = document.getElementById('m-bf-qp-clear');
-        var actsRow = document.getElementById('m-bf-qp-acts');
-        var applyBtn = document.getElementById('m-bf-qp-apply');
         var quickSubmit = document.getElementById('m-qp-submit');
         if (!prev) return;
-        var raw = inp ? (inp.value || '') : '';
-        if (clrBtn) clrBtn.hidden = !(typeInp && typeInp.value.length);
+        var raw = getBfQuickActiveText();
+        autoGrowBfTa(typeInp);
+        if (clrBtn) clrBtn.hidden = !raw.length;
         var escF = typeof esc === 'function' ? esc : function (s) { return String(s || ''); };
         var segs = (typeof window.splitQuickMultiEntries === 'function') ? window.splitQuickMultiEntries(raw) : (raw.trim() ? [raw.trim()] : []);
-        if (segs.length >= 2) {
-          bfQuickMultiItems = segs.map(function (seg) {
-            var ev = evaluateBfQuick(seg);
-            ev.rawSeg = seg;
-            return ev;
-          });
-          syncBfQuickMicrohint();
-          var allValid = bfQuickMultiItems.every(function (it) { return !it.empty && !it.error && it.price > 0 && !!it.name; });
-          var totalBill = bfQuickMultiItems.reduce(function (acc, it) { return acc + (it.price > 0 ? it.price : 0); }, 0);
-          var totalTxt = typeof rp === 'function' ? rp(totalBill) : ('Rp ' + totalBill.toLocaleString('id-ID'));
-          prev.hidden = false;
-          prev.classList.toggle('is-error', !allValid);
-          prev.innerHTML =
-            '<div class="m-qp-multi-hd"><span>' + bfQuickMultiItems.length + ' tagihan terdeteksi</span><span class="pv">' + escF(totalTxt) + '</span></div>' +
-            '<div class="m-qp-multi-list">' +
-              bfQuickMultiItems.map(function (it, idx) {
-                var bad = !!(it.empty || it.error || !(it.price > 0) || !it.name);
-                if (bad) {
-                  return '<div class="m-qp-multi-card is-invalid">' +
-                    '<div class="m-qp-multi-main">' +
-                      '<div class="m-qp-multi-top"><span class="m-qp-multi-name">' + escF(it.rawSeg) + '</span><span class="m-qp-multi-amt is-out">Cek</span></div>' +
-                      '<div class="m-qp-multi-meta"><span style="color:var(--crimson);font-weight:600">' + escF(it.error || 'Nominal atau nama belum valid') + '</span></div>' +
-                    '</div>' +
-                    '<button type="button" class="m-qp-multi-rm" data-bfq-rm-idx="' + idx + '" aria-label="Hapus tagihan ' + (idx + 1) + '">✕</button>' +
-                  '</div>';
-                }
-                var nomM = typeof rp === 'function' ? rp(it.price) : ('Rp ' + it.price.toLocaleString('id-ID'));
-                var cycM = formatBfCycleFromObj(it.n, it.unit);
-                var stM = typeof fmtD === 'function' ? fmtD(it.start) : it.start;
-                var icoM = (typeof window.rkBrandIconHtml === 'function')
-                  ? window.rkBrandIconHtml({ name: it.name, cat: it.cat, brandMode: 'auto', brandOnlineDomain: it.brandOnlineDomain || '' }, 32)
-                  : (typeof mobCatLogo === 'function' ? mobCatLogo(it.cat, 32) : '');
-                return '<div class="m-qp-multi-card">' +
-                  '<span class="m-qp-multi-ico" aria-hidden="true">' + icoM + '</span>' +
-                  '<div class="m-qp-multi-main">' +
-                    '<div class="m-qp-multi-top"><span class="m-qp-multi-name">' + escF(it.name) + '</span><span class="m-qp-multi-amt">' + escF(nomM) + '</span></div>' +
-                    '<div class="m-qp-multi-meta">' +
-                      '<span class="m-qp-multi-tag">' + escF(cycM) + '</span>' +
-                      '<span class="m-qp-multi-tag">' + escF(stM) + '</span>' +
-                      '<span class="m-qp-multi-tag">' + escF(it.cat) + '</span>' +
-                    '</div>' +
-                  '</div>' +
-                  '<button type="button" class="m-qp-multi-rm" data-bfq-rm-idx="' + idx + '" aria-label="Hapus tagihan ' + (idx + 1) + '">✕</button>' +
-                '</div>';
-              }).join('') +
-            '</div>';
-          prev.querySelectorAll('[data-bfq-rm-idx]').forEach(function (rmBtn) {
-            rmBtn.onclick = function () {
-              var idxR = parseInt(rmBtn.getAttribute('data-bfq-rm-idx'), 10);
-              if (isNaN(idxR) || idxR < 0 || idxR >= bfQuickMultiItems.length) return;
-              bfQuickMultiItems.splice(idxR, 1);
-              var actIn = getBfQuickActiveInput();
-              if (actIn) actIn.value = bfQuickMultiItems.map(function (x) { return x.rawSeg; }).join(', ');
-              renderBfQuickPreview();
-            };
-          });
-          if (actsRow) {
-            actsRow.hidden = false;
-            actsRow.classList.add('is-multi-full');
-          }
-          if (applyBtn) applyBtn.hidden = true;
-          if (quickSubmit) {
-            quickSubmit.disabled = false;
-            quickSubmit.textContent = 'Simpan Semua (' + bfQuickMultiItems.length + ' Item)';
-          }
-          return;
-        }
-        bfQuickMultiItems = [];
-        if (actsRow) actsRow.classList.remove('is-multi-full');
-        if (applyBtn) applyBtn.hidden = false;
-        if (quickSubmit) quickSubmit.textContent = 'Langsung Tambah';
-        var info = evaluateBfQuick(raw);
-        if (info.empty) {
+        if (!raw.trim() || !segs.length) {
+          bfQuickMultiItems = [];
           prev.hidden = true;
           prev.classList.remove('is-error');
           prev.innerHTML = '';
-          if (actsRow) actsRow.hidden = true;
-          syncBfQuickMicrohint();
+          if (quickSubmit) quickSubmit.disabled = true;
           return;
         }
-        syncBfQuickMicrohint();
-        if (info.error) {
-          var escErr = typeof esc === 'function' ? esc(info.error) : info.error;
-          prev.hidden = false;
-          prev.classList.add('is-error');
-          prev.innerHTML = '<div class="m-bf-qp-prev-err">' + escErr + '</div>';
-          if (actsRow) actsRow.hidden = true;
-          return;
-        }
-        var nomTxt = typeof rp === 'function' ? rp(info.price) : ('Rp ' + info.price.toLocaleString('id-ID'));
-        var cycTxt = formatBfCycleFromObj(info.n, info.unit);
-        var startTxt = typeof fmtD === 'function' ? fmtD(info.start) : info.start;
+        bfQuickMultiItems = segs.map(function (seg) {
+          var ev = evaluateBfQuick(seg);
+          ev.rawSeg = seg;
+          return ev;
+        });
+        var hasValid = bfQuickMultiItems.some(function (it) { return !it.empty && !it.error && it.price > 0 && !!it.name; });
+        var allValid = bfQuickMultiItems.every(function (it) { return !it.empty && !it.error && it.price > 0 && !!it.name; });
+        if (quickSubmit) quickSubmit.disabled = !hasValid;
         prev.hidden = false;
-        prev.classList.remove('is-error');
-        prev.innerHTML =
-          '<div class="m-bf-qp-sum-top">' +
-            '<span class="m-bf-qp-name-lead"><span aria-hidden="true">' + ((typeof window.rkBrandIconHtml === 'function') ? window.rkBrandIconHtml({ name: info.name, cat: info.cat, brandOnlineDomain: info.brandOnlineDomain || '' }, 24) : (typeof mobCatLogo === 'function' ? mobCatLogo(info.cat, 24) : '')) + '</span><span class="m-bf-qp-sum-name">' + escF(info.name) + '</span></span>' +
-            '<span class="m-bf-qp-sum-amt">' + escF(nomTxt) + '</span>' +
-          '</div>' +
-          '<div class="m-bf-qp-sum-meta">' +
-            '<span class="m-bf-qp-mpill">' + escF(cycTxt) + '</span>' +
-            '<span class="m-bf-qp-mpill">' + escF(startTxt) + '</span>' +
-            '<span class="m-bf-qp-mpill is-cat">' + escF(info.cat) + '</span>' +
-          '</div>';
-        if (actsRow) actsRow.hidden = false;
-        if (applyBtn) applyBtn.disabled = false;
-        if (quickSubmit) quickSubmit.disabled = false;
+        prev.classList.toggle('is-error', !allValid);
+        if (bfQuickMultiItems.length === 1) {
+          var it0 = bfQuickMultiItems[0];
+          var bad0 = !!(it0.empty || it0.error || !(it0.price > 0) || !it0.name);
+          var nom0 = typeof rp === 'function' ? rp(it0.price) : ('Rp ' + it0.price.toLocaleString('id-ID'));
+          var ico0 = !bad0 && typeof window.rkBrandIconHtml === 'function'
+            ? window.rkBrandIconHtml({ name: it0.name, cat: it0.cat, brandOnlineDomain: it0.brandOnlineDomain || '' }, 34)
+            : (typeof mobCatLogo === 'function' ? mobCatLogo(it0.cat || 'Tagihan rutin', 34) : '');
+          prev.innerHTML = bad0
+            ? '<div class="m-saku-single is-dim"><div class="m-saku-single-top"><span class="m-saku-single-copy"><span class="m-saku-single-name">' + escF(it0.rawSeg) + '</span><span class="m-saku-miss-hint">' + escF(it0.error || 'Tambahkan nominal, misalnya 186rb atau 186.000') + '</span></span><span class="m-saku-single-amt pv is-missing">Rp —</span></div></div>'
+            : '<div class="m-saku-single"><div class="m-saku-single-top"><span class="m-saku-ico" aria-hidden="true">' + ico0 + '</span><span class="m-saku-single-copy"><span class="m-saku-single-name">' + escF(it0.name) + '</span></span><span class="m-saku-single-amt pv is-out">' + escF(nom0) + '</span></div><div class="m-saku-bill-meta-row">' + buildBfQuickMetaHtml(it0) + '</div></div>';
+          bindBfQuickPreviewActions(prev);
+          return;
+        }
+        var totalBill = bfQuickMultiItems.reduce(function (acc, it) { return acc + (it.price > 0 ? it.price : 0); }, 0);
+        var totalTxt = typeof rp === 'function' ? rp(totalBill) : ('Rp ' + totalBill.toLocaleString('id-ID'));
+        var rowsHtml = bfQuickMultiItems.map(function (it, idx) {
+          var bad = !!(it.empty || it.error || !(it.price > 0) || !it.name);
+          if (bad) {
+            return '<div class="m-qp-multi-card m-saku-row is-dim"><div class="m-saku-row-body"><div class="m-saku-row-top"><span class="m-saku-row-name">' + escF(it.rawSeg) + '</span><span class="m-saku-row-amt pv is-missing">Rp —</span><button type="button" class="m-saku-row-rm" data-bfq-rm-idx="' + idx + '" aria-label="Hapus tagihan ' + (idx + 1) + '">×</button></div><div class="m-saku-row-sub"><span class="m-saku-miss-hint">' + escF(it.error || 'Nominal belum valid') + '</span></div></div></div>';
+          }
+          var nomM = typeof rp === 'function' ? rp(it.price) : ('Rp ' + it.price.toLocaleString('id-ID'));
+          var icoM = typeof window.rkBrandIconHtml === 'function'
+            ? window.rkBrandIconHtml({ name: it.name, cat: it.cat, brandMode: 'auto', brandOnlineDomain: it.brandOnlineDomain || '' }, 32)
+            : (typeof mobCatLogo === 'function' ? mobCatLogo(it.cat, 32) : '');
+          return '<div class="m-qp-multi-card m-saku-row"><span class="m-saku-row-ico" aria-hidden="true">' + icoM + '</span><div class="m-saku-row-body"><div class="m-saku-row-top"><span class="m-saku-row-name">' + escF(it.name) + '</span><span class="m-saku-row-amt pv is-out">' + escF(nomM) + '</span><button type="button" class="m-saku-row-rm" data-bfq-rm-idx="' + idx + '" aria-label="Hapus tagihan ' + (idx + 1) + '">×</button></div><div class="m-saku-row-sub">' + buildBfQuickMetaHtml(it) + '</div></div></div>';
+        }).join('');
+        prev.innerHTML = '<div class="m-saku-multi"><div class="m-saku-multi-hd"><span>' + bfQuickMultiItems.length + ' tagihan terdeteksi</span><span class="pv">' + escF(totalTxt) + '</span></div><div class="m-saku-multi-list">' + rowsHtml + '</div></div>';
+        bindBfQuickPreviewActions(prev);
       }
 
       function renderBfAllCatsSheet() {
@@ -27938,42 +27767,19 @@ var ID_DEBIT_CATALOG = [
         if (sheetId === 'm-sheet-bf-quick') stopBfSpeech();
       }
 
-      function syncBfQuickModeUI(mode) {
-        var nextMode = mode === 'voice' ? 'voice' : 'type';
-        bfQuickMode = nextMode;
-        var sh = document.getElementById('m-sheet-bf-quick');
-        if (!sh) return;
-        sh.querySelectorAll('[data-bf-qtab]').forEach(function (tb) {
-          var act = tb.getAttribute('data-bf-qtab') === nextMode;
-          tb.classList.toggle('is-active', act);
-          tb.setAttribute('aria-selected', act ? 'true' : 'false');
-        });
-        var tPane = sh.querySelector('#m-bf-qp-pane-type');
-        var vPane = sh.querySelector('#m-bf-qp-pane-voice');
-        if (tPane) tPane.hidden = nextMode !== 'type';
-        if (vPane) vPane.hidden = nextMode !== 'voice';
-        var st = document.getElementById('m-bf-qp-vstatus');
-        if (st) {
-          if (nextMode === 'voice' && bfVoiceStatusMsg) {
-            st.hidden = false;
-            st.textContent = bfVoiceStatusMsg;
-          } else {
-            st.hidden = true;
-            st.textContent = '';
-          }
-        }
+      function syncBfQuickModeUI() {
         renderBfQuickPreview();
       }
 
-      function openBfSubSheet(sheetId, optMode) {
+      function openBfSubSheet(sheetId) {
         ['m-sheet-bf-quick', 'm-sheet-bf-cats', 'm-sheet-bf-cycle'].forEach(function (id) {
           if (id !== sheetId) closeBfSubSheet(id);
         });
         var el = document.getElementById(sheetId);
         if (!el) return;
         if (sheetId === 'm-sheet-bf-quick') {
-          setBfVoiceStatus('');
-          syncBfQuickModeUI(optMode === 'voice' ? 'voice' : 'type');
+          bfQuickMultiItems = [];
+          setBfVoiceStatus('', false);
           renderBfQuickPreview();
         } else if (sheetId === 'm-sheet-bf-cats') {
           renderBfAllCatsSheet();
@@ -27987,6 +27793,7 @@ var ID_DEBIT_CATALOG = [
         if (!ms) return;
         var quickSheet = ms.querySelector('#m-sheet-bf-quick');
         if (!quickSheet) {
+          var checkSvgB = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
           quickSheet = document.createElement('div');
           quickSheet.id = 'm-sheet-bf-quick';
           quickSheet.className = 'modal-backdrop m-bf-sh-overlay';
@@ -27994,168 +27801,99 @@ var ID_DEBIT_CATALOG = [
           quickSheet.setAttribute('aria-modal', 'true');
           quickSheet.setAttribute('aria-labelledby', 'm-bf-qsh-ttl');
           quickSheet.innerHTML =
-            '<div class="modal-sheet m-bf-sh-card">' +
+            '<div class="modal-sheet m-bf-sh-card m-saku-sheet">' +
               '<div class="m-bf-sh-handle" aria-hidden="true"></div>' +
               '<div class="m-bf-sh-hd">' +
-                '<h3 class="m-bf-sh-title" id="m-bf-qsh-ttl">Tambah Cepat</h3>' +
+                '<h3 class="m-bf-sh-title" id="m-bf-qsh-ttl">Tambah Cepat Tagihan</h3>' +
                 '<button type="button" class="m-bf-sh-close" id="m-bf-qsh-close" aria-label="Tutup">' + J_CLOSE_SVG + '</button>' +
               '</div>' +
-              '<div class="m-bf-sh-body">' +
-                '<div class="m-qp-seg-tabs" role="tablist" aria-label="Mode input Tambah Cepat">' +
-                  '<button type="button" class="m-qp-seg-btn is-active" data-bf-qtab="type" role="tab" aria-selected="true">' + '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8"/></svg>' + '<span>Ketik</span></button>' +
-                  '<button type="button" class="m-qp-seg-btn" data-bf-qtab="voice" role="tab" aria-selected="false">' + J_MIC_SVG + '<span>Suara</span></button>' +
-                '</div>' +
-                '<div class="m-qp-pane" id="m-bf-qp-pane-type">' +
-                  '<div class="m-bf-qp-inp-wrap" id="m-bf-qp-inp-wrap">' +
-                    '<button type="button" class="m-bf-qp-clear" id="m-bf-qp-clear" aria-label="Kosongkan" hidden>✕</button>' +
-                  '</div>' +
-                '</div>' +
-                '<div class="m-qp-pane" id="m-bf-qp-pane-voice" hidden>' +
-                  '<div class="m-qp-voice-stage">' +
-                    '<div class="m-qp-mic-ring-wrap" id="m-bf-qp-mic-ring">' +
-                      '<span class="m-qp-mic-pulse" aria-hidden="true"></span>' +
-                      '<button type="button" class="m-qp-mic-big" id="m-bf-qp-mic" aria-label="Input suara Bahasa Indonesia" aria-pressed="false">' + J_MIC_SVG + '</button>' +
+              '<div class="m-bf-sh-body m-saku-body">' +
+                '<div class="m-saku-preview" id="m-bf-qp-preview" hidden></div>' +
+                '<div class="m-saku-status" id="m-bf-qp-vstatus" role="status" aria-live="polite" hidden></div>' +
+                '<div class="m-saku-input-card" id="m-bf-qp-inp-wrap">' +
+                  '<textarea id="m-qp-input" class="m-saku-ta" rows="1" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="sentences" placeholder="Mis. Netflix 186rb tiap bulan, WiFi 375rb tgl 10"></textarea>' +
+                  '<div class="m-saku-bar">' +
+                    '<button type="button" class="m-saku-clear" id="m-bf-qp-clear" hidden>Hapus</button>' +
+                    '<div class="m-saku-actions" id="m-bf-qp-actions">' +
+                      '<div class="m-saku-mic-wrap" id="m-bf-qp-mic-ring">' +
+                        '<span class="m-saku-mic-pulse" aria-hidden="true"></span>' +
+                        '<button type="button" class="m-saku-mic-btn" id="m-bf-qp-mic" aria-label="Input suara Bahasa Indonesia" aria-pressed="false">' + J_MIC_SVG + '</button>' +
+                      '</div>' +
                     '</div>' +
-                    '<div class="m-qp-mic-caption" id="m-bf-qp-mic-caption">Ketuk untuk mulai bicara</div>' +
-                  '</div>' +
-                  '<div class="m-qp-transcript-box" id="m-bf-qp-voice-inp-wrap">' +
-                    '<label class="m-qp-transcript-lbl" for="m-bf-qp-voice-input">Live Transkrip</label>' +
-                    '<textarea id="m-bf-qp-voice-input" rows="2" placeholder="Hasil suara akan muncul di sini dan bisa diedit langsung…"></textarea>' +
                   '</div>' +
                 '</div>' +
-                '<div class="m-bf-qp-vstatus" id="m-bf-qp-vstatus" hidden></div>' +
-                '<div class="m-bf-qp-preview" id="m-bf-qp-preview" hidden></div>' +
-              '</div>' +
-              '<div class="m-bf-qp-acts" id="m-bf-qp-acts" hidden>' +
-                '<button type="button" class="m-bf-btn-pri" id="m-bf-qp-apply">Isi ke Form</button>' +
               '</div>' +
             '</div>';
           ms.appendChild(quickSheet);
 
-          var inpWrap = quickSheet.querySelector('#m-bf-qp-inp-wrap');
+          if (quickInputEl && quickInputEl.parentNode) quickInputEl.parentNode.removeChild(quickInputEl);
+          var taEl = quickSheet.querySelector('#m-qp-input');
           var clrBtn = quickSheet.querySelector('#m-bf-qp-clear');
-          if (quickInputEl && inpWrap) {
-            quickInputEl.className = '';
-            quickInputEl.removeAttribute('style');
-            quickInputEl.setAttribute('placeholder', 'mis. Netflix 186rb tiap bulan, WiFi 375rb tgl 10');
-            quickInputEl.setAttribute('autocomplete', 'off');
-            inpWrap.insertBefore(quickInputEl, clrBtn);
-          }
-          var actsRow = quickSheet.querySelector('#m-bf-qp-acts');
-          var applyBtn = quickSheet.querySelector('#m-bf-qp-apply');
-          if (quickSubmitEl && actsRow) {
-            quickSubmitEl.className = 'm-bf-btn-sec';
-            quickSubmitEl.textContent = 'Langsung Tambah';
-            quickSubmitEl.disabled = false;
-            actsRow.insertBefore(quickSubmitEl, applyBtn);
+          var actWrap = quickSheet.querySelector('#m-bf-qp-actions');
+          if (quickSubmitEl && actWrap) {
+            quickSubmitEl.className = 'm-saku-submit-btn';
+            quickSubmitEl.innerHTML = checkSvgB;
+            quickSubmitEl.setAttribute('aria-label', 'Simpan tagihan');
+            quickSubmitEl.disabled = true;
+            actWrap.appendChild(quickSubmitEl);
           }
 
           quickSheet.addEventListener('click', function (ev) {
             if (ev.target === quickSheet) closeBfSubSheet('m-sheet-bf-quick');
           });
           quickSheet.querySelector('#m-bf-qsh-close').onclick = function () { closeBfSubSheet('m-sheet-bf-quick'); };
-          quickSheet.querySelectorAll('[data-bf-qtab]').forEach(function (tb) {
-            tb.onclick = function () {
-              var nxt = tb.getAttribute('data-bf-qtab') === 'voice' ? 'voice' : 'type';
-              if (nxt === 'type' && bfSpeechActive) stopBfSpeech();
-              syncBfQuickModeUI(nxt);
-            };
-          });
-          var vInEl = quickSheet.querySelector('#m-bf-qp-voice-input');
           clrBtn.onclick = function () {
-            var qIn = document.getElementById('m-qp-input');
-            if (qIn) { qIn.value = ''; if (bfQuickMode === 'type') qIn.focus(); }
+            bfQuickMultiItems = [];
+            setBfQuickActiveText('');
+            setBfVoiceStatus('', false);
             renderBfQuickPreview();
+            if (taEl) taEl.focus();
           };
-          if (quickInputEl) {
-            quickInputEl.addEventListener('input', function () {
-              bfQuickMode = 'type';
+          if (taEl) {
+            taEl.addEventListener('input', function () {
+              autoGrowBfTa(taEl);
               var wrap = document.getElementById('m-bf-qp-inp-wrap');
               if (wrap) wrap.classList.remove('is-bf-invalid');
               renderBfQuickPreview();
             });
-            quickInputEl.addEventListener('keydown', function (ev) {
-              if (ev.key === 'Enter') {
+            taEl.addEventListener('keydown', function (ev) {
+              if (ev.key === 'Enter' && !ev.shiftKey) {
                 ev.preventDefault();
-                bfQuickMode = 'type';
-                renderBfQuickPreview();
-                var info = evaluateBfQuick(quickInputEl.value);
-                if (info.empty || info.error) {
-                  flashBfInvalid('#m-bf-qp-inp-wrap');
-                  if (typeof showMobToast === 'function') showMobToast(info.error || 'Ketik format tagihan terlebih dahulu');
-                }
+                var sb = document.getElementById('m-qp-submit');
+                if (sb && !sb.disabled) sb.click();
               }
-            });
-          }
-          if (vInEl) {
-            vInEl.addEventListener('input', function () {
-              bfQuickMode = 'voice';
-              if (!bfSpeechActive) setBfVoiceStatus('');
-              renderBfQuickPreview();
             });
           }
           if (!bfSpeechCtrl && typeof window.rkCreateApkVoiceController === 'function') {
             bfSpeechCtrl = window.rkCreateApkVoiceController({
               silenceMs: 10000,
-              isSheetOpen: function () {
-                return !!document.querySelector('#mobile-app-shell #m-sheet-bf-quick.open');
-              },
-              onStateChange: function (st, info) {
+              isSheetOpen: function () { return !!document.querySelector('#mobile-app-shell #m-sheet-bf-quick.open'); },
+              onStateChange: function (st) {
+                bfSpeechActive = (st === 'listening');
                 var micBtn = document.getElementById('m-bf-qp-mic');
                 var micRing = document.getElementById('m-bf-qp-mic-ring');
-                var micCap = document.getElementById('m-bf-qp-mic-caption');
-                if (st === 'listening') {
-                  bfSpeechActive = true;
-                  if (micRing) micRing.classList.add('is-listening');
-                  if (micCap) micCap.textContent = 'Mendengarkan… (jeda hening 10 dtk)';
-                  if (micBtn) {
-                    micBtn.classList.add('is-listening');
-                    micBtn.innerHTML = J_MIC_SVG;
-                    micBtn.setAttribute('aria-pressed', 'true');
-                    micBtn.setAttribute('aria-label', 'Hentikan rekaman suara');
-                  }
-                  if (!(info && info.resumed)) {
-                    setBfVoiceStatus('Mendengarkan... otomatis berhenti setelah 10 detik diam.');
-                  }
-                } else {
-                  bfSpeechActive = false;
-                  if (micRing) micRing.classList.remove('is-listening');
-                  if (micCap) micCap.textContent = 'Ketuk untuk mulai bicara';
-                  if (micBtn) {
-                    micBtn.classList.remove('is-listening');
-                    micBtn.innerHTML = J_MIC_SVG;
-                    micBtn.setAttribute('aria-pressed', 'false');
-                    micBtn.setAttribute('aria-label', 'Input suara Bahasa Indonesia');
-                  }
-                  syncBfQuickMicrohint();
+                if (micRing) micRing.classList.toggle('is-listening', bfSpeechActive);
+                if (micBtn) {
+                  micBtn.classList.toggle('is-listening', bfSpeechActive);
+                  micBtn.setAttribute('aria-pressed', bfSpeechActive ? 'true' : 'false');
+                  micBtn.setAttribute('aria-label', bfSpeechActive ? 'Hentikan rekaman suara' : 'Input suara Bahasa Indonesia');
                 }
+                setBfVoiceStatus(bfSpeechActive ? 'Mendengarkan… Ketuk mic untuk berhenti' : '', false);
               },
               onTranscript: function (merged) {
-                var vIn = document.getElementById('m-bf-qp-voice-input');
-                if (merged) {
-                  if (vIn) vIn.value = merged;
-                  renderBfQuickPreview();
-                  setBfVoiceStatus('Mendengar: "' + merged + '"');
-                }
+                if (!merged) return;
+                setBfQuickActiveText(merged);
+                renderBfQuickPreview();
               },
               onError: function (_code, msg, fatal) {
-                if (fatal) {
-                  bfSpeechActive = false;
-                  setBfVoiceStatus(msg || 'Rekam suara gagal. Silakan ketik manual.');
-                }
-              },
-              onComplete: function (finalTxt, reason) {
+                if (!fatal) return;
                 bfSpeechActive = false;
-                if (finalTxt) {
-                  var vIn = document.getElementById('m-bf-qp-voice-input');
-                  if (vIn) vIn.value = finalTxt;
-                  renderBfQuickPreview();
-                  setBfVoiceStatus((reason === 'silence' ? 'Berhenti otomatis (10 dtk diam). ' : 'Hasil suara tertangkap. ') + 'Cek ringkasan di bawah.');
-                } else if (reason === 'silence') {
-                  setBfVoiceStatus('Berhenti otomatis karena tidak ada suara selama 10 detik.');
-                } else if (reason === 'manual') {
-                  setBfVoiceStatus('Rekaman suara dihentikan.');
-                }
+                setBfVoiceStatus(msg || 'Rekam suara gagal. Ketik langsung di kolom.', true);
+              },
+              onComplete: function (finalTxt) {
+                bfSpeechActive = false;
+                if (finalTxt) { setBfQuickActiveText(finalTxt); renderBfQuickPreview(); }
+                setBfVoiceStatus('', false);
               }
             });
           }
@@ -28167,56 +27905,19 @@ var ID_DEBIT_CATALOG = [
             }
             var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
             if (window.location && window.location.protocol === 'file:') {
-              setBfVoiceStatus('Input suara butuh HTTPS atau localhost. Silakan ketik di kolom atas.');
+              setBfVoiceStatus('Mikrofon butuh http://localhost atau HTTPS. Ketik langsung di kolom.', true);
               return;
             }
             if (!window.isSecureContext && window.location && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
-              setBfVoiceStatus('Konteks non-aman memblokir mikrofon. Silakan ketik di kolom atas.');
+              setBfVoiceStatus('Konteks non-aman memblokir mikrofon. Ketik langsung di kolom.', true);
               return;
             }
             if (!SR || !bfSpeechCtrl) {
-              setBfVoiceStatus('Browser ini belum mendukung Web Speech API (id-ID). Silakan ketik manual.');
+              setBfVoiceStatus('Speech Recognition belum didukung di browser ini.', true);
               return;
             }
+            setBfVoiceStatus('', false);
             bfSpeechCtrl.start();
-          };
-          applyBtn.onclick = function () {
-            var qIn = getBfQuickActiveInput();
-            var info = evaluateBfQuick(qIn ? qIn.value : '');
-            if (info.empty || info.error) {
-              flashBfInvalid(bfQuickMode === 'voice' ? '#m-bf-qp-voice-inp-wrap' : '#m-bf-qp-inp-wrap');
-              if (typeof showMobToast === 'function') showMobToast(info.error || 'Format belum sesuai');
-              return;
-            }
-            setBfPriceNum(info.price);
-            var nmInp = document.getElementById('m-item-name');
-            if (nmInp) nmInp.value = info.name.slice(0, 40);
-            if (typeof MOB_STATE !== 'undefined') MOB_STATE.itemCat = info.cat || 'Tagihan rutin';
-            bfBrandState.brandMode = 'auto';
-            bfBrandState.brandOnlineDomain = info.brandOnlineDomain || '';
-            bfBrandState.catTouchedManually = false;
-            bfBrandState.sessionToggledCat = false;
-            bfBrandState.lastText = String(info.name || '').trim().toLowerCase();
-            if (info.brandOnlineDomain && window.rkBrandEngine && typeof window.rkBrandEngine.saveCache === 'function') {
-              window.rkBrandEngine.saveCache(info.name, info.brandOnlineDomain);
-            }
-            var cycKey = typeof brCoreToMobItemCycle === 'function'
-              ? brCoreToMobItemCycle({ n: info.n, unit: info.unit })
-              : (info.unit === 'hari' && +info.n === 28 ? '28hari' : (info.unit || 'bulan'));
-            var cycDef = typeof brCustomCycleDefaults === 'function'
-              ? brCustomCycleDefaults({ n: info.n, unit: info.unit }, cycKey !== 'custom')
-              : { n: Math.max(1, info.n || 2), unit: info.unit === 'sekali' ? 'bulan' : (info.unit || 'bulan') };
-            if (document.getElementById('m-item-unit')) document.getElementById('m-item-unit').value = cycKey;
-            if (document.getElementById('m-item-cycle-custom-n')) document.getElementById('m-item-cycle-custom-n').value = String(cycDef.n);
-            if (document.getElementById('m-item-cycle-custom-unit')) document.getElementById('m-item-cycle-custom-unit').value = cycDef.unit;
-            if (typeof mobSyncItemCycleCustomRow === 'function') mobSyncItemCycleCustomRow();
-            if (typeof mobSetDateVal === 'function') mobSetDateVal('m-item-start', info.start);
-            bfBannerShown = true;
-            clearBfInvalidStates();
-            closeBfSubSheet('m-sheet-bf-quick');
-            setBfKeypadVisible(true);
-            syncBillFormAllUI();
-            if (typeof showMobToast === 'function') showMobToast('Diisi dari Tambah Cepat');
           };
         }
 
@@ -28690,7 +28391,7 @@ var ID_DEBIT_CATALOG = [
         setBfPriceNum(0);
         if (document.getElementById('m-item-name')) document.getElementById('m-item-name').value = '';
         if (document.getElementById('m-qp-input')) document.getElementById('m-qp-input').value = '';
-        if (document.getElementById('m-bf-qp-voice-input')) document.getElementById('m-bf-qp-voice-input').value = '';
+        bfQuickVoiceText = '';
         bfVoiceStatusMsg = '';
         var curStartAdd = document.getElementById('m-item-start');
         if (curStartAdd && curStartAdd.value && typeof mobSetDateVal === 'function') {
@@ -29083,81 +28784,52 @@ var ID_DEBIT_CATALOG = [
             ev.preventDefault();
             ev.stopPropagation();
             if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
-            var qInp = getBfQuickActiveInput();
-            if (bfQuickMultiItems.length >= 2) {
-              var badIdx = bfQuickMultiItems.findIndex(function (it) { return it.empty || it.error || !(it.price > 0) || !it.name; });
-              if (badIdx >= 0) {
-                flashBfInvalid(bfQuickMode === 'voice' ? '#m-bf-qp-voice-inp-wrap' : '#m-bf-qp-inp-wrap');
-                if (typeof showMobToast === 'function') showMobToast(bfQuickMultiItems[badIdx].error || ('Tagihan ke-' + (badIdx + 1) + ' belum valid'));
-                return;
-              }
-              if (typeof snap === 'function') snap('Sebelum tambah cepat ' + bfQuickMultiItems.length + ' tagihan');
-              var savedCnt = 0;
-              var baseId = Date.now();
-              if (typeof S !== 'undefined' && Array.isArray(S.items)) {
-                bfQuickMultiItems.forEach(function (it, idx) {
-                  if (it.brandOnlineDomain && window.rkBrandEngine && typeof window.rkBrandEngine.saveCache === 'function') {
-                    window.rkBrandEngine.saveCache(it.name, it.brandOnlineDomain);
-                  }
-                  S.items.push({
-                    id: baseId + idx * 13 + Math.floor(Math.random() * 1000),
-                    name: it.name.slice(0, 40),
-                    price: it.price,
-                    n: it.n || 1,
-                    unit: it.unit || 'bulan',
-                    start: it.start,
-                    end: '',
-                    cnt: 0,
-                    cat: it.cat || 'Tagihan rutin',
-                    brandMode: 'auto',
-                    brandOnlineDomain: it.brandOnlineDomain || '',
-                    ch: []
-                  });
-                  savedCnt++;
-                });
-              }
-              if (qInp) qInp.value = '';
-              bfQuickMultiItems = [];
-              renderBfQuickPreview();
-              closeBfSubSheet('m-sheet-bf-quick');
-              if (typeof save === 'function') save();
-              if (typeof syncUI === 'function') syncUI();
-              closeBillFormOverlay();
-              if (typeof showMobToast === 'function') showMobToast(savedCnt + ' tagihan berhasil disimpan');
+            var bList = Array.isArray(bfQuickMultiItems) ? bfQuickMultiItems : [];
+            if (!bList.length) return;
+            var badIdx = bList.findIndex(function (it) { return it.empty || it.error || !(it.price > 0) || !it.name; });
+            if (badIdx >= 0) {
+              flashBfInvalid('#m-bf-qp-preview');
+              setBfVoiceStatus(bList[badIdx].error || ('Tagihan ke-' + (badIdx + 1) + ' belum valid'), true);
               return;
             }
-            var info = evaluateBfQuick(qInp ? qInp.value : '');
-            if (info.empty || info.error || !(info.price > 0) || !info.name) {
-              flashBfInvalid(bfQuickMode === 'voice' ? '#m-bf-qp-voice-inp-wrap' : '#m-bf-qp-inp-wrap');
-              if (typeof showMobToast === 'function') showMobToast(info.error || 'Format belum sesuai');
-              return;
-            }
+            var snBf = typeof snap === 'function' ? snap('Sebelum tambah cepat ' + bList.length + ' tagihan') : null;
+            var savedCnt = 0;
+            var baseId = Date.now();
             if (typeof S !== 'undefined' && Array.isArray(S.items)) {
-              if (info.brandOnlineDomain && window.rkBrandEngine && typeof window.rkBrandEngine.saveCache === 'function') {
-                window.rkBrandEngine.saveCache(info.name, info.brandOnlineDomain);
-              }
-              S.items.push({
-                id: Date.now() + Math.floor(Math.random() * 1000),
-                name: info.name.slice(0, 40),
-                price: info.price,
-                n: info.n || 1,
-                unit: info.unit || 'bulan',
-                start: info.start,
-                end: '',
-                cnt: 0,
-                cat: info.cat || 'Tagihan rutin',
-                brandMode: 'auto',
-                brandOnlineDomain: info.brandOnlineDomain || '',
-                ch: []
+              bList.forEach(function (it, idx) {
+                if (it.brandOnlineDomain && window.rkBrandEngine && typeof window.rkBrandEngine.saveCache === 'function') {
+                  window.rkBrandEngine.saveCache(it.name, it.brandOnlineDomain);
+                }
+                S.items.push({
+                  id: baseId + idx * 13 + Math.floor(Math.random() * 1000),
+                  name: it.name.slice(0, 40),
+                  price: it.price,
+                  n: it.n || 1,
+                  unit: it.unit || 'bulan',
+                  start: it.start,
+                  end: '',
+                  cnt: 0,
+                  cat: it.cat || 'Tagihan rutin',
+                  brandMode: 'auto',
+                  brandOnlineDomain: it.brandOnlineDomain || '',
+                  ch: []
+                });
+                savedCnt++;
               });
             }
-            if (qInp) qInp.value = '';
+            bfQuickMultiItems = [];
+            setBfQuickActiveText('');
+            setBfVoiceStatus('', false);
             renderBfQuickPreview();
             closeBfSubSheet('m-sheet-bf-quick');
             if (typeof save === 'function') save();
             if (typeof syncUI === 'function') syncUI();
             closeBillFormOverlay();
-            if (typeof showMobToast === 'function') showMobToast(info.name + ' ditambahkan');
+            if (typeof showMobToast === 'function') {
+              showMobToast('Tercatat · ' + savedCnt + ' tagihan', snBf ? function () {
+                if (typeof restoreSnap === 'function') restoreSnap(snBf.t);
+              } : null);
+            }
           }
         }, true);
 
