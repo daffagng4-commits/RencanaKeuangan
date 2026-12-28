@@ -13,6 +13,14 @@ const ALLOWED_SCAN_CATS = new Set([
   'Kesehatan', 'Pendidikan', 'Hiburan', 'Investasi', 'Penginapan', 'Lainnya',
   'Gaji', 'Bonus', 'Freelance', 'Usaha', 'Hadiah', 'Refund', 'Transfer',
 ]);
+const ALLOWED_CATEGORIZE_OUT_CATS = [
+  'Makanan', 'Transport', 'Belanja', 'Tagihan rutin',
+  'Investasi', 'Kesehatan', 'Hiburan', 'Penginapan', 'Lainnya',
+];
+const ALLOWED_CATEGORIZE_IN_CATS = [
+  'Gaji', 'Bonus', 'Freelance', 'Usaha',
+  'Investasi', 'Hadiah', 'Refund', 'Transfer', 'Lainnya',
+];
 
 function corsHeaders() {
   return {
@@ -217,6 +225,128 @@ export async function handleScanReceipt(req, env) {
   return jsonResp({ ok: true, data: res.data }, 200);
 }
 
+export function sanitizeCategorizePayload(raw, reqItems) {
+  const list = raw && Array.isArray(raw.categories) ? raw.categories : [];
+  const byIdx = new Map();
+  for (const entry of list) {
+    if (!entry || typeof entry !== 'object') continue;
+    const idx = Number(entry.idx);
+    if (!Number.isInteger(idx)) continue;
+    byIdx.set(idx, String(entry.category || '').trim().toLowerCase());
+  }
+  return reqItems.map((it) => {
+    const allowedList = it.dir === '+' ? ALLOWED_CATEGORIZE_IN_CATS : ALLOWED_CATEGORIZE_OUT_CATS;
+    const cand = byIdx.get(it.idx) || '';
+    const match = allowedList.find((c) => c.toLowerCase() === cand);
+    return { idx: it.idx, category: match || 'Lainnya' };
+  });
+}
+
+function buildGeminiCategorizeRequest(items, model) {
+  const prompt =
+    'Klasifikasikan setiap transaksi singkat Indonesia ke JSON ketat tanpa markdown. ' +
+    'Format: {"categories":[{"idx":number,"category":string}]}. ' +
+    'Untuk dir:"-" pilih tepat 1 dari: ' + ALLOWED_CATEGORIZE_OUT_CATS.join(', ') + '. ' +
+    'Seluruh makanan, minuman, jajanan, es krim, dessert, yogurt, bahan pangan siap konsumsi, dan brand kuliner/F&B (seperti kentang, Sour Sally, es dung dung, Mixue, kopi) wajib masuk "Makanan". ' +
+    'Untuk dir:"+" pilih tepat 1 dari: ' + ALLOWED_CATEGORIZE_IN_CATS.join(', ') + '. ' +
+    'Input: ' + JSON.stringify(items);
+  const generationConfig = { responseMimeType: 'application/json', temperature: 0 };
+  if (supportsThinkingBudget(model)) {
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  }
+  return { contents: [{ parts: [{ text: prompt }] }], generationConfig };
+}
+
+async function callGeminiCategorizeWithFallback(items, env) {
+  const candidates = buildGeminiModelCandidates(env);
+  const perModelMs = Math.max(50, Math.min(10000, Number(env && env.GEMINI_CAT_TIMEOUT_MS) || 2500));
+  const modelTried = [];
+  let lastErr = 'upstream_error';
+  let lastStatus = 502;
+  for (const model of candidates) {
+    modelTried.push(model);
+    const apiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
+    const payload = JSON.stringify(buildGeminiCategorizeRequest(items, model));
+    const signal = (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function')
+      ? AbortSignal.timeout(perModelMs)
+      : undefined;
+    let r;
+    try {
+      r = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+        body: payload,
+        signal,
+      });
+    } catch (err) {
+      if (err && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+        lastErr = 'upstream_timeout';
+        lastStatus = 504;
+        continue;
+      }
+      return { ok: false, error: 'network_error', modelTried, upstreamStatus: 0 };
+    }
+    if (!r.ok) {
+      const errText = typeof r.text === 'function' ? await r.text().catch(() => '') : '';
+      lastErr = 'upstream_' + r.status;
+      lastStatus = r.status;
+      if (isRetryableGeminiStatus(r.status, errText)) continue;
+      return { ok: false, error: lastErr, modelTried, upstreamStatus: lastStatus };
+    }
+    const j = await r.json().catch(() => null);
+    const rawText = j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts[0] && j.candidates[0].content.parts[0].text;
+    const parsed = parseLooseJson(rawText);
+    if (!parsed || !Array.isArray(parsed.categories)) {
+      lastErr = 'invalid_ai_json';
+      lastStatus = r.status;
+      continue;
+    }
+    return { ok: true, categories: sanitizeCategorizePayload(parsed, items) };
+  }
+  return { ok: false, error: lastErr, modelTried, upstreamStatus: lastStatus };
+}
+
+function normalizeCategorizeItems(rawItems) {
+  if (!Array.isArray(rawItems) || rawItems.length < 1 || rawItems.length > 20) return null;
+  const out = [];
+  for (const it of rawItems) {
+    if (!it || typeof it !== 'object') return null;
+    const idx = Number(it.idx);
+    const dir = it.dir === '+' ? '+' : (it.dir === '-' ? '-' : '');
+    const text = String(it.text || '').trim().slice(0, 60);
+    if (!Number.isInteger(idx) || idx < 0 || !dir || !text) return null;
+    out.push({ idx, text, dir });
+  }
+  return out;
+}
+
+export async function handleCategorizeTx(req, env) {
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders() });
+  if (req.method !== 'POST') return jsonResp({ ok: false, error: 'method_not_allowed' }, 405);
+  let body;
+  try {
+    body = await req.json();
+  } catch (_) {
+    return jsonResp({ ok: false, error: 'bad_json' }, 400);
+  }
+  const items = normalizeCategorizeItems(body && body.items);
+  if (!items) return jsonResp({ ok: false, error: 'invalid_items' }, 400);
+  if (!env || !env.GEMINI_API_KEY) {
+    return jsonResp({ ok: false, fallback: true, error: 'not_configured' }, 503);
+  }
+  const res = await callGeminiCategorizeWithFallback(items, env);
+  if (!res.ok) {
+    return jsonResp({
+      ok: false,
+      fallback: true,
+      error: res.error,
+      modelTried: res.modelTried,
+      upstreamStatus: res.upstreamStatus,
+    }, 502);
+  }
+  return jsonResp({ ok: true, categories: res.categories }, 200);
+}
+
 // Secret yang ditempel lewat prompt sering membawa spasi/baris baru; rapikan sekali di sini.
 function clean(raw) {
   const e = {};
@@ -244,6 +374,7 @@ export default {
     env = clean(env);
     const url = new URL(req.url);
     if (url.pathname === '/api/scan-receipt') return handleScanReceipt(req, env);
+    if (url.pathname === '/api/categorize-tx') return handleCategorizeTx(req, env);
     if (req.method === 'GET') {
       // Diagnosa cepat: buka URL worker di browser. Nilai token tidak ditampilkan, hanya ada/kosong.
       const has = (k) => (env[k] ? 'ada' : 'KOSONG');

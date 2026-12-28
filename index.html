@@ -33284,6 +33284,29 @@ body[data-shell="mobile-app"] #mobile-app-shell .m-saku-meta-tag {
   color: var(--text-muted, #64748b);
   cursor: default;
 }
+@keyframes rkSakuCatShimmer {
+  0% { background-position: 120% 0; }
+  100% { background-position: -120% 0; }
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-saku-meta-tag.is-ai-pending {
+  display: inline-block;
+  color: transparent;
+  background-image: linear-gradient(90deg, var(--text-muted, #64748b) 25%, var(--accent, #0F52BA) 50%, var(--text-muted, #64748b) 75%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: rkSakuCatShimmer 1.15s ease-in-out infinite;
+}
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell .m-saku-meta-tag.is-ai-pending {
+  background-image: linear-gradient(90deg, var(--text-muted, #94a3b8) 25%, var(--text-primary, #f1f5f9) 50%, var(--text-muted, #94a3b8) 75%);
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-shell="mobile-app"] #mobile-app-shell .m-saku-meta-tag.is-ai-pending {
+    animation: none;
+    background-image: none;
+    color: var(--text-muted, #64748b);
+  }
+}
 body[data-shell="mobile-app"] #mobile-app-shell .m-saku-inline-chip {
   flex: 0 0 auto;
   max-width: 64%;
@@ -40826,12 +40849,18 @@ function scoreTxNaiveBayes(groupName, rawText) {
   var scores = grp.priors.slice();
   var feats = extractTxNbFeatures(rawText, groupName);
   var fmap = grp.feats;
+  var hasLexicalHit = false;
   for (var fi = 0; fi < feats.length; fi++) {
-    var vec = fmap[feats[fi]];
+    var fKey = feats[fi];
+    var vec = fmap[fKey];
     if (!vec) continue;
+    var pfx = fKey.slice(0, 2);
+    if (pfx === 'w:' || pfx === 's:' || pfx === 'b:') hasLexicalHit = true;
     for (var c0 = 0; c0 < K; c0++) scores[c0] += grp.def[c0];
     for (var k = 0; k < vec.length; k += 2) scores[vec[k]] += vec[k + 1];
   }
+  // Reject predictions backed only by char 3-grams (e.g. "dung" -> c3:ung -> "nabung").
+  if (!hasLexicalHit) return { cat: 'Lainnya', prob: 0, margin: 0, probs: [] };
   var maxS = scores[0];
   for (var c1 = 1; c1 < K; c1++) if (scores[c1] > maxS) maxS = scores[c1];
   var exps = new Array(K);
@@ -87048,7 +87077,7 @@ var ID_DEBIT_CATALOG = [
       var catatScanTimer = null;
       var catatActiveRec = null;
       var catatScanState = { phase: 'pick', fileName: '', statusText: '', rawText: '', result: null, errMsg: '', reqId: 0, thumbUrl: '', objUrl: '' };
-      var catatVoiceState = { listening: false, text: '', items: [], overrides: {}, errMsg: '', statusMsg: '', statusErr: false, reqId: 0 };
+      var catatVoiceState = { listening: false, text: '', items: [], overrides: {}, errMsg: '', statusMsg: '', statusErr: false, reqId: 0, abortCtrl: null };
       var catatVoiceMlTimer = null;
       var catatVoiceCtrl = null;
 
@@ -88604,6 +88633,74 @@ var ID_DEBIT_CATALOG = [
         if (!u && typeof RK_RECEIPT_API_URL === 'string') u = RK_RECEIPT_API_URL.trim();
         return u;
       }
+      var RK_TX_CAT_AI_CACHE_KEY = 'rk_tx_cat_ai_cache_v1';
+      var RK_TX_CAT_OUT_FALLBACK = ['Makanan', 'Transport', 'Belanja', 'Tagihan rutin', 'Investasi', 'Kesehatan', 'Hiburan', 'Penginapan', 'Lainnya'];
+      var RK_TX_CAT_IN_FALLBACK = ['Gaji', 'Bonus', 'Freelance', 'Usaha', 'Investasi', 'Hadiah', 'Refund', 'Transfer', 'Lainnya'];
+      function getCategorizeApiEndpoint() {
+        var u = typeof window.RK_CATEGORIZE_API_URL === 'string' ? window.RK_CATEGORIZE_API_URL.trim() : '';
+        if (!u && typeof RK_CATEGORIZE_API_URL === 'string') u = RK_CATEGORIZE_API_URL.trim();
+        if (u) return u;
+        var base = getReceiptApiEndpoint();
+        if (/\/api\/scan-receipt\/?$/.test(base)) return base.replace(/\/api\/scan-receipt\/?$/, '/api/categorize-tx');
+        return '';
+      }
+      function mapSakuCatToAllowed(cat, dir) {
+        var fallbackList = dir === '+' ? RK_TX_CAT_IN_FALLBACK : RK_TX_CAT_OUT_FALLBACK;
+        var allowed = getCatatAllowedCats(dir);
+        if (!Array.isArray(allowed) || !allowed.length) allowed = fallbackList;
+        var raw = String(cat || '').trim();
+        if (!raw) return 'Lainnya';
+        var low = raw.toLowerCase();
+        for (var i = 0; i < allowed.length; i++) {
+          if (String(allowed[i]).toLowerCase() === low) return allowed[i];
+        }
+        if (typeof window.rkMapBrandCatToAllowed === 'function') {
+          var mapped = window.rkMapBrandCatToAllowed(raw, allowed);
+          if (mapped) return mapped;
+        }
+        return 'Lainnya';
+      }
+      function normalizeTxAiCacheKey(dir, rawText) {
+        var d = dir === '+' ? '+' : '-';
+        var cleaned = String(rawText || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        cleaned = cleaned.replace(/^(?:beli|bayar)\s+/i, '').trim().slice(0, 60);
+        return cleaned ? (d + ':' + cleaned) : '';
+      }
+      function readTxAiCatCache() {
+        try {
+          if (!window.localStorage) return {};
+          var raw = window.localStorage.getItem(RK_TX_CAT_AI_CACHE_KEY);
+          var parsed = raw ? JSON.parse(raw) : {};
+          return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+        } catch (_) {
+          /* Ignore unavailable or corrupt local cache storage. */
+          return {};
+        }
+      }
+      function writeTxAiCatCache(updates) {
+        if (!updates || typeof updates !== 'object') return;
+        try {
+          if (!window.localStorage) return;
+          var cur = readTxAiCatCache();
+          Object.keys(updates).forEach(function (k) {
+            if (k && updates[k]) cur[k] = String(updates[k]);
+          });
+          var keys = Object.keys(cur);
+          if (keys.length > 300) {
+            keys.slice(0, keys.length - 300).forEach(function (oldK) { delete cur[oldK]; });
+          }
+          window.localStorage.setItem(RK_TX_CAT_AI_CACHE_KEY, JSON.stringify(cur));
+        } catch (_) {
+          /* Ignore quota errors in restricted storage modes. */
+        }
+      }
+      function cancelVoiceAiCategorize() {
+        clearTimeout(catatVoiceMlTimer);
+        if (catatVoiceState.abortCtrl) {
+          try { catatVoiceState.abortCtrl.abort(); } catch (_) { /* AbortController already settled. */ }
+          catatVoiceState.abortCtrl = null;
+        }
+      }
       function runNativeReceiptOcr(jpegDataUrl) {
         var pl = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ReceiptOcr;
         if (!pl || typeof pl.recognizeReceipt !== 'function') return Promise.resolve(null);
@@ -89734,6 +89831,8 @@ var ID_DEBIT_CATALOG = [
           revokeScanObjUrl();
         }
         if (id === 'm-sheet-catat-voice') {
+          catatVoiceState.reqId = (catatVoiceState.reqId || 0) + 1;
+          cancelVoiceAiCategorize();
           stopCatatSpeechRec();
           closeVoiceCardsSheet();
         }
@@ -90439,11 +90538,26 @@ var ID_DEBIT_CATALOG = [
           : { domain: '', cleanName: rawNoteP.trim() };
         var cleanNote = p.dir === 'debt' ? '' : String(extP.cleanName || rawNoteP || '').trim().slice(0, 40);
         var nextCat = p.cat || 'Lainnya';
+        var mlSource = p.mlSource || 'rule';
         if (p.dir !== 'debt' && typeof window.rkResolveItemBrand === 'function') {
           var autoBr = window.rkResolveItemBrand({ name: cleanNote, cat: nextCat, brandMode: 'auto', brandOnlineDomain: extP.domain || '' }, { ignoreOverride: true });
           if (autoBr && autoBr.cat && typeof window.rkMapBrandCatToAllowed === 'function') {
             var mapped = window.rkMapBrandCatToAllowed(autoBr.cat, getCatatAllowedCats(p.dir));
-            if (mapped) nextCat = mapped;
+            if (mapped) {
+              nextCat = mapped;
+              if (mlSource === 'fallback' || mlSource === 'nb') mlSource = 'brand';
+            }
+          }
+        }
+        if (p.dir === '-' || p.dir === '+') {
+          nextCat = mapSakuCatToAllowed(nextCat, p.dir);
+          if (mlSource === 'fallback' || mlSource === 'nb') {
+            var cKey = normalizeTxAiCacheKey(p.dir, cleanNote || rawNoteP || seg);
+            var cached = cKey ? readTxAiCatCache()[cKey] : '';
+            if (cached) {
+              nextCat = mapSakuCatToAllowed(cached, p.dir);
+              mlSource = 'ai-cache';
+            }
           }
         }
         return {
@@ -90455,7 +90569,8 @@ var ID_DEBIT_CATALOG = [
           debtKind: p.debtKind || 'utang',
           debtName: String(p.debtName || '').trim().slice(0, 40),
           confidence: p.confidence || 0,
-          mlSource: p.mlSource || 'rule',
+          mlSource: mlSource,
+          aiPending: false,
           brandMode: 'auto',
           brandOnlineDomain: extP.domain || ''
         };
@@ -90582,6 +90697,7 @@ var ID_DEBIT_CATALOG = [
             closeVoiceCardsSheet();
             catatVoiceState.items = parseSakuTxList(catatVoiceState.text);
             renderCatatVoiceSheet();
+            scheduleVoiceAiCategorize(catatVoiceState.reqId, false);
             if (opts.autoContinueSubmit) submitSakuTx();
           };
         });
@@ -90620,7 +90736,7 @@ var ID_DEBIT_CATALOG = [
             '<span class="m-saku-single-amt pv' + amtCls + '">' + (it.amt > 0 ? esc(sign + fmtRpFull(it.amt)) : 'Rp —') + '</span>' +
           '</div>' +
           '<div class="m-saku-chips">' +
-            '<span class="m-saku-meta-tag">' + esc(isDebt ? jLbl : it.cat) + '</span>' +
+            '<span class="m-saku-meta-tag' + (!isDebt && it.aiPending ? ' is-ai-pending' : '') + '">' + esc(isDebt ? jLbl : it.cat) + '</span>' +
             buildSakuTxCardChip(it, 0, false) +
           '</div>' +
         '</div>';
@@ -90653,7 +90769,7 @@ var ID_DEBIT_CATALOG = [
                 '<button type="button" class="m-saku-row-rm" data-saku-rm="' + idx + '" aria-label="Hapus item ' + (idx + 1) + '">×</button>' +
               '</div>' +
               '<div class="m-saku-row-sub">' +
-                '<span class="m-saku-meta-tag">' + esc(isDebt ? jLbl : it.cat) + '</span>' +
+                '<span class="m-saku-meta-tag' + (!isDebt && it.aiPending ? ' is-ai-pending' : '') + '">' + esc(isDebt ? jLbl : it.cat) + '</span>' +
                 buildSakuTxCardChip(it, idx, true) +
               '</div>' +
             '</div>' +
@@ -90743,29 +90859,93 @@ var ID_DEBIT_CATALOG = [
         bindSakuPreviewActions(prev, inp);
       }
 
+      function clearVoiceAiPendingFlags(myVReq) {
+        if ((catatVoiceState.reqId || 0) !== myVReq) return;
+        var changed = false;
+        (catatVoiceState.items || []).forEach(function (it) {
+          if (it && it.aiPending) { it.aiPending = false; changed = true; }
+        });
+        if (changed && document.querySelector('#mobile-app-shell #m-sheet-catat-voice.open')) renderCatatVoiceSheet();
+      }
+
+      function applyVoiceAiBatchResult(myVReq, batchPayload, data) {
+        if ((catatVoiceState.reqId || 0) !== myVReq) return;
+        var byIdx = {};
+        if (data && data.ok && Array.isArray(data.categories)) {
+          data.categories.forEach(function (entry) {
+            if (entry && Number.isInteger(Number(entry.idx))) byIdx[Number(entry.idx)] = String(entry.category || '');
+          });
+        }
+        var cacheUpdates = {};
+        batchPayload.forEach(function (reqItem) {
+          var cur = catatVoiceState.items[reqItem.idx];
+          if (!cur) return;
+          cur.aiPending = false;
+          var rawCat = byIdx[reqItem.idx];
+          if (!rawCat) return;
+          var safeCat = mapSakuCatToAllowed(rawCat, cur.dir);
+          cur.cat = safeCat;
+          cur.mlSource = 'ai-worker';
+          var cKey = normalizeTxAiCacheKey(cur.dir, reqItem.text);
+          if (cKey) cacheUpdates[cKey] = safeCat;
+        });
+        writeTxAiCatCache(cacheUpdates);
+        if (document.querySelector('#mobile-app-shell #m-sheet-catat-voice.open')) renderCatatVoiceSheet();
+      }
+
+      function scheduleVoiceAiCategorize(myVReq, immediateMl) {
+        cancelVoiceAiCategorize();
+        var endpoint = getCategorizeApiEndpoint();
+        if (!endpoint || typeof fetch !== 'function') return;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+        var batch = [];
+        (catatVoiceState.items || []).forEach(function (mi, idxM) {
+          if (!mi || (mi.dir !== '-' && mi.dir !== '+')) return;
+          if (mi.mlSource !== 'fallback' && mi.mlSource !== 'nb') return;
+          var shortTxt = String(mi.note || '').trim().slice(0, 60);
+          if (!shortTxt) return;
+          mi.aiPending = true;
+          batch.push({ idx: idxM, text: shortTxt, dir: mi.dir });
+        });
+        if (!batch.length) return;
+        renderCatatVoiceSheet();
+        var runBatch = function () {
+          if ((catatVoiceState.reqId || 0) !== myVReq) return;
+          if (typeof navigator !== 'undefined' && navigator.onLine === false) { clearVoiceAiPendingFlags(myVReq); return; }
+          var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+          catatVoiceState.abortCtrl = ctrl;
+          var tmr = setTimeout(function () { if (ctrl) ctrl.abort(); }, 2500);
+          fetch(endpoint, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ items: batch }),
+            signal: ctrl ? ctrl.signal : undefined
+          }).then(function (r) {
+            clearTimeout(tmr);
+            if (!r || !r.ok) return null;
+            return r.json().catch(function () { return null; });
+          }).then(function (data) {
+            if (catatVoiceState.abortCtrl === ctrl) catatVoiceState.abortCtrl = null;
+            if (!data || !data.ok) { clearVoiceAiPendingFlags(myVReq); return; }
+            applyVoiceAiBatchResult(myVReq, batch, data);
+          }).catch(function () {
+            clearTimeout(tmr);
+            if (catatVoiceState.abortCtrl === ctrl) catatVoiceState.abortCtrl = null;
+            clearVoiceAiPendingFlags(myVReq);
+          });
+        };
+        if (immediateMl) runBatch();
+        else catatVoiceMlTimer = setTimeout(runBatch, 600);
+      }
+
       function triggerVoiceClassify(txt, immediateMl) {
-        clearTimeout(catatVoiceMlTimer);
+        cancelVoiceAiCategorize();
         catatVoiceState.text = String(txt || '');
         catatVoiceState.errMsg = '';
         var myVReq = (catatVoiceState.reqId = (catatVoiceState.reqId || 0) + 1);
         catatVoiceState.items = parseSakuTxList(catatVoiceState.text);
         renderCatatVoiceSheet();
-        catatVoiceState.items.forEach(function (mi, idxM) {
-          if (mi.dir === 'debt' || (mi.cat !== 'Lainnya' && (mi.confidence || 0) >= 0.70)) return;
-          var runMl = function () {
-            classifyTxWithMlFallback(mi.raw, mi).then(function (refined) {
-              if ((catatVoiceState.reqId || 0) !== myVReq || !refined) return;
-              var cur = catatVoiceState.items[idxM];
-              if (cur && (refined.cat !== cur.cat || refined.mlSource !== cur.mlSource)) {
-                cur.cat = refined.cat;
-                cur.mlSource = refined.mlSource;
-                if (document.querySelector('#mobile-app-shell #m-sheet-catat-voice.open')) renderCatatVoiceSheet();
-              }
-            });
-          };
-          if (immediateMl) runMl();
-          else catatVoiceMlTimer = setTimeout(runMl, 120);
-        });
+        scheduleVoiceAiCategorize(myVReq, immediateMl);
       }
 
       function shakeSakuTxPreview(bd) {
@@ -90859,6 +91039,8 @@ var ID_DEBIT_CATALOG = [
           P.tx.push(obj);
           if (obj.t === '-' && !obj.debt && typeof autoMatchTx === 'function') autoMatchTx(obj);
         });
+        catatVoiceState.reqId = (catatVoiceState.reqId || 0) + 1;
+        cancelVoiceAiCategorize();
         catatVoiceState.text = '';
         catatVoiceState.items = [];
         catatVoiceState.overrides = {};
@@ -90916,7 +91098,8 @@ var ID_DEBIT_CATALOG = [
         var micBtn = bd.querySelector('#m-scv-mic');
         var subBtn = bd.querySelector('#m-scv-submit');
         if (clrBtn) clrBtn.onclick = function () {
-          clearTimeout(catatVoiceMlTimer);
+          catatVoiceState.reqId = (catatVoiceState.reqId || 0) + 1;
+          cancelVoiceAiCategorize();
           catatVoiceState.text = '';
           catatVoiceState.items = [];
           catatVoiceState.overrides = {};
@@ -91004,6 +91187,8 @@ var ID_DEBIT_CATALOG = [
           bindSakuTxSheetEvents(bd);
         }
         stopCatatSpeechRec();
+        catatVoiceState.reqId = (catatVoiceState.reqId || 0) + 1;
+        cancelVoiceAiCategorize();
         catatVoiceState.text = '';
         catatVoiceState.items = [];
         catatVoiceState.overrides = {};

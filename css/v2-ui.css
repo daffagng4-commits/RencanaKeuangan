@@ -23815,6 +23815,29 @@ body[data-shell="mobile-app"] #mobile-app-shell .m-saku-meta-tag {
   color: var(--text-muted, #64748b);
   cursor: default;
 }
+@keyframes rkSakuCatShimmer {
+  0% { background-position: 120% 0; }
+  100% { background-position: -120% 0; }
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-saku-meta-tag.is-ai-pending {
+  display: inline-block;
+  color: transparent;
+  background-image: linear-gradient(90deg, var(--text-muted, #64748b) 25%, var(--accent, #0F52BA) 50%, var(--text-muted, #64748b) 75%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: rkSakuCatShimmer 1.15s ease-in-out infinite;
+}
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell .m-saku-meta-tag.is-ai-pending {
+  background-image: linear-gradient(90deg, var(--text-muted, #94a3b8) 25%, var(--text-primary, #f1f5f9) 50%, var(--text-muted, #94a3b8) 75%);
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-shell="mobile-app"] #mobile-app-shell .m-saku-meta-tag.is-ai-pending {
+    animation: none;
+    background-image: none;
+    color: var(--text-muted, #64748b);
+  }
+}
 body[data-shell="mobile-app"] #mobile-app-shell .m-saku-inline-chip {
   flex: 0 0 auto;
   max-width: 64%;

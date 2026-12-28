@@ -233,12 +233,18 @@ function scoreTxNaiveBayes(groupName, rawText) {
   var scores = grp.priors.slice();
   var feats = extractTxNbFeatures(rawText, groupName);
   var fmap = grp.feats;
+  var hasLexicalHit = false;
   for (var fi = 0; fi < feats.length; fi++) {
-    var vec = fmap[feats[fi]];
+    var fKey = feats[fi];
+    var vec = fmap[fKey];
     if (!vec) continue;
+    var pfx = fKey.slice(0, 2);
+    if (pfx === 'w:' || pfx === 's:' || pfx === 'b:') hasLexicalHit = true;
     for (var c0 = 0; c0 < K; c0++) scores[c0] += grp.def[c0];
     for (var k = 0; k < vec.length; k += 2) scores[vec[k]] += vec[k + 1];
   }
+  // Reject predictions backed only by char 3-grams (e.g. "dung" -> c3:ung -> "nabung").
+  if (!hasLexicalHit) return { cat: 'Lainnya', prob: 0, margin: 0, probs: [] };
   var maxS = scores[0];
   for (var c1 = 1; c1 < K; c1++) if (scores[c1] > maxS) maxS = scores[c1];
   var exps = new Array(K);
