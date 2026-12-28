@@ -15059,7 +15059,10 @@ var ID_DEBIT_CATALOG = [
       }
       window.splitQuickMultiEntries = splitQuickMultiEntries;
 
-      function parseIndoReceiptText(rawText) {
+      function parseIndoReceiptText(rawText, opts) {
+        if (typeof window.rkParseIndoReceiptText === 'function' && window.rkParseIndoReceiptText !== parseIndoReceiptText) {
+          return window.rkParseIndoReceiptText(rawText, opts);
+        }
         var src = String(rawText || '').replace(/\r\n?/g, '\n');
         var lines = src.split('\n').map(function (ln) { return ln.trim(); }).filter(Boolean);
         var fullLow = src.toLowerCase();
@@ -15723,7 +15726,9 @@ var ID_DEBIT_CATALOG = [
             : 'Nominal belum terbaca otomatis'
         };
       }
-      window.rkParseIndoReceiptText = parseIndoReceiptText;
+      if (typeof window.rkParseIndoReceiptText !== 'function') {
+        window.rkParseIndoReceiptText = parseIndoReceiptText;
+      }
 
       var tesseractLoadPromise = null;
       function loadExternalScriptWithTimeout(url, ms) {
@@ -17753,6 +17758,15 @@ var ID_DEBIT_CATALOG = [
         if (pk) pk.classList.remove('open');
         if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
       }
+      var K_SCS_EMPTY_AMT_ERR = 'Nominal belum terbaca otomatis. Ketuk kotak Rp di atas untuk mengisi.';
+      var K_SCS_CHEV_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
+      var K_SCS_RESCAN_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>';
+      var K_SCS_EDIT_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>';
+      var K_SCS_CAL_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
+      var K_SCS_NOTE_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>';
+      var K_SCS_WARN_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+      var K_SCS_DONE_SVG = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+
       function ensureScanStageOverlay(ms) {
         var st = ms.querySelector('#m-scan-stage');
         if (st) return st;
@@ -17769,8 +17783,8 @@ var ID_DEBIT_CATALOG = [
           '<div class="m-scs-viewfinder">' +
             '<span class="m-scs-corner is-tl" aria-hidden="true"></span><span class="m-scs-corner is-tr" aria-hidden="true"></span>' +
             '<span class="m-scs-corner is-bl" aria-hidden="true"></span><span class="m-scs-corner is-br" aria-hidden="true"></span>' +
-            '<div class="m-scs-laser" aria-hidden="true"></div>' +
-            '<div class="m-scs-badge" aria-hidden="true"><div class="m-scs-badge-in"><div class="m-scs-morph"></div><span class="m-scs-done-chk">✓</span></div></div>' +
+            '<div class="m-scs-laser-track" aria-hidden="true"><div class="m-scs-laser"><span class="m-scs-laser-bar"></span></div></div>' +
+            '<div class="m-scs-badge" aria-hidden="true"><div class="m-scs-badge-in"><div class="m-scs-morph"></div><span class="m-scs-done-chk">' + K_SCS_DONE_SVG + '</span></div></div>' +
             '<div class="m-scs-preview-wrap"><div class="m-scs-ocr-boxes" id="m-scs-ocr-boxes" aria-hidden="true"></div><img class="m-scs-photo" id="m-scs-stage-img" alt="Pratinjau struk"></div>' +
             '<div class="m-scs-status-pill" id="m-scs-stage-pill">Memindai struk…</div>' +
           '</div>';
@@ -17993,6 +18007,35 @@ var ID_DEBIT_CATALOG = [
         wireFile(body.querySelector('#m-scs-camera-btn'), body.querySelector('#m-scs-file-cam'));
         wireFile(body.querySelector('#m-scs-gallery-btn'), body.querySelector('#m-scs-file-gal'));
       }
+      function buildScanItemsCardHtml(cur) {
+        if (!cur.items || !cur.items.length) return '';
+        var rows = cur.items.map(function (it) {
+          return '<div class="m-scs-item-row"><div><div class="m-scs-item-nm">' + esc(it.name) + '</div>' +
+            (it.qty ? '<div class="m-scs-item-sub">' + esc(it.qty) + '</div>' : '') +
+            '</div><div class="m-scs-item-amt pv">' + esc(fmtRpFull(it.amt)) + '</div></div>';
+        }).join('');
+        var badge = cur.items.length >= 2 ? ('Grup ' + cur.items.length + ' item') : '1 item';
+        return '<div class="m-scs-card"><div class="m-scs-items-hd"><span>Daftar Item (' + cur.items.length + ')</span>' +
+          '<span class="m-scs-items-badge">' + badge + '</span></div>' + rows + '</div>';
+      }
+      function buildScanDetailCardHtml(cur) {
+        return '<div class="m-scs-card m-scs-detail-card">' +
+          '<div class="m-scs-detail-row"><span class="m-scs-detail-ico" aria-hidden="true">' + K_SCS_CAL_SVG + '</span>' +
+            '<div class="m-scs-detail-col"><div class="m-scs-detail-k">Waktu Transaksi</div>' +
+            '<div class="m-scs-detail-v">' + esc(formatScanDateLabel(cur.date)) + '</div></div></div>' +
+          '<div class="m-scs-detail-row"><span class="m-scs-detail-ico" aria-hidden="true">' + K_SCS_NOTE_SVG + '</span>' +
+            '<div class="m-scs-detail-col"><label class="m-scs-detail-k" for="m-scs-note">Catatan</label>' +
+            '<input class="m-scs-note-inp" id="m-scs-note" type="text" maxlength="80" spellcheck="false" autocomplete="off" value="' + esc(cur.note || '') + '" placeholder="Opsional"></div></div>' +
+        '</div>';
+      }
+      function focusScanManualAmt(bd) {
+        var run = function () {
+          var inp = bd && bd.querySelector('#m-scs-manual-amt');
+          if (inp && typeof inp.focus === 'function') inp.focus({ preventScroll: true });
+        };
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+        else run();
+      }
       function renderScanConfirmStage(bd, startPickFn) {
         var titleEl = bd.querySelector('#m-scs-title');
         var rescanEl = bd.querySelector('#m-scs-rescan');
@@ -18005,46 +18048,33 @@ var ID_DEBIT_CATALOG = [
         var cards = getSakuActiveCards();
         var cardObj = cards.find(function (c) { return String(c.id) === String(cur.cardId); }) || cards[0];
         var isAmbig = cur.cardStatus === 'ambiguous' && !cur.cardId;
-        var cardLbl = isAmbig ? ('⚠ Pilih ' + cur.ambigQuery + ' (' + cur.ambigCandidates.length + ')') : (cardObj ? (cardObj.alias || cardObj.label || cardObj.bank) : 'Dompet Utama');
-        var itemsHtml = cur.items.length ? (
-          '<div class="m-scs-card">' +
-            '<div class="m-scs-items-hd"><span>Daftar Item (' + cur.items.length + ')</span>' +
-            '<span class="m-scs-items-badge">' + (cur.items.length >= 2 ? ('Grup ' + cur.items.length + ' item') : '1 item') + '</span></div>' +
-            cur.items.map(function (it) {
-              return '<div class="m-scs-item-row"><div><div class="m-scs-item-nm">' + esc(it.name) + '</div>' +
-                (it.qty ? '<div class="m-scs-item-sub">' + esc(it.qty) + '</div>' : '') +
-                '</div><div class="m-scs-item-amt pv">' + esc(fmtRpFull(it.amt)) + '</div></div>';
-            }).join('') +
-          '</div>'
-        ) : '';
+        var cardTxt = isAmbig ? ('Pilih ' + cur.ambigQuery + ' (' + cur.ambigCandidates.length + ')') : (cardObj ? (cardObj.alias || cardObj.label || cardObj.bank) : 'Dompet Utama');
+        var cardLblHtml = '<span class="m-scs-meta-lbl">' +
+          (isAmbig ? '<span class="m-scs-ambig-ico" aria-hidden="true">' + K_SCS_WARN_SVG + '</span>' : '') +
+          '<span class="m-scs-meta-txt">' + esc(cardTxt) + '</span></span>' +
+          '<span class="m-scs-ico-chev" aria-hidden="true">' + K_SCS_CHEV_SVG + '</span>';
+        var catLblHtml = '<span class="m-scs-meta-lbl"><span class="m-scs-meta-txt">' + esc(cur.cat) + '</span></span>' +
+          '<span class="m-scs-ico-chev" aria-hidden="true">' + K_SCS_CHEV_SVG + '</span>';
         var heroAmtHtml = cur.total > 0
           ? '<div class="m-scs-hero-amt pv' + (isIn ? ' is-in' : '') + '">' + esc((isIn ? '+' : '−') + fmtRpFull(cur.total)) + '</div>'
-          : '<div class="m-scs-manual-amt-wrap"><span class="m-scs-manual-rp">Rp</span><input id="m-scs-manual-amt" type="text" inputmode="numeric" spellcheck="false" autocomplete="off" placeholder="Isi nominal"></div>';
+          : '<div class="m-scs-manual-amt-wrap"><span class="m-scs-manual-rp">Rp</span><input class="m-scs-manual-inp" id="m-scs-manual-amt" type="text" inputmode="numeric" spellcheck="false" autocomplete="off" placeholder="Isi nominal"></div>';
         body.innerHTML =
           '<div class="m-scs-scroll">' +
-            '<div class="m-scs-dir-seg">' +
-              '<button type="button" id="m-scs-dir-out" class="' + (!isIn ? 'is-active' : '') + '">Pengeluaran</button>' +
-              '<button type="button" id="m-scs-dir-in" class="' + (isIn ? 'is-active' : '') + '">Pemasukan</button>' +
-            '</div>' +
+            '<div class="m-scs-dir-seg"><button type="button" id="m-scs-dir-out" class="' + (!isIn ? 'is-active' : '') + '">Pengeluaran</button>' +
+            '<button type="button" id="m-scs-dir-in" class="' + (isIn ? 'is-active' : '') + '">Pemasukan</button></div>' +
             '<div class="m-scs-hero"><div class="m-scs-merchant">' + esc(cur.merchant) + '</div>' + heroAmtHtml + '</div>' +
             '<div class="m-scs-meta-grid">' +
-              '<button type="button" class="m-scs-meta-card' + (isAmbig ? ' is-ambig' : '') + '" id="m-scs-card-btn">' +
-                '<span class="m-scs-meta-k">Sumber Dana</span><span class="m-scs-meta-v"><span>' + esc(cardLbl) + '</span><span>⌄</span></span></button>' +
-              '<button type="button" class="m-scs-meta-card" id="m-scs-cat-btn">' +
-                '<span class="m-scs-meta-k">Kategori</span><span class="m-scs-meta-v"><span>' + esc(cur.cat) + '</span><span>⌄</span></span></button>' +
+              '<button type="button" class="m-scs-meta-card' + (isAmbig ? ' is-ambig' : '') + '" id="m-scs-card-btn"><span class="m-scs-meta-k">Sumber Dana</span><span class="m-scs-meta-v">' + cardLblHtml + '</span></button>' +
+              '<button type="button" class="m-scs-meta-card" id="m-scs-cat-btn"><span class="m-scs-meta-k">Kategori</span><span class="m-scs-meta-v">' + catLblHtml + '</span></button>' +
             '</div>' +
-            '<div class="m-scs-card">' +
-              '<div class="m-scs-detail-row"><div class="m-scs-detail-k">Waktu Transaksi</div><div class="m-scs-detail-v">' + esc(formatScanDateLabel(cur.date)) + '</div></div>' +
-              '<div class="m-scs-detail-row"><label class="m-scs-detail-k" for="m-scs-note">Catatan</label>' +
-              '<input class="m-scs-note-inp" id="m-scs-note" type="text" maxlength="80" spellcheck="false" autocomplete="off" value="' + esc(cur.note || '') + '" placeholder="Opsional"></div>' +
-            '</div>' +
-            itemsHtml +
+            buildScanDetailCardHtml(cur) + buildScanItemsCardHtml(cur) +
             '<div class="m-scs-err" id="m-scs-err" role="alert"' + (catatScanState.errMsg ? '' : ' hidden') + '>' + esc(catatScanState.errMsg || '') + '</div>' +
           '</div>' +
-          '<div class="m-scs-acts">' +
-            '<button type="button" class="m-scs-save-btn" id="m-scs-save">Simpan Transaksi</button>' +
-            '<button type="button" class="m-scs-edit-btn" id="m-scs-edit" aria-label="Edit di Form Manual">✎</button>' +
-          '</div>';
+          '<div class="m-scs-acts"><button type="button" class="m-scs-save-btn" id="m-scs-save">Simpan Transaksi</button>' +
+          '<button type="button" class="m-scs-edit-btn" id="m-scs-edit" aria-label="Edit di Form Manual">' + K_SCS_EDIT_SVG + '</button></div>';
+        wireScanConfirmEvents(body, cur);
+      }
+      function wireScanConfirmEvents(body, cur) {
         body.querySelector('#m-scs-dir-out').onclick = function () { cur.dir = '-'; catatScanState.errMsg = ''; renderCatatScanSheet(); };
         body.querySelector('#m-scs-dir-in').onclick = function () { cur.dir = '+'; catatScanState.errMsg = ''; renderCatatScanSheet(); };
         var manInp = body.querySelector('#m-scs-manual-amt');
@@ -18064,6 +18094,74 @@ var ID_DEBIT_CATALOG = [
           showMobToast('Hasil struk diisi · cek sebelum simpan');
         };
       }
+      function revealScanConfirmResult(bd, rawResult, errText) {
+        closeScanStageOverlay();
+        catatScanState.result = buildScanConfirmDraft(rawResult);
+        catatScanState.errMsg = errText != null ? errText : (catatScanState.result.total > 0 ? '' : K_SCS_EMPTY_AMT_ERR);
+        catatScanState.phase = 'result';
+        renderCatatScanSheet();
+        bd.classList.add('open');
+        if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
+        if (catatScanState.result.total === 0) focusScanManualAmt(bd);
+      }
+      function startHybridOcrFlow(bd, ms, file) {
+        if (!file) return;
+        stopCatatScanTimer();
+        revokeScanObjUrl();
+        var myReq = ++catatScanState.reqId;
+        try { catatScanState.objUrl = URL.createObjectURL(file); } catch (_) { catatScanState.objUrl = ''; }
+        bd.classList.remove('open');
+        var reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var st = ensureScanStageOverlay(ms);
+        var im = st.querySelector('#m-scs-stage-img');
+        var pill = st.querySelector('#m-scs-stage-pill');
+        var boxes = st.querySelector('#m-scs-ocr-boxes');
+        if (im) im.src = catatScanState.objUrl || '';
+        renderScanBoundingBoxes(boxes, []);
+        st.classList.remove('phase-laser', 'phase-ocr', 'phase-done');
+        st.classList.add('is-open', 'phase-laser');
+        if (pill) pill.textContent = 'Memindai struk…';
+        clearScanStageTimers();
+        var tStart = Date.now();
+        var ocrAt = 0;
+        if (!reduced) {
+          scanStageTimers.push(setTimeout(function () {
+            if (catatScanState.reqId !== myReq) return;
+            ocrAt = Date.now();
+            st.classList.remove('phase-laser');
+            st.classList.add('phase-ocr');
+            if (pill) pill.textContent = 'Membaca struk…';
+          }, 550));
+        }
+        runSmartReceiptOcr(file, null, { timeoutMs: 15000, isCancelled: function () { return catatScanState.reqId !== myReq; } })
+          .then(function (best) {
+            if (catatScanState.reqId !== myReq) return;
+            if (reduced) { revealScanConfirmResult(bd, best, null); return; }
+            var laserRem = Math.max(0, 550 - (Date.now() - tStart));
+            scanStageTimers.push(setTimeout(function () {
+              if (catatScanState.reqId !== myReq) return;
+              if (!ocrAt) ocrAt = Date.now();
+              renderScanBoundingBoxes(boxes, best && best.blocks);
+              st.classList.remove('phase-laser');
+              st.classList.add('phase-ocr');
+              if (pill) pill.textContent = 'Membaca struk…';
+              var ocrRem = Math.max(0, 550 - (Date.now() - ocrAt));
+              scanStageTimers.push(setTimeout(function () {
+                if (catatScanState.reqId !== myReq) return;
+                st.classList.remove('phase-ocr');
+                st.classList.add('phase-done');
+                if (pill) pill.textContent = 'Berhasil dibaca!';
+                scanStageTimers.push(setTimeout(function () {
+                  if (catatScanState.reqId === myReq) revealScanConfirmResult(bd, best, null);
+                }, 320));
+              }, ocrRem));
+            }, laserRem));
+          })
+          .catch(function () {
+            if (catatScanState.reqId !== myReq) return;
+            revealScanConfirmResult(bd, { merchant: 'Struk Belanja', total: 0, cat: 'Belanja' }, K_SCS_EMPTY_AMT_ERR);
+          });
+      }
       function renderCatatScanSheet() {
         var bd = document.querySelector('#mobile-app-shell #m-sheet-catat-scan');
         var ms = document.querySelector('#mobile-app-shell .mob-shell');
@@ -18078,60 +18176,8 @@ var ID_DEBIT_CATALOG = [
           catatScanState.errMsg = '';
           renderCatatScanSheet();
         }
-        function startOcrScan(file) {
-          if (!file) return;
-          stopCatatScanTimer();
-          revokeScanObjUrl();
-          var myReq = ++catatScanState.reqId;
-          try { catatScanState.objUrl = URL.createObjectURL(file); } catch (_) { catatScanState.objUrl = ''; }
-          bd.classList.remove('open');
-          var st = ensureScanStageOverlay(ms);
-          var im = st.querySelector('#m-scs-stage-img');
-          var pill = st.querySelector('#m-scs-stage-pill');
-          var boxes = st.querySelector('#m-scs-ocr-boxes');
-          if (im) im.src = catatScanState.objUrl || '';
-          renderScanBoundingBoxes(boxes, []);
-          st.classList.remove('phase-laser', 'phase-ocr', 'phase-done');
-          st.classList.add('is-open', 'phase-laser');
-          if (pill) pill.textContent = 'Memindai struk…';
-          clearScanStageTimers();
-          scanStageTimers.push(setTimeout(function () {
-            if (catatScanState.reqId !== myReq) return;
-            st.classList.remove('phase-laser');
-            st.classList.add('phase-ocr');
-            if (pill) pill.textContent = 'Membaca struk…';
-          }, 700));
-          runSmartReceiptOcr(file, null, { timeoutMs: 15000, isCancelled: function () { return catatScanState.reqId !== myReq; } })
-            .then(function (best) {
-              if (catatScanState.reqId !== myReq) return;
-              renderScanBoundingBoxes(boxes, best && best.blocks);
-              st.classList.remove('phase-laser', 'phase-ocr');
-              st.classList.add('phase-done');
-              if (pill) pill.textContent = 'Berhasil dibaca!';
-              catatScanState.result = buildScanConfirmDraft(best);
-              catatScanState.errMsg = catatScanState.result.total > 0 ? '' : 'Nominal belum terbaca otomatis. Isi manual di bawah.';
-              scanStageTimers.push(setTimeout(function () {
-                if (catatScanState.reqId !== myReq) return;
-                closeScanStageOverlay();
-                catatScanState.phase = 'result';
-                renderCatatScanSheet();
-                bd.classList.add('open');
-                if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
-              }, 380));
-            })
-            .catch(function () {
-              if (catatScanState.reqId !== myReq) return;
-              closeScanStageOverlay();
-              catatScanState.phase = 'result';
-              catatScanState.result = buildScanConfirmDraft({ merchant: 'Struk Belanja', total: 0, cat: 'Belanja' });
-              catatScanState.errMsg = 'Struk belum terbaca otomatis. Isi nominal manual.';
-              renderCatatScanSheet();
-              bd.classList.add('open');
-              if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
-            });
-        }
         if (catatScanState.phase === 'result' && catatScanState.result) renderScanConfirmStage(bd, resetToPick);
-        else renderScanPickStage(bd, startOcrScan);
+        else renderScanPickStage(bd, function (file) { startHybridOcrFlow(bd, ms, file); });
       }
       function openCatatScanSheet() {
         var ms = document.querySelector('#mobile-app-shell .mob-shell');
@@ -18149,7 +18195,7 @@ var ID_DEBIT_CATALOG = [
             '<div class="modal-sheet m-bf-sh-card m-scs-sheet">' +
               '<div class="m-bf-sh-handle" aria-hidden="true"></div>' +
               '<div class="m-bf-sh-hd">' +
-                '<button type="button" class="m-bf-sh-close" id="m-scs-rescan" aria-label="Scan ulang" hidden>↻</button>' +
+                '<button type="button" class="m-bf-sh-close" id="m-scs-rescan" aria-label="Scan ulang" hidden>' + K_SCS_RESCAN_SVG + '</button>' +
                 '<h3 class="m-bf-sh-title" id="m-scs-title">Scan Struk</h3>' +
                 '<button type="button" class="m-bf-sh-close" id="m-scs-close" aria-label="Tutup">' + K_CLOSE_SVG + '</button>' +
               '</div>' +
@@ -18170,12 +18216,17 @@ var ID_DEBIT_CATALOG = [
         bd.classList.add('open');
         if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
       }
-      function openScanConfirmWithDraft(raw) {
+      function openScanConfirmWithDraft(raw, opts) {
         openCatatScanSheet();
         catatScanState.phase = 'result';
         catatScanState.result = buildScanConfirmDraft(raw);
-        catatScanState.errMsg = '';
+        catatScanState.errMsg = (opts && opts.errMsg != null)
+          ? String(opts.errMsg)
+          : (catatScanState.result.total > 0 ? '' : K_SCS_EMPTY_AMT_ERR);
         renderCatatScanSheet();
+        if (catatScanState.result.total === 0) {
+          focusScanManualAmt(document.querySelector('#mobile-app-shell #m-sheet-catat-scan'));
+        }
       }
 
       var K_SAKU_CHECK_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';

@@ -89,6 +89,65 @@ function buildGeminiReceiptRequest(imageBase64, mimeType, activeYear) {
   };
 }
 
+function buildGeminiModelCandidates(env) {
+  const raw = [
+    env && env.GEMINI_MODEL,
+    'gemini-flash-latest',
+    'gemini-3.5-flash-lite',
+    'gemini-3.8-flash',
+  ];
+  const seen = new Set();
+  const out = [];
+  for (const item of raw) {
+    const m = String(item || '').trim();
+    if (!m || seen.has(m)) continue;
+    seen.add(m);
+    out.push(m);
+  }
+  return out;
+}
+
+function isModelNotFoundError(status, errText) {
+  if (status === 404) return true;
+  if (status !== 400) return false;
+  return /not\s*found|invalid\s*model|unsupported|models\//i.test(String(errText || ''));
+}
+
+async function callGeminiWithFallback(rawB64, mimeType, activeYear, env) {
+  const candidates = buildGeminiModelCandidates(env);
+  const payload = JSON.stringify(buildGeminiReceiptRequest(rawB64, mimeType, activeYear));
+  const modelTried = [];
+  let lastErr = 'upstream_error';
+  let lastStatus = 502;
+  for (const model of candidates) {
+    modelTried.push(model);
+    const apiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
+    let r;
+    try {
+      r = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+        body: payload,
+      });
+    } catch (_) {
+      return { ok: false, error: 'network_error', modelTried, upstreamStatus: 0 };
+    }
+    if (!r.ok) {
+      const errText = typeof r.text === 'function' ? await r.text().catch(() => '') : '';
+      lastErr = 'upstream_' + r.status;
+      lastStatus = r.status;
+      if (isModelNotFoundError(r.status, errText)) continue;
+      return { ok: false, error: lastErr, modelTried, upstreamStatus: lastStatus };
+    }
+    const j = await r.json().catch(() => null);
+    const rawText = j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts[0] && j.candidates[0].content.parts[0].text;
+    const parsed = parseLooseJson(rawText);
+    if (!parsed) return { ok: false, error: 'invalid_ai_json', modelTried, upstreamStatus: r.status };
+    return { ok: true, data: sanitizeReceiptPayload(parsed, activeYear) };
+  }
+  return { ok: false, error: lastErr, modelTried, upstreamStatus: lastStatus };
+}
+
 export async function handleScanReceipt(req, env) {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders() });
   if (req.method !== 'POST') return jsonResp({ ok: false, error: 'method_not_allowed' }, 405);
@@ -107,23 +166,17 @@ export async function handleScanReceipt(req, env) {
     return jsonResp({ ok: false, fallback: true, error: 'not_configured' }, 503);
   }
   const activeYear = Number(body && body.activeYear) || new Date().getUTCFullYear();
-  const model = env.GEMINI_MODEL || 'gemini-2.5-flash';
-  const apiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
-  try {
-    const r = await fetch(apiUrl, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-      body: JSON.stringify(buildGeminiReceiptRequest(rawB64, mimeType, activeYear)),
-    });
-    if (!r.ok) return jsonResp({ ok: false, fallback: true, error: 'upstream_' + r.status }, 502);
-    const j = await r.json().catch(() => null);
-    const rawText = j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts[0] && j.candidates[0].content.parts[0].text;
-    const parsed = parseLooseJson(rawText);
-    if (!parsed) return jsonResp({ ok: false, fallback: true, error: 'invalid_ai_json' }, 502);
-    return jsonResp({ ok: true, data: sanitizeReceiptPayload(parsed, activeYear) }, 200);
-  } catch (_) {
-    return jsonResp({ ok: false, fallback: true, error: 'network_error' }, 502);
+  const res = await callGeminiWithFallback(rawB64, mimeType, activeYear, env);
+  if (!res.ok) {
+    return jsonResp({
+      ok: false,
+      fallback: true,
+      error: res.error,
+      modelTried: res.modelTried,
+      upstreamStatus: res.upstreamStatus,
+    }, 502);
   }
+  return jsonResp({ ok: true, data: res.data }, 200);
 }
 
 // Secret yang ditempel lewat prompt sering membawa spasi/baris baru; rapikan sekali di sini.

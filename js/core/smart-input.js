@@ -599,12 +599,16 @@ function rkParseQuickTxMulti(text, opts) {
   });
 }
 
+var RK_RECEIPT_ADDR_LINE_RE = /^\s*(?:jl\.?|jln\.?|jalan|ruko|blok|rt\.?\s*\d|rw\.?\s*\d|kel\.?|kec\.?|desa|kab\.?|kota|telp|telepon|tlp|wa\b|hp\b|no\.?\s*rek|rekening|terbilang|hormat\s+kami|transfer\s+rekening)\b/i;
+
 function rkParseIndoReceiptText(rawText, opts) {
   opts = opts || {};
   var src = String(rawText || '').replace(/\r\n?/g, '\n');
   var lines = src.split('\n').map(function (ln) { return ln.trim(); }).filter(Boolean);
   var fullLow = src.toLowerCase();
-  var compactLow = fullLow.replace(/\s+/g, '');
+  var nonAddrLines = lines.filter(function (ln) { return !RK_RECEIPT_ADDR_LINE_RE.test(ln); });
+  var brandScanLow = nonAddrLines.join('\n').replace(/\b(?:jl\.?|jln\.?|jalan)\s+[^\n,;|]{2,45}/gi, ' ').toLowerCase();
+  var brandScanCompact = brandScanLow.replace(/\s+/g, '');
 
   function normLabelStr(s) {
     var t = String(s || '').toLowerCase();
@@ -693,7 +697,7 @@ if (mB) {
     if (/\b(hotel|villa|resort|penginapan)\b/i.test(txt)) return 'Penginapan';
     if (/\b(apotek|klinik|farma|hospital)\b/i.test(txt)) return 'Kesehatan';
     if (/\b(listrik|pln|pdam|token|internet|indihome|bpjs)\b/i.test(txt)) return 'Tagihan rutin';
-    if (/\b(spbu|bbm|bensin|parkir|tol|tiket)\b/i.test(txt)) return 'Transport';
+    if (/\b(spbu|bbm|bensin|parkir|tol|tiket|bengkel|motor|mobil|service|servis|spare\s*part|oli|ban|aki|injektor|seal)\b/i.test(txt)) return 'Transport';
     if (/\b(cinema|xxi|cgv|bioskop)\b/i.test(txt)) return 'Hiburan';
     return curCat || 'Belanja';
   }
@@ -710,7 +714,7 @@ if (mB) {
     if (words.length >= 2 && words.some(function (w) { return w.length === 1; }) && c.length <= 9) return true;
     if (words.length >= 1 && /^(.)\1+$/.test(words[0])) return true;
     if (/^(?:ores|oras|oresa|pt\s*[a-z]{1,2})$/i.test(c)) return true;
-    var hasStoreWord = /\b(?:toko|swalayan|warung|restoran|resto|kedai|cafe|kafe|apotek|klinik|hotel|resort|cinema|xxi|cgv|spbu|market|mart|bakery|salon|barbershop|mall|serba)\b/i.test(c);
+    var hasStoreWord = /\b(?:toko|swalayan|warung|restoran|resto|kedai|cafe|kafe|apotek|klinik|hotel|resort|cinema|xxi|cgv|spbu|market|mart|bakery|salon|barbershop|mall|serba|bengkel|motor|mobil|garage|auto)\b/i.test(c);
     if (!hasStoreWord) {
 if (/^[a-z]{2,5}\s+\d{1,2}$/i.test(c)) return true;
 if (/\b(?:timur|barat|selatan|utara|pusat)\b/i.test(c)) return true;
@@ -722,7 +726,7 @@ if (/\b(?:bundaran\s*pu|kota\s+legenda|bekasi\s+(?:timur|barat|selatan|utara)|ta
 
   var merchant = '';
   var cat = 'Belanja';
-  var brandHit = matchBrandRule(fullLow, compactLow);
+  var brandHit = matchBrandRule(brandScanLow, brandScanCompact);
   if (brandHit) {
     merchant = brandHit.name;
     cat = brandHit.cat;
@@ -740,7 +744,7 @@ if (/\b(?:telp?|telepon|npwp|tgl\s*pengukuhan|deskripsi\s+qty|qty\s+harga|harga\
 var strippedH = lnH.replace(/^\s*(?:merchant|outlet|nama\s*toko|nama\s*merchant)\s*[:\-]?\s*/i, '').replace(/^\s*toko\s*[:\-]\s*/i, '');
 var cleanedH = strippedH.replace(/[^a-zA-Z0-9\s.&'-]/g, ' ').replace(/\s+/g, ' ').trim();
 if (!isNoiseMerchantCandidate(lnH, cleanedH)) {
-  var hasStoreSelf = /\b(?:toko|swalayan|warung|restoran|resto|kedai|cafe|kafe|apotek|klinik|hotel|resort|cinema|xxi|cgv|spbu|market|mart|bakery|salon|barbershop|mall|serba)\b/i.test(cleanedH);
+  var hasStoreSelf = /\b(?:toko|swalayan|warung|restoran|resto|kedai|cafe|kafe|apotek|klinik|hotel|resort|cinema|xxi|cgv|spbu|market|mart|bakery|salon|barbershop|mall|serba|bengkel|motor|mobil|garage|auto)\b/i.test(cleanedH);
   var nextBlock = ((lines[h + 1] || '') + ' ' + (lines[h + 2] || '')).toLowerCase();
   var nextIsAddrLoc = /\b(?:kota|bekasi|tangerang|jakarta|bandung|surabaya|depok|bogor|semarang|timur|barat|selatan|utara|telp|legenda|deskripsi|qty)\b/i.test(nextBlock) || /\b\d{6,}\b/.test(nextBlock);
   if (!hasStoreSelf && (nextIsAddrLoc || /\b\d{1,3}[.,]\d{3}\b/.test(lines[h + 1] || ''))) continue;
@@ -752,7 +756,7 @@ if (!isNoiseMerchantCandidate(lnH, cleanedH)) {
   }
   if (!merchant && /\bqris\b/i.test(fullLow)) merchant = 'QRIS Payment';
   if (!merchant) merchant = 'Struk Belanja';
-  if (cat === 'Belanja' && !brandHit) cat = inferCatFromHeaderText(lines.slice(0, 5).join(' '), cat);
+  if (cat === 'Belanja' && !brandHit) cat = inferCatFromHeaderText(nonAddrLines.slice(0, 12).join(' ').replace(/\b(?:jl\.?|jln\.?|jalan)\s+[^\n,;|]{2,45}/gi, ' '), cat);
 
   function stripNoiseForNumbers(line) {
     return String(line || '')
@@ -1269,10 +1273,22 @@ if (candIso.slice(0, 4) === _baseToday.slice(0, 4)) dateIso = candIso;
   };
 }
 
+function rkFormatPaymentHint(raw) {
+  var low = String(raw || '').trim().toLowerCase();
+  var map = {
+    cash: 'Tunai', tunai: 'Tunai', bca: 'BCA', bri: 'BRI', bni: 'BNI',
+    mandiri: 'Mandiri', bsi: 'BSI', cimb: 'CIMB', danamon: 'Danamon',
+    permata: 'Permata', ocbc: 'OCBC', jago: 'Jago', jenius: 'Jenius',
+    blu: 'blu', seabank: 'SeaBank', ovo: 'OVO', gopay: 'GoPay',
+    dana: 'DANA', shopeepay: 'ShopeePay', linkaja: 'LinkAja', qris: 'QRIS'
+  };
+  return map[low] || String(raw || '').trim();
+}
+
 function rkExtractReceiptPaymentHint(rawText) {
   var src = String(rawText || '');
-  var m = src.match(/\b(?:transfer|debit|kredit|kartu|via|pakai|bayar|metode(?:\s+bayar)?)\s*[:\-]?\s*(bca|bri|bni|mandiri|bsi|cimb|danamon|permata|ocbc|jago|jenius|blu|seabank|ovo|gopay|dana|shopeepay|linkaja|qris|tunai|cash)\b/i);
-  if (m) return m[1].toLowerCase() === 'cash' ? 'Tunai' : m[1];
+  var m = src.match(/\b(?:transfer(?:\s+(?:ke|via|rekening|bank))?|rekening|rek\.?|bank|debit|kredit|kartu|via|pakai|bayar|metode(?:\s+bayar)?)\s*[:\-]?\s*(bca|bri|bni|mandiri|bsi|cimb|danamon|permata|ocbc|jago|jenius|blu|seabank|ovo|gopay|dana|shopeepay|linkaja|qris|tunai|cash)\b/i);
+  if (m) return rkFormatPaymentHint(m[1]);
   if (/\b(?:uang\s+tunai|tunai)\b/i.test(src)) return 'Tunai';
   return '';
 }
@@ -1283,7 +1299,7 @@ function rkExtractReceiptItemsFromText(rawText, totalAmt) {
   var out = [];
   for (var i = 0; i < lines.length && out.length < 30; i++) {
     var ln = lines[i].replace(/\s+/g, ' ').trim();
-    if (!ln || ln.length < 4 || skipRe.test(ln)) continue;
+    if (!ln || ln.length < 4 || skipRe.test(ln) || RK_RECEIPT_ADDR_LINE_RE.test(ln)) continue;
     if (/\b\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\b/.test(ln)) continue;
     var rowM = ln.match(/^(.{2,38}?)\s+(?:rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+|\d{4,7})$/i);
     if (!rowM) continue;

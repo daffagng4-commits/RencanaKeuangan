@@ -33720,16 +33720,65 @@ body[data-shell="mobile-app"] #mobile-app-shell .m-scs-meta-v {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
 }
-body[data-shell="mobile-app"] #mobile-app-shell .m-scs-meta-v span:first-child {
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-meta-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-meta-txt {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-ambig-ico {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-ico-chev {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--text-muted, #64748b);
+}
 body[data-shell="mobile-app"] #mobile-app-shell .m-scs-meta-card.is-ambig .m-scs-meta-v {
   color: var(--amber, #b45309);
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-manual-amt-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: var(--bg-card, #ffffff);
+  border: 1.5px solid var(--border-strong, #cbd5e1);
+  width: 100%;
+  max-width: 240px;
+  box-sizing: border-box;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-manual-amt-wrap:focus-within {
+  border-color: var(--accent, #0f52ba);
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-manual-rp {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-muted, #64748b);
+  flex-shrink: 0;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-manual-inp {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary, #0f172a);
+  font: 800 22px/1.2 inherit;
+  padding: 0;
 }
 body[data-shell="mobile-app"] #mobile-app-shell .m-scs-card {
   background: var(--bg-card, #ffffff);
@@ -33740,7 +33789,34 @@ body[data-shell="mobile-app"] #mobile-app-shell .m-scs-card {
   flex-direction: column;
   gap: 8px;
 }
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-detail-card {
+  gap: 0;
+  padding: 2px 12px;
+}
 body[data-shell="mobile-app"] #mobile-app-shell .m-scs-detail-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border-subtle, #dce3ec);
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-detail-row:last-child {
+  border-bottom: 0;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-detail-ico {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--bg-subtle, #edf1ec);
+  color: var(--text-secondary, #475569);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-detail-col {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -33831,6 +33907,9 @@ body[data-shell="mobile-app"] #mobile-app-shell .m-scs-save-btn {
   font: 800 14px/1 inherit;
   cursor: pointer;
 }
+body[data-shell="mobile-app"] #mobile-app-shell #m-scs-rescan[hidden] {
+  display: none;
+}
 body[data-shell="mobile-app"] #mobile-app-shell .m-scs-edit-btn {
   width: 48px;
   height: 48px;
@@ -33840,20 +33919,25 @@ body[data-shell="mobile-app"] #mobile-app-shell .m-scs-edit-btn {
   color: var(--text-primary, #0f172a);
   display: grid;
   place-items: center;
-  font-size: 18px;
   cursor: pointer;
   flex-shrink: 0;
 }
 body[data-shell="mobile-app"] #mobile-app-shell .m-scs-stage {
-  position: absolute;
+  position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  max-height: min(100%, 100dvh);
+  overflow: hidden;
+  box-sizing: border-box;
   z-index: 990;
   background: var(--scan-stage-bg, #070b12);
   color: var(--scan-stage-ink, #f8fafc);
   display: flex;
   flex-direction: column;
-  padding: 42px 16px 24px;
-  gap: 14px;
+  padding: max(16px, env(safe-area-inset-top, 0px)) 16px max(20px, env(safe-area-inset-bottom, 0px));
+  gap: 12px;
   opacity: 0;
   pointer-events: none;
   transition: opacity 220ms ease;
@@ -33895,12 +33979,14 @@ body[data-shell="mobile-app"] #mobile-app-shell .m-scs-viewfinder {
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 28px 20px 68px;
+  box-sizing: border-box;
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
 body[data-shell="mobile-app"] #mobile-app-shell .m-scs-preview-wrap {
   position: relative;
-  width: 82%;
-  max-width: 290px;
+  width: min(82%, 290px);
+  max-height: 100%;
   aspect-ratio: 3 / 4.2;
   border-radius: 14px;
   overflow: hidden;
@@ -33926,20 +34012,31 @@ body[data-shell="mobile-app"] #mobile-app-shell .m-scs-corner.is-tr { top: 20px;
 body[data-shell="mobile-app"] #mobile-app-shell .m-scs-corner.is-bl { bottom: 64px; left: 18px; border-width: 0 0 3px 3px; border-radius: 0 0 0 10px; }
 body[data-shell="mobile-app"] #mobile-app-shell .m-scs-corner.is-br { bottom: 64px; right: 18px; border-width: 0 3px 3px 0; border-radius: 0 0 10px 0; }
 @keyframes mScsLaserMove {
-  0% { transform: translateY(0); }
-  100% { transform: translateY(380px); }
+  0% { transform: translateY(0%); }
+  100% { transform: translateY(96%); }
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-laser-track {
+  position: absolute;
+  inset: 28px 18px 68px 18px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 7;
 }
 body[data-shell="mobile-app"] #mobile-app-shell .m-scs-laser {
   position: absolute;
-  top: 12%;
-  left: 14px;
-  right: 14px;
+  inset: 0;
+  opacity: 0;
+  will-change: transform;
+  pointer-events: none;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-laser-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
   height: 3px;
   border-radius: 999px;
   background: linear-gradient(90deg, var(--accent, #38bdf8), var(--emerald, #34d399), var(--crimson, #fb7185));
-  opacity: 0;
-  z-index: 7;
-  pointer-events: none;
 }
 body[data-shell="mobile-app"] #mobile-app-shell .m-scs-stage.phase-laser .m-scs-laser {
   opacity: 1;
@@ -34028,10 +34125,17 @@ body[data-shell="mobile-app"] #mobile-app-shell .m-scs-status-pill {
   font-weight: 700;
   white-space: nowrap;
 }
-html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell :is(.m-scs-card, .m-scs-meta-card, .m-scs-edit-btn) {
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell :is(.m-scs-card, .m-scs-meta-card, .m-scs-edit-btn, .m-scs-manual-amt-wrap) {
   background: var(--bg-card, #1e293b);
   border-color: var(--border-subtle, rgba(255, 255, 255, 0.12));
   color: var(--text-primary, #f1f5f9);
+}
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell .m-scs-manual-inp {
+  color: var(--text-primary, #f1f5f9);
+}
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell .m-scs-detail-ico {
+  background: var(--bg-subtle, rgba(255, 255, 255, 0.08));
+  color: var(--text-secondary, #cbd5e1);
 }
 html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell .m-scs-meta-card.is-ambig {
   background: var(--amber-soft, rgba(251, 191, 36, 0.14));
@@ -34039,6 +34143,12 @@ html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #
 }
 html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell .m-scs-meta-card.is-ambig .m-scs-meta-v {
   color: var(--amber-light, #fbbf24);
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-shell="mobile-app"] #mobile-app-shell :is(.m-scs-stage, .m-scs-laser, .m-scs-morph, .m-scs-badge, .m-scs-ocr-boxes) {
+    animation: none;
+    transition: none;
+  }
 }
 </style>
 </head>
@@ -41099,12 +41209,16 @@ function rkParseQuickTxMulti(text, opts) {
   });
 }
 
+var RK_RECEIPT_ADDR_LINE_RE = /^\s*(?:jl\.?|jln\.?|jalan|ruko|blok|rt\.?\s*\d|rw\.?\s*\d|kel\.?|kec\.?|desa|kab\.?|kota|telp|telepon|tlp|wa\b|hp\b|no\.?\s*rek|rekening|terbilang|hormat\s+kami|transfer\s+rekening)\b/i;
+
 function rkParseIndoReceiptText(rawText, opts) {
   opts = opts || {};
   var src = String(rawText || '').replace(/\r\n?/g, '\n');
   var lines = src.split('\n').map(function (ln) { return ln.trim(); }).filter(Boolean);
   var fullLow = src.toLowerCase();
-  var compactLow = fullLow.replace(/\s+/g, '');
+  var nonAddrLines = lines.filter(function (ln) { return !RK_RECEIPT_ADDR_LINE_RE.test(ln); });
+  var brandScanLow = nonAddrLines.join('\n').replace(/\b(?:jl\.?|jln\.?|jalan)\s+[^\n,;|]{2,45}/gi, ' ').toLowerCase();
+  var brandScanCompact = brandScanLow.replace(/\s+/g, '');
 
   function normLabelStr(s) {
     var t = String(s || '').toLowerCase();
@@ -41193,7 +41307,7 @@ if (mB) {
     if (/\b(hotel|villa|resort|penginapan)\b/i.test(txt)) return 'Penginapan';
     if (/\b(apotek|klinik|farma|hospital)\b/i.test(txt)) return 'Kesehatan';
     if (/\b(listrik|pln|pdam|token|internet|indihome|bpjs)\b/i.test(txt)) return 'Tagihan rutin';
-    if (/\b(spbu|bbm|bensin|parkir|tol|tiket)\b/i.test(txt)) return 'Transport';
+    if (/\b(spbu|bbm|bensin|parkir|tol|tiket|bengkel|motor|mobil|service|servis|spare\s*part|oli|ban|aki|injektor|seal)\b/i.test(txt)) return 'Transport';
     if (/\b(cinema|xxi|cgv|bioskop)\b/i.test(txt)) return 'Hiburan';
     return curCat || 'Belanja';
   }
@@ -41210,7 +41324,7 @@ if (mB) {
     if (words.length >= 2 && words.some(function (w) { return w.length === 1; }) && c.length <= 9) return true;
     if (words.length >= 1 && /^(.)\1+$/.test(words[0])) return true;
     if (/^(?:ores|oras|oresa|pt\s*[a-z]{1,2})$/i.test(c)) return true;
-    var hasStoreWord = /\b(?:toko|swalayan|warung|restoran|resto|kedai|cafe|kafe|apotek|klinik|hotel|resort|cinema|xxi|cgv|spbu|market|mart|bakery|salon|barbershop|mall|serba)\b/i.test(c);
+    var hasStoreWord = /\b(?:toko|swalayan|warung|restoran|resto|kedai|cafe|kafe|apotek|klinik|hotel|resort|cinema|xxi|cgv|spbu|market|mart|bakery|salon|barbershop|mall|serba|bengkel|motor|mobil|garage|auto)\b/i.test(c);
     if (!hasStoreWord) {
 if (/^[a-z]{2,5}\s+\d{1,2}$/i.test(c)) return true;
 if (/\b(?:timur|barat|selatan|utara|pusat)\b/i.test(c)) return true;
@@ -41222,7 +41336,7 @@ if (/\b(?:bundaran\s*pu|kota\s+legenda|bekasi\s+(?:timur|barat|selatan|utara)|ta
 
   var merchant = '';
   var cat = 'Belanja';
-  var brandHit = matchBrandRule(fullLow, compactLow);
+  var brandHit = matchBrandRule(brandScanLow, brandScanCompact);
   if (brandHit) {
     merchant = brandHit.name;
     cat = brandHit.cat;
@@ -41240,7 +41354,7 @@ if (/\b(?:telp?|telepon|npwp|tgl\s*pengukuhan|deskripsi\s+qty|qty\s+harga|harga\
 var strippedH = lnH.replace(/^\s*(?:merchant|outlet|nama\s*toko|nama\s*merchant)\s*[:\-]?\s*/i, '').replace(/^\s*toko\s*[:\-]\s*/i, '');
 var cleanedH = strippedH.replace(/[^a-zA-Z0-9\s.&'-]/g, ' ').replace(/\s+/g, ' ').trim();
 if (!isNoiseMerchantCandidate(lnH, cleanedH)) {
-  var hasStoreSelf = /\b(?:toko|swalayan|warung|restoran|resto|kedai|cafe|kafe|apotek|klinik|hotel|resort|cinema|xxi|cgv|spbu|market|mart|bakery|salon|barbershop|mall|serba)\b/i.test(cleanedH);
+  var hasStoreSelf = /\b(?:toko|swalayan|warung|restoran|resto|kedai|cafe|kafe|apotek|klinik|hotel|resort|cinema|xxi|cgv|spbu|market|mart|bakery|salon|barbershop|mall|serba|bengkel|motor|mobil|garage|auto)\b/i.test(cleanedH);
   var nextBlock = ((lines[h + 1] || '') + ' ' + (lines[h + 2] || '')).toLowerCase();
   var nextIsAddrLoc = /\b(?:kota|bekasi|tangerang|jakarta|bandung|surabaya|depok|bogor|semarang|timur|barat|selatan|utara|telp|legenda|deskripsi|qty)\b/i.test(nextBlock) || /\b\d{6,}\b/.test(nextBlock);
   if (!hasStoreSelf && (nextIsAddrLoc || /\b\d{1,3}[.,]\d{3}\b/.test(lines[h + 1] || ''))) continue;
@@ -41252,7 +41366,7 @@ if (!isNoiseMerchantCandidate(lnH, cleanedH)) {
   }
   if (!merchant && /\bqris\b/i.test(fullLow)) merchant = 'QRIS Payment';
   if (!merchant) merchant = 'Struk Belanja';
-  if (cat === 'Belanja' && !brandHit) cat = inferCatFromHeaderText(lines.slice(0, 5).join(' '), cat);
+  if (cat === 'Belanja' && !brandHit) cat = inferCatFromHeaderText(nonAddrLines.slice(0, 12).join(' ').replace(/\b(?:jl\.?|jln\.?|jalan)\s+[^\n,;|]{2,45}/gi, ' '), cat);
 
   function stripNoiseForNumbers(line) {
     return String(line || '')
@@ -41769,10 +41883,22 @@ if (candIso.slice(0, 4) === _baseToday.slice(0, 4)) dateIso = candIso;
   };
 }
 
+function rkFormatPaymentHint(raw) {
+  var low = String(raw || '').trim().toLowerCase();
+  var map = {
+    cash: 'Tunai', tunai: 'Tunai', bca: 'BCA', bri: 'BRI', bni: 'BNI',
+    mandiri: 'Mandiri', bsi: 'BSI', cimb: 'CIMB', danamon: 'Danamon',
+    permata: 'Permata', ocbc: 'OCBC', jago: 'Jago', jenius: 'Jenius',
+    blu: 'blu', seabank: 'SeaBank', ovo: 'OVO', gopay: 'GoPay',
+    dana: 'DANA', shopeepay: 'ShopeePay', linkaja: 'LinkAja', qris: 'QRIS'
+  };
+  return map[low] || String(raw || '').trim();
+}
+
 function rkExtractReceiptPaymentHint(rawText) {
   var src = String(rawText || '');
-  var m = src.match(/\b(?:transfer|debit|kredit|kartu|via|pakai|bayar|metode(?:\s+bayar)?)\s*[:\-]?\s*(bca|bri|bni|mandiri|bsi|cimb|danamon|permata|ocbc|jago|jenius|blu|seabank|ovo|gopay|dana|shopeepay|linkaja|qris|tunai|cash)\b/i);
-  if (m) return m[1].toLowerCase() === 'cash' ? 'Tunai' : m[1];
+  var m = src.match(/\b(?:transfer(?:\s+(?:ke|via|rekening|bank))?|rekening|rek\.?|bank|debit|kredit|kartu|via|pakai|bayar|metode(?:\s+bayar)?)\s*[:\-]?\s*(bca|bri|bni|mandiri|bsi|cimb|danamon|permata|ocbc|jago|jenius|blu|seabank|ovo|gopay|dana|shopeepay|linkaja|qris|tunai|cash)\b/i);
+  if (m) return rkFormatPaymentHint(m[1]);
   if (/\b(?:uang\s+tunai|tunai)\b/i.test(src)) return 'Tunai';
   return '';
 }
@@ -41783,7 +41909,7 @@ function rkExtractReceiptItemsFromText(rawText, totalAmt) {
   var out = [];
   for (var i = 0; i < lines.length && out.length < 30; i++) {
     var ln = lines[i].replace(/\s+/g, ' ').trim();
-    if (!ln || ln.length < 4 || skipRe.test(ln)) continue;
+    if (!ln || ln.length < 4 || skipRe.test(ln) || RK_RECEIPT_ADDR_LINE_RE.test(ln)) continue;
     if (/\b\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\b/.test(ln)) continue;
     var rowM = ln.match(/^(.{2,38}?)\s+(?:rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+|\d{4,7})$/i);
     if (!rowM) continue;
@@ -86906,7 +87032,10 @@ var ID_DEBIT_CATALOG = [
       }
       window.splitQuickMultiEntries = splitQuickMultiEntries;
 
-      function parseIndoReceiptText(rawText) {
+      function parseIndoReceiptText(rawText, opts) {
+        if (typeof window.rkParseIndoReceiptText === 'function' && window.rkParseIndoReceiptText !== parseIndoReceiptText) {
+          return window.rkParseIndoReceiptText(rawText, opts);
+        }
         var src = String(rawText || '').replace(/\r\n?/g, '\n');
         var lines = src.split('\n').map(function (ln) { return ln.trim(); }).filter(Boolean);
         var fullLow = src.toLowerCase();
@@ -87570,7 +87699,9 @@ var ID_DEBIT_CATALOG = [
             : 'Nominal belum terbaca otomatis'
         };
       }
-      window.rkParseIndoReceiptText = parseIndoReceiptText;
+      if (typeof window.rkParseIndoReceiptText !== 'function') {
+        window.rkParseIndoReceiptText = parseIndoReceiptText;
+      }
 
       var tesseractLoadPromise = null;
       function loadExternalScriptWithTimeout(url, ms) {
@@ -89600,6 +89731,15 @@ var ID_DEBIT_CATALOG = [
         if (pk) pk.classList.remove('open');
         if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
       }
+      var K_SCS_EMPTY_AMT_ERR = 'Nominal belum terbaca otomatis. Ketuk kotak Rp di atas untuk mengisi.';
+      var K_SCS_CHEV_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
+      var K_SCS_RESCAN_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>';
+      var K_SCS_EDIT_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>';
+      var K_SCS_CAL_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
+      var K_SCS_NOTE_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>';
+      var K_SCS_WARN_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+      var K_SCS_DONE_SVG = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+
       function ensureScanStageOverlay(ms) {
         var st = ms.querySelector('#m-scan-stage');
         if (st) return st;
@@ -89616,8 +89756,8 @@ var ID_DEBIT_CATALOG = [
           '<div class="m-scs-viewfinder">' +
             '<span class="m-scs-corner is-tl" aria-hidden="true"></span><span class="m-scs-corner is-tr" aria-hidden="true"></span>' +
             '<span class="m-scs-corner is-bl" aria-hidden="true"></span><span class="m-scs-corner is-br" aria-hidden="true"></span>' +
-            '<div class="m-scs-laser" aria-hidden="true"></div>' +
-            '<div class="m-scs-badge" aria-hidden="true"><div class="m-scs-badge-in"><div class="m-scs-morph"></div><span class="m-scs-done-chk">✓</span></div></div>' +
+            '<div class="m-scs-laser-track" aria-hidden="true"><div class="m-scs-laser"><span class="m-scs-laser-bar"></span></div></div>' +
+            '<div class="m-scs-badge" aria-hidden="true"><div class="m-scs-badge-in"><div class="m-scs-morph"></div><span class="m-scs-done-chk">' + K_SCS_DONE_SVG + '</span></div></div>' +
             '<div class="m-scs-preview-wrap"><div class="m-scs-ocr-boxes" id="m-scs-ocr-boxes" aria-hidden="true"></div><img class="m-scs-photo" id="m-scs-stage-img" alt="Pratinjau struk"></div>' +
             '<div class="m-scs-status-pill" id="m-scs-stage-pill">Memindai struk…</div>' +
           '</div>';
@@ -89840,6 +89980,35 @@ var ID_DEBIT_CATALOG = [
         wireFile(body.querySelector('#m-scs-camera-btn'), body.querySelector('#m-scs-file-cam'));
         wireFile(body.querySelector('#m-scs-gallery-btn'), body.querySelector('#m-scs-file-gal'));
       }
+      function buildScanItemsCardHtml(cur) {
+        if (!cur.items || !cur.items.length) return '';
+        var rows = cur.items.map(function (it) {
+          return '<div class="m-scs-item-row"><div><div class="m-scs-item-nm">' + esc(it.name) + '</div>' +
+            (it.qty ? '<div class="m-scs-item-sub">' + esc(it.qty) + '</div>' : '') +
+            '</div><div class="m-scs-item-amt pv">' + esc(fmtRpFull(it.amt)) + '</div></div>';
+        }).join('');
+        var badge = cur.items.length >= 2 ? ('Grup ' + cur.items.length + ' item') : '1 item';
+        return '<div class="m-scs-card"><div class="m-scs-items-hd"><span>Daftar Item (' + cur.items.length + ')</span>' +
+          '<span class="m-scs-items-badge">' + badge + '</span></div>' + rows + '</div>';
+      }
+      function buildScanDetailCardHtml(cur) {
+        return '<div class="m-scs-card m-scs-detail-card">' +
+          '<div class="m-scs-detail-row"><span class="m-scs-detail-ico" aria-hidden="true">' + K_SCS_CAL_SVG + '</span>' +
+            '<div class="m-scs-detail-col"><div class="m-scs-detail-k">Waktu Transaksi</div>' +
+            '<div class="m-scs-detail-v">' + esc(formatScanDateLabel(cur.date)) + '</div></div></div>' +
+          '<div class="m-scs-detail-row"><span class="m-scs-detail-ico" aria-hidden="true">' + K_SCS_NOTE_SVG + '</span>' +
+            '<div class="m-scs-detail-col"><label class="m-scs-detail-k" for="m-scs-note">Catatan</label>' +
+            '<input class="m-scs-note-inp" id="m-scs-note" type="text" maxlength="80" spellcheck="false" autocomplete="off" value="' + esc(cur.note || '') + '" placeholder="Opsional"></div></div>' +
+        '</div>';
+      }
+      function focusScanManualAmt(bd) {
+        var run = function () {
+          var inp = bd && bd.querySelector('#m-scs-manual-amt');
+          if (inp && typeof inp.focus === 'function') inp.focus({ preventScroll: true });
+        };
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+        else run();
+      }
       function renderScanConfirmStage(bd, startPickFn) {
         var titleEl = bd.querySelector('#m-scs-title');
         var rescanEl = bd.querySelector('#m-scs-rescan');
@@ -89852,46 +90021,33 @@ var ID_DEBIT_CATALOG = [
         var cards = getSakuActiveCards();
         var cardObj = cards.find(function (c) { return String(c.id) === String(cur.cardId); }) || cards[0];
         var isAmbig = cur.cardStatus === 'ambiguous' && !cur.cardId;
-        var cardLbl = isAmbig ? ('⚠ Pilih ' + cur.ambigQuery + ' (' + cur.ambigCandidates.length + ')') : (cardObj ? (cardObj.alias || cardObj.label || cardObj.bank) : 'Dompet Utama');
-        var itemsHtml = cur.items.length ? (
-          '<div class="m-scs-card">' +
-            '<div class="m-scs-items-hd"><span>Daftar Item (' + cur.items.length + ')</span>' +
-            '<span class="m-scs-items-badge">' + (cur.items.length >= 2 ? ('Grup ' + cur.items.length + ' item') : '1 item') + '</span></div>' +
-            cur.items.map(function (it) {
-              return '<div class="m-scs-item-row"><div><div class="m-scs-item-nm">' + esc(it.name) + '</div>' +
-                (it.qty ? '<div class="m-scs-item-sub">' + esc(it.qty) + '</div>' : '') +
-                '</div><div class="m-scs-item-amt pv">' + esc(fmtRpFull(it.amt)) + '</div></div>';
-            }).join('') +
-          '</div>'
-        ) : '';
+        var cardTxt = isAmbig ? ('Pilih ' + cur.ambigQuery + ' (' + cur.ambigCandidates.length + ')') : (cardObj ? (cardObj.alias || cardObj.label || cardObj.bank) : 'Dompet Utama');
+        var cardLblHtml = '<span class="m-scs-meta-lbl">' +
+          (isAmbig ? '<span class="m-scs-ambig-ico" aria-hidden="true">' + K_SCS_WARN_SVG + '</span>' : '') +
+          '<span class="m-scs-meta-txt">' + esc(cardTxt) + '</span></span>' +
+          '<span class="m-scs-ico-chev" aria-hidden="true">' + K_SCS_CHEV_SVG + '</span>';
+        var catLblHtml = '<span class="m-scs-meta-lbl"><span class="m-scs-meta-txt">' + esc(cur.cat) + '</span></span>' +
+          '<span class="m-scs-ico-chev" aria-hidden="true">' + K_SCS_CHEV_SVG + '</span>';
         var heroAmtHtml = cur.total > 0
           ? '<div class="m-scs-hero-amt pv' + (isIn ? ' is-in' : '') + '">' + esc((isIn ? '+' : '−') + fmtRpFull(cur.total)) + '</div>'
-          : '<div class="m-scs-manual-amt-wrap"><span class="m-scs-manual-rp">Rp</span><input id="m-scs-manual-amt" type="text" inputmode="numeric" spellcheck="false" autocomplete="off" placeholder="Isi nominal"></div>';
+          : '<div class="m-scs-manual-amt-wrap"><span class="m-scs-manual-rp">Rp</span><input class="m-scs-manual-inp" id="m-scs-manual-amt" type="text" inputmode="numeric" spellcheck="false" autocomplete="off" placeholder="Isi nominal"></div>';
         body.innerHTML =
           '<div class="m-scs-scroll">' +
-            '<div class="m-scs-dir-seg">' +
-              '<button type="button" id="m-scs-dir-out" class="' + (!isIn ? 'is-active' : '') + '">Pengeluaran</button>' +
-              '<button type="button" id="m-scs-dir-in" class="' + (isIn ? 'is-active' : '') + '">Pemasukan</button>' +
-            '</div>' +
+            '<div class="m-scs-dir-seg"><button type="button" id="m-scs-dir-out" class="' + (!isIn ? 'is-active' : '') + '">Pengeluaran</button>' +
+            '<button type="button" id="m-scs-dir-in" class="' + (isIn ? 'is-active' : '') + '">Pemasukan</button></div>' +
             '<div class="m-scs-hero"><div class="m-scs-merchant">' + esc(cur.merchant) + '</div>' + heroAmtHtml + '</div>' +
             '<div class="m-scs-meta-grid">' +
-              '<button type="button" class="m-scs-meta-card' + (isAmbig ? ' is-ambig' : '') + '" id="m-scs-card-btn">' +
-                '<span class="m-scs-meta-k">Sumber Dana</span><span class="m-scs-meta-v"><span>' + esc(cardLbl) + '</span><span>⌄</span></span></button>' +
-              '<button type="button" class="m-scs-meta-card" id="m-scs-cat-btn">' +
-                '<span class="m-scs-meta-k">Kategori</span><span class="m-scs-meta-v"><span>' + esc(cur.cat) + '</span><span>⌄</span></span></button>' +
+              '<button type="button" class="m-scs-meta-card' + (isAmbig ? ' is-ambig' : '') + '" id="m-scs-card-btn"><span class="m-scs-meta-k">Sumber Dana</span><span class="m-scs-meta-v">' + cardLblHtml + '</span></button>' +
+              '<button type="button" class="m-scs-meta-card" id="m-scs-cat-btn"><span class="m-scs-meta-k">Kategori</span><span class="m-scs-meta-v">' + catLblHtml + '</span></button>' +
             '</div>' +
-            '<div class="m-scs-card">' +
-              '<div class="m-scs-detail-row"><div class="m-scs-detail-k">Waktu Transaksi</div><div class="m-scs-detail-v">' + esc(formatScanDateLabel(cur.date)) + '</div></div>' +
-              '<div class="m-scs-detail-row"><label class="m-scs-detail-k" for="m-scs-note">Catatan</label>' +
-              '<input class="m-scs-note-inp" id="m-scs-note" type="text" maxlength="80" spellcheck="false" autocomplete="off" value="' + esc(cur.note || '') + '" placeholder="Opsional"></div>' +
-            '</div>' +
-            itemsHtml +
+            buildScanDetailCardHtml(cur) + buildScanItemsCardHtml(cur) +
             '<div class="m-scs-err" id="m-scs-err" role="alert"' + (catatScanState.errMsg ? '' : ' hidden') + '>' + esc(catatScanState.errMsg || '') + '</div>' +
           '</div>' +
-          '<div class="m-scs-acts">' +
-            '<button type="button" class="m-scs-save-btn" id="m-scs-save">Simpan Transaksi</button>' +
-            '<button type="button" class="m-scs-edit-btn" id="m-scs-edit" aria-label="Edit di Form Manual">✎</button>' +
-          '</div>';
+          '<div class="m-scs-acts"><button type="button" class="m-scs-save-btn" id="m-scs-save">Simpan Transaksi</button>' +
+          '<button type="button" class="m-scs-edit-btn" id="m-scs-edit" aria-label="Edit di Form Manual">' + K_SCS_EDIT_SVG + '</button></div>';
+        wireScanConfirmEvents(body, cur);
+      }
+      function wireScanConfirmEvents(body, cur) {
         body.querySelector('#m-scs-dir-out').onclick = function () { cur.dir = '-'; catatScanState.errMsg = ''; renderCatatScanSheet(); };
         body.querySelector('#m-scs-dir-in').onclick = function () { cur.dir = '+'; catatScanState.errMsg = ''; renderCatatScanSheet(); };
         var manInp = body.querySelector('#m-scs-manual-amt');
@@ -89911,6 +90067,74 @@ var ID_DEBIT_CATALOG = [
           showMobToast('Hasil struk diisi · cek sebelum simpan');
         };
       }
+      function revealScanConfirmResult(bd, rawResult, errText) {
+        closeScanStageOverlay();
+        catatScanState.result = buildScanConfirmDraft(rawResult);
+        catatScanState.errMsg = errText != null ? errText : (catatScanState.result.total > 0 ? '' : K_SCS_EMPTY_AMT_ERR);
+        catatScanState.phase = 'result';
+        renderCatatScanSheet();
+        bd.classList.add('open');
+        if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
+        if (catatScanState.result.total === 0) focusScanManualAmt(bd);
+      }
+      function startHybridOcrFlow(bd, ms, file) {
+        if (!file) return;
+        stopCatatScanTimer();
+        revokeScanObjUrl();
+        var myReq = ++catatScanState.reqId;
+        try { catatScanState.objUrl = URL.createObjectURL(file); } catch (_) { catatScanState.objUrl = ''; }
+        bd.classList.remove('open');
+        var reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var st = ensureScanStageOverlay(ms);
+        var im = st.querySelector('#m-scs-stage-img');
+        var pill = st.querySelector('#m-scs-stage-pill');
+        var boxes = st.querySelector('#m-scs-ocr-boxes');
+        if (im) im.src = catatScanState.objUrl || '';
+        renderScanBoundingBoxes(boxes, []);
+        st.classList.remove('phase-laser', 'phase-ocr', 'phase-done');
+        st.classList.add('is-open', 'phase-laser');
+        if (pill) pill.textContent = 'Memindai struk…';
+        clearScanStageTimers();
+        var tStart = Date.now();
+        var ocrAt = 0;
+        if (!reduced) {
+          scanStageTimers.push(setTimeout(function () {
+            if (catatScanState.reqId !== myReq) return;
+            ocrAt = Date.now();
+            st.classList.remove('phase-laser');
+            st.classList.add('phase-ocr');
+            if (pill) pill.textContent = 'Membaca struk…';
+          }, 550));
+        }
+        runSmartReceiptOcr(file, null, { timeoutMs: 15000, isCancelled: function () { return catatScanState.reqId !== myReq; } })
+          .then(function (best) {
+            if (catatScanState.reqId !== myReq) return;
+            if (reduced) { revealScanConfirmResult(bd, best, null); return; }
+            var laserRem = Math.max(0, 550 - (Date.now() - tStart));
+            scanStageTimers.push(setTimeout(function () {
+              if (catatScanState.reqId !== myReq) return;
+              if (!ocrAt) ocrAt = Date.now();
+              renderScanBoundingBoxes(boxes, best && best.blocks);
+              st.classList.remove('phase-laser');
+              st.classList.add('phase-ocr');
+              if (pill) pill.textContent = 'Membaca struk…';
+              var ocrRem = Math.max(0, 550 - (Date.now() - ocrAt));
+              scanStageTimers.push(setTimeout(function () {
+                if (catatScanState.reqId !== myReq) return;
+                st.classList.remove('phase-ocr');
+                st.classList.add('phase-done');
+                if (pill) pill.textContent = 'Berhasil dibaca!';
+                scanStageTimers.push(setTimeout(function () {
+                  if (catatScanState.reqId === myReq) revealScanConfirmResult(bd, best, null);
+                }, 320));
+              }, ocrRem));
+            }, laserRem));
+          })
+          .catch(function () {
+            if (catatScanState.reqId !== myReq) return;
+            revealScanConfirmResult(bd, { merchant: 'Struk Belanja', total: 0, cat: 'Belanja' }, K_SCS_EMPTY_AMT_ERR);
+          });
+      }
       function renderCatatScanSheet() {
         var bd = document.querySelector('#mobile-app-shell #m-sheet-catat-scan');
         var ms = document.querySelector('#mobile-app-shell .mob-shell');
@@ -89925,60 +90149,8 @@ var ID_DEBIT_CATALOG = [
           catatScanState.errMsg = '';
           renderCatatScanSheet();
         }
-        function startOcrScan(file) {
-          if (!file) return;
-          stopCatatScanTimer();
-          revokeScanObjUrl();
-          var myReq = ++catatScanState.reqId;
-          try { catatScanState.objUrl = URL.createObjectURL(file); } catch (_) { catatScanState.objUrl = ''; }
-          bd.classList.remove('open');
-          var st = ensureScanStageOverlay(ms);
-          var im = st.querySelector('#m-scs-stage-img');
-          var pill = st.querySelector('#m-scs-stage-pill');
-          var boxes = st.querySelector('#m-scs-ocr-boxes');
-          if (im) im.src = catatScanState.objUrl || '';
-          renderScanBoundingBoxes(boxes, []);
-          st.classList.remove('phase-laser', 'phase-ocr', 'phase-done');
-          st.classList.add('is-open', 'phase-laser');
-          if (pill) pill.textContent = 'Memindai struk…';
-          clearScanStageTimers();
-          scanStageTimers.push(setTimeout(function () {
-            if (catatScanState.reqId !== myReq) return;
-            st.classList.remove('phase-laser');
-            st.classList.add('phase-ocr');
-            if (pill) pill.textContent = 'Membaca struk…';
-          }, 700));
-          runSmartReceiptOcr(file, null, { timeoutMs: 15000, isCancelled: function () { return catatScanState.reqId !== myReq; } })
-            .then(function (best) {
-              if (catatScanState.reqId !== myReq) return;
-              renderScanBoundingBoxes(boxes, best && best.blocks);
-              st.classList.remove('phase-laser', 'phase-ocr');
-              st.classList.add('phase-done');
-              if (pill) pill.textContent = 'Berhasil dibaca!';
-              catatScanState.result = buildScanConfirmDraft(best);
-              catatScanState.errMsg = catatScanState.result.total > 0 ? '' : 'Nominal belum terbaca otomatis. Isi manual di bawah.';
-              scanStageTimers.push(setTimeout(function () {
-                if (catatScanState.reqId !== myReq) return;
-                closeScanStageOverlay();
-                catatScanState.phase = 'result';
-                renderCatatScanSheet();
-                bd.classList.add('open');
-                if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
-              }, 380));
-            })
-            .catch(function () {
-              if (catatScanState.reqId !== myReq) return;
-              closeScanStageOverlay();
-              catatScanState.phase = 'result';
-              catatScanState.result = buildScanConfirmDraft({ merchant: 'Struk Belanja', total: 0, cat: 'Belanja' });
-              catatScanState.errMsg = 'Struk belum terbaca otomatis. Isi nominal manual.';
-              renderCatatScanSheet();
-              bd.classList.add('open');
-              if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
-            });
-        }
         if (catatScanState.phase === 'result' && catatScanState.result) renderScanConfirmStage(bd, resetToPick);
-        else renderScanPickStage(bd, startOcrScan);
+        else renderScanPickStage(bd, function (file) { startHybridOcrFlow(bd, ms, file); });
       }
       function openCatatScanSheet() {
         var ms = document.querySelector('#mobile-app-shell .mob-shell');
@@ -89996,7 +90168,7 @@ var ID_DEBIT_CATALOG = [
             '<div class="modal-sheet m-bf-sh-card m-scs-sheet">' +
               '<div class="m-bf-sh-handle" aria-hidden="true"></div>' +
               '<div class="m-bf-sh-hd">' +
-                '<button type="button" class="m-bf-sh-close" id="m-scs-rescan" aria-label="Scan ulang" hidden>↻</button>' +
+                '<button type="button" class="m-bf-sh-close" id="m-scs-rescan" aria-label="Scan ulang" hidden>' + K_SCS_RESCAN_SVG + '</button>' +
                 '<h3 class="m-bf-sh-title" id="m-scs-title">Scan Struk</h3>' +
                 '<button type="button" class="m-bf-sh-close" id="m-scs-close" aria-label="Tutup">' + K_CLOSE_SVG + '</button>' +
               '</div>' +
@@ -90017,12 +90189,17 @@ var ID_DEBIT_CATALOG = [
         bd.classList.add('open');
         if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
       }
-      function openScanConfirmWithDraft(raw) {
+      function openScanConfirmWithDraft(raw, opts) {
         openCatatScanSheet();
         catatScanState.phase = 'result';
         catatScanState.result = buildScanConfirmDraft(raw);
-        catatScanState.errMsg = '';
+        catatScanState.errMsg = (opts && opts.errMsg != null)
+          ? String(opts.errMsg)
+          : (catatScanState.result.total > 0 ? '' : K_SCS_EMPTY_AMT_ERR);
         renderCatatScanSheet();
+        if (catatScanState.result.total === 0) {
+          focusScanManualAmt(document.querySelector('#mobile-app-shell #m-sheet-catat-scan'));
+        }
       }
 
       var K_SAKU_CHECK_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';

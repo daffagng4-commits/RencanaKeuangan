@@ -329,3 +329,152 @@ test('4. NFC modal scroll lock (.is-modal-open) & cleanup hook drag-to-dismiss',
     w.close();
   }
 });
+
+const OKE_MOTOR_TEXT = [
+  'OKE MOTOR',
+  'BENGKEL UMUM SEPEDA MOTOR',
+  'Service & Spare Part',
+  'Jl. Villa Mutiara 2 Ruko Ivory Mansion',
+  'Blok R07-26 Cifest, Cikarang Selatan 17532',
+  'Telp/Wa: 0856 9776 9836',
+  'Tanggal: 28-12-26',
+  'Merk/Type: Beat FI',
+  'Servis Injektor 95.000',
+  'Oli MPX 2 0,8 90.000',
+  'Seal Kruk As 25.000',
+  'Total Rp. 210.000',
+  'Transfer Rekening BCA',
+  'No. Rek: 3432451752',
+].join('\n');
+
+test('5. Nota Oke MOTOR: filter alamat Jl. Villa, kategori Transport, paymentHint BCA, total 210000', () => {
+  const res = smartInput.rkParseIndoReceiptText(OKE_MOTOR_TEXT, { today: '2026-12-28' });
+  assert.notEqual(res.merchant, 'Villa');
+  assert.match(res.merchant, /Oke\s*Motor/i);
+  assert.equal(res.cat, 'Transport');
+  assert.equal(res.paymentHint, 'BCA');
+  assert.equal(res.date, '2026-12-28');
+  assert.equal(res.total, 210000);
+
+  const inlineAddr = OKE_MOTOR_TEXT.replace(
+    'Service & Spare Part\nJl. Villa Mutiara 2 Ruko Ivory Mansion',
+    'Service & Spare Part Jl. Villa Mutiara 2 Ruko Ivory Mansion',
+  );
+  const resInline = smartInput.rkParseIndoReceiptText(inlineAddr, { today: '2026-12-28' });
+  assert.notEqual(resInline.merchant, 'Villa');
+  assert.notEqual(resInline.cat, 'Penginapan');
+});
+
+test('6. Worker fallback chain: 404/400 model-not-found retry, 502 diag tanpa leak key, 401 stop cepat', async () => {
+  const mod = await import(pathToFileURL(path.join(ROOT, 'bot', 'worker.mjs')).href);
+  const worker = mod.default;
+  const origFetch = globalThis.fetch;
+  const okJson = {
+    candidates: [{
+      content: { parts: [{ text: JSON.stringify({ merchant: 'Oke Motor', total: 210000, dir: '-', date: '2026-12-28', category: 'Transport', paymentHint: 'BCA', items: [] }) }] },
+    }],
+  };
+  const makeReq = () => new Request('https://worker.example/api/scan-receipt', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ imageBase64: 'AAAA', mimeType: 'image/jpeg', activeYear: 2026 }),
+  });
+
+  try {
+    // Skenario A: 404 di model pertama -> retry ke gemini-flash-latest -> 200
+    const callsA = [];
+    globalThis.fetch = async (url) => {
+      callsA.push(String(url));
+      if (callsA.length === 1) return { ok: false, status: 404, async text() { return 'not found'; } };
+      return { ok: true, status: 200, async json() { return okJson; } };
+    };
+    const resA = await worker.fetch(makeReq(), { GEMINI_API_KEY: 'secret-never-leak', GEMINI_MODEL: 'gemini-2.5-flash' });
+    assert.equal(resA.status, 200);
+    assert.equal(callsA.length, 2);
+    assert.match(callsA[0], /models\/gemini-2\.5-flash:/);
+    assert.match(callsA[1], /models\/gemini-flash-latest:/);
+    assert.equal((await resA.json()).ok, true);
+
+    // Skenario B: 400 model not found -> lanjut kandidat berikutnya -> 200
+    const callsB = [];
+    globalThis.fetch = async (url) => {
+      callsB.push(String(url));
+      if (callsB.length === 1) return { ok: false, status: 400, async text() { return 'Model models/gemini-2.5-flash is not found'; } };
+      return { ok: true, status: 200, async json() { return okJson; } };
+    };
+    const resB = await worker.fetch(makeReq(), { GEMINI_API_KEY: 'secret-never-leak', GEMINI_MODEL: 'gemini-2.5-flash' });
+    assert.equal(resB.status, 200);
+    assert.equal(callsB.length, 2);
+
+    // Skenario C: semua kandidat 404 -> 502 dengan modelTried & upstreamStatus tanpa leak key
+    const callsC = [];
+    globalThis.fetch = async (url) => {
+      callsC.push(String(url));
+      return { ok: false, status: 404, async text() { return 'not found'; } };
+    };
+    const resC = await worker.fetch(makeReq(), { GEMINI_API_KEY: 'secret-never-leak', GEMINI_MODEL: 'gemini-2.5-flash' });
+    assert.equal(resC.status, 502);
+    const bodyC = await resC.json();
+    assert.equal(bodyC.ok, false);
+    assert.equal(bodyC.fallback, true);
+    assert.equal(bodyC.error, 'upstream_404');
+    assert.equal(bodyC.upstreamStatus, 404);
+    assert.ok(Array.isArray(bodyC.modelTried) && bodyC.modelTried.length >= 3);
+    assert.equal(JSON.stringify(bodyC).includes('secret-never-leak'), false);
+
+    // Skenario D: 401 auth error -> berhenti tanpa retry
+    const callsD = [];
+    globalThis.fetch = async (url) => {
+      callsD.push(String(url));
+      return { ok: false, status: 401, async text() { return 'unauthorized'; } };
+    };
+    const resD = await worker.fetch(makeReq(), { GEMINI_API_KEY: 'secret-never-leak', GEMINI_MODEL: 'gemini-2.5-flash' });
+    assert.equal(resD.status, 502);
+    assert.equal(callsD.length, 1);
+    const bodyD = await resD.json();
+    assert.equal(bodyD.upstreamStatus, 401);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('7. UI Konfirmasi Transaksi hygiene: 0 glif Unicode mentah, SVG lengkap, copy error nominal kosong benar', async () => {
+  const t = await freshApkBoot();
+  const { w, $ } = t;
+  try {
+    // State populated: Oke MOTOR 210000 ambigu 5 BCA
+    const parsed = smartInput.rkParseIndoReceiptText(OKE_MOTOR_TEXT, { today: '2026-12-28' });
+    w.rkProtoApkKas.openScanConfirm(parsed);
+    const sSheet = $('m-sheet-catat-scan');
+    assert.ok(sSheet && sSheet.classList.contains('open'));
+    assert.doesNotMatch(sSheet.innerHTML, /[⌄↻✎▼▲]/);
+    assert.doesNotMatch(sSheet.textContent, /Gemini|ML Kit|Tesseract|AI Vision|Google ML/i);
+    assert.ok($('m-scs-rescan').querySelector('svg'), '#m-scs-rescan wajib memakai inline SVG');
+    assert.ok($('m-scs-edit').querySelector('svg'), '#m-scs-edit wajib memakai inline SVG');
+    assert.ok($('m-scs-card-btn').querySelector('svg'), '#m-scs-card-btn wajib memakai inline SVG');
+    assert.ok($('m-scs-cat-btn').querySelector('svg'), '#m-scs-cat-btn wajib memakai inline SVG');
+    assert.equal(sSheet.querySelectorAll('.m-scs-detail-ico svg').length, 2, '2 baris detail wajib memakai ikon SVG');
+
+    // State empty nominal: total 0
+    w.rkProtoApkKas.openScanConfirm({
+      merchant: 'Oke Motor',
+      total: 0,
+      dir: '-',
+      cat: 'Transport',
+      date: '2026-12-28',
+      paymentHint: 'Transfer Rekening BCA',
+      note: '',
+    });
+    assert.doesNotMatch(sSheet.innerHTML, /[⌄↻✎▼▲]/);
+    assert.doesNotMatch(sSheet.textContent, /Gemini|ML Kit|Tesseract|AI Vision|Google ML/i);
+    const manInp = $('m-scs-manual-amt');
+    assert.ok(manInp, 'Input nominal manual wajib tersedia saat total === 0');
+    assert.equal(manInp.getAttribute('spellcheck'), 'false');
+    const errEl = $('m-scs-err');
+    assert.equal(errEl.hidden, false);
+    assert.match(errEl.textContent, /Ketuk kotak Rp di atas untuk mengisi\./);
+    assert.doesNotMatch(errEl.textContent, /di bawah/i);
+  } finally {
+    w.close();
+  }
+});
