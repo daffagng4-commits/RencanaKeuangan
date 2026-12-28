@@ -16635,6 +16635,8 @@ var ID_DEBIT_CATALOG = [
             merchant: cloudData.merchant || (lp && lp.merchant) || 'Struk Belanja',
             total: cloudData.total,
             amt: cloudData.total,
+            discount: Math.max(0, Math.round(Number(cloudData.discount) || 0)),
+            tax: Math.max(0, Math.round(Number(cloudData.tax) || 0)),
             dir: cloudData.dir === '+' ? '+' : '-',
             cat: cloudData.category || (lp && lp.cat) || 'Belanja',
             date: cloudData.date || (lp && lp.date) || resolveScanIsoDate(0),
@@ -16650,6 +16652,8 @@ var ID_DEBIT_CATALOG = [
           merchant: (lp && lp.merchant) || 'Struk Belanja',
           total: (lp && lp.total) || (lp && lp.amt) || 0,
           amt: (lp && lp.amt) || 0,
+          discount: Math.max(0, Math.round(Number(lp && lp.discount) || 0)),
+          tax: Math.max(0, Math.round(Number(lp && lp.tax) || 0)),
           dir: (lp && lp.dir) === '+' ? '+' : '-',
           cat: (lp && lp.cat) || 'Belanja',
           date: (lp && lp.date) || resolveScanIsoDate(0),
@@ -17933,6 +17937,8 @@ var ID_DEBIT_CATALOG = [
         return {
           merchant: String(r.merchant || 'Struk Belanja').trim().slice(0, 40) || 'Struk Belanja',
           total: Math.max(0, Math.round(Number(r.total != null ? r.total : r.amt) || 0)),
+          discount: Math.max(0, Math.round(Number(r.discount) || 0)),
+          tax: Math.max(0, Math.round(Number(r.tax) || 0)),
           dir: r.dir === '+' ? '+' : '-',
           cat: String(r.cat || r.category || 'Belanja').trim() || 'Belanja',
           date: String(r.date || resolveScanIsoDate(0)).slice(0, 10),
@@ -18112,16 +18118,34 @@ var ID_DEBIT_CATALOG = [
         wireFile(body.querySelector('#m-scs-camera-btn'), body.querySelector('#m-scs-file-cam'));
         wireFile(body.querySelector('#m-scs-gallery-btn'), body.querySelector('#m-scs-file-gal'));
       }
+      function formatScanItemQty(rawQty) {
+        var s = String(rawQty || '').trim();
+        if (!s) return '1';
+        var mWt = s.match(/^(\d+(?:[.,]\d+)?)\s*(kg|g|gr|gram|ml|l|liter|ltr|ons|oz)\b/i);
+        if (mWt) return mWt[1] + ' ' + mWt[2];
+        var mCnt = s.match(/^(\d+(?:[.,]\d+)?)\s*(?:[xX×]\b.*|(?:pcs?|buah|unit|btl|pack|item|bks|porsi)\b.*)?$/i);
+        if (mCnt) return mCnt[1];
+        return '1';
+      }
       function buildScanItemsCardHtml(cur) {
         if (!cur.items || !cur.items.length) return '';
         var rows = cur.items.map(function (it) {
-          return '<div class="m-scs-item-row"><div><div class="m-scs-item-nm">' + esc(it.name) + '</div>' +
-            (it.qty ? '<div class="m-scs-item-sub">' + esc(it.qty) + '</div>' : '') +
+          return '<div class="m-scs-item-row"><div class="m-scs-item-main">' +
+            '<span class="m-scs-item-qty">' + esc(formatScanItemQty(it.qty)) + '</span>' +
+            '<span class="m-scs-item-nm">' + esc(it.name) + '</span>' +
             '</div><div class="m-scs-item-amt pv">' + esc(fmtRpFull(it.amt)) + '</div></div>';
         }).join('');
-        var badge = cur.items.length >= 2 ? ('Grup ' + cur.items.length + ' item') : '1 item';
-        return '<div class="m-scs-card"><div class="m-scs-items-hd"><span>Daftar Item (' + cur.items.length + ')</span>' +
-          '<span class="m-scs-items-badge">' + badge + '</span></div>' + rows + '</div>';
+        var disc = Math.max(0, Math.round(Number(cur.discount) || 0));
+        var tax = Math.max(0, Math.round(Number(cur.tax) || 0));
+        var adjHtml = '';
+        if (disc > 0 || tax > 0) {
+          adjHtml = '<div class="m-scs-adj-wrap">' +
+            (disc > 0 ? '<div class="m-scs-adj-row is-disc"><span class="m-scs-adj-k">Diskon / Potongan</span><span class="m-scs-adj-v pv">−' + esc(fmtRpFull(disc)) + '</span></div>' : '') +
+            (tax > 0 ? '<div class="m-scs-adj-row is-tax"><span class="m-scs-adj-k">Pajak / Layanan</span><span class="m-scs-adj-v pv">+' + esc(fmtRpFull(tax)) + '</span></div>' : '') +
+            '</div>';
+        }
+        return '<div class="m-scs-card"><div class="m-scs-items-hd"><span>Daftar Item (' + cur.items.length + ')</span></div>' +
+          '<div class="m-scs-items-list">' + rows + '</div>' + adjHtml + '</div>';
       }
       function buildScanDetailCardHtml(cur) {
         return '<div class="m-scs-card m-scs-detail-card">' +

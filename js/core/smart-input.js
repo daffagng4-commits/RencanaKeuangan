@@ -859,7 +859,7 @@ return 'TOTAL_STRONG';
     if (/\b(harga\s*jual|(?:sub|sup|sp|5ub|5up)\s*[tl1i][o0][rtd][a4e][l1i!]|sub[tl1i][o0][rtd][a4][l1i]|jumlah\s*harga)\b/i.test(n) || (/\b[tl1i][o0][rtd][a4e][l1i!]\b/i.test(n) && /\b(?:ppn|termasu?k|tormask|clean)\b/i.test(n))) return 'SUBTOTAL';
     if (/\b[tl1i][o0]tal\s*item\b/i.test(n)) return 'TOTAL_ITEM';
     if (/\b(diskon|discount|disc|[tl1i][o0]tal\s*disc|potongan|hemat|[vdjp][o0]u?cher|promo|rounddown)\b/i.test(n)) return 'DISCOUNT';
-    if (/\b(biaya\s*(?:admin|layanan|transaksi)|service(?:\s*charge)?|svc|pb1|ongkir|admin)\b/i.test(n)) return 'FEE';
+    if (/\b(biaya\s*(?:admin|layanan|transaksi)|service(?:\s*charge)?|svc|pb1|ongkir|admin)\b/i.test(n) || /\bpb1\b/i.test(lnRaw)) return 'FEE';
     if (/\b(?:tax|vat|ppn|pajak)\b/i.test(n)) return 'FEE';
     if (/\b(?:nominal|jumlah)\b/i.test(n) && !/\b(?:item|barang|qty)\b/i.test(n)) return 'DIGITAL_NOMINAL';
     if (/(?:^|[\s\[(|])(?:[tl1i][o0][rtd][a4][l1i]\b|[tl1i][o0][rtd][a4]\)(?=\s|$))/i.test(n) && !/\b[tl1i][o0][rtd][a4][l1i]\s*(?:item|qty|kuantitas|barang|produk|pcs|disc|diskon|hemat|saving|payment|pament|parent|pajak|ppn)\b/i.test(n)) {
@@ -1264,7 +1264,8 @@ if (candIso.slice(0, 4) === _baseToday.slice(0, 4)) dateIso = candIso;
   }
 
   var parsedItems = rkExtractReceiptItemsFromText(src, totalAmt);
-  if (parsedItems.length >= 2 && totalAmt > 0) {
+  var adj = rkExtractReceiptAdjustments(parsedLines, postSubDisc, postSubFee, parsedItems, totalAmt);
+  if (parsedItems.length >= 2 && totalAmt > 0 && adj.discount === 0 && adj.tax === 0) {
     var itemsSum = parsedItems.reduce(function (acc, it) { return acc + (Number(it.amt) || 0); }, 0);
     if (itemsSum > 0 && itemsSum !== totalAmt && !hasChange && Math.abs(totalAmt - itemsSum) / itemsSum <= 0.15) {
       if (tenderAmt === 0 || Math.abs(tenderAmt - itemsSum) / itemsSum <= 0.05) {
@@ -1277,6 +1278,8 @@ if (candIso.slice(0, 4) === _baseToday.slice(0, 4)) dateIso = candIso;
   return {
     total: totalAmt,
     amt: totalAmt,
+    discount: adj.discount,
+    tax: adj.tax,
     merchant: merchant.slice(0, 40),
     cat: cat,
     dir: '-',
@@ -1291,6 +1294,40 @@ if (candIso.slice(0, 4) === _baseToday.slice(0, 4)) dateIso = candIso;
       ? (isEstimate ? 'Estimasi dari Harga Jual · cek ulang' : 'Hasil baca struk')
       : 'Nominal belum terbaca otomatis'
   };
+}
+
+function rkExtractReceiptAdjustments(parsedLines, postSubDisc, postSubFee, parsedItems, totalAmt) {
+  var disc = Math.max(0, Number(postSubDisc) || 0);
+  var tax = Math.max(0, Number(postSubFee) || 0);
+  if (disc === 0) {
+    var totalDiscVal = 0;
+    var sumDiscVal = 0;
+    for (var i = 0; i < parsedLines.length; i++) {
+      var pl = parsedLines[i];
+      if (pl.role !== 'DISCOUNT' || !pl.amts || !pl.amts.length) continue;
+      var negs = pl.amts.filter(function (a) { return a.isNeg; });
+      var pos = pl.amts.filter(function (a) { return !a.isNeg; });
+      var val = negs.length ? negs[negs.length - 1].val : (pos.length ? pos[pos.length - 1].val : 0);
+      if (!(val > 0) || (/round\s*down|rounc/i.test(pl.raw) && val >= 1000)) continue;
+      if (/\b(?:total\s*disc(?:ount)?|total\s*diskon|total\s*potongan)\b/i.test(pl.raw)) totalDiscVal = val;
+      else sumDiscVal += val;
+    }
+    disc = totalDiscVal > 0 ? totalDiscVal : sumDiscVal;
+  }
+  if (tax === 0) {
+    for (var j = 0; j < parsedLines.length; j++) {
+      var pf = parsedLines[j];
+      if (pf.role !== 'FEE' || !pf.amts || !pf.amts.length) continue;
+      if (/\b(?:termasuk|incl|included|dpp)\b/i.test(pf.raw)) continue;
+      var fPos = pf.amts.filter(function (a) { return !a.isNeg && a.val > 0; });
+      if (fPos.length) tax += fPos[fPos.length - 1].val;
+    }
+  }
+  if (tax > 0 && Array.isArray(parsedItems) && parsedItems.length > 0 && totalAmt > 0) {
+    var itemsSum = parsedItems.reduce(function (acc, it) { return acc + (Number(it.amt) || 0); }, 0);
+    if (itemsSum === totalAmt) tax = 0;
+  }
+  return { discount: Math.max(0, Math.round(disc)), tax: Math.max(0, Math.round(tax)) };
 }
 
 function rkFormatPaymentHint(raw) {
@@ -1341,7 +1378,7 @@ function rkIsReceiptProductNameLine(ln, skipRe) {
 }
 
 function rkExtractReceiptItemsFromText(rawText, totalAmt) {
-  var skipRe = /^(?:total|tota[)\]]|grand\s*total|sub\s*total|subtotal|tunai|tuna|cash|kembalian|change|kembali|ppn|dpp|pajak|tax|diskon|discount|voucher|hemat|bayar|pembayaran|kartu|qris|debit|transfer|saldo|tanggal|tgl|kasir|no\.?\s*nota|nota|invoice|order|terima\s*kasih|thank\s*you)(?:\b|\s|$)/i;
+  var skipRe = /^(?:total|tota[)\]]|grand\s*total|sub\s*total|subtotal|tunai|tuna|cash|kembalian|change|kembali|ppn|dpp|pajak|tax|pb1|service\s*charge|svc|ongkir|biaya\s*(?:admin|layanan|transaksi)|diskon|discount|voucher|hemat|bayar|pembayaran|kartu|qris|debit|transfer|saldo|tanggal|tgl|kasir|no\.?\s*nota|nota|invoice|order|terima\s*kasih|thank\s*you)(?:\b|\s|$)/i;
   var stopRe = /^(?:total|tota[)\]]|grand\s*total|tunai|tuna|cash|kembalian|pembayaran)(?:\b|\s|$)/i;
   var lines = String(rawText || '').replace(/\r\n?/g, '\n').split('\n').map(function (x) { return x.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
   var out = [];
@@ -1373,7 +1410,8 @@ function rkExtractReceiptItemsFromText(rawText, totalAmt) {
   return out;
 }
 
-function rkReconcileReceiptItems(rawItems, total) {
+function rkReconcileReceiptItems(rawItems, total, opts) {
+  opts = opts || {};
   var list = (Array.isArray(rawItems) ? rawItems : [])
     .map(function (it) {
       return {
@@ -1386,7 +1424,7 @@ function rkReconcileReceiptItems(rawItems, total) {
   var sum = list.reduce(function (acc, it) { return acc + it.amt; }, 0);
   var diff = total - sum;
   if (diff > 0) {
-    list.push({ name: 'Biaya Lain / Ongkir', amt: diff });
+    list.push({ name: Number(opts.tax) > 0 ? 'Pajak / Layanan' : 'Biaya Lain / Ongkir', amt: diff });
     return list;
   }
   if (diff < 0 && sum > 0) {
@@ -1419,7 +1457,7 @@ function rkBuildReceiptSavedTransactions(receipt, opts) {
   var dIso = String(rc.date || '').slice(0, 10);
   var cardId = String(opts.cardId || '');
   var nowTs = Number(opts.nowTs) || Date.now();
-  var items = rkReconcileReceiptItems(rc.items, total);
+  var items = rkReconcileReceiptItems(rc.items, total, { tax: Number(rc.tax) || 0 });
 
   if (items.length <= 1) {
     return [{

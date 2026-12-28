@@ -645,3 +645,192 @@ test('10. Viewfinder scan: tanpa .m-scs-badge dan 0 kotak palsu saat blocks koso
     w.close();
   }
 });
+
+test('11. sanitizeReceiptPayload(): discount & tax eksplisit, default 0, guard PPN inklusif', async () => {
+  const { sanitizeReceiptPayload } = await import(pathToFileURL(path.join(ROOT, 'bot', 'worker.mjs')).href);
+
+  const matahari = sanitizeReceiptPayload({
+    merchant: 'Matahari',
+    total: 116950,
+    discount: 114950,
+    tax: 0,
+    items: [
+      { name: 'LONG PANTS CULLOUE', qty: '1', amt: 229900 },
+      { name: 'KSB SIZE S', qty: '1', amt: 2000 },
+    ],
+  }, 2026);
+  assert.equal(matahari.discount, 114950);
+  assert.equal(matahari.tax, 0);
+
+  const resto = sanitizeReceiptPayload({
+    merchant: 'Solaria',
+    total: 132000,
+    discount: 0,
+    tax: 12000,
+    items: [{ name: 'Nasi Goreng', qty: '2', amt: 120000 }],
+  }, 2026);
+  assert.equal(resto.discount, 0);
+  assert.equal(resto.tax, 12000);
+
+  const defaults = sanitizeReceiptPayload({
+    merchant: 'Alfamart',
+    total: 38000,
+    discount: -500,
+    items: [],
+  }, 2026);
+  assert.equal(defaults.discount, 0);
+  assert.equal(defaults.tax, 0);
+
+  const ppnInklusif = sanitizeReceiptPayload({
+    merchant: 'Alfamart',
+    total: 38000,
+    tax: 3800,
+    items: [
+      { name: 'Cimory', amt: 2000 },
+      { name: 'Kanzler', amt: 36000 },
+    ],
+  }, 2026);
+  assert.equal(ppnInklusif.tax, 0, 'PPN inklusif (sum(items) === total) wajib di-reset ke 0');
+});
+
+test('12. rkBuildReceiptSavedTransactions & rkParseIndoReceiptText: Pajak / Layanan, Diskon Rp 0 drift & note bersih', () => {
+  const restoTx = smartInput.rkBuildReceiptSavedTransactions({
+    merchant: 'Restoran Sederhana',
+    total: 132000,
+    tax: 12000,
+    dir: '-',
+    cat: 'Makanan',
+    date: '2026-12-28',
+    items: [
+      { name: 'Rendang', qty: '2 x 35.000', amt: 70000 },
+      { name: 'Ayam Pop', qty: '2 pcs', amt: 50000 },
+    ],
+  }, { cardId: 'dompet-utama', nowTs: 1700000001000 });
+  assert.equal(restoTx.length, 3);
+  assert.equal(restoTx[2].note, 'Pajak / Layanan');
+  assert.equal(restoTx[2].amt, 12000);
+  assert.equal(restoTx.reduce((s, x) => s + x.amt, 0), 132000);
+
+  const matahariTx = smartInput.rkBuildReceiptSavedTransactions({
+    merchant: 'Matahari',
+    total: 116950,
+    discount: 114950,
+    dir: '-',
+    cat: 'Belanja',
+    date: '2026-12-28',
+    items: [
+      { name: 'LONG PANTS CULLOUE', qty: '1x', amt: 229900 },
+      { name: 'KSB SIZE S', qty: '1', amt: 2000 },
+    ],
+  }, { cardId: 'dompet-utama', nowTs: 1700000002000 });
+  assert.equal(matahariTx.length, 2);
+  assert.equal(matahariTx.reduce((s, x) => s + x.amt, 0), 116950);
+  assert.equal(matahariTx[0].note, 'LONG PANTS CULLOUE');
+  assert.equal(matahariTx[1].note, 'KSB SIZE S');
+
+  const parsedDisc = smartInput.rkParseIndoReceiptText([
+    'MATAHARI',
+    'LONG PANTS CULLOUE 229.900',
+    'KSB SIZE S 2.000',
+    'Diskon -114.950',
+    'TOTAL Rp 116.950',
+  ].join('\n'), { today: '2026-12-28' });
+  assert.equal(parsedDisc.discount, 114950);
+  assert.equal(parsedDisc.tax, 0);
+
+  const parsedTax = smartInput.rkParseIndoReceiptText([
+    'RESTO PADANG',
+    'Rendang 70.000',
+    'Ayam Pop 50.000',
+    'PB1 12.000',
+    'TOTAL Rp 132.000',
+  ].join('\n'), { today: '2026-12-28' });
+  assert.equal(parsedTax.tax, 12000);
+  assert.equal(parsedTax.discount, 0);
+
+  const parsedIncl = smartInput.rkParseIndoReceiptText([
+    'ALFAMART',
+    'Cimory 2.000',
+    'Kanzler 36.000',
+    'PPN 3.800',
+    'TOTAL Rp 38.000',
+  ].join('\n'), { today: '2026-12-28' });
+  assert.equal(parsedIncl.tax, 0, 'PPN inklusif saat sum(items) === total wajib 0');
+});
+
+test('13. UI #m-sheet-catat-scan: 0 badge Grup, format 1-baris qty, baris kondisional Diskon & Pajak tanpa Total bawah', async () => {
+  const t = await freshApkBoot();
+  const { w, $ } = t;
+  try {
+    const sSheet = $('m-sheet-catat-scan') || null;
+    // Cabang A: Struk diskon Matahari
+    w.rkProtoApkKas.openScanConfirm({
+      merchant: 'Matahari',
+      total: 116950,
+      discount: 114950,
+      tax: 0,
+      cat: 'Belanja',
+      date: '2026-12-28',
+      items: [
+        { name: 'LONG PANTS CULLOUE', qty: '1x', amt: 229900 },
+        { name: 'KSB SIZE S', qty: '1 pcs', amt: 2000 },
+      ],
+    });
+    const sh = $('m-sheet-catat-scan');
+    assert.ok(sh && sh.classList.contains('open'));
+    assert.equal(sh.querySelector('.m-scs-items-badge'), null, 'Badge Grup/1 item wajib dihapus');
+    assert.doesNotMatch(sh.textContent, /Grup\s+\d+\s+item|\b1\s+item\b/i);
+    assert.match(sh.querySelector('.m-scs-items-hd').textContent, /Daftar Item \(2\)/);
+    assert.equal(sh.querySelectorAll('.m-scs-item-sub').length, 0, 'Sub-baris qty lama wajib dihapus');
+    assert.equal(sh.querySelectorAll('.m-scs-item-qty')[0].textContent, '1');
+    assert.equal(sh.querySelectorAll('.m-scs-item-nm')[0].textContent, 'LONG PANTS CULLOUE');
+    const adjA = sh.querySelector('.m-scs-adj-wrap');
+    assert.ok(adjA, 'Baris penyesuaian wajib tampil saat discount > 0');
+    assert.match(adjA.textContent, /Diskon \/ Potongan/);
+    assert.match(adjA.textContent, /−Rp\s*114\.950/);
+    assert.doesNotMatch(adjA.textContent, /Pajak \/ Layanan/);
+    assert.doesNotMatch(adjA.textContent, /\bTotal\b/i, 'Dilarang menampilkan baris Total di bawah daftar item');
+
+    // Cabang B: Struk restoran dengan pajak
+    w.rkProtoApkKas.openScanConfirm({
+      merchant: 'Restoran Sederhana',
+      total: 132000,
+      discount: 0,
+      tax: 12000,
+      cat: 'Makanan',
+      date: '2026-12-28',
+      items: [
+        { name: 'Rendang', qty: '2 x 35.000', amt: 70000 },
+        { name: 'Ayam Pop', qty: '2 pcs', amt: 50000 },
+      ],
+    });
+    assert.equal(sh.querySelectorAll('.m-scs-item-qty')[0].textContent, '2');
+    const adjB = sh.querySelector('.m-scs-adj-wrap');
+    assert.ok(adjB, 'Baris penyesuaian wajib tampil saat tax > 0');
+    assert.match(adjB.textContent, /Pajak \/ Layanan/);
+    assert.match(adjB.textContent, /\+Rp\s*12\.000/);
+    assert.doesNotMatch(adjB.textContent, /Diskon \/ Potongan/);
+    assert.doesNotMatch(adjB.textContent, /\bTotal\b/i);
+
+    // Cabang C: Minimarket bersih tanpa diskon & pajak + normalisasi qty
+    w.rkProtoApkKas.openScanConfirm({
+      merchant: 'Alfamart',
+      total: 58000,
+      discount: 0,
+      tax: 0,
+      cat: 'Belanja',
+      date: '2026-12-28',
+      items: [
+        { name: 'Cimory', qty: '', amt: 2000 },
+        { name: 'Le Minerale', qty: '2x', amt: 8000 },
+        { name: 'Cuci Kering', qty: '6 KG', amt: 48000 },
+      ],
+    });
+    const qtysC = Array.from(sh.querySelectorAll('.m-scs-item-qty')).map((el) => el.textContent);
+    assert.deepEqual(qtysC, ['1', '2', '6 KG']);
+    assert.equal(sh.querySelector('.m-scs-adj-wrap'), null, 'Tidak boleh ada baris penyesuaian/divider saat discount=0 & tax=0');
+    void sSheet;
+  } finally {
+    w.close();
+  }
+});

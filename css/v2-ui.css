@@ -24378,37 +24378,72 @@ body[data-shell="mobile-app"] #mobile-app-shell .m-scs-items-hd {
   font-size: 12px;
   font-weight: 800;
 }
-body[data-shell="mobile-app"] #mobile-app-shell .m-scs-items-badge {
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--text-muted, #64748b);
-  background: var(--bg-subtle, #edf1ec);
-  padding: 3px 8px;
-  border-radius: 999px;
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-items-list {
+  display: flex;
+  flex-direction: column;
 }
 body[data-shell="mobile-app"] #mobile-app-shell .m-scs-item-row {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
-  padding: 6px 0;
+  gap: 10px;
+  padding: 7px 0;
   border-bottom: 1px solid var(--border-subtle, #dce3ec);
-  font-size: 12px;
+  font-size: 12.5px;
 }
 body[data-shell="mobile-app"] #mobile-app-shell .m-scs-item-row:last-child {
   border-bottom: 0;
-  padding-bottom: 0;
+  padding-bottom: 2px;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-item-main {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-item-qty {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--text-muted, #64748b);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 body[data-shell="mobile-app"] #mobile-app-shell .m-scs-item-nm {
   font-weight: 700;
-}
-body[data-shell="mobile-app"] #mobile-app-shell .m-scs-item-sub {
-  font-size: 10.5px;
-  color: var(--text-muted, #64748b);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 body[data-shell="mobile-app"] #mobile-app-shell .m-scs-item-amt {
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  flex-shrink: 0;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-adj-wrap {
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-strong, #cbd5e1);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-adj-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-adj-k {
+  color: var(--text-secondary, #475569);
+  font-weight: 600;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-adj-v {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  white-space: nowrap;
+  color: var(--crimson, #c93b3b);
 }
 body[data-shell="mobile-app"] #mobile-app-shell .m-scs-err {
   padding: 8px 10px;
@@ -24612,6 +24647,12 @@ html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #
 }
 html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell .m-scs-meta-card.is-ambig .m-scs-meta-v {
   color: var(--amber-light, #fbbf24);
+}
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell .m-scs-adj-wrap {
+  border-top-color: var(--border-subtle, rgba(255, 255, 255, 0.16));
+}
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell .m-scs-adj-k {
+  color: var(--text-secondary, #cbd5e1);
 }
 @media (prefers-reduced-motion: reduce) {
   body[data-shell="mobile-app"] #mobile-app-shell :is(.m-scs-stage, .m-scs-laser, .m-scs-ocr-box) {

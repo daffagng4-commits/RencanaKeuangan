@@ -60,9 +60,17 @@ export function sanitizeReceiptPayload(raw, activeYear) {
         .filter((it) => it.name && it.amt > 0)
         .slice(0, 40)
     : [];
+  const discount = Math.max(0, Math.round(Number(src.discount) || 0));
+  let tax = Math.max(0, Math.round(Number(src.tax) || 0));
+  if (tax > 0 && items.length > 0 && total > 0) {
+    const itemsSum = items.reduce((acc, it) => acc + it.amt, 0);
+    if (itemsSum === total) tax = 0;
+  }
   return {
     merchant: String(src.merchant || 'Struk Belanja').trim().slice(0, 40) || 'Struk Belanja',
     total,
+    discount,
+    tax,
     dir,
     date: dateOk ? rawDate : '',
     category: cat,
@@ -79,9 +87,12 @@ function supportsThinkingBudget(model) {
 function buildGeminiReceiptRequest(imageBase64, mimeType, activeYear, model) {
   const prompt =
     'Ekstrak data struk/nota Indonesia ke JSON ketat tanpa markdown. ' +
-    'Format: {"merchant":string,"total":number,"dir":"-"|"+","date":"YYYY-MM-DD","category":string,"note":string,"paymentHint":string,"items":[{"name":string,"qty":string,"unitPrice":number,"amt":number}]}. ' +
+    'Format: {"merchant":string,"total":number,"discount":number,"tax":number,"dir":"-"|"+","date":"YYYY-MM-DD","category":string,"note":string,"paymentHint":string,"items":[{"name":string,"qty":string,"unitPrice":number,"amt":number}]}. ' +
     'merchant adalah nama toko/bengkel di header (bukan alamat jalan). ' +
     'total adalah grand total akhir yang dibayar (integer Rupiah). Tahun aktif: ' + activeYear + '. ' +
+    'discount adalah total seluruh potongan/diskon/promo/voucher yang tertulis eksplisit di struk (integer Rupiah >= 0); jika tidak tertulis wajib 0, dilarang menghitung dari selisih angka. ' +
+    'tax adalah total pajak tambahan/PB1/service charge di luar harga item yang tertulis eksplisit di struk (integer Rupiah >= 0); wajib abaikan DPP/PPN inklusif (harga item sudah termasuk PPN); jika tidak tertulis wajib 0. ' +
+    'dir wajib "-" untuk semua struk belanja/pembelian/pembayaran; gunakan "+" hanya jika bukti uang masuk/refund/gaji. ' +
     'category pilih dari: Makanan, Transport (bengkel/servis/oli/spare part/BBM), Belanja (minimarket), Tagihan rutin, Langganan, Kesehatan, Pendidikan, Hiburan, Investasi, Penginapan, Lainnya. ' +
     'paymentHint diisi nama bank/e-wallet/Tunai jika tertulis (mis. "BCA", "Mandiri", "Tunai"). ' +
     'items memuat semua baris barang/jasa dengan amt integer Rupiah.';
