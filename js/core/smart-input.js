@@ -599,15 +599,24 @@ function rkParseQuickTxMulti(text, opts) {
   });
 }
 
-var RK_RECEIPT_ADDR_LINE_RE = /^\s*(?:jl\.?|jln\.?|jalan|ruko|blok|rt\.?\s*\d|rw\.?\s*\d|kel\.?|kec\.?|desa|kab\.?|kota|telp|telepon|tlp|wa\b|hp\b|no\.?\s*rek|rekening|terbilang|hormat\s+kami|transfer\s+rekening)\b/i;
+var RK_RECEIPT_ADDR_LINE_RE = /^\s*(?:jl\.?|jln\.?|jalan|j1\.?|31\.?|il\.?|ji\.?|ruko|blok|rt\.?\s*\d|rw\.?\s*\d|kel\.?|kec\.?|desa|kab\.?|kota|telp|telepon|tlp|wa\b|hp\b|no\.?\s*rek|rekening|terbilang|hormat\s+kami|transfer\s+rekening)\b/i;
+
+function rkIsReceiptAddressLine(rawLn) {
+  var ln = String(rawLn || '').trim();
+  if (!ln) return false;
+  if (RK_RECEIPT_ADDR_LINE_RE.test(ln)) return true;
+  if (/^\d{1,2}\.\s*(?:villa|kenangan|mutiara|raya|sudirman|thamrin|diponegoro|gajah|malioboro|gatot|ahmad|soekarno|hatta)\b/i.test(ln)) return true;
+  if (/^\d{1,2}\.\s+[a-z]+\s+[a-z]+.*(?:\bruko\b|\bblok\b|\bmansion\b|\bno\.?\s*\d|\b\d{5}\b)/i.test(ln)) return true;
+  return false;
+}
 
 function rkParseIndoReceiptText(rawText, opts) {
   opts = opts || {};
   var src = String(rawText || '').replace(/\r\n?/g, '\n');
   var lines = src.split('\n').map(function (ln) { return ln.trim(); }).filter(Boolean);
   var fullLow = src.toLowerCase();
-  var nonAddrLines = lines.filter(function (ln) { return !RK_RECEIPT_ADDR_LINE_RE.test(ln); });
-  var brandScanLow = nonAddrLines.join('\n').replace(/\b(?:jl\.?|jln\.?|jalan)\s+[^\n,;|]{2,45}/gi, ' ').toLowerCase();
+  var nonAddrLines = lines.filter(function (ln) { return !rkIsReceiptAddressLine(ln); });
+  var brandScanLow = nonAddrLines.join('\n').replace(/\b(?:jl\.?|jln\.?|jalan|j1\.?|31\.?)\s+[^\n,;|]{2,45}/gi, ' ').toLowerCase();
   var brandScanCompact = brandScanLow.replace(/\s+/g, '');
 
   function normLabelStr(s) {
@@ -840,7 +849,7 @@ return 'IGNORE';
     }
     if (/\bpajak\b/i.test(n) && /\b(?:price|dpp|tariff)\b/i.test(n)) return 'IGNORE';
     if (/\b(?:change|c[ah]n?ge|k[ef][mnrsdt]{0,2}[bd][ae][li1]?\s*[i1l]?(?:an)?|uang\s*kembali)\b/i.test(n)) return 'CHANGE';
-    if (/\b(?:[tl1i][o0]tal\s*payment|bayar\s*tunai|uang\s*tunai|tunal|tunai|cash(?!back)|tender(?:ed)?|dibayar(?:\s*tunai)?)\b/i.test(n) || /\b[tl]una[i1l]?(?=\s*[:=|\s]\s*(?:rp|[0-9]))/i.test(n) || /\bcah(?=\s*[:=])/i.test(n)) {
+    if (/\b(?:[tl1i][o0]tal\s*payment|bayar\s*tunai|uang\s*tunai|tunal|tunai|tuna|cash(?!back)|tender(?:ed)?|dibayar(?:\s*tunai)?)\b/i.test(n) || /\b[tl]una[i1l]?(?=\s*[:=|\s]\s*(?:rp|[0-9]))/i.test(n) || /\bcah(?=\s*[:=])/i.test(n)) {
 return 'TENDER';
     }
     if (/\b(?:grand\s*[tl1i][o0]tal|[tl1i][o0]tal\s*belanja|[tl1i][o0]tal\s*tagihan|[tl1i][o0]tal\s*transaksi|[tl1i][o0]tal\s*amount|net\s*amount|amount\s*due|jumlah\s*harus\s*dibayar|harus\s*dibayar|jumlah\s*(?:bayar|transfer|tagihan|pembayaran)|[tl1i][o0]tal\s*(?:bayar|pembayaran|akhir|debet)|net\s*[tl1i][o0]tal|belanja\s*nett?)\b/i.test(n)) {
@@ -853,7 +862,7 @@ return 'TOTAL_STRONG';
     if (/\b(biaya\s*(?:admin|layanan|transaksi)|service(?:\s*charge)?|svc|pb1|ongkir|admin)\b/i.test(n)) return 'FEE';
     if (/\b(?:tax|vat|ppn|pajak)\b/i.test(n)) return 'FEE';
     if (/\b(?:nominal|jumlah)\b/i.test(n) && !/\b(?:item|barang|qty)\b/i.test(n)) return 'DIGITAL_NOMINAL';
-    if (/(?:^|[\s\[(|])[tl1i][o0][rtd][a4][l1i]\b/i.test(n) && !/\b[tl1i][o0][rtd][a4][l1i]\s*(?:item|qty|kuantitas|barang|produk|pcs|disc|diskon|hemat|saving|payment|pament|parent|pajak|ppn)\b/i.test(n)) {
+    if (/(?:^|[\s\[(|])[tl1i][o0][rtd][a4][l1i)]\b/i.test(n) && !/\b[tl1i][o0][rtd][a4][l1i]\s*(?:item|qty|kuantitas|barang|produk|pcs|disc|diskon|hemat|saving|payment|pament|parent|pajak|ppn)\b/i.test(n)) {
 return 'TOTAL_PLAIN';
     }
     if (/\btagihan\b/i.test(n) && !/\b(?:no|nomor|id|kode)\s*\.?\s*tagihan\b/i.test(n)) {
@@ -1254,6 +1263,17 @@ if (candIso.slice(0, 4) === _baseToday.slice(0, 4)) dateIso = candIso;
     }
   }
 
+  var parsedItems = rkExtractReceiptItemsFromText(src, totalAmt);
+  if (parsedItems.length >= 2 && totalAmt > 0) {
+    var itemsSum = parsedItems.reduce(function (acc, it) { return acc + (Number(it.amt) || 0); }, 0);
+    if (itemsSum > 0 && itemsSum !== totalAmt && !hasChange && Math.abs(totalAmt - itemsSum) / itemsSum <= 0.15) {
+      if (tenderAmt === 0 || Math.abs(tenderAmt - itemsSum) / itemsSum <= 0.05) {
+        totalAmt = itemsSum;
+        arithVerified = true;
+      }
+    }
+  }
+
   return {
     total: totalAmt,
     amt: totalAmt,
@@ -1266,7 +1286,7 @@ if (candIso.slice(0, 4) === _baseToday.slice(0, 4)) dateIso = candIso;
     arithVerified: Boolean(arithVerified),
     matchedLine: matchedLine,
     paymentHint: rkExtractReceiptPaymentHint(src),
-    items: rkExtractReceiptItemsFromText(src, totalAmt),
+    items: parsedItems,
     sub: totalAmt > 0
       ? (isEstimate ? 'Estimasi dari Harga Jual · cek ulang' : 'Hasil baca struk')
       : 'Nominal belum terbaca otomatis'
@@ -1287,24 +1307,62 @@ function rkFormatPaymentHint(raw) {
 
 function rkExtractReceiptPaymentHint(rawText) {
   var src = String(rawText || '');
-  var m = src.match(/\b(?:transfer(?:\s+(?:ke|via|rekening|bank))?|rekening|rek\.?|bank|debit|kredit|kartu|via|pakai|bayar|metode(?:\s+bayar)?)\s*[:\-]?\s*(bca|bri|bni|mandiri|bsi|cimb|danamon|permata|ocbc|jago|jenius|blu|seabank|ovo|gopay|dana|shopeepay|linkaja|qris|tunai|cash)\b/i);
+  var payNames = '(bca|bri|bni|mandiri|bsi|cimb|danamon|permata|ocbc|jago|jenius|blu|seabank|ovo|gopay|dana|shopeepay|linkaja|qris|tunai|cash)';
+  var m = src.match(new RegExp('\\b(?:transfer(?:\\s+(?:ke|via|rekening|bank))?|rekening|rek\\.?|bank|debit|kredit|kartu|via|pakai|bayar|metode(?:\\s+bayar)?)\\s*[:\\-]?\\s*' + payNames + '\\b', 'i'));
   if (m) return rkFormatPaymentHint(m[1]);
-  if (/\b(?:uang\s+tunai|tunai)\b/i.test(src)) return 'Tunai';
+  var mFrag = src.match(new RegExp('(?:ansfer|ening|rekening|transfer|debit|kredit|bank|kartu)\\b[^\\n]{0,18}\\b' + payNames + '\\b', 'i'));
+  if (mFrag) return rkFormatPaymentHint(mFrag[1]);
+  if (/\b(?:uang\s+tunai|tunai|tuna)\b/i.test(src)) return 'Tunai';
   return '';
 }
 
+function rkParseQtyPriceLine(ln) {
+  var s = String(ln || '').trim();
+  if (!s) return null;
+  var m = s.match(/^(?:[0-9]{1,2}\s*[xX×%]|[iItT1l|][xX×%]|[xX×]|[1][4]|[0-9]{1,2})\s*(?:rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+|\d{4,7})(?:\s+(?:rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+|\d{4,7}))?$/i);
+  if (!m) return null;
+  var n1 = Math.round(parseInt(m[1].replace(/[^\d]/g, ''), 10) || 0);
+  var n2 = m[2] ? Math.round(parseInt(m[2].replace(/[^\d]/g, ''), 10) || 0) : n1;
+  if (!(n2 > 0)) return null;
+  var qRaw = s.split(/\s+/)[0];
+  var qty = /^[0-9]+[xX×]$/.test(qRaw) ? qRaw.toLowerCase() : '1x';
+  return { qty: qty, unitPrice: n1 > 0 ? n1 : n2, amt: n2 };
+}
+
+function rkIsReceiptProductNameLine(ln, skipRe) {
+  var s = String(ln || '').trim();
+  if (s.length < 3 || !/[a-zA-Z]{2,}/.test(s)) return false;
+  if (skipRe.test(s) || rkIsReceiptAddressLine(s)) return false;
+  if (/\b\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\b/.test(s)) return false;
+  if (/^(?:alfamart|alfamidi|indomaret|superindo|belanja\s+puas|harga\s+pas|barang\s+yang\s+sudah|b?isa\s+dikembalikan|tidak\s+b|lunas|nama\s+barang|service\s*&|bengkel|nota\b|merk\s*\/|no\.?\s*pol|kepada\s+yth|banyak\s*nya)/i.test(s)) return false;
+  if (/[-=_*]{4,}/.test(s) || /(?:rp\.?\s*)?(?:\d{1,3}(?:[.,]\d{3})+|\d{4,7})$/i.test(s)) return false;
+  if (rkParseQtyPriceLine(s)) return false;
+  return true;
+}
+
 function rkExtractReceiptItemsFromText(rawText, totalAmt) {
-  var skipRe = /^(?:total|grand\s*total|sub\s*total|subtotal|tunai|cash|kembalian|change|kembali|ppn|dpp|pajak|tax|diskon|discount|voucher|hemat|bayar|pembayaran|kartu|qris|debit|transfer|saldo|tanggal|tgl|kasir|no\.?\s*nota|nota|invoice|order|terima\s*kasih|thank\s*you)\b/i;
-  var lines = String(rawText || '').replace(/\r\n?/g, '\n').split('\n');
+  var skipRe = /^(?:total|tota\)|grand\s*total|sub\s*total|subtotal|tunai|tuna|cash|kembalian|change|kembali|ppn|dpp|pajak|tax|diskon|discount|voucher|hemat|bayar|pembayaran|kartu|qris|debit|transfer|saldo|tanggal|tgl|kasir|no\.?\s*nota|nota|invoice|order|terima\s*kasih|thank\s*you)\b/i;
+  var stopRe = /^(?:total|tota\)|grand\s*total|tunai|tuna|cash|kembalian|pembayaran)\b/i;
+  var lines = String(rawText || '').replace(/\r\n?/g, '\n').split('\n').map(function (x) { return x.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
   var out = [];
   for (var i = 0; i < lines.length && out.length < 30; i++) {
-    var ln = lines[i].replace(/\s+/g, ' ').trim();
-    if (!ln || ln.length < 4 || skipRe.test(ln) || RK_RECEIPT_ADDR_LINE_RE.test(ln)) continue;
+    var ln = lines[i].replace(/\s+[|Il]\s*$/, '').trim();
+    if (out.length > 0 && stopRe.test(ln)) break;
+    if (ln.length < 3 || skipRe.test(ln) || rkIsReceiptAddressLine(ln)) continue;
     if (/\b\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\b/.test(ln)) continue;
+    if (rkIsReceiptProductNameLine(ln, skipRe) && i + 1 < lines.length) {
+      var qp = rkParseQtyPriceLine(lines[i + 1].replace(/\s+[|Il]\s*$/, '').trim());
+      if (qp && (!(totalAmt > 0) || qp.amt <= totalAmt * 1.05)) {
+        out.push({ name: ln.slice(0, 40), qty: qp.qty, unitPrice: qp.unitPrice, amt: qp.amt });
+        i += 1;
+        continue;
+      }
+    }
+    if (rkParseQtyPriceLine(ln)) continue;
     var rowM = ln.match(/^(.{2,38}?)\s+(?:rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+|\d{4,7})$/i);
     if (!rowM) continue;
     var nameRaw = rowM[1].replace(/[:\-]+$/, '').trim();
-    if (!nameRaw || skipRe.test(nameRaw) || !/[a-zA-Z]{2,}/.test(nameRaw)) continue;
+    if (!nameRaw || skipRe.test(nameRaw) || !/[a-zA-Z]{2,}/.test(nameRaw) || /^(?:[0-9]{1,2}|[it1l]?[x×%]|x)$/i.test(nameRaw)) continue;
     var amt = Math.round(parseInt(rowM[2].replace(/[^\d]/g, ''), 10) || 0);
     if (!(amt > 0) || (totalAmt > 0 && amt > totalAmt * 1.05)) continue;
     var qtyM = nameRaw.match(/^(\d+)\s*[xX×]\s*(.+)$/);

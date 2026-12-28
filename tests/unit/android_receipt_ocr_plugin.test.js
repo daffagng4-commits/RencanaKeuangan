@@ -58,5 +58,6 @@ test('3. ReceiptOcrPlugin.java: Capacitor 8 plugin, downscale inSampleSize, norm
   assert.ok(src.includes('TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)'), 'Harus memakai Google ML Kit thin TextRecognition');
   assert.ok(src.includes('bitmap.recycle()'), 'Harus memanggil bitmap.recycle() untuk mencegah OOM');
   assert.ok(src.includes('"blocks"') && src.includes('"box"'), 'Harus mengembalikan blocks dengan bounding box');
+  assert.ok(src.includes('block.getLines()') && src.includes('Text.Line'), 'Harus mengiterasi per-baris (block.getLines / Text.Line) agar kotak rapat memeluk tiap baris');
   assert.ok(src.includes('handleOnDestroy'), 'Harus menutup recognizer pada handleOnDestroy');
 });

@@ -72,12 +72,23 @@ export function sanitizeReceiptPayload(raw, activeYear) {
   };
 }
 
-function buildGeminiReceiptRequest(imageBase64, mimeType, activeYear) {
+function supportsThinkingBudget(model) {
+  return !/^gemini-2\.0\b/i.test(String(model || '').trim());
+}
+
+function buildGeminiReceiptRequest(imageBase64, mimeType, activeYear, model) {
   const prompt =
     'Ekstrak data struk/nota Indonesia ke JSON ketat tanpa markdown. ' +
     'Format: {"merchant":string,"total":number,"dir":"-"|"+","date":"YYYY-MM-DD","category":string,"note":string,"paymentHint":string,"items":[{"name":string,"qty":string,"unitPrice":number,"amt":number}]}. ' +
-    'Total adalah grand total akhir yang dibayar (integer Rupiah). Tahun aktif: ' + activeYear + '. ' +
-    'paymentHint diisi nama bank/kartu/tunai jika tertulis (mis. "BCA", "Mandiri", "Tunai").';
+    'merchant adalah nama toko/bengkel di header (bukan alamat jalan). ' +
+    'total adalah grand total akhir yang dibayar (integer Rupiah). Tahun aktif: ' + activeYear + '. ' +
+    'category pilih dari: Makanan, Transport (bengkel/servis/oli/spare part/BBM), Belanja (minimarket), Tagihan rutin, Langganan, Kesehatan, Pendidikan, Hiburan, Investasi, Penginapan, Lainnya. ' +
+    'paymentHint diisi nama bank/e-wallet/Tunai jika tertulis (mis. "BCA", "Mandiri", "Tunai"). ' +
+    'items memuat semua baris barang/jasa dengan amt integer Rupiah.';
+  const generationConfig = { responseMimeType: 'application/json', temperature: 0.1 };
+  if (supportsThinkingBudget(model)) {
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  }
   return {
     contents: [{
       parts: [
@@ -85,16 +96,17 @@ function buildGeminiReceiptRequest(imageBase64, mimeType, activeYear) {
         { inline_data: { mime_type: mimeType, data: imageBase64 } },
       ],
     }],
-    generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
+    generationConfig,
   };
 }
 
 function buildGeminiModelCandidates(env) {
   const raw = [
     env && env.GEMINI_MODEL,
+    'gemini-2.5-flash-lite',
+    'gemini-2.5-flash',
+    'gemini-2.0-flash',
     'gemini-flash-latest',
-    'gemini-3.5-flash-lite',
-    'gemini-3.8-flash',
   ];
   const seen = new Set();
   const out = [];
@@ -107,42 +119,57 @@ function buildGeminiModelCandidates(env) {
   return out;
 }
 
-function isModelNotFoundError(status, errText) {
-  if (status === 404) return true;
+function isRetryableGeminiStatus(status, errText) {
+  if (status === 401 || status === 403) return false;
+  if (status === 404 || status === 429 || (status >= 500 && status <= 599)) return true;
   if (status !== 400) return false;
-  return /not\s*found|invalid\s*model|unsupported|models\//i.test(String(errText || ''));
+  return /not\s*found|invalid\s*model|unsupported|models\/|thinkingConfig|thinking_budget/i.test(String(errText || ''));
 }
 
 async function callGeminiWithFallback(rawB64, mimeType, activeYear, env) {
   const candidates = buildGeminiModelCandidates(env);
-  const payload = JSON.stringify(buildGeminiReceiptRequest(rawB64, mimeType, activeYear));
+  const perModelMs = Math.max(50, Math.min(15000, Number(env && env.GEMINI_TIMEOUT_MS) || 7000));
   const modelTried = [];
   let lastErr = 'upstream_error';
   let lastStatus = 502;
   for (const model of candidates) {
     modelTried.push(model);
     const apiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
+    const payload = JSON.stringify(buildGeminiReceiptRequest(rawB64, mimeType, activeYear, model));
+    const signal = (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function')
+      ? AbortSignal.timeout(perModelMs)
+      : undefined;
     let r;
     try {
       r = await fetch(apiUrl, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
         body: payload,
+        signal,
       });
-    } catch (_) {
+    } catch (err) {
+      if (err && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+        lastErr = 'upstream_timeout';
+        lastStatus = 504;
+        continue;
+      }
       return { ok: false, error: 'network_error', modelTried, upstreamStatus: 0 };
     }
     if (!r.ok) {
       const errText = typeof r.text === 'function' ? await r.text().catch(() => '') : '';
       lastErr = 'upstream_' + r.status;
       lastStatus = r.status;
-      if (isModelNotFoundError(r.status, errText)) continue;
+      if (isRetryableGeminiStatus(r.status, errText)) continue;
       return { ok: false, error: lastErr, modelTried, upstreamStatus: lastStatus };
     }
     const j = await r.json().catch(() => null);
     const rawText = j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts[0] && j.candidates[0].content.parts[0].text;
     const parsed = parseLooseJson(rawText);
-    if (!parsed) return { ok: false, error: 'invalid_ai_json', modelTried, upstreamStatus: r.status };
+    if (!parsed) {
+      lastErr = 'invalid_ai_json';
+      lastStatus = r.status;
+      continue;
+    }
     return { ok: true, data: sanitizeReceiptPayload(parsed, activeYear) };
   }
   return { ok: false, error: lastErr, modelTried, upstreamStatus: lastStatus };

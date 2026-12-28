@@ -58,6 +58,20 @@ public class ReceiptOcrPlugin extends Plugin {
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, decodeOpts);
     }
 
+    private void appendBoxItem(JSArray arr, String text, Rect rect, int width, int height) {
+        JSObject item = new JSObject();
+        item.put("text", text != null ? text : "");
+        if (rect != null) {
+            JSObject box = new JSObject();
+            box.put("x", Math.max(0.0, Math.min(1.0, (double) rect.left / width)));
+            box.put("y", Math.max(0.0, Math.min(1.0, (double) rect.top / height)));
+            box.put("w", Math.max(0.0, Math.min(1.0, (double) rect.width() / width)));
+            box.put("h", Math.max(0.0, Math.min(1.0, (double) rect.height() / height)));
+            item.put("box", box);
+        }
+        arr.put(item);
+    }
+
     @PluginMethod
     public void recognizeReceipt(PluginCall call) {
         String imageBase64 = call.getString("imageBase64", "");
@@ -85,18 +99,13 @@ public class ReceiptOcrPlugin extends Plugin {
             .addOnSuccessListener(visionText -> {
                 JSArray blocksArr = new JSArray();
                 for (Text.TextBlock block : visionText.getTextBlocks()) {
-                    Rect rect = block.getBoundingBox();
-                    JSObject item = new JSObject();
-                    item.put("text", block.getText());
-                    if (rect != null) {
-                        JSObject box = new JSObject();
-                        box.put("x", Math.max(0.0, Math.min(1.0, (double) rect.left / width)));
-                        box.put("y", Math.max(0.0, Math.min(1.0, (double) rect.top / height)));
-                        box.put("w", Math.max(0.0, Math.min(1.0, (double) rect.width() / width)));
-                        box.put("h", Math.max(0.0, Math.min(1.0, (double) rect.height() / height)));
-                        item.put("box", box);
+                    if (!block.getLines().isEmpty()) {
+                        for (Text.Line line : block.getLines()) {
+                            appendBoxItem(blocksArr, line.getText(), line.getBoundingBox(), width, height);
+                        }
+                    } else {
+                        appendBoxItem(blocksArr, block.getText(), block.getBoundingBox(), width, height);
                     }
-                    blocksArr.put(item);
                 }
                 JSObject result = new JSObject();
                 result.put("text", visionText.getText());

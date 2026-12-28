@@ -24465,10 +24465,6 @@ body[data-shell="mobile-app"] #mobile-app-shell .m-scs-stage {
   z-index: 990;
   background: var(--scan-stage-bg, #070b12);
   color: var(--scan-stage-ink, #f8fafc);
-  display: flex;
-  flex-direction: column;
-  padding: max(16px, env(safe-area-inset-top, 0px)) 16px max(20px, env(safe-area-inset-bottom, 0px));
-  gap: 12px;
   opacity: 0;
   pointer-events: none;
   transition: opacity 220ms ease;
@@ -24477,78 +24473,74 @@ body[data-shell="mobile-app"] #mobile-app-shell .m-scs-stage.is-open {
   opacity: 1;
   pointer-events: auto;
 }
-body[data-shell="mobile-app"] #mobile-app-shell .m-scs-stage-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
 body[data-shell="mobile-app"] #mobile-app-shell .m-scs-stage-btn {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top, 0px));
+  left: 14px;
+  z-index: 12;
   width: 38px;
   height: 38px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(15, 23, 42, 0.64);
   color: var(--scan-stage-ink, #f8fafc);
   display: grid;
   place-items: center;
   cursor: pointer;
 }
-body[data-shell="mobile-app"] #mobile-app-shell .m-scs-stage-ttl {
-  font-size: 15px;
-  font-weight: 700;
-}
-body[data-shell="mobile-app"] #mobile-app-shell .m-scs-stage-spacer {
-  width: 38px;
-}
 body[data-shell="mobile-app"] #mobile-app-shell .m-scs-viewfinder {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-  border-radius: 26px;
-  background: var(--scan-vf-bg, #111827);
+  position: absolute;
+  inset: 0;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 28px 20px 68px;
-  box-sizing: border-box;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--scan-stage-bg, #070b12);
 }
-body[data-shell="mobile-app"] #mobile-app-shell .m-scs-preview-wrap {
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-media-wrap {
   position: relative;
-  width: min(82%, 290px);
-  max-height: 100%;
-  aspect-ratio: 3 / 4.2;
-  border-radius: 14px;
-  overflow: hidden;
-  background: var(--bg-surface, #faf9f6);
+  width: 100%;
+  height: 100%;
+  flex-shrink: 0;
 }
 body[data-shell="mobile-app"] #mobile-app-shell .m-scs-photo {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
 }
-body[data-shell="mobile-app"] #mobile-app-shell .m-scs-corner {
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-frame {
   position: absolute;
-  width: 26px;
-  height: 26px;
-  border-color: rgba(255, 255, 255, 0.92);
-  border-style: solid;
+  inset: 14px;
+  border-radius: 10px;
+  box-shadow: 0 0 0 9999px rgba(7, 11, 18, 0.48);
   pointer-events: none;
   z-index: 6;
 }
-body[data-shell="mobile-app"] #mobile-app-shell .m-scs-corner.is-tl { top: 20px; left: 18px; border-width: 3px 0 0 3px; border-radius: 10px 0 0 0; }
-body[data-shell="mobile-app"] #mobile-app-shell .m-scs-corner.is-tr { top: 20px; right: 18px; border-width: 3px 3px 0 0; border-radius: 0 10px 0 0; }
-body[data-shell="mobile-app"] #mobile-app-shell .m-scs-corner.is-bl { bottom: 64px; left: 18px; border-width: 0 0 3px 3px; border-radius: 0 0 0 10px; }
-body[data-shell="mobile-app"] #mobile-app-shell .m-scs-corner.is-br { bottom: 64px; right: 18px; border-width: 0 3px 3px 0; border-radius: 0 0 10px 0; }
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-corner {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border-color: rgba(255, 255, 255, 0.94);
+  border-style: solid;
+  pointer-events: none;
+  z-index: 8;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-corner.is-tl { top: 0; left: 0; border-width: 3px 0 0 3px; border-radius: 10px 0 0 0; }
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-corner.is-tr { top: 0; right: 0; border-width: 3px 3px 0 0; border-radius: 0 10px 0 0; }
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-corner.is-bl { bottom: 0; left: 0; border-width: 0 0 3px 3px; border-radius: 0 0 0 10px; }
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-corner.is-br { bottom: 0; right: 0; border-width: 0 3px 3px 0; border-radius: 0 0 10px 0; }
 @keyframes mScsLaserMove {
   0% { transform: translateY(0%); }
   100% { transform: translateY(96%); }
 }
+@keyframes mScsBoxReveal {
+  0% { opacity: 0; transform: scale(0.96); }
+  100% { opacity: 1; transform: scale(1); }
+}
 body[data-shell="mobile-app"] #mobile-app-shell .m-scs-laser-track {
   position: absolute;
-  inset: 28px 18px 68px 18px;
+  inset: 8px 6px;
   overflow: hidden;
   pointer-events: none;
   z-index: 7;
@@ -24578,81 +24570,27 @@ body[data-shell="mobile-app"] #mobile-app-shell .m-scs-ocr-boxes {
   inset: 0;
   pointer-events: none;
   z-index: 5;
-  opacity: 0;
-  transition: opacity 220ms ease;
-}
-body[data-shell="mobile-app"] #mobile-app-shell .m-scs-stage:is(.phase-ocr, .phase-done) .m-scs-ocr-boxes {
   opacity: 1;
 }
 body[data-shell="mobile-app"] #mobile-app-shell .m-scs-ocr-box {
   position: absolute;
-  border-radius: 5px;
+  border-radius: 6px;
   border: 1.5px solid;
-}
-@keyframes mScsMorphSpin {
-  0% { transform: rotate(0deg) scale(0.95); }
-  50% { transform: rotate(180deg) scale(1.08); }
-  100% { transform: rotate(360deg) scale(0.95); }
-}
-body[data-shell="mobile-app"] #mobile-app-shell .m-scs-badge {
-  position: absolute;
-  top: 28px;
-  left: 50%;
-  transform: translateX(-50%) scale(0.86);
-  width: 60px;
-  height: 60px;
-  border-radius: 999px;
-  padding: 3px;
-  background: conic-gradient(var(--accent, #38bdf8), var(--emerald, #34d399), var(--crimson, #fb7185), var(--accent, #38bdf8));
-  z-index: 8;
   opacity: 0;
-  transition: opacity 220ms ease, transform 220ms ease;
-  display: grid;
-  place-items: center;
-}
-body[data-shell="mobile-app"] #mobile-app-shell .m-scs-stage:is(.phase-ocr, .phase-done) .m-scs-badge {
-  opacity: 1;
-  transform: translateX(-50%) scale(1);
-}
-body[data-shell="mobile-app"] #mobile-app-shell .m-scs-badge-in {
-  width: 100%;
-  height: 100%;
-  border-radius: 999px;
-  background: var(--scan-pill-bg, #0f172a);
-  display: grid;
-  place-items: center;
-}
-body[data-shell="mobile-app"] #mobile-app-shell .m-scs-morph {
-  width: 24px;
-  height: 24px;
-  background: linear-gradient(135deg, var(--accent, #38bdf8), var(--emerald, #34d399));
-  border-radius: 42% 58% 60% 40% / 45% 38% 62% 55%;
-  animation: mScsMorphSpin 1.4s linear infinite;
-}
-body[data-shell="mobile-app"] #mobile-app-shell .m-scs-stage.phase-done .m-scs-morph {
-  display: none;
-}
-body[data-shell="mobile-app"] #mobile-app-shell .m-scs-done-chk {
-  display: none;
-  color: var(--scan-stage-ink, #f8fafc);
-  font-size: 24px;
-  font-weight: 800;
-}
-body[data-shell="mobile-app"] #mobile-app-shell .m-scs-stage.phase-done .m-scs-done-chk {
-  display: block;
+  animation: mScsBoxReveal 240ms ease forwards;
 }
 body[data-shell="mobile-app"] #mobile-app-shell .m-scs-status-pill {
   position: absolute;
   left: 50%;
-  bottom: 16px;
+  bottom: max(22px, env(safe-area-inset-bottom, 0px) + 10px);
   transform: translateX(-50%);
-  z-index: 8;
-  padding: 8px 14px;
+  z-index: 12;
+  padding: 9px 18px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.84);
+  background: rgba(15, 23, 42, 0.86);
   border: 1px solid rgba(255, 255, 255, 0.16);
   color: var(--scan-stage-ink, #f8fafc);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -24676,8 +24614,12 @@ html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #
   color: var(--amber-light, #fbbf24);
 }
 @media (prefers-reduced-motion: reduce) {
-  body[data-shell="mobile-app"] #mobile-app-shell :is(.m-scs-stage, .m-scs-laser, .m-scs-morph, .m-scs-badge, .m-scs-ocr-boxes) {
+  body[data-shell="mobile-app"] #mobile-app-shell :is(.m-scs-stage, .m-scs-laser, .m-scs-ocr-box) {
     animation: none;
     transition: none;
+  }
+  body[data-shell="mobile-app"] #mobile-app-shell .m-scs-ocr-box {
+    opacity: 1;
+    transform: none;
   }
 }

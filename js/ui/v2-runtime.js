@@ -16384,11 +16384,15 @@ var ID_DEBIT_CATALOG = [
                 if (finished || isCancelled()) return null;
                 var txt1 = res1 && res1.data && res1.data.text ? String(res1.data.text) : '';
                 var cand1 = scoreOcrCandidate(txt1);
+                cand1.blocks = extractTesseractLineBlocks(res1 && res1.data, ctx.base, 0);
                 cand1.passUsed = ctx.pass1.name;
                 cand1.passesRun = 1;
                 cand1.engine = 'local';
                 cand1.thumbUrl = ctx.base.thumbUrl || '';
                 if (cand1.parsed) cand1.parsed.engine = 'local';
+                if (typeof opts.onBlocksReady === 'function' && cand1.blocks.length) {
+                  opts.onBlocksReady(cand1.blocks);
+                }
                 if (cand1.parsed && cand1.parsed.amt > 0) {
                   emitStagePct(100, 'done');
                   return cand1;
@@ -16413,6 +16417,7 @@ var ID_DEBIT_CATALOG = [
                     best.parsed.brandMatched = true;
                   }
                   if (best.parsed) best.parsed.engine = 'local';
+                  best.blocks = cand1.blocks.length ? cand1.blocks : extractTesseractLineBlocks(res2 && res2.data, ctx.base, 0.42);
                   best.passUsed = (best === cand1) ? ctx.pass1.name : (ctx.pass1.name + '+' + pass2.name);
                   best.passesRun = 2;
                   best.engine = 'local';
@@ -16556,11 +16561,58 @@ var ID_DEBIT_CATALOG = [
           return { text: String(res.text), blocks: Array.isArray(res.blocks) ? res.blocks : [], parsed: parsed };
         }).catch(function () { return null; });
       }
+      function collectTesseractRawLines(data) {
+        if (!data || typeof data !== 'object') return [];
+        if (Array.isArray(data.lines) && data.lines.length) return data.lines;
+        var out = [];
+        if (Array.isArray(data.blocks)) {
+          data.blocks.forEach(function (blk) {
+            var paras = blk && Array.isArray(blk.paragraphs) ? blk.paragraphs : [];
+            paras.forEach(function (p) {
+              if (p && Array.isArray(p.lines)) out = out.concat(p.lines);
+            });
+          });
+        }
+        if (out.length) return out;
+        return Array.isArray(data.words) ? data.words : [];
+      }
+
+      function extractTesseractLineBlocks(data, base, cropOffsetY) {
+        var rawLines = collectTesseractRawLines(data);
+        if (!rawLines.length || !base) return [];
+        var pad = Number(base.pad) || 0;
+        var inW = Math.max(1, Number(base.inW) || Number(base.w) || 1);
+        var inH = Math.max(1, Number(base.inH) || Number(base.h) || 1);
+        var offY = Number(cropOffsetY) || 0;
+        var spanY = offY > 0 ? Math.max(0.05, 1 - offY) : 1;
+        var out = [];
+        for (var i = 0; i < rawLines.length && out.length < 60; i++) {
+          var ln = rawLines[i];
+          var txt = String((ln && ln.text) || '').trim();
+          var bb = ln && ln.bbox;
+          if (!txt || !bb) continue;
+          if (typeof ln.confidence === 'number' && ln.confidence < 20) continue;
+        var x0 = Math.max(0, Math.min(1, (bb.x0 - pad) / inW));
+        var x1 = Math.max(0, Math.min(1, (bb.x1 - pad) / inW));
+        var y0 = Math.max(0, Math.min(1, offY + ((bb.y0 - pad) / inH) * spanY));
+        var y1 = Math.max(0, Math.min(1, offY + ((bb.y1 - pad) / inH) * spanY));
+        var w = x1 - x0;
+        var h = y1 - y0;
+          if (w < 0.008 || h < 0.005 || h > 0.14 || w > 0.94) continue;
+          if (/^[\s|=\-_*~.:;,'"()\[\]{}\\/]+$/.test(txt)) continue;
+          out.push({ text: txt.slice(0, 64), box: { x: x0, y: y0, w: w, h: h } });
+        }
+        out.sort(function (a, b) {
+          return Math.abs(a.box.y - b.box.y) > 0.01 ? (a.box.y - b.box.y) : (a.box.x - b.box.x);
+        });
+        return out;
+      }
+
       function runCloudReceiptVision(jpegDataUrl, activeYear, timeoutMs) {
         var endpoint = getReceiptApiEndpoint();
         if (!endpoint || (typeof navigator !== 'undefined' && navigator.onLine === false)) return Promise.resolve(null);
         var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-        var tid = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs || 8000) : null;
+        var tid = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs || 15000) : null;
         return fetch(endpoint, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
@@ -16612,9 +16664,14 @@ var ID_DEBIT_CATALOG = [
       function runSmartReceiptOcr(fileOrSrc, onProgress, opts) {
         opts = opts || {};
         var activeYr = (typeof S !== 'undefined' && S && S.year) ? S.year : new Date().getFullYear();
-        return compressImageToJpegDataUrl(fileOrSrc, 1200, 0.84).catch(function () { return ''; }).then(function (jpegUrl) {
-          var nativeP = jpegUrl ? runNativeReceiptOcr(jpegUrl) : Promise.resolve(null);
-          var cloudP = jpegUrl ? runCloudReceiptVision(jpegUrl, activeYr, 8000) : Promise.resolve(null);
+        return compressImageToJpegDataUrl(fileOrSrc, 1024, 0.78).catch(function () { return ''; }).then(function (jpegUrl) {
+          var nativeP = jpegUrl ? runNativeReceiptOcr(jpegUrl).then(function (nat) {
+            if (nat && Array.isArray(nat.blocks) && nat.blocks.length && typeof opts.onBlocksReady === 'function') {
+              opts.onBlocksReady(nat.blocks);
+            }
+            return nat;
+          }) : Promise.resolve(null);
+          var cloudP = jpegUrl ? runCloudReceiptVision(jpegUrl, activeYr, 15000) : Promise.resolve(null);
           return nativeP.then(function (natRes) {
             var localP = natRes ? Promise.resolve(natRes) : runMultiPassReceiptOcr(fileOrSrc, onProgress, opts);
             return Promise.all([cloudP, localP]).then(function (pair) {
@@ -17767,6 +17824,26 @@ var ID_DEBIT_CATALOG = [
       var K_SCS_WARN_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
       var K_SCS_DONE_SVG = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
 
+      function syncScanMediaFrame(st) {
+        if (!st) return;
+        var vf = st.querySelector('#m-scs-viewfinder');
+        var wrap = st.querySelector('#m-scs-media-wrap');
+        var im = st.querySelector('#m-scs-stage-img');
+        if (!vf || !wrap || !im) return;
+        var vw = vf.clientWidth || 390;
+        var vh = vf.clientHeight || 844;
+        var nw = im.naturalWidth || 0;
+        var nh = im.naturalHeight || 0;
+        if (!(nw > 0 && nh > 0)) return;
+        var scale = Math.min(vw / nw, vh / nh);
+        var dw = Math.max(1, Math.round(nw * scale));
+        var dh = Math.max(1, Math.round(nh * scale));
+        wrap.style.width = dw + 'px';
+        wrap.style.height = dh + 'px';
+        var btn = st.querySelector('#m-scs-stage-cancel');
+        if (btn && !btn.innerHTML) btn.innerHTML = K_BACK_SVG;
+      }
+
       function ensureScanStageOverlay(ms) {
         var st = ms.querySelector('#m-scan-stage');
         if (st) return st;
@@ -17775,20 +17852,22 @@ var ID_DEBIT_CATALOG = [
         st.className = 'm-scs-stage';
         st.setAttribute('aria-live', 'polite');
         st.innerHTML =
-          '<div class="m-scs-stage-top">' +
-            '<button type="button" class="m-scs-stage-btn" id="m-scs-stage-cancel" aria-label="Batal">' + K_BACK_SVG + '</button>' +
-            '<span class="m-scs-stage-ttl">Scan Struk</span>' +
-            '<span class="m-scs-stage-spacer" aria-hidden="true"></span>' +
+          '<button type="button" class="m-scs-stage-btn" id="m-scs-stage-cancel" aria-label="Batal">' + K_BACK_SVG + '</button>' +
+          '<div class="m-scs-viewfinder" id="m-scs-viewfinder">' +
+            '<div class="m-scs-media-wrap" id="m-scs-media-wrap">' +
+              '<img class="m-scs-photo" id="m-scs-stage-img" alt="Pratinjau struk">' +
+              '<div class="m-scs-ocr-boxes" id="m-scs-ocr-boxes" aria-hidden="true"></div>' +
+              '<div class="m-scs-frame" id="m-scs-frame" aria-hidden="true">' +
+                '<span class="m-scs-corner is-tl"></span><span class="m-scs-corner is-tr"></span>' +
+                '<span class="m-scs-corner is-bl"></span><span class="m-scs-corner is-br"></span>' +
+                '<div class="m-scs-laser-track"><div class="m-scs-laser"><span class="m-scs-laser-bar"></span></div></div>' +
+              '</div>' +
+            '</div>' +
           '</div>' +
-          '<div class="m-scs-viewfinder">' +
-            '<span class="m-scs-corner is-tl" aria-hidden="true"></span><span class="m-scs-corner is-tr" aria-hidden="true"></span>' +
-            '<span class="m-scs-corner is-bl" aria-hidden="true"></span><span class="m-scs-corner is-br" aria-hidden="true"></span>' +
-            '<div class="m-scs-laser-track" aria-hidden="true"><div class="m-scs-laser"><span class="m-scs-laser-bar"></span></div></div>' +
-            '<div class="m-scs-badge" aria-hidden="true"><div class="m-scs-badge-in"><div class="m-scs-morph"></div><span class="m-scs-done-chk">' + K_SCS_DONE_SVG + '</span></div></div>' +
-            '<div class="m-scs-preview-wrap"><div class="m-scs-ocr-boxes" id="m-scs-ocr-boxes" aria-hidden="true"></div><img class="m-scs-photo" id="m-scs-stage-img" alt="Pratinjau struk"></div>' +
-            '<div class="m-scs-status-pill" id="m-scs-stage-pill">Memindai struk…</div>' +
-          '</div>';
+          '<div class="m-scs-status-pill" id="m-scs-stage-pill">Memindai struk…</div>';
         ms.appendChild(st);
+        var im = st.querySelector('#m-scs-stage-img');
+        if (im) im.onload = function () { syncScanMediaFrame(st); };
         st.querySelector('#m-scs-stage-cancel').onclick = function () {
           catatScanState.reqId++;
           stopCatatScanTimer();
@@ -17799,23 +17878,37 @@ var ID_DEBIT_CATALOG = [
         };
         return st;
       }
+
       function renderScanBoundingBoxes(boxesEl, blocks) {
-        if (!boxesEl) return;
-        var colors = ['#38BDF8', '#34D399', '#FBBF24', '#A78BFA', '#FB7185'];
-        var list = Array.isArray(blocks) && blocks.length ? blocks.slice(0, 8) : [
-          { box: { x: 0.12, y: 0.05, w: 0.76, h: 0.09 } },
-          { box: { x: 0.06, y: 0.21, w: 0.88, h: 0.10 } },
-          { box: { x: 0.06, y: 0.35, w: 0.88, h: 0.11 } },
-          { box: { x: 0.06, y: 0.50, w: 0.88, h: 0.10 } },
-          { box: { x: 0.06, y: 0.65, w: 0.88, h: 0.09 } }
+        if (!boxesEl) return 0;
+        if (!Array.isArray(blocks) || !blocks.length) {
+          boxesEl.innerHTML = '';
+          return 0;
+        }
+        var palette = [
+          { bd: 'rgba(56, 189, 248, 0.92)', bg: 'rgba(56, 189, 248, 0.24)' },
+          { bd: 'rgba(244, 114, 182, 0.92)', bg: 'rgba(244, 114, 182, 0.22)' },
+          { bd: 'rgba(52, 211, 153, 0.92)', bg: 'rgba(52, 211, 153, 0.22)' },
+          { bd: 'rgba(250, 204, 21, 0.92)', bg: 'rgba(250, 204, 21, 0.22)' },
+          { bd: 'rgba(167, 139, 250, 0.92)', bg: 'rgba(167, 139, 250, 0.22)' }
         ];
-        boxesEl.innerHTML = list.map(function (b, idx) {
+        var valid = blocks.filter(function (b) {
           var r = b && b.box;
-          if (!r) return '';
-          var c = colors[idx % colors.length];
-          return '<span class="m-scs-ocr-box" style="left:' + (r.x * 100).toFixed(1) + '%;top:' + (r.y * 100).toFixed(1) + '%;width:' + (r.w * 100).toFixed(1) + '%;height:' + (r.h * 100).toFixed(1) + '%;border-color:' + c + ';background:' + c + '33"></span>';
+          return r && r.w >= 0.008 && r.h >= 0.005 && r.h <= 0.14 && r.w <= 0.94 && r.x >= 0 && r.y >= 0 && (r.x + r.w) <= 1.005;
+        }).slice(0, 60);
+        valid.sort(function (a, b) {
+          return Math.abs(a.box.y - b.box.y) > 0.01 ? (a.box.y - b.box.y) : (a.box.x - b.box.x);
+        });
+        boxesEl.innerHTML = valid.map(function (b, idx) {
+          var r = b.box;
+          var c = palette[idx % palette.length];
+          var delay = Math.min(700, idx * 32);
+          return '<span class="m-scs-ocr-box" style="left:' + (r.x * 100).toFixed(2) + '%;top:' + (r.y * 100).toFixed(2) + '%;width:' + (r.w * 100).toFixed(2) + '%;height:' + (r.h * 100).toFixed(2) + '%;border-color:' + c.bd + ';background:' + c.bg + ';animation-delay:' + delay + 'ms"></span>';
         }).join('');
+        return valid.length;
       }
+      window.rkRenderScanBoundingBoxes = renderScanBoundingBoxes;
+      window.rkSyncScanMediaFrame = syncScanMediaFrame;
       function buildScanConfirmDraft(raw) {
         var r = raw || {};
         var cards = getSakuActiveCards();
@@ -18122,45 +18215,37 @@ var ID_DEBIT_CATALOG = [
         st.classList.add('is-open', 'phase-laser');
         if (pill) pill.textContent = 'Memindai struk…';
         clearScanStageTimers();
-        var tStart = Date.now();
-        var ocrAt = 0;
-        if (!reduced) {
-          scanStageTimers.push(setTimeout(function () {
-            if (catatScanState.reqId !== myReq) return;
-            ocrAt = Date.now();
-            st.classList.remove('phase-laser');
-            st.classList.add('phase-ocr');
-            if (pill) pill.textContent = 'Membaca struk…';
-          }, 550));
+        var boxesShownAt = 0;
+        var boxCount = 0;
+        function showRealBoxes(liveBlocks) {
+          if (catatScanState.reqId !== myReq || reduced) return;
+          var cnt = renderScanBoundingBoxes(boxes, liveBlocks);
+          if (!cnt) return;
+          boxCount = cnt;
+          if (!boxesShownAt) boxesShownAt = Date.now();
+          st.classList.remove('phase-laser');
+          st.classList.add('phase-ocr');
+          if (pill) pill.textContent = 'Membaca struk…';
         }
-        runSmartReceiptOcr(file, null, { timeoutMs: 15000, isCancelled: function () { return catatScanState.reqId !== myReq; } })
-          .then(function (best) {
-            if (catatScanState.reqId !== myReq) return;
-            if (reduced) { revealScanConfirmResult(bd, best, null); return; }
-            var laserRem = Math.max(0, 550 - (Date.now() - tStart));
-            scanStageTimers.push(setTimeout(function () {
-              if (catatScanState.reqId !== myReq) return;
-              if (!ocrAt) ocrAt = Date.now();
-              renderScanBoundingBoxes(boxes, best && best.blocks);
-              st.classList.remove('phase-laser');
-              st.classList.add('phase-ocr');
-              if (pill) pill.textContent = 'Membaca struk…';
-              var ocrRem = Math.max(0, 550 - (Date.now() - ocrAt));
-              scanStageTimers.push(setTimeout(function () {
-                if (catatScanState.reqId !== myReq) return;
-                st.classList.remove('phase-ocr');
-                st.classList.add('phase-done');
-                if (pill) pill.textContent = 'Berhasil dibaca!';
-                scanStageTimers.push(setTimeout(function () {
-                  if (catatScanState.reqId === myReq) revealScanConfirmResult(bd, best, null);
-                }, 320));
-              }, ocrRem));
-            }, laserRem));
-          })
-          .catch(function () {
-            if (catatScanState.reqId !== myReq) return;
-            revealScanConfirmResult(bd, { merchant: 'Struk Belanja', total: 0, cat: 'Belanja' }, K_SCS_EMPTY_AMT_ERR);
-          });
+        runSmartReceiptOcr(file, null, {
+          timeoutMs: 15000,
+          isCancelled: function () { return catatScanState.reqId !== myReq; },
+          onBlocksReady: showRealBoxes
+        }).then(function (best) {
+          if (catatScanState.reqId !== myReq) return;
+          if (reduced) { revealScanConfirmResult(bd, best, null); return; }
+          var finalBlocks = best && Array.isArray(best.blocks) ? best.blocks : [];
+          if (!finalBlocks.length) { revealScanConfirmResult(bd, best, null); return; }
+          if (!boxesShownAt) showRealBoxes(finalBlocks);
+          var minRevealMs = Math.min(720, 260 + Math.min(20, boxCount) * 20);
+          var rem = Math.max(0, minRevealMs - (Date.now() - (boxesShownAt || Date.now())));
+          scanStageTimers.push(setTimeout(function () {
+            if (catatScanState.reqId === myReq) revealScanConfirmResult(bd, best, null);
+          }, rem));
+        }).catch(function () {
+          if (catatScanState.reqId !== myReq) return;
+          revealScanConfirmResult(bd, { merchant: 'Struk Belanja', total: 0, cat: 'Belanja' }, K_SCS_EMPTY_AMT_ERR);
+        });
       }
       function renderCatatScanSheet() {
         var bd = document.querySelector('#mobile-app-shell #m-sheet-catat-scan');

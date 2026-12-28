@@ -392,7 +392,7 @@ test('6. Worker fallback chain: 404/400 model-not-found retry, 502 diag tanpa le
     assert.equal(resA.status, 200);
     assert.equal(callsA.length, 2);
     assert.match(callsA[0], /models\/gemini-2\.5-flash:/);
-    assert.match(callsA[1], /models\/gemini-flash-latest:/);
+    assert.match(callsA[1], /models\/gemini-2\.5-flash-lite:/);
     assert.equal((await resA.json()).ok, true);
 
     // Skenario B: 400 model not found -> lanjut kandidat berikutnya -> 200
@@ -474,6 +474,162 @@ test('7. UI Konfirmasi Transaksi hygiene: 0 glif Unicode mentah, SVG lengkap, co
     assert.equal(errEl.hidden, false);
     assert.match(errEl.textContent, /Ketuk kotak Rp di atas untuk mengisi\./);
     assert.doesNotMatch(errEl.textContent, /di bawah/i);
+  } finally {
+    w.close();
+  }
+});
+
+const ALFAMART_NOISY_2LINE = [
+  'Alfamart Jogja',
+  '31. Kenangan',
+  'Jogja',
+  '08897482739',
+  '18.7.2024 08:49 #281',
+  'Cimory',
+  'Tx 2.000 2.000',
+  'Cimory hazelnut',
+  'Ix 9.000 9.000',
+  'Frestea madu',
+  '1% 8.000 8.000',
+  'Ice cream aice',
+  '14 5.000 5.000',
+  'Kanzler',
+  '1x 10.000 10.000',
+  'Le Minerale',
+  'x 4.000 4.000',
+  'Total Rp38.000',
+  'Tunai Rp38.000',
+  'Lunas',
+  'Kasir : Sinta',
+].join('\n');
+
+test('8. Worker resmi: tanpa model karangan, thinkingBudget 0 pada 2.5, retry 503/429/timeout, stop 401/403', async () => {
+  const mod = await import(pathToFileURL(path.join(ROOT, 'bot', 'worker.mjs')).href);
+  const worker = mod.default;
+  const origFetch = globalThis.fetch;
+  const okJson = {
+    candidates: [{
+      content: { parts: [{ text: JSON.stringify({ merchant: 'Alfamart', total: 38000, dir: '-', date: '2026-12-28', category: 'Belanja', paymentHint: 'Tunai', items: [] }) }] },
+    }],
+  };
+  const makeReq = () => new Request('https://worker.example/api/scan-receipt', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ imageBase64: 'AAAA', mimeType: 'image/jpeg', activeYear: 2026 }),
+  });
+
+  try {
+    // Cek tidak ada model karangan & thinkingBudget=0 untuk 2.5, tidak untuk 2.0
+    const seen = [];
+    globalThis.fetch = async (url, init) => {
+      seen.push({ url: String(url), body: JSON.parse(init.body) });
+      if (seen.length <= 2) return { ok: false, status: seen.length === 1 ? 503 : 429, async text() { return 'busy'; } };
+      return { ok: true, status: 200, async json() { return okJson; } };
+    };
+    const rRetry = await worker.fetch(makeReq(), { GEMINI_API_KEY: 'secret-no-leak' });
+    assert.equal(rRetry.status, 200);
+    assert.ok(seen.length === 3, 'Harus retry pada 503 lalu 429 dan sukses di kandidat ke-3');
+    for (const s of seen) {
+      assert.doesNotMatch(s.url, /gemini-3\.5-flash-lite|gemini-3\.8-flash/);
+    }
+    assert.equal(seen[0].body.generationConfig.thinkingConfig.thinkingBudget, 0);
+    assert.match(seen[0].url, /models\/gemini-2\.5-flash-lite:/);
+    assert.match(seen[1].url, /models\/gemini-2\.5-flash:/);
+    assert.match(seen[2].url, /models\/gemini-2\.0-flash:/);
+    assert.equal(seen[2].body.generationConfig.thinkingConfig, undefined, 'gemini-2.0 tidak boleh mengirim thinkingConfig');
+
+    // Retry per-model timeout (AbortSignal.timeout)
+    const callsT = [];
+    globalThis.fetch = async (url, init) => {
+      callsT.push(String(url));
+      if (callsT.length === 1) {
+        return new Promise((_, reject) => {
+          const onAbort = () => {
+            const e = new Error('timeout');
+            e.name = 'TimeoutError';
+            reject(e);
+          };
+          if (init.signal) init.signal.addEventListener('abort', onAbort, { once: true });
+        });
+      }
+      return { ok: true, status: 200, async json() { return okJson; } };
+    };
+    const rTime = await worker.fetch(makeReq(), { GEMINI_API_KEY: 'secret-no-leak', GEMINI_TIMEOUT_MS: 60 });
+    assert.equal(rTime.status, 200);
+    assert.equal(callsT.length, 2, 'Timeout model ke-1 wajib retry ke model ke-2');
+
+    // Fast-stop pada 403
+    const calls403 = [];
+    globalThis.fetch = async (url) => {
+      calls403.push(String(url));
+      return { ok: false, status: 403, async text() { return 'forbidden'; } };
+    };
+    const r403 = await worker.fetch(makeReq(), { GEMINI_API_KEY: 'secret-no-leak' });
+    assert.equal(r403.status, 502);
+    assert.equal(calls403.length, 1);
+    const body403 = await r403.json();
+    assert.equal(JSON.stringify(body403).includes('secret-no-leak'), false);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('9. Parser offline tahan noise: Alfamart 2-baris OCR + filter typo alamat 1. Villa + ansfer ng BCA', () => {
+  const alfa = smartInput.rkParseIndoReceiptText(ALFAMART_NOISY_2LINE, { today: '2026-12-28' });
+  assert.equal(alfa.merchant, 'Alfamart');
+  assert.equal(alfa.total, 38000);
+  assert.equal(alfa.paymentHint, 'Tunai');
+  assert.equal(alfa.items.length, 6);
+  assert.deepEqual(
+    alfa.items.map((x) => x.name),
+    ['Cimory', 'Cimory hazelnut', 'Frestea madu', 'Ice cream aice', 'Kanzler', 'Le Minerale'],
+  );
+  assert.equal(alfa.items.reduce((s, x) => s + x.amt, 0), 38000);
+  for (const it of alfa.items) {
+    assert.doesNotMatch(it.name, /^(?:tx|ix|1x|1%|14|x)\b/i);
+  }
+
+  const okeNoisy = [
+    'OKE MOTOR',
+    'Service & Spare Part',
+    '1. Villa Mutiara 2 Ruko Ivory Mansion',
+    'Blok R07-26 Cifest',
+    'Servis Injektor 95.000',
+    'Oli MPX 2 0,8 90.000',
+    'Seal Kruk As 25.000',
+    'Total Rp. 210.000',
+    'ansfer ng BCA',
+  ].join('\n');
+  const oke = smartInput.rkParseIndoReceiptText(okeNoisy, { today: '2026-12-28' });
+  assert.notEqual(oke.merchant, 'Villa');
+  assert.equal(oke.cat, 'Transport');
+  assert.equal(oke.paymentHint, 'BCA');
+  assert.equal(oke.total, 210000);
+});
+
+test('10. Viewfinder scan: tanpa .m-scs-badge dan 0 kotak palsu saat blocks kosong', async () => {
+  const t = await freshApkBoot();
+  const { w, $, click } = t;
+  try {
+    w.rkProtoApkKas.openCatatOverlay();
+    click($('m-fsc-btn-scan'));
+    // Pemicu ensureScanStageOverlay lewat file input dummy tanpa menjalankan OCR nyata
+    const stage = w.document.querySelector('#m-scan-stage');
+    if (stage) {
+      assert.equal(stage.querySelector('.m-scs-badge'), null, '.m-scs-badge wajib dihapus');
+    }
+    assert.equal(typeof w.rkRenderScanBoundingBoxes, 'function', 'Helper rkRenderScanBoundingBoxes wajib tersedia');
+    const boxesEl = w.document.createElement('div');
+    const cnt0 = w.rkRenderScanBoundingBoxes(boxesEl, []);
+    assert.equal(cnt0, 0);
+    assert.equal(boxesEl.querySelectorAll('.m-scs-ocr-box').length, 0, '0 kotak palsu saat blocks kosong');
+    const sample12 = Array.from({ length: 12 }, (_, i) => ({
+      text: 'Baris ' + (i + 1),
+      box: { x: 0.1, y: 0.05 + i * 0.07, w: 0.7, h: 0.04 },
+    }));
+    const cnt12 = w.rkRenderScanBoundingBoxes(boxesEl, sample12);
+    assert.equal(cnt12, 12);
+    assert.equal(boxesEl.querySelectorAll('.m-scs-ocr-box').length, 12, 'Tidak boleh dipotong slice(0, 8)');
   } finally {
     w.close();
   }
