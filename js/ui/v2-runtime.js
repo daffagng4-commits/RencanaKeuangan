@@ -2673,12 +2673,15 @@ var ID_DEBIT_CATALOG = [
   }
 
   function isCashCard(card) {
-    if (!card) return false;
+    if (!card || typeof card !== 'object') return false;
+    var bid = String(card.bankId || '').trim().toLowerCase();
+    var tid = String(card.tierId || '').trim().toLowerCase();
     return !!(
-      card.isCash ||
+      card.isCash === true ||
       card.kind === 'cash' ||
-      String(card.bankId || '').toLowerCase() === 'tunai' ||
-      String(card.tierId || '').toLowerCase() === 'tunai-dompet'
+      bid === 'tunai' ||
+      bid === 'cash' ||
+      tid === 'tunai-dompet'
     );
   }
   function fmtCardSubline(card) {
@@ -2857,7 +2860,14 @@ var ID_DEBIT_CATALOG = [
   }
 
   function p11TotalCurrentBalance(list) {
-    return (Array.isArray(list) ? list : []).reduce(function (sum, c) {
+    var arr = Array.isArray(list) ? list : [];
+    if (!arr.length) return 0;
+    var y = (typeof S !== 'undefined' && S.year) ? +S.year : 2026;
+    var P = typeof kasLinked === 'function' ? kasLinked() : null;
+    if (typeof totalCardsCurrentBal === 'function') {
+      return totalCardsCurrentBal(arr, y, P, true);
+    }
+    return arr.reduce(function (sum, c) {
       if (!c || !isProtoCardActive(c)) return sum;
       return sum + p11CardCurrentBal(c);
     }, 0);
@@ -7141,7 +7151,13 @@ var ID_DEBIT_CATALOG = [
     window.switchYear = function (v) {
       var fromYr = (typeof S !== 'undefined' && S && S.year) ? +S.year : prevYrSw;
       if (typeof window.rkCancelAllCountUps === 'function') window.rkCancelAllCountUps();
-      var res = origSwitchYearP11.apply(this, arguments);
+      var res;
+      window.__rkDeferSwitchRender = !p11YrDoneGuard;
+      try {
+        res = origSwitchYearP11.apply(this, arguments);
+      } finally {
+        window.__rkDeferSwitchRender = false;
+      }
       if (!p11YrDoneGuard) {
         if (typeof window.rkCancelAllCountUps === 'function') window.rkCancelAllCountUps();
         var nextYr = (typeof S !== 'undefined' && S && S.year) ? +S.year : +v;
@@ -7154,9 +7170,6 @@ var ID_DEBIT_CATALOG = [
         p11EnforceUnifiedSaldo(true);
         rkSyncCalendarsToActiveYear();
         if (typeof renderAll === 'function') renderAll();
-        p7RebuildDeck();
-        renderP10CardsSummary();
-        renderP10CardsGrid();
         if (typeof window.syncApkHeroYearlyTotals === 'function') window.syncApkHeroYearlyTotals();
         if (typeof window.paintApkCardsSheet === 'function') window.paintApkCardsSheet();
         if (typeof window.rkSyncRolloverUI === 'function') window.rkSyncRolloverUI();
@@ -8278,7 +8291,7 @@ var ID_DEBIT_CATALOG = [
 
   function p13AnnotateKasHistoryList() {
     var listEl = document.getElementById('kas-history-list');
-    if (!listEl) return;
+    if (!listEl || (listEl.dataset && listEl.dataset.p25Hydrated === '1')) return;
     var P = typeof kasLinked === 'function' ? kasLinked() : null;
     if (!P || typeof kasRows !== 'function') return;
     var allRows = kasRows(P);
@@ -8326,16 +8339,18 @@ var ID_DEBIT_CATALOG = [
 
   function p13RefreshAllLinkedPanels() {
     p13EnsureAllTxCardIds();
-    p7RebuildDeck();
-    p7UpdateMeter(false);
-    renderP10CardsSummary();
-    renderP10CardsGrid();
-    renderP8WhereCard();
-    renderP8RecentTxCard();
-    if (typeof window.renderBarCompareChart === 'function') window.renderBarCompareChart(false);
-    var detM = document.getElementById('p10-detail-modal');
-    if (detM && !detM.hidden && p10DetCardId) p10OpenDetailModal(p10DetCardId);
-    if (document.body && document.body.getAttribute('data-shell') === 'mobile-app') {
+    var isApkNow = !!(document.body && document.body.getAttribute('data-shell') === 'mobile-app');
+    if (!isApkNow) {
+      p7RebuildDeck();
+      p7UpdateMeter(false);
+      renderP10CardsSummary();
+      renderP10CardsGrid();
+      renderP8WhereCard();
+      renderP8RecentTxCard();
+      if (typeof window.renderBarCompareChart === 'function') window.renderBarCompareChart(false);
+      var detM = document.getElementById('p10-detail-modal');
+      if (detM && !detM.hidden && p10DetCardId) p10OpenDetailModal(p10DetCardId);
+    } else {
       if (typeof MOB_STATE !== 'undefined') {
         if (MOB_STATE.tab !== 'rincian' && typeof window.renderMobRincian === 'function') window.renderMobRincian();
         if (MOB_STATE.tab !== 'kas' && typeof window.renderMobKas === 'function') window.renderMobKas();
@@ -8638,7 +8653,13 @@ var ID_DEBIT_CATALOG = [
       }
     }
 
-    histEl.innerHTML = finalRows.length ? finalRows.map(function (t) {
+    var p25MoreDotsSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+    var p25MaxRows = 200;
+    var p25DisplayRows = finalRows.length > p25MaxRows ? finalRows.slice(0, p25MaxRows) : finalRows;
+    var p25MoreBtn = function (txId) {
+      return '<button type="button" class="p20-tx-more-btn" data-p20-txid="' + esc(txId) + '" aria-haspopup="menu" aria-expanded="false" aria-label="Aksi transaksi" title="Aksi transaksi">' + p25MoreDotsSvg + '</button>';
+    };
+    histEl.innerHTML = p25DisplayRows.length ? p25DisplayRows.map(function (t) {
       if (t.__isBatchGroup) {
         var gIcoD = typeof window.rkGroupIconHtml === 'function' ? window.rkGroupIconHtml(t.items.length, t.t, 30, 'desk') : '';
         var gMetaD = [brFmtDateLabel(t.d), t.items.length + ' item', p13CardMetaText(t.leadTx)].filter(Boolean).join(' · ');
@@ -8658,14 +8679,12 @@ var ID_DEBIT_CATALOG = [
         var trfAmtHtml = isAll
           ? '<span class="mono pv p20-tx-amt-neutral">' + rp(t.amt) + '</span>'
           : '<span class="mono pv" style="font-weight:700;color:' + (t.t === '+' ? 'var(--emerald)' : 'var(--crimson)') + ';">' + (t.t === '+' ? '+' : '-') + rp(t.amt) + '</span>';
-        var noDupMeta = isAll ? '<span class="p13-tx-card-meta" hidden></span>' : '';
+        var trfCardMeta = isAll ? '<span class="p13-tx-card-meta" hidden></span>' : (protoHistoryMeta(t) ? ' · <span class="p13-tx-card-meta">' + esc(protoHistoryMeta(t)) + '</span>' : '');
         var trfSched = (typeof rkIsTxRealized === 'function' && !rkIsTxRealized(t)) ? ' <span class="rk-sched-pill" title="Terjadwal — saldo kartu &amp; Home otomatis terbarui pada tanggal transaksi">Terjadwal</span>' : '';
         return '<div class="upcoming-item"><div style="display:flex;align-items:center;gap:10px;min-width:0;">' + brCatLogo('Pindah Saldo', 30) +
           '<div style="min-width:0;"><div class="upcoming-name">' + esc(trfTitle) + '</div>' +
-          '<div class="upcoming-meta">' + brFmtDateLabel(t.d) + ' · <span class="badge badge-neutral">Pindah Saldo</span>' + feeBadge + userNote + noDupMeta + trfSched + '</div></div></div>' +
-          '<div class="upcoming-right">' + trfAmtHtml +
-          '<button type="button" class="btn btn-secondary btn-sm" data-kedit="' + esc(t.id) + '">Detail</button>' +
-          '<button type="button" class="btn btn-secondary btn-sm" style="color:var(--crimson);" data-kdel="' + esc(t.id) + '">Batalkan</button></div></div>';
+          '<div class="upcoming-meta">' + brFmtDateLabel(t.d) + ' · <span class="badge badge-neutral">Pindah Saldo</span>' + feeBadge + userNote + trfCardMeta + trfSched + '</div></div></div>' +
+          '<div class="upcoming-right">' + trfAmtHtml + p25MoreBtn(t.id) + '</div></div>';
       }
       var chip = typeof lkChip === 'function' ? lkChip(t) : '';
       var dBadge = '';
@@ -8688,16 +8707,19 @@ var ID_DEBIT_CATALOG = [
       var cleanDispNameP25 = (!t.debt && typeof window.rkCleanBrandDisplayName === 'function')
         ? (window.rkCleanBrandDisplayName(t) || t.note || t.cat || 'Transaksi')
         : (t.note || t.cat || 'Transaksi');
+      var cMetaInline = protoHistoryMeta(t);
+      var cMetaSpan = cMetaInline ? ' · <span class="p13-tx-card-meta">' + esc(cMetaInline) + '</span>' : '';
       var isRowUnrealized = !!(t.id && !t.ro && typeof rkIsTxRealized === 'function' && !rkIsTxRealized(t));
       var rowSched = isRowUnrealized ? ' <span class="rk-sched-pill" title="Terjadwal — saldo kartu &amp; Home otomatis terbarui pada tanggal transaksi">Terjadwal</span>' : '';
       var rowRealizeBtn = isRowUnrealized ? '<button type="button" class="btn btn-secondary btn-sm rk-realize-btn" data-tx-realize="' + esc(t.id) + '">Terapkan ke Saldo</button>' : '';
       return '<div class="upcoming-item"><div style="display:flex;align-items:center;gap:10px;min-width:0;">' + rowLogo +
         '<div style="min-width:0;"><div class="upcoming-name">' + esc(cleanDispNameP25) + '</div>' +
-        '<div class="upcoming-meta">' + brFmtDateLabel(t.d) + ' · <span class="badge badge-neutral">' + esc(t.cat || 'Lainnya') + '</span>' + dBadge + chip + rowSched + '</div></div></div>' +
+        '<div class="upcoming-meta">' + brFmtDateLabel(t.d) + ' · <span class="badge badge-neutral">' + esc(t.cat || 'Lainnya') + '</span>' + cMetaSpan + dBadge + chip + rowSched + '</div></div></div>' +
         '<div class="upcoming-right">' + rowRealizeBtn + '<span class="mono pv" style="font-weight:700;color:' + (t.t === '+' ? 'var(--emerald)' : 'var(--crimson)') + ';">' + (t.t === '+' ? '+' : '-') + rp(t.amt) + '</span>' +
-        '<button type="button" class="btn btn-secondary btn-sm" data-kedit="' + esc(t.id) + '">Ubah</button>' +
-        '<button type="button" class="btn btn-secondary btn-sm" style="color:var(--crimson);" data-kdel="' + esc(t.id) + '">Hapus</button></div></div>';
-    }).join('') : '<div style="padding:24px;text-align:center;color:var(--text-muted);">Tidak ada transaksi pada filter ini.</div>';
+        (t.id ? p25MoreBtn(t.id) : '') + '</div></div>';
+    }).join('') + (finalRows.length > p25MaxRows ? '<div style="padding:10px 16px;text-align:center;font-size:0.78rem;color:var(--text-muted);">Menampilkan ' + p25MaxRows + ' dari ' + finalRows.length + ' transaksi. Gunakan filter atau pencarian untuk mempersempit.</div>' : '')
+      : '<div style="padding:24px;text-align:center;color:var(--text-muted);">Tidak ada transaksi pada filter ini.</div>';
+    if (histEl.dataset) histEl.dataset.p25Hydrated = '1';
     if (typeof window.rkRenderDesktopUnlinkedBanner === 'function') window.rkRenderDesktopUnlinkedBanner();
   }
 
@@ -8711,9 +8733,11 @@ var ID_DEBIT_CATALOG = [
         KAS_OUT.splice.apply(KAS_OUT, [0, KAS_OUT.length].concat(P14_DESKTOP_KAS_OUT));
       }
       var res;
+      window.__rkP25OwnsKasHistory = true;
       try {
         res = origRenderKasP13.apply(this, arguments);
       } finally {
+        window.__rkP25OwnsKasHistory = false;
         if (origKasOut) {
           KAS_OUT.splice.apply(KAS_OUT, [0, KAS_OUT.length].concat(origKasOut));
         }
@@ -10887,13 +10911,17 @@ var ID_DEBIT_CATALOG = [
       var isV2 = !!(d.rkBackupVersion >= 2 || (d.ALL && typeof d.ALL === 'object'));
       var rawAll = isV2 ? d.ALL : d;
       if (!rawAll || !(rawAll.data || Array.isArray(rawAll.items))) return null;
+      if (rawAll.data !== undefined && (!rawAll.data || typeof rawAll.data !== 'object' || Array.isArray(rawAll.data))) return null;
       var yearsObj = rawAll.data || {};
       var yearKeys = rawAll.data ? Object.keys(yearsObj) : [String(+rawAll.year || 2026)];
       var itemCount = 0;
       if (rawAll.data) {
-        yearKeys.forEach(function (yk) {
-          itemCount += Array.isArray(yearsObj[yk] && yearsObj[yk].items) ? yearsObj[yk].items.length : 0;
-        });
+        for (var yi = 0; yi < yearKeys.length; yi++) {
+          var yrObj = yearsObj[yearKeys[yi]];
+          if (!yrObj || typeof yrObj !== 'object' || Array.isArray(yrObj)) return null;
+          if (yrObj.items !== undefined && !Array.isArray(yrObj.items)) return null;
+          itemCount += Array.isArray(yrObj.items) ? yrObj.items.length : 0;
+        }
       } else {
         itemCount = rawAll.items.length;
       }
@@ -11702,7 +11730,7 @@ var ID_DEBIT_CATALOG = [
   function p20SyncKasHistoryUI() {
     p20SyncKasRangeUI();
     var listEl = document.getElementById('kas-history-list');
-    if (!listEl) return;
+    if (!listEl || (listEl.dataset && listEl.dataset.p25Hydrated === '1')) return;
     var dotsSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
     listEl.querySelectorAll('.upcoming-item').forEach(function (row) {
       var right = row.querySelector('.upcoming-right');
@@ -18046,15 +18074,29 @@ var ID_DEBIT_CATALOG = [
           { bd: 'rgba(250, 204, 21, 0.92)', bg: 'rgba(250, 204, 21, 0.22)' },
           { bd: 'rgba(167, 139, 250, 0.92)', bg: 'rgba(167, 139, 250, 0.22)' }
         ];
-        var valid = blocks.filter(function (b) {
+        var valid = [];
+        blocks.forEach(function (b) {
           var r = b && b.box;
-          return r && r.w >= 0.008 && r.h >= 0.005 && r.h <= 0.14 && r.w <= 0.94 && r.x >= 0 && r.y >= 0 && (r.x + r.w) <= 1.005;
-        }).slice(0, 60);
-        valid.sort(function (a, b) {
-          return Math.abs(a.box.y - b.box.y) > 0.01 ? (a.box.y - b.box.y) : (a.box.x - b.box.x);
+          if (!r) return;
+          var rx = Number(r.x) || 0;
+          var ry = Number(r.y) || 0;
+          var rw = Number(r.w) || 0;
+          var rh = Number(r.h) || 0;
+          var x1 = Math.max(0, Math.min(1, rx));
+          var y1 = Math.max(0, Math.min(1, ry));
+          var x2 = Math.max(x1, Math.min(1, rx + rw));
+          var y2 = Math.max(y1, Math.min(1, ry + rh));
+          var w = x2 - x1;
+          var h = y2 - y1;
+          if (w >= 0.008 && h >= 0.005 && w <= 1.0 && h <= 0.24) {
+            valid.push({ x: x1, y: y1, w: w, h: h });
+          }
         });
-        boxesEl.innerHTML = valid.map(function (b, idx) {
-          var r = b.box;
+        valid.sort(function (a, b) {
+          return Math.abs(a.y - b.y) > 0.01 ? (a.y - b.y) : (a.x - b.x);
+        });
+        valid = valid.slice(0, 120);
+        boxesEl.innerHTML = valid.map(function (r, idx) {
           var c = palette[idx % palette.length];
           var delay = Math.min(700, idx * 32);
           return '<span class="m-scs-ocr-box" style="left:' + (r.x * 100).toFixed(2) + '%;top:' + (r.y * 100).toFixed(2) + '%;width:' + (r.w * 100).toFixed(2) + '%;height:' + (r.h * 100).toFixed(2) + '%;border-color:' + c.bd + ';background:' + c.bg + ';animation-delay:' + delay + 'ms"></span>';
@@ -19599,10 +19641,12 @@ var ID_DEBIT_CATALOG = [
         function close(fromBack) {
           if (overlay.hidden || closing) return;
           closing = true;
+          overlay.dataset.closing = '1';
           window.removeEventListener('popstate', onBack);
           if (!fromBack && history.state && history.state.kasEntry) history.back();
           function finish() {
             overlay.hidden = true;
+            delete overlay.dataset.closing;
             screenSize.disconnect();
             window.removeEventListener("resize", fitOverlay);
             blocked.forEach(function (element) { element.inert = false; });
@@ -27588,10 +27632,12 @@ var ID_DEBIT_CATALOG = [
           }
         }
         var res = origRenderAllP26.apply(this, arguments);
-        renderApkUpcomingCampusCash();
-        renderApkRecentCampusCash();
-        if (document.body && document.body.getAttribute('data-shell') === 'mobile-app' && window.rkProtoApkKas && typeof window.rkProtoApkKas.refreshStats === 'function') {
-          window.rkProtoApkKas.refreshStats();
+        if (document.body && document.body.getAttribute('data-shell') === 'mobile-app') {
+          renderApkUpcomingCampusCash();
+          renderApkRecentCampusCash();
+          if (window.rkProtoApkKas && typeof window.rkProtoApkKas.refreshStats === 'function') {
+            window.rkProtoApkKas.refreshStats();
+          }
         }
         if (document.querySelector('#mobile-app-shell #m-fs-bill.is-open') && p27BillCtx && !p27SkipSyncBillRender) {
           if (typeof S !== 'undefined' && Array.isArray(S.items)) {
@@ -31734,7 +31780,7 @@ var ID_DEBIT_CATALOG = [
           window.rkApkNfc.closeSheet();
           return 'v2-nfc';
         }
-        var openEntryOv = ms.querySelector('#m-kas-pane-form .entry-overlay:not([hidden]), #m-kas-card-hist .entry-overlay:not([hidden])');
+        var openEntryOv = ms.querySelector('#m-kas-pane-form .entry-overlay:not([hidden]):not([data-closing="1"]), #m-kas-card-hist .entry-overlay:not([hidden]):not([data-closing="1"])');
         if (openEntryOv) {
           var clsEntry = openEntryOv.querySelector('[data-entry-close]');
           if (clsEntry) clsEntry.click();

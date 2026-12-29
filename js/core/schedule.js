@@ -286,6 +286,8 @@ function cmpFrom(a, b) {
 
 /** Terapkan perubahan harga (permanen bila toIso kosong, atau promo sementara) sambil membersihkan override lama yang bertabrakan. */
 function applyPriceChange(it, fromIso, toIso, newPrice) {
+  var pNum = Number(newPrice);
+  if (!it || !fromIso || !Number.isFinite(pNum) || pNum < 0) return;
   it.ch = Array.isArray(it.ch) ? it.ch : [];
   var isPerm = !toIso;
   var next = [];
@@ -343,7 +345,7 @@ function applyPriceChange(it, fromIso, toIso, newPrice) {
       next.push(c);
     }
   });
-  next.push({ from: fromIso, to: toIso || '', price: newPrice, n: null, unit: null, cut: false });
+  next.push({ from: fromIso, to: toIso || '', price: pNum, n: null, unit: null, cut: false });
   it.ch = next.sort(cmpFrom);
 }
 

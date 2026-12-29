@@ -78,11 +78,12 @@ function dayNo(a, b) {
 }
 /** Semua tanggal perjalanan: dari Mulai sampai Selesai ditambah tanggal item itinerary. */
 function tripDays(P) {
+  if (!P || typeof P !== 'object') return [];
   var set = {};
   if (P.start && P.end && P.end >= P.start)
     for (var t = Date.parse(P.start + 'T00:00:00Z'), n = 0; t <= Date.parse(P.end + 'T00:00:00Z') && n < 60; t += 864e5, n++) set[isoD(t)] = 1;
-  P.it.forEach(function (x) {
-    set[x.day] = 1;
+  (Array.isArray(P.it) ? P.it : []).forEach(function (x) {
+    if (x && x.day) set[x.day] = 1;
   });
   return Object.keys(set).sort();
 }

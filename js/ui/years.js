@@ -37,7 +37,7 @@ function renderYears() {
 
 /** Pindah ke tahun v (dibuat kosong bila belum ada). */
 function switchYear(v) {
-  save();
+  ALL.data[S.year] = S;
   var n = ALL.data[v];
   if (!n) n = ALL.data[v] = { year: v, saldo: 0, startMonth: 0, items: [], paid: {}, skip: {}, real: {}, adj: [], cards: [] };
   S = n;

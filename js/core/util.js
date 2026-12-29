@@ -54,11 +54,17 @@ function esc(t) {
   });
 }
 
+var _rkRpFmt = typeof Intl !== 'undefined' && Intl.NumberFormat ? new Intl.NumberFormat('id-ID') : null;
+var _rkFdDefaultFmt = typeof Intl !== 'undefined' && Intl.DateTimeFormat
+  ? new Intl.DateTimeFormat('id-ID', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' })
+  : null;
+
 /** Format rupiah: "Rp 1.250.000". */
 function rp(n) {
   var num = Number(n);
   if (!Number.isFinite(num)) num = 0;
-  return 'Rp ' + Math.round(num).toLocaleString('id-ID');
+  var r = Math.round(num);
+  return 'Rp ' + (_rkRpFmt ? _rkRpFmt.format(r) : r.toLocaleString('id-ID'));
 }
 
 /** Baca input uang: "200k", "1,5jt", "200.000", "1.500.000,00" -> angka. */
@@ -89,6 +95,7 @@ function parseRp(s) {
 
 /** Format tanggal (ms UTC) ke bahasa Indonesia. */
 function fd(t, o) {
+  if (!o && _rkFdDefaultFmt) return _rkFdDefaultFmt.format(new Date(t));
   return new Date(t).toLocaleDateString(
     'id-ID',
     Object.assign({ timeZone: 'UTC' }, o || { day: 'numeric', month: 'short', year: 'numeric' }),
@@ -208,11 +215,14 @@ function isTransferTx(tx) {
 /** True bila kartu merupakan Dompet Tunai. */
 function isCashCard(card) {
   if (!card || typeof card !== 'object') return false;
+  var bid = String(card.bankId || '').trim().toLowerCase();
+  var tid = String(card.tierId || '').trim().toLowerCase();
   return !!(
     card.isCash === true ||
     card.kind === 'cash' ||
-    String(card.bankId || '').toLowerCase() === 'tunai' ||
-    String(card.tierId || '').toLowerCase() === 'tunai-dompet'
+    bid === 'tunai' ||
+    bid === 'cash' ||
+    tid === 'tunai-dompet'
   );
 }
 
@@ -363,11 +373,31 @@ function rkUnifiedYearTotals(year, P, todayIsoStr) {
   return { inc: inc, out: out };
 }
 
-/** Total saldo terkini daftar kartu pada tahun tertentu (default hanya kartu aktif, hanya transaksi terealisasi <= hari ini). */
+/** Total saldo terkini daftar kartu pada tahun tertentu (default hanya kartu aktif, single-pass O(tx)). */
 function totalCardsCurrentBal(cards, year, P, activeOnly, todayIsoStr) {
+  var list = Array.isArray(cards) ? cards : [];
+  if (!list.length) return 0;
   var onlyActive = activeOnly !== false;
-  return (Array.isArray(cards) ? cards : []).reduce(function (sum, c) {
-    if (!c || (onlyActive && !isCardActive(c))) return sum;
-    return sum + cardCurrentBal(c, year, P, todayIsoStr);
-  }, 0);
+  var yr = +year;
+  var deltaByCard = Object.create(null);
+  if (P && Array.isArray(P.tx)) {
+    var attrCards = rkYearCardsForLedger(yr, list);
+    var rows = attrCards.length > 0 ? rkCardAttributedLedger(yr, P, attrCards) : P.tx;
+    for (var i = 0; i < rows.length; i++) {
+      var x = rows[i];
+      if (!x || !(+x.amt > 0) || (x.t !== '+' && x.t !== '-')) continue;
+      if (+String(x.d || '').slice(0, 4) !== yr) continue;
+      var effCid = attrCards.length > 0 ? rkEffectiveTxCardId(x, attrCards) : String(x.cardId || '');
+      if (!effCid || !rkIsTxRealized(x, todayIsoStr)) continue;
+      deltaByCard[effCid] = (deltaByCard[effCid] || 0) + (x.t === '+' ? +x.amt : -x.amt);
+    }
+  }
+  var total = 0;
+  for (var j = 0; j < list.length; j++) {
+    var c = list[j];
+    if (!c || (onlyActive && !isCardActive(c))) continue;
+    var cid = c.id != null ? String(c.id) : '';
+    total += Math.round((+c.bal || 0) + Math.round(cid ? (deltaByCard[cid] || 0) : 0));
+  }
+  return total;
 }

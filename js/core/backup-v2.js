@@ -332,13 +332,17 @@ function rkInspectBackupJson(d) {
   var isV2 = !!(d.rkBackupVersion >= 2 || (d.ALL && typeof d.ALL === 'object'));
   var rawAll = isV2 ? d.ALL : d;
   if (!rawAll || !(rawAll.data || Array.isArray(rawAll.items))) return null;
+  if (rawAll.data !== undefined && (!rawAll.data || typeof rawAll.data !== 'object' || Array.isArray(rawAll.data))) return null;
   var yearsObj = rawAll.data || {};
   var yearKeys = rawAll.data ? Object.keys(yearsObj) : [String(+rawAll.year || 2026)];
   var itemCount = 0;
   if (rawAll.data) {
-    yearKeys.forEach(function (yk) {
-      itemCount += Array.isArray(yearsObj[yk] && yearsObj[yk].items) ? yearsObj[yk].items.length : 0;
-    });
+    for (var yi = 0; yi < yearKeys.length; yi++) {
+      var yrObj = yearsObj[yearKeys[yi]];
+      if (!yrObj || typeof yrObj !== 'object' || Array.isArray(yrObj)) return null;
+      if (yrObj.items !== undefined && !Array.isArray(yrObj.items)) return null;
+      itemCount += Array.isArray(yrObj.items) ? yrObj.items.length : 0;
+    }
   } else {
     itemCount = rawAll.items.length;
   }

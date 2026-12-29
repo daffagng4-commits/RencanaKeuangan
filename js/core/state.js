@@ -653,6 +653,14 @@ function save() {
       if (typeof schedPush === 'function') schedPush();
     }
     var ok = rkWriteCache(ALL);
+    if (!ok) {
+      try {
+        localStorage.removeItem('rk-undo');
+        ok = rkWriteCache(ALL);
+      } catch (eUndo) {
+        // Storage unavailable while clearing undo buffer
+      }
+    }
     if (typeof setSaveStatus === 'function') setSaveStatus(ok);
   } catch (e) {
     try {
@@ -660,7 +668,9 @@ function save() {
       rkWriteCache(ALL);
       if (typeof setSaveStatus === 'function') setSaveStatus(true);
       return;
-    } catch (e2) {}
+    } catch (e2) {
+      // Storage unavailable during fallback save
+    }
     if (typeof setSaveStatus === 'function') setSaveStatus(false);
   }
 }

@@ -90,6 +90,10 @@ function syncUI() {
   $('year').value = S.year;
   smSyncUI();
   openRows = {};
+  if (typeof window !== 'undefined' && window.__rkDeferSwitchRender) {
+    resetForm();
+    return;
+  }
   renderAll();
   resetForm();
   if (typeof window !== 'undefined' && typeof window.rkSyncV2StoresFromState === 'function') {

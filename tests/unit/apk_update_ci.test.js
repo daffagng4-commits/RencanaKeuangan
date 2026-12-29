@@ -36,7 +36,7 @@ test('A2: .github/workflows/android-debug.yml valid YAML & memuat pipeline rilis
   const wf = JSON.parse(pyOut);
   assert.equal(wf.permissions && wf.permissions.contents, 'write', 'permissions.contents = write');
   assert.ok(wf.concurrency && wf.concurrency.group, 'concurrency group diatur');
-  assert.equal(wf.concurrency['cancel-in-progress'], false, 'concurrency tidak membatalkan run yang sedang berjalan');
+  assert.equal(wf.concurrency['cancel-in-progress'], true, 'concurrency membatalkan run lama saat ada push baru');
 
   const job = wf.jobs && wf.jobs['build-android-debug'];
   assert.ok(job && Array.isArray(job.steps), 'job build-android-debug ada');

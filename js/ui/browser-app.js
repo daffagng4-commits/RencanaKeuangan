@@ -240,15 +240,25 @@ function brFmtShortIndo(ds) {
   return +ds.slice(8, 10) + ' ' + MON[+ds.slice(5, 7) - 1];
 }
 
+var _brDateLabelFmt = typeof Intl !== 'undefined' && Intl.DateTimeFormat
+  ? new Intl.DateTimeFormat('id-ID', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })
+  : null;
+var _brDateLabelCache = Object.create(null);
+
 function brFmtDateLabel(ds) {
   if (!ds || ds.length < 10) return '—';
-  return new Date(ds + 'T00:00:00Z').toLocaleDateString('id-ID', {
-    timeZone: 'UTC',
-    weekday: 'long',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
+  if (_brDateLabelCache[ds]) return _brDateLabelCache[ds];
+  var txt = _brDateLabelFmt
+    ? _brDateLabelFmt.format(new Date(ds + 'T00:00:00Z'))
+    : new Date(ds + 'T00:00:00Z').toLocaleDateString('id-ID', {
+        timeZone: 'UTC',
+        weekday: 'long',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      });
+  _brDateLabelCache[ds] = txt;
+  return txt;
 }
 
 function rkIsReducedMotion() {
@@ -2750,7 +2760,7 @@ function renderKas() {
     $('kas-hist-summary').innerHTML = 'Menampilkan <strong class="mono">' + filtered.length + '</strong> dari ' + allTx.length + ' transaksi · Masuk <strong class="mono pv" style="color:var(--emerald);">+' + rp(sumF.i) + '</strong> · Keluar <strong class="mono pv" style="color:var(--crimson);">-' + rp(sumF.o) + '</strong>';
   }
   var histEl = $('kas-history-list');
-  if (histEl) {
+  if (histEl && !(typeof window !== 'undefined' && window.__rkP25OwnsKasHistory)) {
     histEl.innerHTML = filtered.length ? filtered.map(function (t) {
       var chip = typeof lkChip === 'function' ? lkChip(t) : '';
       var dBadge = '';
