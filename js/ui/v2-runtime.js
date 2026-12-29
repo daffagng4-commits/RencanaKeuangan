@@ -15091,7 +15091,7 @@ var ID_DEBIT_CATALOG = [
       var aiReviewSource = null;
       var catatScanTimer = null;
       var catatActiveRec = null;
-      var catatScanState = { phase: 'pick', fileName: '', statusText: '', rawText: '', result: null, errMsg: '', reqId: 0, thumbUrl: '', objUrl: '' };
+      var catatScanState = { phase: 'pick', fileName: '', statusText: '', rawText: '', result: null, errMsg: '', reqId: 0, thumbUrl: '', objUrl: '', lastJpegUrl: '', aiRetrying: false, aiRetryMsg: '' };
       var catatVoiceState = { listening: false, text: '', items: [], overrides: {}, errMsg: '', statusMsg: '', statusErr: false, reqId: 0, abortCtrl: null };
       var catatVoiceMlTimer = null;
       var catatVoiceCtrl = null;
@@ -16750,33 +16750,36 @@ var ID_DEBIT_CATALOG = [
         var offY = Number(cropOffsetY) || 0;
         var spanY = offY > 0 ? Math.max(0.05, 1 - offY) : 1;
         var out = [];
-        for (var i = 0; i < rawLines.length && out.length < 60; i++) {
+        for (var i = 0; i < rawLines.length; i++) {
           var ln = rawLines[i];
           var txt = String((ln && ln.text) || '').trim();
           var bb = ln && ln.bbox;
           if (!txt || !bb) continue;
+          if (txt.length < 2 || !/[A-Za-z0-9]/.test(txt)) continue;
           if (typeof ln.confidence === 'number' && ln.confidence < 20) continue;
-        var x0 = Math.max(0, Math.min(1, (bb.x0 - pad) / inW));
-        var x1 = Math.max(0, Math.min(1, (bb.x1 - pad) / inW));
-        var y0 = Math.max(0, Math.min(1, offY + ((bb.y0 - pad) / inH) * spanY));
-        var y1 = Math.max(0, Math.min(1, offY + ((bb.y1 - pad) / inH) * spanY));
-        var w = x1 - x0;
-        var h = y1 - y0;
-          if (w < 0.008 || h < 0.005 || h > 0.14 || w > 0.94) continue;
-          if (/^[\s|=\-_*~.:;,'"()\[\]{}\\/]+$/.test(txt)) continue;
+          var x0 = Math.max(0, Math.min(1, (bb.x0 - pad) / inW));
+          var x1 = Math.max(0, Math.min(1, (bb.x1 - pad) / inW));
+          var y0 = Math.max(0, Math.min(1, offY + ((bb.y0 - pad) / inH) * spanY));
+          var y1 = Math.max(0, Math.min(1, offY + ((bb.y1 - pad) / inH) * spanY));
+          var w = x1 - x0;
+          var h = y1 - y0;
+          if (w < 0.008 || h < 0.005 || h > 0.11 || w > 0.94 || (w * h) > 0.085) continue;
           out.push({ text: txt.slice(0, 64), box: { x: x0, y: y0, w: w, h: h } });
         }
         out.sort(function (a, b) {
           return Math.abs(a.box.y - b.box.y) > 0.01 ? (a.box.y - b.box.y) : (a.box.x - b.box.x);
         });
-        return out;
+        return out.slice(0, 85);
       }
 
       function runCloudReceiptVision(jpegDataUrl, activeYear, timeoutMs) {
         var endpoint = getReceiptApiEndpoint();
-        if (!endpoint || (typeof navigator !== 'undefined' && navigator.onLine === false)) return Promise.resolve(null);
+        if (!endpoint) return Promise.resolve({ ok: false, reason: 'error', status: 0 });
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          return Promise.resolve({ ok: false, reason: 'offline', status: 0 });
+        }
         var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-        var tid = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs || 15000) : null;
+        var tid = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs || 25000) : null;
         return fetch(endpoint, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
@@ -16784,14 +16787,28 @@ var ID_DEBIT_CATALOG = [
           signal: ctrl ? ctrl.signal : undefined
         }).then(function (r) {
           if (tid) clearTimeout(tid);
-          if (!r || !r.ok) return null;
-          return r.json().then(function (j) { return (j && j.ok && j.data) ? j.data : null; });
-        }).catch(function () {
+          if (!r || !r.ok) {
+            var st = r ? (r.status || 0) : 0;
+            var reason = (st === 502 || st === 503 || st === 429) ? 'busy' : 'error';
+            return { ok: false, reason: reason, status: st };
+          }
+          return r.json().then(function (j) {
+            if (j && j.ok && j.data) return { ok: true, data: j.data, status: r.status || 200 };
+            return { ok: false, reason: 'error', status: r.status || 200 };
+          }).catch(function () {
+            return { ok: false, reason: 'error', status: r.status || 200 };
+          });
+        }).catch(function (err) {
           if (tid) clearTimeout(tid);
-          return null;
+          var isTo = !!(err && (err.name === 'AbortError' || err.name === 'TimeoutError'));
+          return { ok: false, reason: isTo ? 'timeout' : 'error', status: 0 };
         });
       }
-      function mergeHybridReceiptResult(cloudData, localData, thumbUrl) {
+      function mergeHybridReceiptResult(cloudRes, localData, thumbUrl) {
+        var isWrapped = !!(cloudRes && typeof cloudRes === 'object' && typeof cloudRes.ok === 'boolean');
+        var cloudData = isWrapped ? (cloudRes.ok ? cloudRes.data : null) : cloudRes;
+        var isOnline = (typeof navigator === 'undefined' || navigator.onLine !== false);
+        var cloudFallbackOnline = isWrapped ? (isOnline && !cloudRes.ok && cloudRes.reason !== 'offline') : false;
         var lp = localData && localData.parsed ? localData.parsed : null;
         var blocks = (localData && Array.isArray(localData.blocks)) ? localData.blocks : [];
         if (cloudData && cloudData.total > 0) {
@@ -16809,6 +16826,7 @@ var ID_DEBIT_CATALOG = [
             items: Array.isArray(cloudData.items) ? cloudData.items : [],
             blocks: blocks,
             thumbUrl: thumbUrl || '',
+            cloudFallbackOnline: false,
             rawText: (localData && localData.text) || ''
           };
         }
@@ -16826,6 +16844,7 @@ var ID_DEBIT_CATALOG = [
           items: (lp && Array.isArray(lp.items)) ? lp.items : [],
           blocks: blocks,
           thumbUrl: thumbUrl || (localData && localData.thumbUrl) || '',
+          cloudFallbackOnline: cloudFallbackOnline,
           rawText: (localData && localData.text) || ''
         };
       }
@@ -16839,7 +16858,7 @@ var ID_DEBIT_CATALOG = [
             }
             return nat;
           }) : Promise.resolve(null);
-          var cloudP = jpegUrl ? runCloudReceiptVision(jpegUrl, activeYr, 15000) : Promise.resolve(null);
+          var cloudP = jpegUrl ? runCloudReceiptVision(jpegUrl, activeYr, opts.timeoutMs || 25000) : Promise.resolve({ ok: false, reason: 'error', status: 0 });
           return nativeP.then(function (natRes) {
             var localP = natRes ? Promise.resolve(natRes) : runMultiPassReceiptOcr(fileOrSrc, onProgress, opts);
             return Promise.all([cloudP, localP]).then(function (pair) {
@@ -17844,6 +17863,9 @@ var ID_DEBIT_CATALOG = [
           closeScanStageOverlay();
           closeScanPickerSheet();
           revokeScanObjUrl();
+          catatScanState.lastJpegUrl = '';
+          catatScanState.aiRetrying = false;
+          catatScanState.aiRetryMsg = '';
         }
         if (id === 'm-sheet-catat-voice') {
           catatVoiceState.reqId = (catatVoiceState.reqId || 0) + 1;
@@ -18088,14 +18110,14 @@ var ID_DEBIT_CATALOG = [
           var y2 = Math.max(y1, Math.min(1, ry + rh));
           var w = x2 - x1;
           var h = y2 - y1;
-          if (w >= 0.008 && h >= 0.005 && w <= 1.0 && h <= 0.24) {
+          if (w >= 0.008 && h >= 0.005 && w <= 1.0 && h <= 0.11 && (w * h) <= 0.085) {
             valid.push({ x: x1, y: y1, w: w, h: h });
           }
         });
         valid.sort(function (a, b) {
           return Math.abs(a.y - b.y) > 0.01 ? (a.y - b.y) : (a.x - b.x);
         });
-        valid = valid.slice(0, 120);
+        valid = valid.slice(0, 85);
         boxesEl.innerHTML = valid.map(function (r, idx) {
           var c = palette[idx % palette.length];
           var delay = Math.min(700, idx * 32);
@@ -18129,7 +18151,8 @@ var ID_DEBIT_CATALOG = [
           cardId: isAmbig ? '' : (cm && cm.card ? String(cm.card.id) : defId),
           ambigBankKey: isAmbig ? (cm.bankKey || '') : '',
           ambigQuery: isAmbig ? (cm.query || 'Kartu') : '',
-          ambigCandidates: isAmbig && Array.isArray(cm.candidates) ? cm.candidates.slice() : []
+          ambigCandidates: isAmbig && Array.isArray(cm.candidates) ? cm.candidates.slice() : [],
+          cloudFallbackOnline: !!r.cloudFallbackOnline
         };
       }
       function ensureScanPickerSheet(ms) {
@@ -18345,6 +18368,43 @@ var ID_DEBIT_CATALOG = [
         if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
         else run();
       }
+      var K_SCS_RETRY_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>';
+      function buildScanAiRetryBannerHtml(cur) {
+        if (!cur || !cur.cloudFallbackOnline) return '';
+        var msg = catatScanState.aiRetryMsg || 'Server AI sedang sibuk — hasil sementara memakai bacaan lokal.';
+        var busy = !!catatScanState.aiRetrying;
+        return '<div class="m-scs-ai-retry-banner" id="m-scs-ai-retry-banner" role="status">' +
+          '<div class="m-scs-ai-retry-txt">' + esc(msg) + '</div>' +
+          '<button type="button" class="m-scs-ai-retry-btn" id="m-scs-retry-ai"' + (busy ? ' disabled' : '') + '>' +
+            K_SCS_RETRY_SVG + '<span>' + (busy ? 'Memindai ulang…' : 'Coba Scan AI Lagi') + '</span>' +
+          '</button></div>';
+      }
+      function handleScanAiRetryClick() {
+        if (catatScanState.aiRetrying || !catatScanState.lastJpegUrl) return;
+        var myReq = catatScanState.reqId;
+        var activeYr = (typeof S !== 'undefined' && S && S.year) ? S.year : new Date().getFullYear();
+        catatScanState.aiRetrying = true;
+        catatScanState.aiRetryMsg = '';
+        renderCatatScanSheet();
+        runCloudReceiptVision(catatScanState.lastJpegUrl, activeYr, 25000).then(function (res) {
+          if (catatScanState.reqId !== myReq || catatScanState.phase !== 'result') return;
+          catatScanState.aiRetrying = false;
+          if (res && res.ok && res.data && res.data.total > 0) {
+            var nextRaw = Object.assign({}, res.data, {
+              cat: res.data.category || res.data.cat || 'Belanja',
+              cloudFallbackOnline: false
+            });
+            catatScanState.result = buildScanConfirmDraft(nextRaw);
+            catatScanState.errMsg = '';
+            catatScanState.aiRetryMsg = '';
+            renderCatatScanSheet();
+            showMobToast('Hasil struk berhasil diperbarui');
+            return;
+          }
+          catatScanState.aiRetryMsg = 'Server AI masih sibuk. Coba lagi sesaat lagi atau ubah manual.';
+          renderCatatScanSheet();
+        });
+      }
       function renderScanConfirmStage(bd, startPickFn) {
         var titleEl = bd.querySelector('#m-scs-title');
         var rescanEl = bd.querySelector('#m-scs-rescan');
@@ -18372,6 +18432,7 @@ var ID_DEBIT_CATALOG = [
             '<div class="m-scs-dir-seg"><button type="button" id="m-scs-dir-out" class="' + (!isIn ? 'is-active' : '') + '">Pengeluaran</button>' +
             '<button type="button" id="m-scs-dir-in" class="' + (isIn ? 'is-active' : '') + '">Pemasukan</button></div>' +
             '<div class="m-scs-hero"><div class="m-scs-merchant">' + esc(cur.merchant) + '</div>' + heroAmtHtml + '</div>' +
+            buildScanAiRetryBannerHtml(cur) +
             '<div class="m-scs-meta-grid">' +
               '<button type="button" class="m-scs-meta-card' + (isAmbig ? ' is-ambig' : '') + '" id="m-scs-card-btn"><span class="m-scs-meta-k">Sumber Dana</span><span class="m-scs-meta-v">' + cardLblHtml + '</span></button>' +
               '<button type="button" class="m-scs-meta-card" id="m-scs-cat-btn"><span class="m-scs-meta-k">Kategori</span><span class="m-scs-meta-v">' + catLblHtml + '</span></button>' +
@@ -18394,6 +18455,8 @@ var ID_DEBIT_CATALOG = [
         };
         var noteInp = body.querySelector('#m-scs-note');
         if (noteInp) noteInp.oninput = function () { cur.note = noteInp.value.slice(0, 80); };
+        var retryBtn = body.querySelector('#m-scs-retry-ai');
+        if (retryBtn) retryBtn.onclick = handleScanAiRetryClick;
         body.querySelector('#m-scs-card-btn').onclick = function () { openScanCardPicker(false, false); };
         body.querySelector('#m-scs-cat-btn').onclick = openScanCatPicker;
         body.querySelector('#m-scs-save').onclick = saveScanConfirmedTx;
@@ -18405,6 +18468,9 @@ var ID_DEBIT_CATALOG = [
       }
       function revealScanConfirmResult(bd, rawResult, errText) {
         closeScanStageOverlay();
+        catatScanState.lastJpegUrl = (rawResult && rawResult.thumbUrl) ? String(rawResult.thumbUrl) : '';
+        catatScanState.aiRetrying = false;
+        catatScanState.aiRetryMsg = '';
         catatScanState.result = buildScanConfirmDraft(rawResult);
         catatScanState.errMsg = errText != null ? errText : (catatScanState.result.total > 0 ? '' : K_SCS_EMPTY_AMT_ERR);
         catatScanState.phase = 'result';
@@ -18444,7 +18510,7 @@ var ID_DEBIT_CATALOG = [
           if (pill) pill.textContent = 'Membaca struk…';
         }
         runSmartReceiptOcr(file, null, {
-          timeoutMs: 15000,
+          timeoutMs: 25000,
           isCancelled: function () { return catatScanState.reqId !== myReq; },
           onBlocksReady: showRealBoxes
         }).then(function (best) {
@@ -18475,6 +18541,9 @@ var ID_DEBIT_CATALOG = [
           catatScanState.phase = 'pick';
           catatScanState.result = null;
           catatScanState.errMsg = '';
+          catatScanState.lastJpegUrl = '';
+          catatScanState.aiRetrying = false;
+          catatScanState.aiRetryMsg = '';
           renderCatatScanSheet();
         }
         if (catatScanState.phase === 'result' && catatScanState.result) renderScanConfirmStage(bd, resetToPick);
@@ -18513,12 +18582,16 @@ var ID_DEBIT_CATALOG = [
         catatScanState.phase = 'pick';
         catatScanState.errMsg = '';
         catatScanState.result = null;
+        catatScanState.lastJpegUrl = '';
+        catatScanState.aiRetrying = false;
+        catatScanState.aiRetryMsg = '';
         renderCatatScanSheet();
         bd.classList.add('open');
         if (typeof window.rkSyncMobModalLock === 'function') window.rkSyncMobModalLock();
       }
       function openScanConfirmWithDraft(raw, opts) {
         openCatatScanSheet();
+        if (raw && raw.thumbUrl) catatScanState.lastJpegUrl = String(raw.thumbUrl);
         catatScanState.phase = 'result';
         catatScanState.result = buildScanConfirmDraft(raw);
         catatScanState.errMsg = (opts && opts.errMsg != null)

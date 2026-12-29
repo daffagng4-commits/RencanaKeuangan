@@ -24621,6 +24621,54 @@ html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #
 html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell .m-scs-adj-k {
   color: var(--text-secondary, #cbd5e1);
 }
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-ai-retry-banner {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--amber-soft, rgba(245, 158, 11, 0.1));
+  border: 1px solid var(--amber-border, rgba(245, 158, 11, 0.34));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-ai-retry-txt {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-primary, #0f172a);
+  font-weight: 500;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-ai-retry-btn {
+  align-self: flex-start;
+  min-height: 36px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--amber-border, rgba(217, 119, 6, 0.42));
+  background: var(--bg-card, #ffffff);
+  color: var(--amber-ink, #92400e);
+  font-size: 12.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  max-width: 100%;
+}
+body[data-shell="mobile-app"] #mobile-app-shell .m-scs-ai-retry-btn:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell .m-scs-ai-retry-banner {
+  background: var(--amber-soft, rgba(251, 191, 36, 0.14));
+  border-color: var(--amber-border, rgba(251, 191, 36, 0.38));
+}
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell .m-scs-ai-retry-txt {
+  color: var(--text-primary, #f1f5f9);
+}
+html:is([data-theme="dark"], [data-theme="bwd"]) body[data-shell="mobile-app"] #mobile-app-shell .m-scs-ai-retry-btn {
+  background: var(--bg-card, #1e293b);
+  border-color: var(--amber-border, rgba(251, 191, 36, 0.45));
+  color: var(--amber-light, #fbbf24);
+}
 @media (prefers-reduced-motion: reduce) {
   body[data-shell="mobile-app"] #mobile-app-shell :is(.m-scs-stage, .m-scs-laser, .m-scs-ocr-box) {
     animation: none;

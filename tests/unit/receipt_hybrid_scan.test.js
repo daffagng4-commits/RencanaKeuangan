@@ -534,9 +534,11 @@ test('8. Worker resmi: tanpa model karangan, thinkingBudget 0 pada 2.5, retry 50
     }
     assert.equal(seen[0].body.generationConfig.thinkingConfig.thinkingBudget, 0);
     assert.match(seen[0].url, /models\/gemini-2\.5-flash-lite:/);
-    assert.match(seen[1].url, /models\/gemini-2\.5-flash:/);
-    assert.match(seen[2].url, /models\/gemini-2\.0-flash:/);
-    assert.equal(seen[2].body.generationConfig.thinkingConfig, undefined, 'gemini-2.0 tidak boleh mengirim thinkingConfig');
+    assert.match(seen[1].url, /models\/gemini-flash-lite-latest:/);
+    assert.match(seen[2].url, /models\/gemini-2\.5-flash:/);
+    for (const s of seen) {
+      assert.doesNotMatch(s.url, /gemini-2\.0-flash/);
+    }
 
     // Retry per-model timeout (AbortSignal.timeout)
     const callsT = [];
@@ -641,6 +643,19 @@ test('10. Viewfinder scan: tanpa .m-scs-badge dan 0 kotak palsu saat blocks koso
     const cnt12 = w.rkRenderScanBoundingBoxes(boxesEl, sample12);
     assert.equal(cnt12, 12);
     assert.equal(boxesEl.querySelectorAll('.m-scs-ocr-box').length, 12, 'Tidak boleh dipotong slice(0, 8)');
+    const noisy = [
+      { text: 'Valid', box: { x: 0.1, y: 0.1, w: 0.5, h: 0.03 } },
+      { text: 'Tall', box: { x: 0.1, y: 0.2, w: 0.3, h: 0.15 } },
+      { text: 'Area', box: { x: 0.05, y: 0.4, w: 0.9, h: 0.10 } },
+    ];
+    const cntNoisy = w.rkRenderScanBoundingBoxes(boxesEl, noisy);
+    assert.equal(cntNoisy, 1, 'Blok tinggi (>0.11) dan luas (>0.085) wajib ditolak');
+    const sample95 = Array.from({ length: 95 }, (_, i) => ({
+      text: 'L' + i,
+      box: { x: 0.05, y: (i % 40) * 0.022, w: 0.4, h: 0.015 },
+    }));
+    const cnt95 = w.rkRenderScanBoundingBoxes(boxesEl, sample95);
+    assert.equal(cnt95, 85, 'Batas maksimum kotak animasi adalah 85');
   } finally {
     w.close();
   }

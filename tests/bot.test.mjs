@@ -4,6 +4,7 @@ import assert from 'node:assert';
 import { reply } from '../bot/router.mjs';
 import { fixture } from '../bot/dev.mjs';
 import { calc, state, rp, kasLinked, kasBase, kasRows, kasSum, isoD, occ, priceAt, smEff } from '../bot/core.mjs';
+import { handleScanReceipt, sanitizeReceiptPayload, buildGeminiModelCandidates } from '../bot/worker.mjs';
 
 test('@saldo memakai angka calc() aplikasi', () => {
   const all = fixture();
@@ -353,4 +354,107 @@ test('Gate M3: state sv:4 dengan cards, Pindah Saldo + Biaya Admin, brandOnlineD
   assert.equal(all.data[2027].items[0].brandOnlineDomain, 'netflix.com');
   assert.equal(txs[0].isTransfer, true);
   assert.equal(txs[2].isTransferFee, true);
+});
+
+test('buildGeminiModelCandidates mengecualikan gemini-2.0-flash dan mengurutkan kandidat aktif', () => {
+  const def = buildGeminiModelCandidates({});
+  assert.deepEqual(def, ['gemini-2.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-2.5-flash', 'gemini-flash-latest']);
+  assert.equal(def.includes('gemini-2.0-flash'), false);
+  const custom = buildGeminiModelCandidates({ GEMINI_MODEL: 'gemini-2.5-flash' });
+  assert.deepEqual(custom, ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest']);
+});
+
+test('sanitizeReceiptPayload tetap valid saat unitPrice tidak dikirim', () => {
+  const res = sanitizeReceiptPayload({
+    merchant: 'HARI HARI PASAR SWALAYAN',
+    total: 205540,
+    discount: 22285,
+    tax: 0,
+    dir: '-',
+    date: '2026-12-29',
+    category: 'Belanja',
+    items: [
+      { name: 'Indomie Goreng', qty: '5', amt: 15500 },
+      { name: 'Susu UHT', qty: '2', amt: 38000 },
+    ],
+  }, 2026);
+  assert.equal(res.merchant, 'HARI HARI PASAR SWALAYAN');
+  assert.equal(res.total, 205540);
+  assert.equal(res.discount, 22285);
+  assert.equal(res.tax, 0);
+  assert.equal(res.dir, '-');
+  assert.equal(res.items.length, 2);
+  assert.equal(res.items[0].unitPrice, 0);
+  assert.equal(res.items[0].amt, 15500);
+});
+
+test('handleScanReceipt melakukan backoff retry pada 503 dan retry putaran kedua saat semua 503 cepat', async () => {
+  const origFetch = globalThis.fetch;
+  const okPayload = {
+    candidates: [{
+      content: {
+        parts: [{
+          text: JSON.stringify({
+            merchant: 'Swalayan Uji',
+            total: 451190,
+            discount: 0,
+            tax: 0,
+            dir: '-',
+            date: '2026-12-29',
+            category: 'Belanja',
+            paymentHint: 'BCA',
+            items: [{ name: 'Beras', qty: '1', amt: 75000 }],
+          }),
+        }],
+      },
+    }],
+  };
+  const makeReq = () => new Request('https://worker.example/api/scan-receipt', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ imageBase64: 'AAAA', mimeType: 'image/jpeg', activeYear: 2026 }),
+  });
+  try {
+    const calls1 = [];
+    globalThis.fetch = async (url) => {
+      calls1.push(String(url));
+      if (calls1.length === 1) return { ok: false, status: 503, async text() { return 'busy'; } };
+      return { ok: true, status: 200, async json() { return okPayload; } };
+    };
+    const t0 = Date.now();
+    const r1 = await handleScanReceipt(makeReq(), { GEMINI_API_KEY: 'k-test' });
+    const elapsed1 = Date.now() - t0;
+    assert.equal(r1.status, 200);
+    assert.equal(calls1.length, 2);
+    assert.ok(elapsed1 >= 550, 'Backoff 650 ms harus berjalan saat 503, actual=' + elapsed1);
+    const j1 = await r1.json();
+    assert.equal(j1.data.total, 451190);
+    assert.equal(j1.data.items[0].unitPrice, 0);
+
+    const calls2 = [];
+    globalThis.fetch = async (url) => {
+      calls2.push(String(url));
+      if (calls2.length <= 4) return { ok: false, status: 503, async text() { return 'busy'; } };
+      return { ok: true, status: 200, async json() { return okPayload; } };
+    };
+    const r2 = await handleScanReceipt(makeReq(), { GEMINI_API_KEY: 'k-test', GEMINI_TIMEOUT_MS: 80 });
+    assert.equal(r2.status, 200);
+    assert.equal(calls2.length, 5);
+    assert.match(calls2[4], /models\/gemini-2\.5-flash-lite:/);
+
+    const calls3 = [];
+    const seq3 = [429, 404, 503, 503, 200];
+    globalThis.fetch = async (url) => {
+      calls3.push(String(url));
+      const st = seq3[calls3.length - 1];
+      if (st !== 200) return { ok: false, status: st, async text() { return 'err-' + st; } };
+      return { ok: true, status: 200, async json() { return okPayload; } };
+    };
+    const r3 = await handleScanReceipt(makeReq(), { GEMINI_API_KEY: 'k-test', GEMINI_TIMEOUT_MS: 80 });
+    assert.equal(r3.status, 200);
+    assert.equal(calls3.length, 5);
+    assert.match(calls3[4], /models\/gemini-2\.5-flash:/);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });
