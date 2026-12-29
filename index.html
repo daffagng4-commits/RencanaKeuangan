@@ -21395,18 +21395,23 @@ body[data-shell="mobile-app"] #mobile-app-shell {
     height: 44px;
   }
   body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsn-hd {
-    padding: 6px 16px;
-    min-height: 48px;
-    grid-template-columns: 36px 1fr 36px;
+    grid-template-columns: 38px 1fr 38px;
+    gap: 8px;
+    padding: max(10px, env(safe-area-inset-top, 0px)) 16px 8px;
+    min-height: 54px;
+    flex-shrink: 0;
+    background: var(--bg-canvas);
   }
   body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsn-back,
   body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsn-spacer {
-    width: 36px;
-    height: 36px;
+    width: 38px;
+    height: 38px;
   }
   body[data-shell="mobile-app"] #mobile-app-shell #m-fs-catat .m-fsn-title {
-    font-size: 15px;
-    font-weight: 700;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    color: var(--text-primary);
   }
   body[data-shell="mobile-app"] #mobile-app-shell #m-fs-stats :is(.m-fss-mnav-btn, .m-fss-yr-pill, .m-fss-seg, .m-fss-hm-cell, .m-fss-cat-row, #m-fss-filter-btn, #m-fss-clear-cat):focus-visible {
     outline: 2px solid var(--accent);
